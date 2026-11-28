@@ -307,7 +307,11 @@ function readConversationMessages(connection: DatabaseSync, input: WorkbenchAgen
     SELECT 1 FROM partner_runs pr JOIN work_items w ON w.work_id = pr.work_id
     WHERE pr.run_id = e.run_id AND w.input_id = ? AND w.workbench_id = ?)`;
   const direction = input.latest ? "DESC" : "ASC";
-  const rows = connection.prepare(`SELECT entry_id, sequence, role, kind, text, tool_name, tool_call_id, artifact_json, created_at
+  const rows = connection.prepare(`SELECT entry_id, sequence, role, kind, text, tool_name, tool_call_id, artifact_json, created_at,
+      CASE WHEN e.kind IN ('TOOL_CALL','TOOL_RESULT') THEN (
+        SELECT trace.is_error FROM workbench_agent_tool_traces trace
+        WHERE trace.run_id=e.run_id AND trace.tool_call_id=e.tool_call_id AND trace.agent_id=e.agent_id
+      ) END AS trace_error
     FROM workbench_agent_conversation_entries e WHERE agent_id = ?${scope}${boundary === undefined ? "" : " AND (sequence, entry_id) < (?, ?)"}
     ORDER BY sequence ${direction}, entry_id ${direction} LIMIT ? OFFSET ?`)
     .all(input.agentId, ...(input.goalId === undefined ? [] : [input.goalId, input.workbenchId]), ...(boundary ?? []), limit + 1, offset) as Row[];
@@ -324,6 +328,7 @@ function readConversationMessages(connection: DatabaseSync, input: WorkbenchAgen
       ...(typeof row.text === "string" ? { text: stripPathRedactions(row.text) } : {}),
       ...(typeof row.tool_call_id === "string" ? { toolCallId: row.tool_call_id } : {}),
       ...(typeof row.tool_name === "string" ? { toolName: row.tool_name } : {}),
+      ...(row.trace_error === 0 || row.trace_error === 1 ? { toolState: row.trace_error === 1 ? "failed" as const : "completed" as const } : {}),
     };
   });
   const last = items.at(-1);

@@ -143,3 +143,12 @@ it("CHAT-17 preserves recorded legacy failures and distinguishes missing paramet
   view.rerender(<ConversationOutput entries={[call]} status="INTERRUPTED" />);expect(view.container.querySelector("summary")).toHaveTextContent("已中断");
   view.rerender(<ConversationOutput entries={[call]} status="COMPLETED" />);expect(view.container.querySelector("summary")).toHaveTextContent("未记录结果");
 });
+it("CHAT-17 exposes an authorized trace detail action for a completed call without a timeline result", () => {
+  const call = {...tool("trace-only","bash","TOOL_CALL","trace-only"),toolState:"completed" as const};
+  const view=render(<ConversationOutput entries={[call]} status="FAILED" renderToolDetails={(_result,callId)=>callId===undefined?null:<button>View trace {callId}</button>} />);
+  expect(view.container.querySelector("summary")).toHaveTextContent("已完成");
+  expect(screen.getByText("View trace trace-only")).toBeInTheDocument();
+  view.rerender(<ConversationOutput entries={[{...call,toolState:"failed"}]} status="FAILED" renderToolDetails={(_result,callId)=>callId===undefined?null:<button>View trace {callId}</button>} />);
+  expect(view.container.querySelector("summary")).toHaveTextContent("执行失败");
+  expect(screen.getByText("View trace trace-only")).toBeInTheDocument();
+});

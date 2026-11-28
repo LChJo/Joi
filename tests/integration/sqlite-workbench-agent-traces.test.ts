@@ -30,6 +30,26 @@ function trace(overrides: Partial<ToolTraceDraft> = {}): ToolTraceDraft {
 }
 
 describe("AC-61 workbench agent tool traces", () => {
+  it("projects settled trace state even when the timeline has no result receipt", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const seeded = await seedRun(fixture,"EPHEMERAL");
+      const call = seeded.entries[0];
+      if (call === undefined) throw new Error("Expected tool call");
+      await seeded.repository.replaceRun(seeded.agentId,seeded.runId,[call]);
+      const page = () => seeded.repository.conversation({agentId:seeded.agentId,workbenchId:seeded.workbenchId,limit:50});
+      const createdAt = fixture.clock.now().toISOString();
+      await seeded.repository.appendToolTrace({agentId:seeded.agentId,runId:"other-run",createdAt,trace:trace()});
+      expect((await page()).items[0]?.toolState).toBeUndefined();
+      await seeded.repository.appendToolTrace({agentId:seeded.agentId,runId:seeded.runId,createdAt,trace:trace()});
+      expect((await page()).items[0]).toMatchObject({kind:"TOOL_CALL",toolState:"completed"});
+      expect(JSON.stringify(await page())).not.toContain("42 passing");
+      expect((await seeded.repository.revealToolTrace({agentId:seeded.agentId,workbenchId:seeded.workbenchId,toolCallId:"toolu_1"})).result).toBe("42 passing");
+      await seeded.repository.appendToolTrace({agentId:seeded.agentId,runId:seeded.runId,createdAt,trace:trace({isError:true})});
+      expect((await page()).items[0]?.toolState).toBe("failed");
+    } finally { await fixture.close(); }
+  });
+
   it("stores one row per call id and lets the latest write win", async () => {
     const fixture = await createRuntimeFixture();
     try {

@@ -64,15 +64,16 @@ function ToolGroup({ entries,status,context: fallbackContext,children = [],onCan
     const state = entry.kind === "TOOL_RESULT"
       ? entry.toolState === "failed" || (entry.toolState === undefined && entry.text === "执行失败") ? "failed" : "completed"
       : entry.toolState;
+    const completed = entry.kind === "TOOL_RESULT" || state === "completed" || state === "failed";
     if (paired !== undefined) {
-      paired.completed ||= entry.kind === "TOOL_RESULT";
+      paired.completed ||= completed;
       paired.hasCall ||= entry.kind === "TOOL_CALL";
       if (parameters !== undefined) paired.parameters ??= parameters;
       if (entry.kind === "TOOL_RESULT" && entry.text !== undefined) paired.result = entry.text;
-      if (state !== undefined && (entry.kind === "TOOL_RESULT" || paired.state === undefined)) paired.state = state;
+      if (state !== undefined && (completed || paired.state === undefined)) paired.state = state;
       continue;
     }
-    const tool = { id: entry.entryId,...(entry.toolCallId === undefined ? {} : { callId: entry.toolCallId }),name: entry.toolName ?? t("chat.tool"),sequence: entry.sequence,hasCall: entry.kind === "TOOL_CALL",completed: entry.kind === "TOOL_RESULT",
+    const tool = { id: entry.entryId,...(entry.toolCallId === undefined ? {} : { callId: entry.toolCallId }),name: entry.toolName ?? t("chat.tool"),sequence: entry.sequence,hasCall: entry.kind === "TOOL_CALL",completed,
       ...(entry.kind === "TOOL_RESULT" && entry.text !== undefined ? { result: entry.text } : {}),
       ...(parameters === undefined ? {} : { parameters }),...(state === undefined ? {} : { state }) };
     tools.push(tool);

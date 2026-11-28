@@ -550,15 +550,15 @@
     {
       "id": "f1700bac-e723-4de3-b839-f99c567e6d08",
       "kind": "source-code",
-      "claim": "Each turn displays only its latest thinking phase in stable tool disclosures, with expandable public summaries capped at 1200 Unicode code points; full history and tool pairing remain intact. Completed turns show context metadata inside existing activity disclosures and omit standalone context rows. Partner records share the tool grouping and states; authorized callers can render additional per-call details without widening ordinary chat. Timestamp-ordered inline cards replace duplicate ask_user display rows without mutating persisted entries; interrupted recovery is offered only on terminal interrupted/failed/stopped turns. Ordinary conversation cards opt into compact question and receipt layouts.",
+      "claim": "Each turn displays only its latest thinking phase in stable tool disclosures, with expandable public summaries capped at 1200 Unicode code points; full history and tool pairing remain intact. Completed turns show context metadata inside existing activity disclosures and omit standalone context rows. Partner records share the tool grouping and states; authorized callers can render additional per-call details without widening ordinary chat. Timestamp-ordered inline cards replace duplicate ask_user display rows without mutating persisted entries; interrupted recovery is offered only on terminal interrupted/failed/stopped turns. Ordinary conversation cards opt into compact question and receipt layouts. A settled tool entry may expose its existing authorized trace detail action without a duplicate timeline result; missing receipt without trace remains unknown.",
       "location": {
         "path": "src/renderer/ConversationOutput.tsx"
       },
-      "hash": "23905487bc873dcb2966c1b5ec8aa8a301672b5385bf538035d3c8adb0e096cc",
-      "observedAt": "2026-11-19T12:32:02.921Z",
+      "hash": "74fe246f3ff65ab4fd052cdb93fc90c3e334e6ec52838e461026525b07b5e817",
+      "observedAt": "2026-11-28T06:21:02.273Z",
       "range": {
         "startLine": 1,
-        "endLine": 124
+        "endLine": 125
       }
     },
     {
@@ -2034,15 +2034,15 @@
     {
       "id": "19c76272-7569-42d8-b53e-756b6d33cf7e",
       "kind": "source-code",
-      "claim": "Goal-scoped canceled Work overrides compatible run failure markers in agent status. A scoped message read checks the visible session and goal membership, then pages normalized entries by sequence using indexed run lookups. The full read preserves agent projection and the same cursor. Workbench lists order by creation time and Agent ID, while goal lists order their bounded window by goal activity and Agent ID. Keyset cursors bind their scope and legacy offset cursors remain readable. Goal lists select a scoped page of backing sessions before joining run status and evidence. Goal list and transcript reads share the 100-agent activity window. Card enrichment runs only after selecting that window. A run-linked answered action and exact replacement attempt identify question continuations across persisted and historical cards. Goal-scoped card enrichment reads recorded usage by workbench, goal, Work, partner and run interval, excludes overlapping runs and summaries, and never combines an observation from another source with the original model.",
+      "claim": "Goal-scoped canceled Work overrides compatible run failure markers in agent status. A scoped message read checks the visible session and goal membership, then pages normalized entries by sequence using indexed run lookups. The full read preserves agent projection and the same cursor. Workbench lists order by creation time and Agent ID, while goal lists order their bounded window by goal activity and Agent ID. Keyset cursors bind their scope and legacy offset cursors remain readable. Goal lists select a scoped page of backing sessions before joining run status and evidence. Goal list and transcript reads share the 100-agent activity window. Card enrichment runs only after selecting that window. A run-linked answered action and exact replacement attempt identify question continuations across persisted and historical cards. Goal-scoped card enrichment reads recorded usage by workbench, goal, Work, partner and run interval, excludes overlapping runs and summaries, and never combines an observation from another source with the original model. Public tool timeline state is enriched from an exact agent/run/call trace match using only is_error metadata; private bodies remain behind the authorized reveal route.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-workbench-agent-repository.ts"
       },
-      "hash": "4be915b3c6d85071434c1386d16e33a5dba6dc8c507d97e89bb72cc49844a045",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "35c36da51c6dbfd0f9aafdb814bae6bbe37a9dfdff6959d0057c3ea9742c4a07",
+      "observedAt": "2026-11-28T06:21:02.275Z",
       "range": {
         "startLine": 1,
-        "endLine": 528
+        "endLine": 533
       }
     },
     {
@@ -5352,11 +5352,11 @@
       "location": {
         "path": "docs/joi-actor-stability-validation.md"
       },
-      "hash": "4f843d5e675b74e29796a17ab9cf5688ff7ea1b4161c3c2b45932a83947d6311",
-      "observedAt": "2026-11-28T06:15:57.415Z",
+      "hash": "7c5e815d5e2ca4a91e85ab5cf1d643fc95e7316ad575121f5c4241e0d7db9868",
+      "observedAt": "2026-11-28T06:21:02.275Z",
       "range": {
         "startLine": 1,
-        "endLine": 121
+        "endLine": 123
       }
     },
     {
@@ -5581,6 +5581,34 @@
       "range": {
         "startLine": 1,
         "endLine": 269
+      }
+    },
+    {
+      "id": "49a291f9-f999-43ee-87a6-0f2edd69ec17",
+      "kind": "source-code",
+      "claim": "Exact-run trace-only success/failure projection, cross-run isolation, private body exclusion and authorized reveal regression.",
+      "location": {
+        "path": "tests/integration/sqlite-workbench-agent-traces.test.ts"
+      },
+      "hash": "18d693a847cd6c855fc91e7e84e0b07a6000311b0f2b56b0a473aae99a35466f",
+      "observedAt": "2026-11-28T06:21:02.276Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 162
+      }
+    },
+    {
+      "id": "64050ba3-b67d-4045-bb08-7d1e9991cc62",
+      "kind": "source-code",
+      "claim": "Trace-backed terminal state and detail visibility remain independent of overall Work failure.",
+      "location": {
+        "path": "tests/renderer/conversation-output.test.tsx"
+      },
+      "hash": "c9f96aaeccd911a5e0b12ed0f04299631f023202c0f1c2ca3defed37913a28f0",
+      "observedAt": "2026-11-28T06:21:02.277Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 154
       }
     }
   ]
