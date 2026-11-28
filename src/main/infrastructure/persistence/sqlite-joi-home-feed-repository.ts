@@ -1,3 +1,4 @@
+import { AUTO_CONTINUATION_GATE_SQL, continuationDeadline } from "./sqlite-goal-continuation-decision.js";
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
@@ -312,6 +313,10 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
     return this.database.transaction((connection) => {
       const rows = connection.prepare(`SELECT i.input_id, i.body, i.status AS inbox_status, i.archived_at, i.clarification_reason_code, i.clarification_prompt,
         gate.status AS gate_status, gate.question_id, gate.question_version,
+        (SELECT a.created_at FROM joi_user_action_requests a WHERE a.input_id=i.input_id
+          AND a.kind='GOAL_CONTINUATION' AND a.status='OPEN' AND ${AUTO_CONTINUATION_GATE_SQL}
+          AND NOT EXISTS (SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=i.input_id AND l.user_paused=1)
+          ORDER BY a.created_at,a.action_id LIMIT 1) AS continuation_created_at,
         i.canceled_at, i.failed_at, i.failure_reason_code, i.failure_count,
         synth.status AS synthesis_status, synth.failed_at AS synthesis_failed_at,
         synth.result_revision AS synthesis_result_revision, ${coverageSynthesisSql("synth.input_id")} AS synthesis_coverage,
@@ -506,9 +511,11 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         };
         if (status === "NEEDS_ATTENTION") {
           if (typeof row.clarification_reason_code !== "string") throw new Error("joi_home_feed_attention_invalid");
+          const autoContinueAt = row.clarification_reason_code === "goal_continuation_required" ? continuationDeadline(row.continuation_created_at) : undefined;
           return {
             ...base,
             clarification: {
+              ...(autoContinueAt === undefined ? {} : { autoContinueAt }),
               ...(typeof row.clarification_prompt === "string" ? { prompt: row.clarification_prompt } : {}),
               questionId: typeof row.question_id === "string" ? row.question_id : `legacy_question:${goalId}`,
               questionVersion: typeof row.question_version === "number" ? row.question_version : 1,

@@ -286,6 +286,7 @@ class RemoteGoalCard {
     this.reasonCode,
     this.questionId,
     this.questionVersion,
+    this.autoContinueAt,
     this.workbenchProposal,
     this.agentCount = 0,
     this.failedWork = 0,
@@ -345,6 +346,7 @@ class RemoteGoalCard {
     reasonCode: reasonCode,
     questionId: questionId,
     questionVersion: questionVersion,
+    autoContinueAt: autoContinueAt,
     workbenchProposal: workbenchProposal,
     agentCount: agentCount,
     failedWork: failedWork,
@@ -366,6 +368,7 @@ class RemoteGoalCard {
   /// question does not match, so the answer has to travel back with it.
   final String? questionId;
   final int? questionVersion;
+  final DateTime? autoContinueAt;
   final RemoteWorkbenchProposal? workbenchProposal;
   bool get needsWorkbenchChoice =>
       awaitingUser &&
@@ -470,6 +473,9 @@ class RemoteGoalCard {
       questionVersion:
           question['questionVersion'] as int? ??
           json['questionVersion'] as int?,
+      autoContinueAt: DateTime.tryParse(
+        question['autoContinueAt'] as String? ?? '',
+      ),
       stage:
           lifecycle == null &&
               !_legacyTerminal(status) &&

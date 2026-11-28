@@ -1417,6 +1417,60 @@ describe("SqliteJoiHarnessRepository", () => {
       });
     });
 
+    it("automatically continues an expired ordinary decision exactly once, but never a supplement-needed gate", async () => {
+      const goalInputId = "goal-timed-continuation";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      seedCompletedLayer(fixture, goalInputId, 1, "CONTINUE");
+      fixture.database.transaction(connection => connection.prepare(`UPDATE joi_harness_maps
+        SET continuation_used=2,reviewed_revision=1 WHERE goal_input_id=?`).run(goalInputId));
+      const seed = { goalInputId, workbenchId, resultRevision: 1 };
+      expect(await repository.requestContinuationDecision({ now: NOW, seed })).toBe(true);
+      const deadline = "2026-08-06T10:30:00.000Z";
+      const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      expect((await feed.load(new Date(NOW))).goals[0]).toMatchObject({ clarification: { autoContinueAt: deadline } });
+      expect(await repository.continueDueDecisions({ now: "2026-08-06T10:29:59.999Z" })).toEqual([]);
+      fixture.database.transaction(connection => connection.prepare(`UPDATE joi_goal_execution_gates
+        SET reason_code='goal_continuation_recovery_exhausted' WHERE goal_input_id=?`).run(goalInputId));
+      expect((await feed.load(new Date(deadline))).goals[0]?.clarification).not.toHaveProperty("autoContinueAt");
+      expect(await repository.continueDueDecisions({ now: deadline })).toEqual([]);
+      fixture.database.transaction(connection => connection.prepare(`UPDATE joi_goal_execution_gates
+        SET reason_code='goal_continuation_required' WHERE goal_input_id=?`).run(goalInputId));
+      fixture.database.transaction(connection => connection.prepare(`UPDATE joi_goal_liveness SET no_progress_count=2 WHERE goal_input_id=?`).run(goalInputId));
+      const restarted = new SqliteJoiHarnessRepository(fixture.database);
+      expect(await restarted.continueDueDecisions({ now: deadline })).toEqual([goalInputId]);
+      expect(await restarted.continueDueDecisions({ now: deadline })).toEqual([]);
+      expect(fixture.database.transaction(connection => connection.prepare(`SELECT no_progress_count FROM joi_goal_liveness WHERE goal_input_id=?`).get(goalInputId)?.no_progress_count)).toBe(2);
+      const digests = await repository.listReviewDigests();
+      expect(digests).toHaveLength(1);
+      const digest = digests[0];
+      if (digest === undefined) throw new Error("Continuation review missing");
+      expect(digest).toMatchObject({ goalInputId, continuationRequested: true });
+      expect(typeof digest.recoveryEpoch).toBe("string");
+      expect(fixture.database.transaction(connection => connection.prepare(`SELECT continuation_allowance, continuation_used
+        FROM joi_harness_maps WHERE goal_input_id=?`).get(goalInputId))).toEqual({ continuation_allowance: 4, continuation_used: 2 });
+      expect(await repository.enqueueReview({ digest, now: deadline })).not.toBeNull();
+      expect(await repository.enqueueReview({ digest, now: deadline })).toBeNull();
+    });
+
+    it.each(["ACCEPT_CURRENT", "CANCEL", "RECOVERY_EXHAUSTED"] as const)("does not auto-continue after %s", async choice => {
+      const goalInputId = "goal-continuation-manual-wins";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      seedCompletedLayer(fixture, goalInputId, 1, "CONTINUE");
+      fixture.database.transaction(connection => {
+        connection.prepare("UPDATE joi_harness_maps SET continuation_used=2 WHERE goal_input_id=?").run(goalInputId);
+        if (choice === "RECOVERY_EXHAUSTED") connection.prepare("UPDATE joi_goal_liveness SET no_progress_count=3 WHERE goal_input_id=?").run(goalInputId);
+      });
+      expect(await repository.requestContinuationDecision({ now: NOW, seed: { goalInputId, workbenchId, resultRevision: 1 } })).toBe(true);
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      if (choice === "CANCEL") expect(await inbox.cancel(goalInputId)).not.toBeNull();
+      else if (choice === "ACCEPT_CURRENT") expect(await inbox.clarify(goalInputId, { actionChoice: choice,
+        expectedQuestionId: `goal_question:${goalInputId}:v1`, expectedQuestionVersion: 1 })).not.toBeNull();
+      else expect((await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date(NOW))).goals[0]?.clarification).not.toHaveProperty("autoContinueAt");
+      expect(await repository.continueDueDecisions({ now: "2026-08-06T11:00:00.000Z" })).toEqual([]);
+    });
+
     it("re-raises a continuation decision when an applied grant left the goal exhausted", async () => {
       const { workbenchId } = seedGoal(fixture, { goalInputId: "goal-continue-reraise", status: "CONSUMED", turn: true });
       await repository.createMap({ workbenchId, goalInputId: "goal-continue-reraise", now: NOW });

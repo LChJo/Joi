@@ -1,5 +1,6 @@
+import { clarifyJoiInputInTransaction } from "./sqlite-joi-inbox-repository.js";
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
-import { CONTINUATION_PAUSED_SQL, CONTINUATION_DECISION_FROM_SQL, CONTINUATION_DECISION_READY_SQL, raiseGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
+import { AUTO_CONTINUATION_GATE_SQL, CONTINUATION_PAUSED_SQL, CONTINUATION_DECISION_FROM_SQL, CONTINUATION_DECISION_READY_SQL, dueContinuationCutoff, raiseGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
@@ -683,6 +684,37 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
 
   async requestContinuationDecision(input: { now: string; seed: HarnessContinuationDecisionSeed }): Promise<boolean> {
     return this.database.transaction(connection => raiseGoalContinuationDecision(connection, { ...input.seed, now: input.now }));
+  }
+
+  async continueDueDecisions(input: { now: string }): Promise<string[]> {
+    return this.database.transaction(connection => {
+      const due = connection.prepare(`SELECT g.input_id, gate.question_id, gate.question_version
+        FROM joi_user_action_requests a
+        JOIN joi_inbox_messages g ON g.input_id=a.input_id
+        JOIN joi_goal_execution_gates gate ON gate.goal_input_id=g.input_id
+        JOIN joi_harness_maps m ON m.goal_input_id=g.input_id AND m.status='ACTIVE'
+        JOIN joi_goal_result_sets rs ON rs.original_input_id=g.input_id AND rs.revision=a.result_revision AND rs.synthesized_revision=rs.revision
+        JOIN joi_current_goal_outcomes o ON o.input_id=g.input_id AND o.result_revision=rs.revision AND o.disposition='CONTINUE'
+          AND COALESCE(o.requirements_revision,-1)=COALESCE(a.requirements_revision,-1)
+        WHERE a.kind='GOAL_CONTINUATION' AND a.status='OPEN' AND a.created_at<=?
+          AND ${AUTO_CONTINUATION_GATE_SQL}
+          AND g.status='CLARIFICATION_REQUIRED' AND g.clarification_reason_code='goal_continuation_required'
+          AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=g.input_id AND l.user_paused=1)
+          AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.input_id=g.input_id AND w.status NOT IN ('COMPLETED','FAILED','CANCELED'))
+        ORDER BY a.created_at,a.action_id LIMIT 10`).all(dueContinuationCutoff(input.now));
+      const applied: string[] = [];
+      for (const row of due) {
+        const goalId = textValue(row,"input_id");
+        const resolved = clarifyJoiInputInTransaction(connection, goalId, {
+          actionChoice: "CONTINUE", expectedReasonCode: "goal_continuation_required",
+          expectedQuestionId: textValue(row,"question_id"), expectedQuestionVersion: numberValue(row,"question_version"),
+          automaticContinuation: true,
+        }, input.now);
+        if (resolved !== null) applied.push(goalId);
+      }
+      return applied;
+    });
   }
 
   /** Ownerless synthesis recovery preserves the execution owner's retry and replay constraints. */

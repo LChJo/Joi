@@ -2064,6 +2064,7 @@ describe("joi home single entry", () => {
         canDelete: false,
         clarification: {
           prompt: "已自动补充两轮，当前结果仍有明确缺口。",
+          ...(hasSummary ? { autoContinueAt: new Date(Date.now() - 1000).toISOString() } : {}),
           reasonCode: "goal_continuation_required",
         },
         ...(hasSummary ? { completionSummary: "横评维度已建立，但近七天来源不足。" } : {}),
@@ -2082,6 +2083,9 @@ describe("joi home single entry", () => {
 
     render(<JoiHome api={api} />);
     expect(await screen.findByText("是否继续完善结果？")).toBeInTheDocument();
+    if (hasSummary) expect(screen.getByText("00:00 后自动继续完善")).toBeInTheDocument();
+    else expect(screen.queryByText(/后自动继续完善/u)).not.toBeInTheDocument();
+    expect(clarify).not.toHaveBeenCalled();
     expect(screen.getByText("当前结果与待补充内容")).toBeInTheDocument();
     if (hasSummary) {
       expect(screen.getByText("横评维度已建立，但近七天来源不足。")).toBeInTheDocument();

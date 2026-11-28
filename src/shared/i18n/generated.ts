@@ -1020,6 +1020,7 @@ export interface MessageParameters {
   "home.continuationSupplementPlaceholder": undefined;
   "home.continuationSubmitSupplement": undefined;
   "home.continuationActionsHint": undefined;
+  "home.continuationAutoCountdown": { "time": string };
   "home.continuationStalledHint": undefined;
   "home.resumeOriginalWork": undefined;
   "home.joiResumesTheSavedWorkAndPartnerSessionWithout": undefined;
@@ -3030,6 +3031,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.continuationSupplementPlaceholder": "For example, address this scan's omissions first and wait for new evidence on older gaps",
     "home.continuationSubmitSupplement": "Continue with instructions",
     "home.continuationActionsHint": "Continue for up to two more rounds. Keeping the result ends this task and records the remaining gaps.",
+    "home.continuationAutoCountdown": "Continue automatically in {time}",
     "home.continuationStalledHint": "The additional review found no new evidence. You can add a lead or adjust the scope.",
     "home.resumeOriginalWork": "Resume original work",
     "home.joiResumesTheSavedWorkAndPartnerSessionWithout": "joi resumes the saved work and partner session without creating another task.",
@@ -5038,6 +5040,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.continuationSupplementPlaceholder": "例如：先补本轮遗漏项，历史缺口等新证据",
     "home.continuationSubmitSupplement": "补充要求并继续",
     "home.continuationActionsHint": "继续最多再尝试两轮。保留会结束本次任务并记录剩余缺口。",
+    "home.continuationAutoCountdown": "{time} 后自动继续完善",
     "home.continuationStalledHint": "自动补充仍未获得新证据。你可以补充线索或调整本次范围。",
     "home.resumeOriginalWork": "恢复原工作",
     "home.joiResumesTheSavedWorkAndPartnerSessionWithout": "joi 会使用已保存的 Work 和搭档会话继续，不会重新创建一份任务。",

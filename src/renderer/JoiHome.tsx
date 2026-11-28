@@ -1043,7 +1043,7 @@ function ClarifyTextarea({ "aria-label": ariaLabel, disabled, onChange, onKeyDow
   return <textarea aria-label={ariaLabel} disabled={disabled} onChange={onChange} onKeyDown={onKeyDown} placeholder={placeholder} ref={ref} rows={1} value={value} />;
 }
 
-function ClarificationActions({ api, partners, workbenchId, workbenches, inputId, onResolved, prompt, questionId, questionVersion, reasonCode, suggestionSeed, continuationSummary, onShowContinuationResult }: {
+function ClarificationActions({ api, partners, workbenchId, workbenches, inputId, onResolved, prompt, questionId, questionVersion, reasonCode, suggestionSeed, continuationSummary, autoContinueAt, onShowContinuationResult }: {
   api: DigitalLifeApi;
   partners: PartnerDto[];
   workbenchId: string | undefined;
@@ -1056,6 +1056,7 @@ function ClarificationActions({ api, partners, workbenchId, workbenches, inputId
   reasonCode: string | undefined;
   suggestionSeed?: string;
   continuationSummary?: string | undefined;
+  autoContinueAt?: string | undefined;
   onShowContinuationResult?: () => void;
 }) {
   useI18n();
@@ -1142,6 +1143,7 @@ function ClarificationActions({ api, partners, workbenchId, workbenches, inputId
         <ClarifyTextarea aria-label={t("home.continuationSupplementLabel")} disabled={busy} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => submitComposerOnEnter(event, submitDraft)} placeholder={t("home.continuationSupplementPlaceholder")} value={draft} />
       </label>
       <p className="joi-clarify-hint">{t("home.continuationActionsHint")}</p>
+      {autoContinueAt !== undefined && Number.isFinite(Date.parse(autoContinueAt)) ? <GoalInspectionCountdown deadline={Date.parse(autoContinueAt)} continuation /> : null}
       <div className="row-actions joi-continuation-actions">
         <button className="button quiet" disabled={busy} onClick={() => void resolve({ actionChoice: "ACCEPT_CURRENT" })} type="button">{t("home.keepCurrentResult")}</button>
         <button className={hasDraft ? "button quiet" : "button primary"} disabled={busy} onClick={() => void resolve({ actionChoice: "CONTINUE" })} type="button">{t("home.continueImproving")}</button>
@@ -1279,14 +1281,14 @@ function GoalRecoveryNotice({ goal }: { goal: JoiGoalCardDto }) {
     : t("home.synthesisQueuedHint")}</p>;
 }
 
-function GoalInspectionCountdown({ deadline }: { deadline: number }) {
+function GoalInspectionCountdown({ deadline, continuation = false }: { deadline: number; continuation?: boolean }) {
   useI18n();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1_000);
     return () => clearInterval(timer);
   }, []);
-  return <span className="joi-goal-inspection-countdown">{t("home.lifecycleCheckCountdown", { time: goalInspectionRemaining(deadline, now) })}</span>;
+  return <span className="joi-goal-inspection-countdown">{t(continuation ? "home.continuationAutoCountdown" : "home.lifecycleCheckCountdown", { time: goalInspectionRemaining(deadline, now) })}</span>;
 }
 
 function GoalProgress({ goal }: { goal: JoiGoalCardDto }) {
@@ -1669,7 +1671,7 @@ function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef, initi
         {goal.completionSummary === undefined ? null : goal.clarification?.reasonCode === "goal_continuation_required" ? <GoalArtifacts api={api} goal={goal} key={artifactVersion} /> : <article className="joi-goal-result"><h2>{t("home.finalResult")}</h2><div className="joi-md"><Markdown>{goal.completionSummary}</Markdown></div><GoalArtifacts api={api} goal={goal} key={artifactVersion} /></article>}
         <GoalAgentWarning goal={goal} onOpen={() => setSelectedAgent(agents.find(agent => agent.status === "FAILED") ?? selectedAgent)} />
         <GoalQuestionHistory questions={goal.questions} />
-        {(goal.questions?.length ?? 0) > 0 && (goal.clarification === undefined || goal.clarification.reasonCode === "question_required") ? <QuestionQueue questions={goal.questions ?? []} onAnswer={async (id,input) => { const saved = await api.answerQuestion({kind:"GOAL",id:goal.goalId},id,input); onResolved(); return saved; }} /> : goal.clarification === undefined ? null : <ClarificationActions key={`${goal.clarification.questionId ?? "legacy"}:${String(goal.clarification.questionVersion)}`} api={api} partners={partners} workbenchId={goal.workbench.workbenchId} workbenches={workbenches} inputId={goal.goalId} onResolved={onResolved} prompt={goal.clarification.prompt} questionId={goal.clarification.questionId} questionVersion={goal.clarification.questionVersion} reasonCode={goal.clarification.reasonCode} suggestionSeed={goal.title} continuationSummary={goal.completionSummary} />}
+        {(goal.questions?.length ?? 0) > 0 && (goal.clarification === undefined || goal.clarification.reasonCode === "question_required") ? <QuestionQueue questions={goal.questions ?? []} onAnswer={async (id,input) => { const saved = await api.answerQuestion({kind:"GOAL",id:goal.goalId},id,input); onResolved(); return saved; }} /> : goal.clarification === undefined ? null : <ClarificationActions key={`${goal.clarification.questionId ?? "legacy"}:${String(goal.clarification.questionVersion)}`} api={api} partners={partners} workbenchId={goal.workbench.workbenchId} workbenches={workbenches} inputId={goal.goalId} onResolved={onResolved} prompt={goal.clarification.prompt} questionId={goal.clarification.questionId} questionVersion={goal.clarification.questionVersion} reasonCode={goal.clarification.reasonCode} suggestionSeed={goal.title} continuationSummary={goal.completionSummary} autoContinueAt={goal.clarification.autoContinueAt} />}
         {TERMINAL_GOAL_STATUSES.includes(goal.status) ? <GoalRetryPanel api={api} goal={goal} onDone={() => onRetried(goal)} /> : null}
         {agentPage.failed ? <p className="inline-notice danger" role="alert">{t("home.couldNotLoadAgentsForThisGoal")} <button className="button ghost" disabled={agentPage.busy} onClick={agentPage.refresh} type="button">{t("common.retry")}</button></p> : null}
         <div className="joi-goal-detail-body">
@@ -1986,7 +1988,7 @@ function JoiComposer({ api, focusGoalId, onNavigate, onScheduleGoal, snapshot }:
         <GoalResultPreview goal={goal} onOpen={() => { setResultGoalId(goal.goalId); setOpenGoalId(null); }} />
         {goal.failure === undefined ? null : <GoalFailureNotice failure={goal.failure} completedWork={goal.work.completed} />}
         <GoalRecoveryNotice goal={goal} />
-        {(goal.questions?.length ?? 0) > 0 && (goal.clarification === undefined || goal.clarification.reasonCode === "question_required") ? <QuestionQueue questions={goal.questions ?? []} onAnswer={async (id,input) => { const saved = await api.answerQuestion({kind:"GOAL",id:goal.goalId},id,input); await refreshAfterMutation(); return saved; }} /> : goal.clarification === undefined ? null : <ClarificationActions key={`${goal.clarification.questionId ?? "legacy"}:${String(goal.clarification.questionVersion)}`} api={api} partners={snapshot.partners} workbenchId={goal.workbench.workbenchId} workbenches={snapshot.workbenches} inputId={goal.goalId} onResolved={() => void refreshAfterMutation().catch(() => undefined)} prompt={goal.clarification.prompt} questionId={goal.clarification.questionId} questionVersion={goal.clarification.questionVersion} reasonCode={goal.clarification.reasonCode} suggestionSeed={goal.title} continuationSummary={goal.completionSummary} onShowContinuationResult={() => { setResultGoalId(goal.goalId); setOpenGoalId(null); }} />}
+        {(goal.questions?.length ?? 0) > 0 && (goal.clarification === undefined || goal.clarification.reasonCode === "question_required") ? <QuestionQueue questions={goal.questions ?? []} onAnswer={async (id,input) => { const saved = await api.answerQuestion({kind:"GOAL",id:goal.goalId},id,input); await refreshAfterMutation(); return saved; }} /> : goal.clarification === undefined ? null : <ClarificationActions key={`${goal.clarification.questionId ?? "legacy"}:${String(goal.clarification.questionVersion)}`} api={api} partners={snapshot.partners} workbenchId={goal.workbench.workbenchId} workbenches={snapshot.workbenches} inputId={goal.goalId} onResolved={() => void refreshAfterMutation().catch(() => undefined)} prompt={goal.clarification.prompt} questionId={goal.clarification.questionId} questionVersion={goal.clarification.questionVersion} reasonCode={goal.clarification.reasonCode} suggestionSeed={goal.title} continuationSummary={goal.completionSummary} autoContinueAt={goal.clarification.autoContinueAt} onShowContinuationResult={() => { setResultGoalId(goal.goalId); setOpenGoalId(null); }} />}
         {retryGoalId === goal.goalId ? <GoalRetryPanel api={api} goal={goal} onDone={() => { setRetryGoalId(null); markRetryStarted(goal); }} /> : null}
       </article>)}
       {!feedError && visibleThinking.length === 0 && feed.unassignedActions.length === 0 && visibleGoals.length === 0 ? <p className="joi-feed-empty">{t("home.aFreshStartTellJoiAGoalAndWork")}</p> : null}

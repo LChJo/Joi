@@ -15,6 +15,37 @@ import 'user_question_card.dart';
 import 'workbench_choice.dart';
 import 'home_screen.dart';
 
+class _ContinuationCountdown extends StatefulWidget {
+  const _ContinuationCountdown({required this.deadline});
+  final DateTime deadline;
+
+  @override
+  State<_ContinuationCountdown> createState() => _ContinuationCountdownState();
+}
+
+class _ContinuationCountdownState extends State<_ContinuationCountdown> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    tr(Msg.homeContinuationAutoCountdown, {
+      'time': goalInspectionRemaining(widget.deadline, DateTime.now()),
+    }),
+  );
+}
+
 class GoalActions extends StatefulWidget {
   const GoalActions({
     super.key,
@@ -441,6 +472,10 @@ class _GoalActionsState extends State<GoalActions> {
                     counterText: '',
                   ),
                 ),
+                const SizedBox(height: 8),
+              ],
+              if (goal.autoContinueAt != null) ...[
+                _ContinuationCountdown(deadline: goal.autoContinueAt!),
                 const SizedBox(height: 8),
               ],
               Wrap(

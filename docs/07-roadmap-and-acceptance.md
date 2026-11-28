@@ -145,6 +145,8 @@ Pi READY 来源只有最近五分钟内按 source/model/credential revision 完�
 
 续跑确认须说明自动额度用尽或补充仍缺新证据，旁边展示已有安全结果正文并标为“当前结果与待补充内容”。说明缺失时如实提示。`RESULT_CONTINUE` 的综合要先说明已确认内容、具体未解决事项、对原目标的影响及下一步尝试，再呈现详细结果。桌面原目标卡提供输入框和三个操作。「继续完善」最多再授权两轮并进入原评审路径。「补充要求并继续」同时保存用户需求，经版本化门禁进入重新规划，复用已有成果。「保留当前结果」原子清图并形成 `COMPLETED_WITH_GAPS`，保留缺口摘要。阶段性结果仍保留当前结果标记。
 
+**AC-GOAL-CONT-30**: Ordinary continuation confirmation exposes a host deadline 30 minutes after the persisted action is created. Desktop and mobile display a live countdown; the host applies the same versioned CONTINUE transaction when due, including after restart and with no client connected. A manual decision wins if committed first; canceled, explicitly paused, stale or exhausted-recovery gates do not auto-continue. Automatic grants preserve actual recovery counts. A same-revision grant gives a fresh review identity, not a replay of Work. Prefer the recommended safe plan, keep independent branches moving, and persist deferred material gaps in roadmap and synthesis records, a visible gap-document section, and an authorized workspace Markdown document when applicable. Hand off unresolved gaps at partial completion or supplement-needed settlement; never downgrade missing mandatory evidence to advisory.
+
 原生手机首页和详情复用同一续跑确认区。主机声明 `goal.continuation.instructions.v1` 时，手机允许补充要求，并以原始 `questionId`、`questionVersion` 和 `CONTINUE` 动作提交；旧主机继续提供「继续完善」和「保留当前结果」。当前结果使用有界预览并提供全文阅读、复制与导出。Flutter 回归覆盖窄屏、旧主机、提交失败后保留草稿及重试，宿主回归覆盖能力声明和加密命令转发。
 
 ## AC-67 编排确定性与运行时死线

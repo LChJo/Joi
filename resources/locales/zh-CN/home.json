@@ -276,6 +276,7 @@
   "continuationSupplementPlaceholder": "例如：先补本轮遗漏项，历史缺口等新证据",
   "continuationSubmitSupplement": "补充要求并继续",
   "continuationActionsHint": "继续最多再尝试两轮。保留会结束本次任务并记录剩余缺口。",
+  "continuationAutoCountdown": "{time} 后自动继续完善",
   "continuationStalledHint": "自动补充仍未获得新证据。你可以补充线索或调整本次范围。",
   "resumeOriginalWork": "恢复原工作",
   "joiResumesTheSavedWorkAndPartnerSessionWithout": "joi 会使用已保存的 Work 和搭档会话继续，不会重新创建一份任务。",

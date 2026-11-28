@@ -600,7 +600,7 @@ export interface JoiGoalCardBaseDto {
 }
 
 export type JoiGoalCardDto = JoiGoalCardBaseDto & (
-  | { clarification: { prompt?: string; questionId?: string; questionVersion?: number; reasonCode: string }; status: "NEEDS_ATTENTION" }
+  | { clarification: { autoContinueAt?: string; prompt?: string; questionId?: string; questionVersion?: number; reasonCode: string }; status: "NEEDS_ATTENTION" }
   | { clarification?: never; status: Exclude<JoiGoalStatusDto, "NEEDS_ATTENTION"> }
 );
 

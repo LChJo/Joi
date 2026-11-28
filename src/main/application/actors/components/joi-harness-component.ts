@@ -49,6 +49,11 @@ export class JoiHarnessComponent implements ActorComponent {
     if (this.dependencies.reviewEnabled === true) {
       await this.#step(ctx, "reopen_unreviewed", () => this.#reopenUnreviewedMaps(ctx));
       await this.#step(ctx, "close_finished_paths", () => this.#closeFinishedPaths(ctx));
+      await this.#step(ctx, "continuation_auto", async () => {
+        for (const goalInputId of await this.dependencies.writer.continueDueDecisions?.({ now: ctx.now.toISOString() }) ?? []) {
+          emitRuntimeDiagnostic(ctx.diagnostics, "joi.harness.continuation_auto_applied", { goalInputId });
+        }
+      });
       await this.#step(ctx, "review", () => this.#enqueueReviews(ctx));
       await this.#step(ctx, "continuation_decision", () => this.#requestContinuationDecisions(ctx));
       await this.#step(ctx, "review_recovery", () => this.#reconcileReviews(ctx));

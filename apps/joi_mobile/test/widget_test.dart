@@ -979,7 +979,7 @@ void main() {
         home: Scaffold(
           body: GoalActions(
             controller: controller,
-            goal: const RemoteGoalCard(
+            goal: RemoteGoalCard(
               goalId: 'g',
               title: '任务',
               status: 'NEEDS_ATTENTION',
@@ -987,6 +987,9 @@ void main() {
               reasonCode: 'goal_continuation_required',
               questionId: 'goal_question:g:v1',
               questionVersion: 1,
+              autoContinueAt: DateTime.now().subtract(
+                const Duration(seconds: 1),
+              ),
               activeWork: 0,
               completedWork: 0,
               totalWork: 1,
@@ -1009,6 +1012,8 @@ void main() {
       find.text('保留当前结果：结束本次任务，保存已有结论和未解决事项，标记为“已完成（有缺口）”。'),
       findsOneWidget,
     );
+    expect(find.text('00:00 后自动继续完善'), findsOneWidget);
+    expect(controller.actions, isEmpty);
     await tester.tap(find.text('继续完善'));
     await tester.pump();
     // The server refuses to resolve a clarification whose question does not match the card it is
@@ -1030,6 +1035,7 @@ void main() {
       containsPair('questionId', 'goal_question:g:v1'),
     );
     expect(controller.actions.last, containsPair('questionVersion', 1));
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('submits goal continuation instructions and retains a refused draft', (

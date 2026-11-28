@@ -13,5 +13,7 @@ describe("composeReviewBody", () => {
   it("does not close the map while the synthesis requests another layer", () => {
     const body = composeReviewBody({ goalInputId: "goal-1",resultRevision: 2,continuationRequested: true });
     expect(body).toContain("Do not call MAP_CLEARED");
+    expect(body).toContain("recommended safe approach");
+    expect(body).toContain("durable goal gap document");
   });
 });

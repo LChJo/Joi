@@ -140,6 +140,7 @@ export interface JoiHarnessWriter {
   recordCompletionFeedback(input: { workbenchId: string; entry: string; goalInputId: string; now: string }): Promise<boolean>;
   synchronizeWorkPaths(input: { now: string }): Promise<{ closed: number; created: number }>;
   enqueueWorkRecovery?(input: { now: string; seed: HarnessWorkRecoverySeed }): Promise<string | null>;
+  continueDueDecisions?(input: { now: string }): Promise<string[]>;
   requestContinuationDecision?(input: { now: string; seed: HarnessContinuationDecisionSeed }): Promise<boolean>;
   redriveSynthesis?(input: { now: string; seed: HarnessStalledSynthesisSeed }): Promise<boolean>;
   reopenUnreviewedMap?(input: { now: string; seed: HarnessUnreviewedMapSeed }): Promise<boolean>;

@@ -1841,7 +1841,7 @@ function applyAnsweredGoalQuestionInTransaction(connection: DatabaseSync, questi
 }
 
 /** Resolves a persisted question inside the caller's transaction, including its continuation and gate. */
-export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: string, patch: Parameters<JoiInboxRepository["clarify"]>[1], now: string,
+export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: string, patch: Parameters<JoiInboxRepository["clarify"]>[1] & { automaticContinuation?: boolean }, now: string,
   queueResolution?: "QUEUE_ANSWER" | "WORK_QUESTION_WITHDRAWN"): JoiInboxRecord | null {
   importLegacyGoalQuestions(connection, now);
   const row = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
@@ -1906,10 +1906,12 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
       if (patch.actionChoice === "CONTINUE") {
         const authorized = connection.prepare(`UPDATE joi_harness_maps
           SET continuation_allowance = continuation_used + 2,
-              continuation_stalled_revision = NULL, revision = revision + 1, updated_at = ?
-          WHERE goal_input_id = ? AND status = 'ACTIVE'`).run(now, inputId);
+              continuation_stalled_revision = NULL,
+              review_recovery_epoch = CASE WHEN reviewed_revision >= ? THEN ? ELSE review_recovery_epoch END,
+              revision = revision + 1, updated_at = ?
+          WHERE goal_input_id = ? AND status = 'ACTIVE'`).run(action.result_revision, action.action_id, now, inputId);
         if (authorized.changes !== 1) throw new Error("joi_goal_continuation_conflict");
-        connection.prepare("UPDATE joi_goal_liveness SET no_progress_count=0,recovery_signature=NULL WHERE goal_input_id=?").run(inputId);
+        if (patch.automaticContinuation !== true) connection.prepare("UPDATE joi_goal_liveness SET no_progress_count=0,recovery_signature=NULL WHERE goal_input_id=?").run(inputId);
       } else {
         const reopenedAt = typeof row.reopened_at === "string" && row.reopened_at > now ? row.reopened_at : now;
         const acceptedAt = typeof currentOutcome.completed_at === "string" && currentOutcome.completed_at > reopenedAt ? currentOutcome.completed_at : reopenedAt;

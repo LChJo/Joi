@@ -28,6 +28,7 @@ function makeHarness(options?: { reconcileReturnsNull?: boolean; reviewEnabled?:
   const reviewDigests: HarnessReviewDigest[] = [];
   const reviewRecoveries: HarnessReviewRecoveryCandidate[] = [];
   const workRecoverySeeds: HarnessWorkRecoverySeed[] = [];
+  const dueContinuations: string[] = [];
   const createdMaps: string[] = [];
   const feedbackEntries: { entry: string; goalInputId: string }[] = [];
   const clearedTrivial: string[] = [];
@@ -51,6 +52,11 @@ function makeHarness(options?: { reconcileReturnsNull?: boolean; reviewEnabled?:
     loadGoalProjections: async () => [],
   };
   const writer = {
+    continueDueDecisions: async () => {
+      const applied = dueContinuations.splice(0);
+      reviewDigests.push(...applied.map(digest));
+      return applied;
+    },
     clearTrivialMap: async (input: { goalInputId: string }) => {
       clearedTrivial.push(input.goalInputId);
       return true;
@@ -99,6 +105,7 @@ function makeHarness(options?: { reconcileReturnsNull?: boolean; reviewEnabled?:
     component,
     createdMaps,
     diagnostics,
+    dueContinuations,
     enqueuedReviews,
     enqueuedWorkRecoveries,
     feedbackEntries,
@@ -122,6 +129,14 @@ function digest(goalInputId: string): HarnessReviewDigest {
 }
 
 describe("JoiHarnessComponent", () => {
+  it("applies due continuation before the ordinary review scan", async () => {
+    const harness = makeHarness({ reviewEnabled: true });
+    harness.dueContinuations.push("goal-timed");
+    await harness.component.update(ctxAt(0));
+    expect(harness.dueContinuations).toEqual([]);
+    expect(harness.enqueuedReviews).toEqual(["goal-timed"]);
+  });
+
   it("adopts goals without maps and records feedback for cleared maps", async () => {
     const harness = makeHarness();
     harness.seeds.push({ workbenchId: "workbench-1", goalInputId: "goal-1" });

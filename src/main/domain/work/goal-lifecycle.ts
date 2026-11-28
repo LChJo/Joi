@@ -53,6 +53,7 @@ export interface GoalLifecycleDecision {
 
 export const GOAL_CHECK_INTERVAL_MILLIS = 180_000;
 export const GOAL_NO_PROGRESS_LIMIT = 3;
+export const GOAL_CONTINUATION_WAIT_MS = 30 * 60_000;
 export const MAIN_TURN_DATA_SILENCE_MILLIS = 600_000;
 export const MAIN_TURN_STOP_GRACE_MILLIS = 30_000;
 

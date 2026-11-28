@@ -5462,6 +5462,15 @@
     "description": "Explains both possible outcomes of the continuation decision.",
     "placeholders": {}
   },
+  "homeContinuationAutoCountdown": "Continue automatically in {time}",
+  "@homeContinuationAutoCountdown": {
+    "description": "Host deadline for automatic continuation without added instructions",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "homeContinuationStalledHint": "The additional review found no new evidence. You can add a lead or adjust the scope.",
   "@homeContinuationStalledHint": {
     "description": "Explains why a repeated evidence gap paused automatic continuation.",

@@ -1169,6 +1169,12 @@
     "description": "Explains both possible outcomes of the continuation decision.",
     "sourceText": "继续最多再尝试两轮。保留会结束本次任务并记录剩余缺口。"
   },
+  "continuationAutoCountdown": {
+    "message": "Continue automatically in {time}",
+    "description": "Host deadline for automatic continuation without added instructions",
+    "sourceText": "{time} 后自动继续完善",
+    "placeholders": { "time": "string" }
+  },
   "continuationStalledHint": {
     "message": "The additional review found no new evidence. You can add a lead or adjust the scope.",
     "description": "Explains why a repeated evidence gap paused automatic continuation.",

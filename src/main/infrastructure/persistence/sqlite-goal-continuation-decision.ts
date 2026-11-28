@@ -2,14 +2,24 @@ import type { DatabaseSync } from "node:sqlite";
 import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements-repository.js";
-import { GOAL_NO_PROGRESS_LIMIT } from "../../domain/work/goal-lifecycle.js";
+import { GOAL_CONTINUATION_WAIT_MS, GOAL_NO_PROGRESS_LIMIT } from "../../domain/work/goal-lifecycle.js";
 import { GOAL_CONTINUATION_STALLED_PROMPT } from "../../../shared/joi.js";
 
 export const CONTINUATION_STALLED_SQL = "m.continuation_stalled_revision IS rs.revision";
 export const CONTINUATION_PAUSED_SQL = `(m.continuation_used >= m.continuation_allowance OR ${CONTINUATION_STALLED_SQL})`;
 export const CONTINUATION_SUPPLEMENT_GATE_REASON = "goal_continuation_recovery_exhausted";
 
-// Continuation decisions belong to the user, not to the automatic recovery budget.
+// Ordinary continuation grants have a deadline; exhausted recovery is a user-only decision.
+export const AUTO_CONTINUATION_GATE_SQL = `gate.status='WAITING_INPUT' AND gate.reason_code='goal_continuation_required'`;
+export function continuationDeadline(createdAt: unknown): string | undefined {
+  if (typeof createdAt !== "string") return undefined;
+  const time = Date.parse(createdAt);
+  return Number.isFinite(time) ? new Date(time + GOAL_CONTINUATION_WAIT_MS).toISOString() : undefined;
+}
+export function dueContinuationCutoff(now: string): string {
+  return new Date(Date.parse(now) - GOAL_CONTINUATION_WAIT_MS).toISOString();
+}
+
 export const CONTINUATION_DECISION_FROM_SQL = `FROM joi_harness_maps m
   JOIN joi_goal_result_sets rs ON rs.original_input_id=m.goal_input_id
   JOIN joi_current_goal_outcomes o ON o.input_id=m.goal_input_id AND o.result_revision=rs.revision
@@ -52,7 +62,8 @@ export function raiseGoalContinuationDecision(db: DatabaseSync, input: { goalInp
     .get(input.goalInputId,input.workbenchId ?? null,input.workbenchId ?? null,input.resultRevision ?? null,input.resultRevision ?? null);
   if (eligible === undefined) return false;
   const revision = Number(eligible.result_revision);
-  const prompt = eligible.stalled === 1 || input.cause==='RECOVERY' ? GOAL_CONTINUATION_STALLED_PROMPT
+  const recoveryExhausted = input.cause==='RECOVERY' || hasGoalContinuationDecision(db,input.goalInputId,'RECOVERY');
+  const prompt = eligible.stalled === 1 || recoveryExhausted ? GOAL_CONTINUATION_STALLED_PROMPT
     : "当前结果仍有内容需要补充或核实。自动补充已达到本次上限，joi 已暂停，等待你决定是否继续。";
   const prior = db.prepare(`SELECT COUNT(*) AS n FROM joi_user_action_requests
     WHERE input_id=? AND result_revision=? AND kind='GOAL_CONTINUATION'`).get(input.goalInputId,revision);
@@ -74,7 +85,7 @@ export function raiseGoalContinuationDecision(db: DatabaseSync, input: { goalInp
     ON CONFLICT(goal_input_id) DO UPDATE SET question_id=excluded.question_id,question_version=excluded.question_version,
     status='WAITING_INPUT',reason_code=excluded.reason_code,resume_input_id=NULL,answered_at=NULL,updated_at=excluded.updated_at`)
     .run(input.goalInputId,`goal_question:${input.goalInputId}:v${String(questionVersion)}`,questionVersion,
-      input.cause==='RECOVERY' ? CONTINUATION_SUPPLEMENT_GATE_REASON : 'goal_continuation_required',input.now,input.now);
+      recoveryExhausted ? CONTINUATION_SUPPLEMENT_GATE_REASON : 'goal_continuation_required',input.now,input.now);
   db.prepare("UPDATE joi_goal_liveness SET next_check_at=NULL WHERE goal_input_id=?").run(input.goalInputId);
   return true;
 }

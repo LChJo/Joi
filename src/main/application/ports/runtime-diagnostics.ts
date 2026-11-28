@@ -314,6 +314,7 @@ export interface RuntimeDiagnosticEventMap {
     inputId: string;
     reasonCode: string;
   };
+  "joi.harness.continuation_auto_applied": { goalInputId: string };
   "joi.harness.continuation_decision_requested": {
     goalInputId: string;
     resultRevision: number;

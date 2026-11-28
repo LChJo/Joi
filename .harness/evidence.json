@@ -172,12 +172,12 @@
     {
       "id": "67786627-f77c-4800-9ac6-386b484e5f5d",
       "kind": "source-code",
-      "claim": "Shared Joi contracts include optional tool lifecycle state separate from private result bodies. A shared message page contains the entries and optional cursor; the existing full page extends it with the agent card. Goal cards and unassigned actions optionally carry safe durable question queues. Goal map details carry separate freshness and path order revisions. The shared goal Agent card limit governs both the server projection and renderer request. Codex states and optional desktop account facts use token-free shared DTOs. Agent cards optionally carry a safe queued or historical question continuation state. Goal-scoped Agent cards optionally expose the recorded model network name and model ID.",
+      "claim": "Shared Joi contracts include optional tool lifecycle state separate from private result bodies. A shared message page contains the entries and optional cursor; the existing full page extends it with the agent card. Goal cards and unassigned actions optionally carry safe durable question queues. Goal map details carry separate freshness and path order revisions. The shared goal Agent card limit governs both the server projection and renderer request. Codex states and optional desktop account facts use token-free shared DTOs. Agent cards optionally carry a safe queued or historical question continuation state. Goal-scoped Agent cards optionally expose the recorded model network name and model ID. Optional clarification.autoContinueAt is a shared DTO field, backward compatible.",
       "location": {
         "path": "src/shared/joi.ts"
       },
-      "hash": "d6ac7e71c3910391e3e9306a9c6882bc630b33cae2df97cc99e992b781725068",
-      "observedAt": "2026-11-28T11:32:35.743Z",
+      "hash": "291471b04c3f73134c88bd9c1e327195a5786d17588e91299411e4c8420380e8",
+      "observedAt": "2026-11-28T17:04:11.733Z",
       "range": {
         "startLine": 1,
         "endLine": 923
@@ -848,11 +848,11 @@
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "5d72ed39f16b78242a4069cace8aaeb941212b81841f7c8bd5a06b8b5b1adfc9",
-      "observedAt": "2026-11-28T15:20:50.724Z",
+      "hash": "c87487e1919e1c33f9be21f962f880fbea00fd168a9802a57f65e43d3626e724",
+      "observedAt": "2026-11-28T17:04:11.735Z",
       "range": {
         "startLine": 1,
-        "endLine": 815
+        "endLine": 817
       }
     },
     {
@@ -1016,11 +1016,11 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "e24b1f28b3f333c222d701aeb520e99a8565bf594decddab1196b39fa5207ef6",
-      "observedAt": "2026-11-28T11:32:35.745Z",
+      "hash": "34da52888896201eb2175f9eb3ea60f40043efadf190dc5f2082fad183a82933",
+      "observedAt": "2026-11-28T17:04:11.736Z",
       "range": {
         "startLine": 1,
-        "endLine": 930
+        "endLine": 931
       }
     },
     {
@@ -1352,11 +1352,11 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "e24b1f28b3f333c222d701aeb520e99a8565bf594decddab1196b39fa5207ef6",
-      "observedAt": "2026-11-28T11:32:35.746Z",
+      "hash": "34da52888896201eb2175f9eb3ea60f40043efadf190dc5f2082fad183a82933",
+      "observedAt": "2026-11-28T17:04:11.736Z",
       "range": {
         "startLine": 1,
-        "endLine": 930
+        "endLine": 931
       }
     },
     {
@@ -1617,12 +1617,12 @@
       "location": {
         "path": "src/renderer/JoiHome.tsx"
       },
-      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints.",
-      "hash": "9e65d5900ea4aabbc1d6aab843f2f91cc7bad2f3f3cc7a73bbd54c82cfd5176d",
-      "observedAt": "2026-11-28T14:23:17.912Z",
+      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation.",
+      "hash": "2d40ced502ebe294961ff1fadcf62f2419c140d9b70afe5a675612bb1331aa81",
+      "observedAt": "2026-11-28T17:04:11.737Z",
       "range": {
         "startLine": 1,
-        "endLine": 2109
+        "endLine": 2111
       }
     },
     {
@@ -1631,12 +1631,12 @@
       "location": {
         "path": "tests/renderer/joi-home-single-entry.test.tsx"
       },
-      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable question-and-answer pairs without delivery receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression. Regresses terminal agent projection when stale active phase remains.",
-      "hash": "96839e7b03c5b837f23f93b7f413a2d065264d260dc484b582a7ce8aa08bb200",
-      "observedAt": "2026-11-28T14:25:12.684Z",
+      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable question-and-answer pairs without delivery receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression. Regresses terminal agent projection when stale active phase remains. Desktop renders an expired host deadline without client mutation and hides timer on older data.",
+      "hash": "19c48674a8ee508955264808a83108dc32576027e0edc68cd37722e92ed48697",
+      "observedAt": "2026-11-28T17:04:11.737Z",
       "range": {
         "startLine": 1,
-        "endLine": 2721
+        "endLine": 2725
       }
     },
     {
@@ -1660,11 +1660,11 @@
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "c53fe3e4fc5c9d1ebcc649b569133c5ce58b2985fea4917d68f3a9cfac0ec960",
-      "observedAt": "2026-11-28T13:43:01.159Z",
+      "hash": "cd45e714b298fba2c7cefbd8ba4a9d0e903158edfbc1897618c007177340a7af",
+      "observedAt": "2026-11-28T17:04:11.738Z",
       "range": {
         "startLine": 1,
-        "endLine": 11016
+        "endLine": 11025
       }
     },
     {
@@ -1688,11 +1688,11 @@
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "690ab5dd3ffd2f1dd1e568e646a2489d4a130defe79a40b3efaea34d5d9c13f4",
-      "observedAt": "2026-11-28T13:43:01.163Z",
+      "hash": "79bf39b94f4139fedbe0dc4517be40c7fff4a1a59f401d68c41c6afeff908abc",
+      "observedAt": "2026-11-28T17:04:11.740Z",
       "range": {
         "startLine": 1,
-        "endLine": 7678
+        "endLine": 7680
       }
     },
     {
@@ -1712,15 +1712,15 @@
     {
       "id": "4bf896c9-b798-4616-a9db-8da8c7e8980d",
       "kind": "source-code",
-      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability. Mobile goal grouping and permitted UI actions derive from lifecycle policy class with legacy status fallback, progress counts settled Work, successful zero-work goals display complete, and typed supervision metadata is parsed safely. Parses optional idleSince and current main owner while retaining legacy response compatibility. Parses lastBusinessProgressAt from shared lifecycle DTO while preserving optional legacy fields.",
+      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability. Mobile goal grouping and permitted UI actions derive from lifecycle policy class with legacy status fallback, progress counts settled Work, successful zero-work goals display complete, and typed supervision metadata is parsed safely. Parses optional idleSince and current main owner while retaining legacy response compatibility. Parses lastBusinessProgressAt from shared lifecycle DTO while preserving optional legacy fields. Mobile parses optional clarification.autoContinueAt and preserves it during card copying.",
       "location": {
         "path": "apps/joi_mobile/lib/remote_controller.dart"
       },
-      "hash": "f6fe6a18ef09b85e02f515827a690a1e7946f15d75fe265fc3f0438b891587e1",
-      "observedAt": "2026-11-28T14:23:17.916Z",
+      "hash": "1f0f4823c92f10e37fea8ed2efc28d63312845319758954a0c4e16086a217b0d",
+      "observedAt": "2026-11-28T17:04:11.741Z",
       "range": {
         "startLine": 1,
-        "endLine": 697
+        "endLine": 703
       }
     },
     {
@@ -1842,11 +1842,11 @@
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "486e86af8e7b7cc3f924a51028a8e92bcf810d9b701ee9c1efbe4bc514db2795",
-      "observedAt": "2026-11-28T13:43:01.165Z",
+      "hash": "86518a41ab094ff6fa4b0932f27026cc7413445d740c5c150e1ccb9027a26ee7",
+      "observedAt": "2026-11-28T17:04:11.742Z",
       "range": {
         "startLine": 1,
-        "endLine": 9697
+        "endLine": 9700
       }
     },
     {
@@ -1978,15 +1978,15 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "a913cb7d541a45bc0c9bbf433a84631ab909d512fa0600749891d4aad6c69169",
-      "observedAt": "2026-11-28T06:15:57.412Z",
+      "hash": "293966ca721571ba8d9d8c10bb8356f8b53094eb1ff59fe3c355c367aa7b2848",
+      "observedAt": "2026-11-28T17:04:11.744Z",
       "range": {
         "startLine": 1,
-        "endLine": 69
+        "endLine": 70
       }
     },
     {
@@ -2384,15 +2384,15 @@
     {
       "id": "3fe19ae5-307a-42df-a06c-51a4f22df5f0",
       "kind": "source-code",
-      "claim": "Explicit roadmap tools or the presence of Work create a map. Review and feedback wait for current facts; idle cleanup clears only trivial maps. Work from a planning Turn shares its previously assigned layer. A new automatic continuation review consumes one durable allowance unit. An exhausted allowance or unchanged structured gap pauses continuation at the current result revision.",
+      "claim": "Explicit roadmap tools or the presence of Work create a map. Review and feedback wait for current facts; idle cleanup clears only trivial maps. Work from a planning Turn shares its previously assigned layer. A new automatic continuation review consumes one durable allowance unit. An exhausted allowance or unchanged structured gap pauses continuation at the current result revision. The host scans due ordinary continuation actions, verifies current goal/result/gate facts and reuses the versioned clarification transaction exactly once before review.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-harness-repository.ts"
       },
-      "hash": "8f3c1593bfcb721b3fafa0c1d4017feaf11154dc6b2b259e6ccba815b56f7c59",
-      "observedAt": "2026-11-28T13:43:01.168Z",
+      "hash": "3cfe5ca9f4cc31c295b884c2df24a2d04aa2c796c425f04e7f60cdbbeba0a449",
+      "observedAt": "2026-11-28T17:04:11.745Z",
       "range": {
         "startLine": 1,
-        "endLine": 1308
+        "endLine": 1340
       }
     },
     {
@@ -2426,15 +2426,15 @@
     {
       "id": "74291112-c1a7-4ac7-b9af-105899a135e8",
       "kind": "source-code",
-      "claim": "Disposable SQLite tests cover Work-backed maps, feedback-based history and compaction. Published conclusions are discoverable before background organization. Cursor and evidence reads enforce Workbench scope and reopening boundaries, and both published and legacy references support evidence pages. Exhausted continuation with authoritative partial delivery settles without model; structured recovery receipts validated. Regression covers allowance/stall decisions, both user choices, genuine blocked settlement, actual recovery exhaustion, progress resetting from two to zero then next no-op one, duplicate reads, pending wait, timestamp-only rewrite and failed Turn with committed evidence.",
+      "claim": "Disposable SQLite tests cover Work-backed maps, feedback-based history and compaction. Published conclusions are discoverable before background organization. Cursor and evidence reads enforce Workbench scope and reopening boundaries, and both published and legacy references support evidence pages. Exhausted continuation with authoritative partial delivery settles without model; structured recovery receipts validated. Regression covers allowance/stall decisions, both user choices, genuine blocked settlement, actual recovery exhaustion, progress resetting from two to zero then next no-op one, duplicate reads, pending wait, timestamp-only rewrite and failed Turn with committed evidence. Due continuation regression covers exact 30-minute deadline, reconstructed repository, idempotency, previously reviewed revision, actual no-progress preservation, manual acceptance, cancel and exhausted recovery.",
       "location": {
         "path": "tests/integration/sqlite-joi-harness-repository.test.ts"
       },
-      "hash": "05c9febffa07649ad46da1684e951c6bf01d8da7e522a68ca3699e9f88ccb55d",
-      "observedAt": "2026-11-28T13:43:01.169Z",
+      "hash": "22dde25897b08238dca73fbca92078d7fa227f316c28fbf83bb62d7d038f6e96",
+      "observedAt": "2026-11-28T17:04:11.746Z",
       "range": {
         "startLine": 1,
-        "endLine": 2746
+        "endLine": 2800
       }
     },
     {
@@ -2706,29 +2706,29 @@
     {
       "id": "bb2f305f-a3a8-48f8-8374-aa0117dcad93",
       "kind": "source-code",
-      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections.",
+      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections. Home goal clarification projects the ordinary persisted action deadline; exhausted recovery and user pause hide it.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.ts"
       },
-      "hash": "0095770420bd3adfc951abf552047b8ebfc9c5de69b0305e996f65b1a51554d1",
-      "observedAt": "2026-11-28T05:40:36.153Z",
+      "hash": "ff6722fb0aad56fe86aed3803f9ebc594d6e9ef8804cafd63d9b864b5b3888a4",
+      "observedAt": "2026-11-28T17:04:11.746Z",
       "range": {
         "startLine": 1,
-        "endLine": 592
+        "endLine": 599
       }
     },
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "ff4a58f2b91df0e4befa7274873320ba9e9e81d76d998ea36a11a13c2a2f3356",
-      "observedAt": "2026-11-28T13:43:01.170Z",
+      "hash": "05eda0724e5826f7e4ba085b0b13edbee37d1fd8073bcfcf52d3a1626dc8e1d2",
+      "observedAt": "2026-11-28T17:04:11.747Z",
       "range": {
         "startLine": 1,
-        "endLine": 2080
+        "endLine": 2082
       }
     },
     {
@@ -3714,15 +3714,15 @@
     {
       "id": "f38946e3-12db-45b8-898b-c8d8eb3bea6b",
       "kind": "source-code",
-      "claim": "Partner records build visible rows lazily while preserving per-page identity and existing refresh/paging. Goal actions render durable question cards with scope/version and negotiated question support, while independent non-question decisions retain their existing controls. Goal actions show compact pending cards, and the detail page puts resolved questions behind a history disclosure. Goal details show synthesis recovery, delegate route map reads on demand and rebuild the loaded Agent prefix from fresh cursors. Goal Agent rows and refreshed records project the current question continuation label. Home and detail use the same optional continuation composer; its versioned submission keeps drafts on failure. Details preserve authoritative stop supervision and safe aggregate timing; UNKNOWN owners with unsettled supervision are polled until settlement. Mobile detail displays inline countdown and mirrors desktop observation, next check, next attempt, last data and last business progress.",
+      "claim": "Partner records build visible rows lazily while preserving per-page identity and existing refresh/paging. Goal actions render durable question cards with scope/version and negotiated question support, while independent non-question decisions retain their existing controls. Goal actions show compact pending cards, and the detail page puts resolved questions behind a history disclosure. Goal details show synthesis recovery, delegate route map reads on demand and rebuild the loaded Agent prefix from fresh cursors. Goal Agent rows and refreshed records project the current question continuation label. Home and detail use the same optional continuation composer; its versioned submission keeps drafts on failure. Details preserve authoritative stop supervision and safe aggregate timing; UNKNOWN owners with unsettled supervision are polled until settlement. Mobile detail displays inline countdown and mirrors desktop observation, next check, next attempt, last data and last business progress. Mobile shared continuation controls mirror desktop live deadline and do not send automatic mutations.",
       "location": {
         "path": "apps/joi_mobile/lib/goal_detail.dart"
       },
-      "hash": "f66b010df02c2826f6ebbda73ef83d1c34eed40a81d691d728d52d38ea4e3efa",
-      "observedAt": "2026-11-28T14:23:17.916Z",
+      "hash": "24179449965201401da1aa38bbeb9b87a9e9ed82b4633db833c8a2bcd8f78f44",
+      "observedAt": "2026-11-28T17:04:11.747Z",
       "range": {
         "startLine": 1,
-        "endLine": 1112
+        "endLine": 1147
       }
     },
     {
@@ -4910,8 +4910,12 @@
       "location": {
         "path": "docs/adr/0017-goal-result-continuation.md"
       },
-      "hash": "7be9622d1767261bb80f3deeab408d5ce0d56456ff382543036398b8a5a422d7",
-      "observedAt": "2026-11-26T04:55:21.428Z"
+      "hash": "15a0ab45af04881a8695c72efb71d5beb810763a12cf5b866b298f7f772efdca",
+      "observedAt": "2026-11-28T17:04:11.748Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 17
+      }
     },
     {
       "id": "122357bd-017c-4400-b177-cc4aa381e338",
@@ -4970,15 +4974,15 @@
     {
       "id": "dc22756b-ff00-4e66-81f7-f0a2f933a012",
       "kind": "source-code",
-      "claim": "Synthetic Android widget coverage checks continuation on an older host, then verifies keyboard submission, a retained draft on refusal, and the original question version on a supported host.",
+      "claim": "Synthetic Android widget coverage checks continuation on an older host, then verifies keyboard submission, a retained draft on refusal, and the original question version on a supported host. Mobile displays expired host deadline and does not send a mutation until an explicit user choice.",
       "location": {
         "path": "apps/joi_mobile/test/widget_test.dart"
       },
-      "hash": "244b9ddacd9f15e9a534086327480593f9a0872567dfad98adc65d61a6e593cf",
-      "observedAt": "2026-11-24T16:19:53.708Z",
+      "hash": "c111e08fbcb59c57c7fa6737a1455b86b7e0061dcaff0a1c035c3594ea4b4d44",
+      "observedAt": "2026-11-28T17:04:11.748Z",
       "range": {
         "startLine": 1,
-        "endLine": 1204
+        "endLine": 1210
       }
     },
     {
@@ -5194,15 +5198,15 @@
     {
       "id": "1788e915-5bcb-4b57-af17-7f69260720ab",
       "kind": "source-code",
-      "claim": "Pure goal policy reduction retains detailed states and timing constants for eight supervision classes. Per-goal idle metadata and true owner state control check deadline projection. WAITING_USER/NEEDS_SUPPLEMENT distinguishes unresolved recovery from terminal success and completed-with-gaps.",
+      "claim": "Pure goal policy reduction retains detailed states and timing constants for eight supervision classes. Per-goal idle metadata and true owner state control check deadline projection. WAITING_USER/NEEDS_SUPPLEMENT distinguishes unresolved recovery from terminal success and completed-with-gaps. The ordinary continuation decision timeout is 30 minutes; actual recovery budget is independently three effective no-progress attempts.",
       "location": {
         "path": "src/main/domain/work/goal-lifecycle.ts"
       },
-      "hash": "f5b93c34745b22af2e7871e7f5335e0ff4895ef4c355d9d657db5f51345c5fc7",
-      "observedAt": "2026-11-28T13:43:01.173Z",
+      "hash": "5e3c9604ebddd4338b9d8b25feed8b0b3b729549fd95491946152fb829416bcc",
+      "observedAt": "2026-11-28T17:04:11.748Z",
       "range": {
         "startLine": 1,
-        "endLine": 113
+        "endLine": 114
       }
     },
     {
@@ -5558,15 +5562,15 @@
     {
       "id": "0f390eba-79e7-44ea-8352-cd2e5a75e9ce",
       "kind": "source-code",
-      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof.",
+      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
-      "hash": "d6c65601f167aeda389540b9e9740e24fac3b86f4a4f8438de9891575d0a7d66",
-      "observedAt": "2026-11-28T11:32:35.759Z",
+      "hash": "3db900e6f374332a1258540d933c2df88c4b823503520bf63bea62e481a0265a",
+      "observedAt": "2026-11-28T17:04:11.748Z",
       "range": {
         "startLine": 1,
-        "endLine": 143
+        "endLine": 144
       }
     },
     {
@@ -5670,15 +5674,15 @@
     {
       "id": "1c3b43f6-74f9-40d5-8d18-f33f25ebb881",
       "kind": "source-code",
-      "claim": "Shared deterministic continuation decision eligibility and transaction. Current CONTINUE is never automatically accepted; exhausted allowance or actual ineffective recovery creates existing versioned user choice.",
+      "claim": "Shared deterministic continuation decision eligibility and transaction. Current CONTINUE is never automatically accepted; exhausted allowance or actual ineffective recovery creates existing versioned user choice. Ordinary continuation requests expose a durable created-at deadline; actual exhausted recovery gates remain user-only.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-continuation-decision.ts"
       },
-      "hash": "4452df4a1f7f5166dc8b4a6c0cef423b485b8430b14280b27876051f477a7f6d",
-      "observedAt": "2026-11-28T13:43:01.175Z",
+      "hash": "27c5a9adc513df4229e569ca2cb7677318a47385344cba7e6137f352125e9c7e",
+      "observedAt": "2026-11-28T17:04:11.748Z",
       "range": {
         "startLine": 1,
-        "endLine": 80
+        "endLine": 91
       }
     },
     {
@@ -5721,6 +5725,62 @@
       "range": {
         "startLine": 1,
         "endLine": 138
+      }
+    },
+    {
+      "id": "0a3454c3-3e7d-4d4b-8e5f-aa36a0f90a06",
+      "kind": "source-code",
+      "claim": "Traversal applies due continuation decisions without a connected client before ordinary review enqueue.",
+      "location": {
+        "path": "src/main/application/actors/components/joi-harness-component.ts"
+      },
+      "hash": "e157f6e4128f3a72b92b1d72c61fef8c9a1d6b5a0297f6ee5ce051dbc7d2e7a3",
+      "observedAt": "2026-11-28T17:04:11.749Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 250
+      }
+    },
+    {
+      "id": "327c1d6b-e343-49ed-b986-4ac110def674",
+      "kind": "source-code",
+      "claim": "Review instructions defer nonblocking material gaps to durable gap records and prefer recommended safe action.",
+      "location": {
+        "path": "src/main/application/joi/joi-harness-review-body.ts"
+      },
+      "hash": "0ead990aa19cc366ffd6ed042550e064151639a736052f65635200158c07014a",
+      "observedAt": "2026-11-28T17:04:11.749Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "18c508ed-5fd2-4f5b-93b4-13573f0bb022",
+      "kind": "source-code",
+      "claim": "Actor test ensures due continuation consumes before review scan.",
+      "location": {
+        "path": "tests/unit/joi-harness-component.test.ts"
+      },
+      "hash": "3bf5091eeda7465da122bf3cb030a0d03bcdd812426d8841f598e5d22e9dd1ee",
+      "observedAt": "2026-11-28T17:04:11.749Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 443
+      }
+    },
+    {
+      "id": "3c99f7df-e08c-4bf0-b6d6-7369ef0cce80",
+      "kind": "source-code",
+      "claim": "Review policy regression covers recommended safe approach and durable gap record instruction.",
+      "location": {
+        "path": "tests/unit/joi-harness-review-body.test.ts"
+      },
+      "hash": "c54c412c52e59c903adfeb485b4b2d176817b7309dc2be289333b8d0bbae8904",
+      "observedAt": "2026-11-28T17:04:11.749Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 19
       }
     }
   ]

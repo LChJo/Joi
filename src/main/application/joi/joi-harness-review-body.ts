@@ -6,7 +6,7 @@ export function composeReviewBody(digest: Pick<HarnessReviewDigest, "goalInputId
     `goalInputId=${digest.goalInputId} resultRevision=${String(digest.resultRevision)}`,
     "Start with work_read_evidence(mode=roadmap). Follow the current synthesis state and inspect only gaps, changed results or conflicting evidence. Read full result bodies with work_read_result when needed.",
     digest.continuationRequested === true
-      ? "The result synthesis explicitly found the evidence incomplete. Do not call MAP_CLEARED. Arrange the next safe evidence layer or explain what prevents it."
+      ? "The result synthesis explicitly found the evidence incomplete. Do not call MAP_CLEARED. Prefer the recommended safe approach within current requirements and permissions; arrange the next safe evidence layer or explain what prevents it. Do not stop independent follow-up for a material gap that does not block it. Record such gaps in the durable goal gap document and roadmap fog, and defer user involvement until the final partial result or supplement-needed state."
       : "Call turn_complete with MAP_CLEARED only after the current synthesis and evidence support the goal and there are no active or open paths.",
     "Resolve at most ONE decision. Work dispatches already appear as paths. Use harness_chart_path for non-Work paths; use harness_note_fog for newly discovered gaps.",
   ].join("\n");
