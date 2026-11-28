@@ -1413,9 +1413,11 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           WHERE original_input_id = ? AND revision = ?`).run(
           synthesis.result_revision, requirements?.revision ?? null, now, synthesis.goal_input_id, synthesis.result_revision,
         );
-        if (coverageRefresh) {
+        const reviewEpoch = coverageRefresh ? `coverage:${turnId}` : explicitResume ? reopenedAt : undefined;
+        if (reviewEpoch !== undefined) {
           connection.prepare(`UPDATE joi_harness_maps SET review_recovery_epoch=?,revision=revision+1,updated_at=?
-            WHERE goal_input_id=? AND status='ACTIVE'`).run(`coverage:${turnId}`,now,synthesis.goal_input_id);
+            WHERE goal_input_id=? AND status='ACTIVE' AND review_recovery_epoch IS NOT ?`)
+            .run(reviewEpoch,now,synthesis.goal_input_id,reviewEpoch);
         }
         connection.prepare(`UPDATE joi_inbox_messages SET status = 'CONSUMED', updated_at = ?
           WHERE goal_input_id = ? AND result_revision = ? AND requirements_revision IS ?

@@ -1,8 +1,65 @@
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
+import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-repository.js";
+import { enqueueGoalResultSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-result-synthesis.js";
+import { harnessReviewInputId } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-review-identity.js";
+import { queryGoalLifecycle } from "../../src/main/infrastructure/persistence/sqlite-goal-lifecycle.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
 
 describe("goal-level result synthesis", () => {
+  it.each(["RESULT_SYNTHESIZED", "RESULT_CONTINUE"] as const)("gives explicit same-revision reassessment a fresh review epoch: %s", async outcome => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "Synthetic", personaSummary: "Synthetic", projectLabel: "Synthetic", scopeSummary: "Synthetic" });
+      const now = fixture.clock.now().toISOString();
+      const previous = new Date(fixture.clock.now().getTime() - 60_000).toISOString();
+      const goal = "goal-recurring-check";
+      fixture.database.transaction(db => {
+        db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at,reopened_at)
+          VALUES (?,?,'Check for changes; if none, finish without further action','CONSUMED',?,?,?,?)`).run(goal,goal,wb.workbenchId,previous,now,now);
+        db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+          VALUES ('previous-turn',?,?,'previous-session','COMPLETED',?,?)`).run(goal,wb.workbenchId,previous,previous);
+        db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+          VALUES ('verified-check',?,?,'Check','{}','READ','COMPLETED',?,?)`).run(wb.workbenchId,goal,previous,previous);
+        db.prepare(`INSERT INTO joi_goal_result_sets(original_input_id,revision,synthesized_revision,updated_at) VALUES (?,1,1,?)`).run(goal,previous);
+        db.prepare(`INSERT INTO joi_goal_outcomes(input_id,result_revision,disposition,completion_summary,completed_at,updated_at)
+          VALUES (?,1,'CONTINUE','Earlier gap',?,?)`).run(goal,previous,previous);
+        db.prepare(`INSERT INTO joi_goal_outcome_history(goal_input_id,result_revision,requirements_revision,disposition,completion_summary,completed_at)
+          VALUES (?,1,0,'CONTINUE','Earlier gap',?)`).run(goal,previous);
+      });
+      const harness = new SqliteJoiHarnessRepository(fixture.database);
+      await harness.createMap({ workbenchId: wb.workbenchId, goalInputId: goal, now: previous });
+      fixture.database.transaction(db => {
+        db.prepare(`UPDATE joi_harness_maps SET reviewed_revision=1,review_recovery_epoch=?,continuation_used=1 WHERE goal_input_id=?`).run(previous,goal);
+        const reviewId = harnessReviewInputId(goal,1,undefined,previous);
+        db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+          VALUES (?,?,'Earlier review','CONSUMED',?,?,?,?)`).run(reviewId,reviewId,wb.workbenchId,goal,previous,previous);
+      });
+      const inputId = fixture.database.transaction(db => enqueueGoalResultSynthesis(db,goal,wb.workbenchId,now));
+      if (inputId === null) throw new Error("Expected explicit reassessment input");
+      const inbox = new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      await inbox.createTurn({ inputId,workbenchId:wb.workbenchId,turnId:"reassessment",sessionId:"reassessment",createdAt:now });
+      await inbox.completeInput(inputId,"reassessment",{ outcome,completionSummary:outcome === "RESULT_SYNTHESIZED" ? "Verified no new changes; no further action is required." : "A material check remains." });
+      expect(fixture.database.transaction(db=>db.prepare("SELECT review_recovery_epoch,continuation_used FROM joi_harness_maps WHERE goal_input_id=?").get(goal)))
+        .toEqual({ review_recovery_epoch:now,continuation_used:1 });
+      const digests = await harness.listReviewDigests();
+      expect(digests).toEqual([expect.objectContaining({ goalInputId:goal, resultRevision:1, recoveryEpoch:now })]);
+      if (outcome === "RESULT_SYNTHESIZED") {
+        const digest = digests[0];
+        if (digest === undefined) throw new Error("Expected completion review");
+        await harness.synchronizeWorkPaths({now});
+        const reviewId = await harness.enqueueReview({digest,now});
+        if (reviewId === null) throw new Error("Expected completion review input");
+        await inbox.createTurn({inputId:reviewId,workbenchId:wb.workbenchId,turnId:"final-review",sessionId:"final-review",createdAt:now});
+        expect(await harness.clearMap({goalInputId:goal,turnId:"final-review"})).toBe(true);
+        await inbox.completeInput(reviewId,"final-review");
+        expect(fixture.database.transaction(db=>queryGoalLifecycle(db,goal,now))).toMatchObject({policyClass:"FINISHED",homeStatus:"COMPLETED",executionState:"NONE"});
+        expect(await harness.listReviewDigests()).toEqual([]);
+      }
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM work_items WHERE input_id=?").get(goal))).toEqual({n:1});
+    } finally { await fixture.close(); }
+  });
+
   it("rejects a completed disposition without verified completed Work but allows an explicit blocked outcome", async () => {
     const fixture = await createRuntimeFixture();
     try {
@@ -126,6 +183,7 @@ describe("goal-level result synthesis", () => {
       // treats every COMPLETED result as verified.
       expect(synthesisBody).toContain("verification=NOT_REQUIRED");
       expect(synthesisBody).toContain("verification=PASSED are verified evidence");
+      expect(synthesisBody).toContain("A verified empty result is a successful result");
       expect(synthesisBody).not.toContain("Treat COMPLETED results as verified evidence");
 
       const before = await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date("2026-08-05T09:01:01.000Z"));

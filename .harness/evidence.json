@@ -1978,15 +1978,15 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "8536d79f1947acfee47d9de2f0e9fe7fe11bd09f3f16e7fb9b4958b8fee62fe7",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "a913cb7d541a45bc0c9bbf433a84631ab909d512fa0600749891d4aad6c69169",
+      "observedAt": "2026-11-28T06:15:57.412Z",
       "range": {
         "startLine": 1,
-        "endLine": 68
+        "endLine": 69
       }
     },
     {
@@ -2678,12 +2678,12 @@
     {
       "id": "972b280a-98e7-48be-b81e-9086e58d83a3",
       "kind": "source-code",
-      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context.",
+      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence.",
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "0af180a141f6142f346fa34115856780a9d662c49c8c919797afd8463d23f23f",
-      "observedAt": "2026-11-28T05:24:56.433Z",
+      "hash": "53756f753778f7f805c276d0a30c3b408cdfdf660c6681ec22949ca39fcf2843",
+      "observedAt": "2026-11-28T06:15:57.413Z",
       "range": {
         "startLine": 1,
         "endLine": 1019
@@ -2720,15 +2720,15 @@
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "6d40c1eb8c06ddfd61781b19ada179a45fddec000d76c93436702996fcd92488",
-      "observedAt": "2026-11-28T05:24:56.433Z",
+      "hash": "379b33936e6743a7baca32dc882697015ccca34ee210f45af60fbf452ed10495",
+      "observedAt": "2026-11-28T06:15:57.414Z",
       "range": {
         "startLine": 1,
-        "endLine": 2043
+        "endLine": 2045
       }
     },
     {
@@ -5352,11 +5352,11 @@
       "location": {
         "path": "docs/joi-actor-stability-validation.md"
       },
-      "hash": "76d99db72b589f1c862e40a6950c77bfc1dba08d7c243c6ac6da6266baf6c15f",
-      "observedAt": "2026-11-28T05:40:36.155Z",
+      "hash": "4f843d5e675b74e29796a17ab9cf5688ff7ea1b4161c3c2b45932a83947d6311",
+      "observedAt": "2026-11-28T06:15:57.415Z",
       "range": {
         "startLine": 1,
-        "endLine": 113
+        "endLine": 121
       }
     },
     {
@@ -5553,6 +5553,34 @@
       "range": {
         "startLine": 1,
         "endLine": 24
+      }
+    },
+    {
+      "id": "0f390eba-79e7-44ea-8352-cd2e5a75e9ce",
+      "kind": "source-code",
+      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
+      },
+      "hash": "b6ca11b4844540659855e60dea604bd8e528c2508262b31307e3d7ad7a423db6",
+      "observedAt": "2026-11-28T06:15:57.415Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 139
+      }
+    },
+    {
+      "id": "73c9480a-ff12-46c4-8ecb-41e09edadc5b",
+      "kind": "source-code",
+      "claim": "Same-revision success and continuation reassessment tests prove existing review inputs do not suppress the next epoch; success closes through the actual owner and ends without new Work.",
+      "location": {
+        "path": "tests/integration/sqlite-goal-result-synthesis.test.ts"
+      },
+      "hash": "0a868d71a9860e3aa9f1db10726521ff82426aa4d704455ca7d4dab3dfc0ed93",
+      "observedAt": "2026-11-28T06:15:57.415Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 269
       }
     }
   ]
