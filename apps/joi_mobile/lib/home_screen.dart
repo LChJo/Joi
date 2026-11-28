@@ -98,8 +98,10 @@ String? goalRecoveryHint(RemoteGoalCard goal) {
       return tr(Msg.homeLifecycleActionScheduled, {'time': formatUiDate(at)});
     }
     if (lifecycle.nextCheckAt case final DateTime at) {
-      if (lifecycle.executionState == 'SCHEDULED' ||
-          lifecycle.policyClass == 'WAITING_PARTNERS') {
+      if (lifecycle.ownerTurnId == null &&
+          (lifecycle.executionState == 'SCHEDULED' ||
+              lifecycle.executionState == 'QUEUED' ||
+              lifecycle.policyClass == 'WAITING_PARTNERS')) {
         return tr(Msg.homeLifecycleCheckScheduled, {'time': formatUiDate(at)});
       }
     }

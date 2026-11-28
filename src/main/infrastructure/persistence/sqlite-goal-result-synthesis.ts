@@ -125,10 +125,14 @@ export function enqueueGoalResultSynthesis(connection: DatabaseSync, goalInputId
     VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?, ?)
     ON CONFLICT(input_id) DO UPDATE SET body = excluded.body, status = 'PENDING',
       result_revision = excluded.result_revision, updated_at = excluded.updated_at
-    WHERE excluded.result_revision > COALESCE(joi_inbox_messages.result_revision, 0)`).run(
+    WHERE excluded.result_revision > COALESCE(joi_inbox_messages.result_revision, 0)
+      OR (joi_inbox_messages.status='CONSUMED' AND joi_inbox_messages.canceled_at IS NULL AND joi_inbox_messages.failed_at IS NULL
+        AND NOT EXISTS(SELECT 1 FROM joi_turns t WHERE t.input_id=joi_inbox_messages.input_id)
+        AND EXISTS(SELECT 1 FROM joi_goal_result_sets rs WHERE rs.original_input_id=excluded.goal_input_id AND rs.revision=excluded.result_revision AND rs.synthesized_revision<rs.revision))`).run(
     inputId, (contract === null ? `partner_result_goal:${goalInputId}` : `partner_result_goal:${goalInputId}:r${String(resultSet.revision)}:q${String(contract.revision)}`) + resumeSuffix, body, workbenchId, goalInputId, resultSet.revision, contract?.revision ?? null,
     now, now,
   );
+  if (connection.prepare("SELECT 1 FROM joi_inbox_messages WHERE input_id=? AND status='PENDING'").get(inputId)===undefined) return null;
   connection.prepare(`UPDATE joi_goal_result_sets SET synthetic_input_id = ? WHERE original_input_id = ?`)
     .run(inputId, goalInputId);
   // Only the input owning the current result/requirements pair remains schedulable.

@@ -20,13 +20,14 @@ export class GoalLivenessComponent implements ActorComponent {
       try {
         const candidate = await this.dependencies.store.loadCandidate(identity, now);
         if (candidate === undefined) continue;
-        const ready = goalRequiresCheck(candidate.facts) && await this.dependencies.gate.hasReadySource();
-        const decision=decideGoalCheck(candidate,ready,now);
+        const proposed=decideGoalCheck(candidate,true,now);
+        const decision=proposed.intent!==undefined && proposed.intent!=="FINALIZE" && goalRequiresCheck(candidate.facts)
+          && !await this.dependencies.gate.hasReadySource() ? decideGoalCheck(candidate,false,now) : proposed;
         const changed=await this.dependencies.store.applyCheck({ candidate, decision, now });
-        emitRuntimeDiagnostic(ctx.diagnostics,"joi.goal.check_completed",{ goalInputId: identity.goalInputId,noProgressCount: decision.noProgressCount,paused: decision.pausedReason!==undefined,changed });
+        emitRuntimeDiagnostic(ctx.diagnostics,"joi.goal.check_completed",{ goalInputId: identity.goalInputId,noProgressCount: decision.noProgressCount,paused: false,changed,plannedIntent: decision.intent ?? 'NONE',knownNextStep: candidate.hasKnownNextStep ?? false });
       } catch (error: unknown) {
         emitRuntimeDiagnostic(ctx.diagnostics,"joi.goal.check_failed",{ goalInputId: identity.goalInputId,errorCode: runtimeDiagnosticErrorCode(error) });
-        // Each goal has its own durable inspection budget; unrelated goals still run.
+        // Failed fact checks retain their own retry deadline; unrelated goals still run.
         try { await this.dependencies.store.failCheck(identity, { now, reasonCode: "goal_inspection_failed" }); }
         catch { /* The unchanged due obligation is retried on the next actor tick. */ }
       }

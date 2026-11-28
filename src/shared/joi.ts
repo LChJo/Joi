@@ -463,6 +463,7 @@ export interface JoiGoalLifecycleDto {
   observedAt: string;
   reasonCode?: string;
   nextCheckAt?: string;
+  idleSince?: string;
   nextActionAt?: string;
   lastDataAt?: string;
   lastBusinessProgressAt?: string;

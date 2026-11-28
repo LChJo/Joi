@@ -88,6 +88,12 @@ export class SqliteWorkspaceLeaseManager {
           JOIN joi_goal_execution_gates g ON g.goal_input_id=COALESCE(i.goal_input_id,i.input_id)
           WHERE g.status<>'OPEN')`).run();
       }
+      if (connection.prepare("SELECT 1 FROM sqlite_master WHERE name='joi_goal_liveness'").get()!==undefined) {
+        connection.prepare(`DELETE FROM workspace_write_waiters WHERE work_id IN (
+          SELECT w.work_id FROM work_items w JOIN joi_inbox_messages i ON i.input_id=w.input_id
+          JOIN joi_goal_liveness l ON l.goal_input_id=COALESCE(i.goal_input_id,i.input_id)
+          WHERE l.user_paused=1 OR l.paused_reason IS NOT NULL)`).run();
+      }
     }
     const waiters = queueAvailable ? connection.prepare("SELECT * FROM workspace_write_waiters ORDER BY sequence").all()
       .filter(row => rootsOverlap(String(row.root_key),rootKey)) : [];

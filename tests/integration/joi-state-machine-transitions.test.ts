@@ -7,6 +7,7 @@ import { SqliteJoiHarnessRepository } from '../../src/main/infrastructure/persis
 import { LocalDispatchCapacityController } from '../../src/main/application/work/local-dispatch-capacity';
 import { SqliteJoiHomeFeedRepository } from '../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository';
 import { JoiTurnActivityReporter } from '../../src/main/application/joi/joi-turn-activity-reporter';
+import { SqliteWorkspaceLeaseManager } from '../../src/main/infrastructure/persistence/sqlite-workspace-lease-manager';
 
 async function seed(f: RuntimeFixture, id: string, healthy=false, accessMode: 'READ'|'WRITE'='READ') {
   const wb=await f.workbenchRegistry.create({name:'Synthetic',personaSummary:'Synthetic',projectLabel:'Synthetic',scopeSummary:'Synthetic'});
@@ -33,6 +34,36 @@ async function seed(f: RuntimeFixture, id: string, healthy=false, accessMode: 'R
 function tick(f: RuntimeFixture, store=new SqliteGoalLivenessStore(f.database)) {
   return new GoalLivenessComponent({store,gate:{hasReadySource:()=>Promise.resolve(true)}}).update({now:f.clock.now(),clock:f.clock,tickId:1});
 }
+
+it('keeps a pending dispatch outbox live, resumes its original epoch, and releases an ineligible FIFO reservation',async()=>{
+  const f=await createRuntimeFixture();
+  try {
+    const {inbox}=await seed(f,'fifo-head',true,'WRITE');await seed(f,'fifo-tail',true,'WRITE');
+    const now=f.clock.now().toISOString();
+    f.database.transaction(db=>{
+      db.prepare("UPDATE work_items SET status='PLANNED' WHERE input_id='fifo-head'").run();
+      db.prepare("DELETE FROM partner_run_supervision WHERE dispatch_attempt_id='fifo-head-attempt'").run();
+      db.prepare("DELETE FROM partner_runs WHERE dispatch_attempt_id='fifo-head-attempt'").run();
+      db.prepare(`INSERT INTO outbox(outbox_id,kind,payload_json,status,available_at,created_at) VALUES ('head-outbox','dispatch','{}','PENDING',?,?)`).run(now,now);
+      db.prepare("UPDATE dispatch_attempts SET status='PENDING',outbox_id='head-outbox' WHERE dispatch_attempt_id='fifo-head-attempt'").run();
+      db.prepare(`INSERT INTO local_work_execution(dispatch_attempt_id,phase,generation,wait_reason,updated_at) VALUES ('fifo-head-attempt','READ_QUEUED',1,'WORKSPACE_WRITE',?)`).run(now);
+      db.prepare(`INSERT INTO workspace_write_waiters(work_id,workspace_ref,root_key,generation,access_mode) VALUES ('fifo-head-work','synthetic-root','synthetic-root',1,'WRITE')`).run();
+    });
+    const store=new SqliteGoalLivenessStore(f.database);
+    const gate=vi.fn(()=>Promise.resolve(true));
+    for(let i=0;i<5;i++){f.clock.advance(180_000);await new GoalLivenessComponent({store,gate:{hasReadySource:gate}}).update({now:f.clock.now(),clock:f.clock,tickId:i});}
+    expect(await store.load('fifo-head',f.clock.now().toISOString())).toMatchObject({policyClass:'WAITING_PARTNERS',noProgressCount:0});
+    expect(gate).not.toHaveBeenCalled();
+    f.database.transaction(db=>db.prepare("UPDATE joi_goal_liveness SET paused_reason='goal_queue_stalled',next_check_at=NULL WHERE goal_input_id='fifo-head'").run());
+    const leases=new SqliteWorkspaceLeaseManager({database:f.database,clock:f.clock});
+    const lease=await leases.acquire({workId:'fifo-tail-work',workspaceRef:'synthetic-root',accessMode:'WRITE',queue:true});
+    expect(lease).not.toBeNull();
+    expect(f.database.transaction(db=>db.prepare("SELECT COUNT(*) n FROM workspace_write_waiters WHERE work_id='fifo-head-work'").get())).toEqual({n:0});
+    expect(await inbox.retry('fifo-head',{})).toMatchObject({status:'CONSUMED'});
+    expect(f.database.transaction(db=>db.prepare("SELECT epoch,paused_reason FROM joi_goal_liveness WHERE goal_input_id='fifo-head'").get())).toEqual({epoch:1,paused_reason:null});
+    expect(f.database.transaction(db=>db.prepare("SELECT status FROM outbox WHERE outbox_id='head-outbox'").get())).toEqual({status:'PENDING'});
+  }finally{await f.close();}
+});
 
 it('persists a 10000-event real SQLite supervision stream with at most two writes and accurate observation times',async()=>{
   const f=await createRuntimeFixture();
@@ -160,10 +191,11 @@ it('review: retains material partner changes observed while the main controller 
     f.database.transaction(db=>db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
       VALUES ('new-failure',?,'coalesce','Synthetic','{}','READ','FAILED',?,?)`).run(wb.workbenchId,now,now));
     f.clock.advance(180_000);await tick(f);
+    expect((await new SqliteGoalLivenessStore(f.database).load('coalesce',f.clock.now().toISOString()))?.nextCheckAt).toBeUndefined();
     await inbox.completeInput('coalesce-plan','busy-main');
     f.clock.advance(180_000);await tick(f);
     const intents=f.database.transaction(db=>db.prepare("SELECT COUNT(*) AS count FROM joi_goal_intents WHERE goal_input_id='coalesce' AND kind='INSPECT'").get());
-    expect(intents?.count).toBe(1);
+    expect(intents?.count).toBe(0);
   } finally {await f.close();}
 });
 
@@ -178,7 +210,7 @@ it('review: keeps inspection failure budget independent from no-business-progres
       await store.failCheck(identity,{now:f.clock.now().toISOString(),reasonCode:'goal_inspection_failed'});
     }
     f.clock.advance(180_000);await tick(f,store);
-    expect(await store.load('budget',f.clock.now().toISOString())).toMatchObject({policyClass:'EXPLORING',noProgressCount:1});
+    expect(await store.load('budget',f.clock.now().toISOString())).toMatchObject({policyClass:'EXPLORING',noProgressCount:0});
   } finally {await f.close();}
 });
 
@@ -248,7 +280,7 @@ it('review: does not treat an unrelated healthy goal as progress for a stuck res
         .run(f.clock.now().toISOString(),f.clock.now().toISOString()));
       await tick(f);
     }
-    expect(await new SqliteGoalLivenessStore(f.database).load('queued',f.clock.now().toISOString())).toMatchObject({policyClass:'PAUSED'});
+    expect(await new SqliteGoalLivenessStore(f.database).load('queued',f.clock.now().toISOString())).toMatchObject({policyClass:'WAITING_PARTNERS',noProgressCount:0});
   } finally {await f.close();}
 });
 
@@ -274,42 +306,30 @@ it.each(['WORKSPACE_WRITE','local_dispatch_global_capacity','local_dispatch_part
     f.database.transaction(db=>db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
       VALUES ('waiter-failure',?,'waiter','Synthetic','{}','READ','FAILED',?,?)`).run(wb.workbenchId,changedAt,changedAt));
     f.clock.advance(180_000);await tick(f,store);
-    const intent=f.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='waiter' AND kind='INSPECT' AND status='PENDING'").get());
-    if(typeof intent?.input_id!=='string')throw new Error('Missing queue inspection');
-    const inbox=new SqliteJoiInboxRepository(f.database,f.clock,capacity);
-    await inbox.createTurn({inputId:intent.input_id,turnId:'wait-inspection',sessionId:'wait-inspection',workbenchId:wb.workbenchId,createdAt:f.clock.now().toISOString()});
-    await inbox.completeInput(intent.input_id,'wait-inspection');
-    expect(f.database.transaction(db=>db.prepare("SELECT receipt_kind FROM joi_goal_intents WHERE input_id=?").get(String(intent.input_id))?.receipt_kind)).toBe('WAIT_CONFIRMED');
+    expect(f.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM joi_goal_intents WHERE goal_input_id='waiter'").get())).toEqual({n:0});
     capacity.release('holder-attempt');
     f.database.transaction(db=>db.prepare("DELETE FROM workspace_leases WHERE work_id='holder-work'").run());
     for(let i=0;i<3;i++){f.clock.advance(180_000);await tick(f,store);}
-    expect(await store.load('waiter',f.clock.now().toISOString())).toMatchObject({policyClass:'PAUSED',noProgressCount:3});
+    expect(await store.load('waiter',f.clock.now().toISOString())).toMatchObject({policyClass:'WAITING_PARTNERS',noProgressCount:0});
   } finally {await f.close();}
 });
 
-it('preserves changes arriving during an inspection and acknowledges only its starting watermark',async()=>{
+it('lightweight inspection records material changes without creating model inspection turns',async()=>{
   const f=await createRuntimeFixture();
   try {
-    const {wb,inbox}=await seed(f,'watermark',true);
+    const {wb}=await seed(f,'watermark',true);
     f.clock.advance(180_000);await tick(f);
+    const first=f.database.transaction(db=>db.prepare("SELECT business_signature FROM joi_goal_liveness WHERE goal_input_id='watermark'").get()?.business_signature);
     const now=f.clock.now().toISOString();
     const addFailure=(id:string)=>f.database.transaction(db=>db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
       VALUES (?,?,'watermark','Synthetic','{}','READ','FAILED',?,?)`).run(id,wb.workbenchId,now,now));
     addFailure('first-failure');f.clock.advance(180_000);await tick(f);
-    const first=f.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='watermark' AND status='PENDING'").get());
-    if(typeof first?.input_id!=='string')throw new Error('Missing inspection');
-    await inbox.createTurn({inputId:first.input_id,turnId:'inspect-first',sessionId:'inspect-first',workbenchId:wb.workbenchId,createdAt:f.clock.now().toISOString()});
+    const second=f.database.transaction(db=>db.prepare("SELECT business_signature FROM joi_goal_liveness WHERE goal_input_id='watermark'").get()?.business_signature);
+    expect(second).not.toBe(first);
     addFailure('late-failure');
-    await inbox.completeInput(first.input_id,'inspect-first');
-    expect(f.database.transaction(db=>db.prepare("SELECT next_check_at FROM joi_goal_liveness WHERE goal_input_id='watermark'").get()?.next_check_at)).toBe(f.clock.now().toISOString());
-    await tick(f);
-    const second=f.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='watermark' AND status='PENDING'").get());
-    if(typeof second?.input_id!=='string')throw new Error('Missing owed inspection');
-    expect(second.input_id).not.toBe(first.input_id);
-    await inbox.createTurn({inputId:second.input_id,turnId:'inspect-second',sessionId:'inspect-second',workbenchId:wb.workbenchId,createdAt:f.clock.now().toISOString()});
-    await inbox.completeInput(second.input_id,'inspect-second');
     f.clock.advance(180_000);await tick(f);
-    expect(f.database.transaction(db=>db.prepare("SELECT COUNT(*) AS count FROM joi_goal_intents WHERE goal_input_id='watermark' AND kind='INSPECT'").get()?.count)).toBe(2);
+    expect(f.database.transaction(db=>db.prepare("SELECT business_signature FROM joi_goal_liveness WHERE goal_input_id='watermark'").get()?.business_signature)).not.toBe(second);
+    expect(f.database.transaction(db=>db.prepare("SELECT COUNT(*) AS count FROM joi_goal_intents WHERE goal_input_id='watermark'").get()?.count)).toBe(0);
     expect(f.database.transaction(db=>db.prepare("SELECT pending_inspection_signature FROM joi_goal_liveness WHERE goal_input_id='watermark'").get()?.pending_inspection_signature)).toBeNull();
   } finally {await f.close();}
 });
@@ -327,6 +347,7 @@ it('discards a late check failure after the goal completes',async()=>{
     await inbox.completeInput('completion-race','completion-race-turn',{outcome:'DIRECT_ANSWER',completionSummary:'Synthetic',committedByTool:true});
     await store.failCheck(identity,{now:f.clock.now().toISOString(),reasonCode:'goal_inspection_failed'});
     expect(await store.load('completion-race',f.clock.now().toISOString())).toMatchObject({policyClass:'FINISHED',noProgressCount:0});
+    f.clock.advance(180_000);await tick(f,store);
     expect(f.database.transaction(db=>db.prepare("SELECT check_failure_count,next_check_at FROM joi_goal_liveness WHERE goal_input_id='completion-race'").get())).toMatchObject({check_failure_count:0,next_check_at:null});
   } finally {await f.close();}
 });
@@ -334,19 +355,17 @@ it('discards a late check failure after the goal completes',async()=>{
 it('observes individual work transitions even when aggregate counts are unchanged',async()=>{
   const f=await createRuntimeFixture();
   try {
-    const {wb,inbox}=await seed(f,'equal-counts',true);const now=f.clock.now().toISOString();
+    const {wb}=await seed(f,'equal-counts',true);const now=f.clock.now().toISOString();
     f.database.transaction(db=>{
       const insert=db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
         VALUES (?,?,'equal-counts','Synthetic','{}','READ',?,?,?)`);
       insert.run('equal-a',wb.workbenchId,'FAILED',now,now);insert.run('equal-b',wb.workbenchId,'COMPLETED',now,now);
     });
     f.clock.advance(180_000);await tick(f);
-    const first=f.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='equal-counts' AND status='PENDING'").get());
-    if(typeof first?.input_id!=='string')throw new Error('Missing inspection');
-    await inbox.createTurn({inputId:first.input_id,turnId:'equal-inspect',sessionId:'equal-inspect',workbenchId:wb.workbenchId,createdAt:f.clock.now().toISOString()});
-    await inbox.completeInput(first.input_id,'equal-inspect');
+    const first=f.database.transaction(db=>db.prepare("SELECT business_signature FROM joi_goal_liveness WHERE goal_input_id='equal-counts'").get()?.business_signature);
     f.database.transaction(db=>db.exec("UPDATE work_items SET status='COMPLETED' WHERE work_id='equal-a'; UPDATE work_items SET status='FAILED' WHERE work_id='equal-b';"));
     f.clock.advance(180_000);await tick(f);
-    expect(f.database.transaction(db=>db.prepare("SELECT COUNT(*) AS count FROM joi_goal_intents WHERE goal_input_id='equal-counts' AND kind='INSPECT'").get()?.count)).toBe(2);
+    expect(f.database.transaction(db=>db.prepare("SELECT business_signature FROM joi_goal_liveness WHERE goal_input_id='equal-counts'").get()?.business_signature)).not.toBe(first);
+    expect(f.database.transaction(db=>db.prepare("SELECT COUNT(*) AS count FROM joi_goal_intents WHERE goal_input_id='equal-counts'").get()?.count)).toBe(0);
   } finally {await f.close();}
 });

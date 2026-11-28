@@ -30,7 +30,7 @@ import { clearJoiTurnRetryState, joiTurnRetryState } from "./sqlite-joi-turn-ret
 import { settleInterruptedJoiPlanning } from "./sqlite-joi-planning-failure.js";
 import { nextGoalReopenTime } from "./sqlite-goal-reopen-time.js";
 import { assertRecoveryPostcondition } from "./sqlite-joi-intent-completion.js";
-import { assertGoalTurnCurrent } from "./sqlite-goal-execution-guard.js";
+import { assertGoalTurnCurrent, GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 import { assertGoalTurnClaim } from "./sqlite-goal-turn-claim.js";
 import type { GoalIntentKind } from "../../domain/work/goal-lifecycle.js";
 import { enqueueUserQuestionInTransaction, answerUserQuestionInTransaction, listUserQuestionsInTransaction, activateUserQuestionInTransaction } from "./sqlite-user-question-store.js";
@@ -595,11 +595,32 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       const row = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
       if (row === undefined) return null;
       const current = mapRow(row);
-      if (current.status !== "CONSUMED" || current.dismissedAt !== undefined) return null;
+      if (current.dismissedAt !== undefined) return null;
       // Synthetic orchestration inputs (result synthesis, harness review, system
       // signals) are never user goals and must not be re-queued from the home feed.
       if (typeof row.goal_input_id === "string" || inputId.startsWith("joi_result_input:")
         || inputId.startsWith("joi_harness_review:") || inputId.startsWith("joi_signal_input:")) return null;
+      const paused=connection.prepare(`SELECT 1 FROM joi_goal_liveness l WHERE goal_input_id=? AND (paused_reason IS NOT NULL OR user_paused=1)
+        AND NOT EXISTS(SELECT 1 FROM joi_goal_execution_gates gate WHERE gate.goal_input_id=l.goal_input_id AND gate.status<>'OPEN')`).get(inputId);
+      if (paused!==undefined && current.canceledAt===undefined && current.failedAt===undefined && current.status!=='CLARIFICATION_REQUIRED') {
+        const now=this.#clock.now().toISOString();
+        if (patch.text!==undefined) {
+          if (connection.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id=? LIMIT 1").get(inputId)===undefined)
+            appendGoalRequirementSource(connection,inputId,current.body,"LEGACY");
+          appendGoalRequirementSource(connection,inputId,patch.text);
+        }
+        connection.prepare(`UPDATE joi_inbox_messages SET archived_at=NULL,updated_at=?,last_opened_at=?,body=? WHERE input_id=?`)
+          .run(now,now,patch.text===undefined ? current.body : `${current.body}\n\n[用户补充] ${patch.text}`,inputId);
+        connection.prepare(`UPDATE joi_goal_liveness SET paused_reason=NULL,user_paused=0,check_version=check_version+1,
+          no_progress_count=0,recovery_signature=NULL,check_failure_count=0,last_check_error=NULL,
+          next_check_at=CASE WHEN idle_since IS NULL THEN NULL ELSE ? END,updated_at=? WHERE goal_input_id=?`).run(now,now,inputId);
+        connection.prepare(`UPDATE joi_inbox_messages AS i SET status='PENDING',updated_at=? WHERE i.status='CONSUMED' AND i.goal_input_id=?
+          AND i.input_id GLOB 'joi_result_input:goal:*' AND i.canceled_at IS NULL AND i.failed_at IS NULL
+          AND EXISTS(SELECT 1 FROM joi_goal_result_sets rs WHERE rs.synthetic_input_id=i.input_id AND rs.revision=i.result_revision AND rs.synthesized_revision<rs.revision)
+          AND NOT EXISTS(SELECT 1 FROM joi_turns t WHERE t.input_id=i.input_id)`).run(now,inputId);
+        return mapRow(connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id=?").get(inputId) as Row);
+      }
+      if (current.status !== "CONSUMED") return null;
       // Reviving a goal while its work is still live would double-dispatch it.
       const activeExecution = connection.prepare(`SELECT 1 FROM work_items
         WHERE input_id = ? AND status NOT IN ('COMPLETED', 'FAILED', 'CANCELED') LIMIT 1`).get(inputId);
@@ -608,8 +629,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         SELECT 1 FROM joi_inbox_messages child WHERE child.goal_input_id=? AND ? IS NULL
           AND child.status IN ('PENDING','ROUTED','CLARIFICATION_REQUIRED'))
         OR EXISTS (SELECT 1 FROM joi_turns t JOIN joi_inbox_messages source ON source.input_id=t.input_id
-          WHERE COALESCE(source.goal_input_id,source.input_id)=? AND t.status IN ('PENDING','RUNNING','WAITING'))`)
-        .get(inputId, current.canceledAt ?? null, inputId);
+          LEFT JOIN joi_main_turn_supervision s ON s.turn_id=t.turn_id
+          WHERE COALESCE(source.goal_input_id,source.input_id)=? AND ${GOAL_UNSETTLED_TURN_SQL})
+        OR EXISTS(SELECT 1 FROM joi_turn_finalizations f WHERE f.goal_input_id=? AND f.status='PENDING')`)
+        .get(inputId, current.canceledAt ?? null, inputId,inputId);
       if (busy !== undefined) return null;
       clearJoiTurnRetryState(connection,inputId,true);
       const now = this.#clock.now().toISOString();
@@ -1560,6 +1583,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     failure?: { reasonCode: string; reviewReplaySafe?: boolean; replaySafe?: boolean }, interruptedAtBoot = false): boolean {
     const turn = connection.prepare("SELECT status FROM joi_turns WHERE turn_id=? AND input_id=?").get(turnId,inputId);
     if (turn === undefined || !["PENDING","RUNNING","WAITING"].includes(String(turn.status))) return false;
+    if (!interruptedAtBoot && (failure?.reasonCode==='joi_turn_outcome_uncommitted' || failure?.reasonCode==='joi_intent_postcondition_missing')) {
+      connection.prepare(`UPDATE joi_goal_intents SET receipt_kind='NO_ACTION',receipt_reference=fact_signature
+        WHERE input_id=? AND status='RUNNING' AND receipt_kind IS NULL`).run(inputId);
+    }
     const reviewFailure = inputId.startsWith("joi_harness_review:goal:") && failure?.reviewReplaySafe !== undefined;
     if (reviewFailure || failure?.replaySafe !== undefined) {
       const columns: string[] = [];

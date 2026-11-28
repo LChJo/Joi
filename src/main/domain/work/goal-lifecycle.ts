@@ -22,6 +22,7 @@ export interface GoalLifecycleFacts {
   terminal?: "SUCCESS" | "GAPS" | "FAILED";
   stopState?: "STOPPING" | "STOP_UNCONFIRMED";
   nextCheckAt?: string;
+  idleSince?: string;
   nextActionAt?: string;
   lastDataAt?: string;
   lastBusinessProgressAt?: string;
@@ -37,6 +38,7 @@ export interface GoalLifecycleDecision {
   observedAt: string;
   reasonCode?: string;
   nextCheckAt?: string;
+  idleSince?: string;
   nextActionAt?: string;
   lastDataAt?: string;
   lastBusinessProgressAt?: string;
@@ -67,7 +69,8 @@ export function reduceGoalLifecycle(facts: GoalLifecycleFacts): GoalLifecycleDec
   const decision: GoalLifecycleDecision = {
     version: 1, policyClass: "EXPLORING", detailedState: "RECONCILING", executionState: "SCHEDULED",
     enteredAt: facts.enteredAt, observedAt: facts.observedAt,
-    nextCheckAt: facts.nextCheckAt ?? facts.observedAt,
+    ...(facts.main !== undefined || facts.nextCheckAt === undefined ? {} : { nextCheckAt: facts.nextCheckAt }),
+    ...(facts.main !== undefined || facts.idleSince === undefined ? {} : { idleSince: facts.idleSince }),
     noProgressCount: facts.noProgressCount ?? 0, noProgressLimit: GOAL_NO_PROGRESS_LIMIT,
     homeStatus: "ARRANGING", progressState: "IDLE",
     ...(facts.nextActionAt === undefined ? {} : { nextActionAt: facts.nextActionAt }),
@@ -79,6 +82,7 @@ export function reduceGoalLifecycle(facts: GoalLifecycleFacts): GoalLifecycleDec
     const rest = { ...decision };
     delete rest.nextCheckAt;
     delete rest.nextActionAt;
+    delete rest.idleSince;
     return { ...rest, policyClass, detailedState, homeStatus, progressState, executionState: facts.stopState ?? "NONE" };
   };
   if (facts.canceled) return staticState("FINISHED", "CANCELED", "CANCELED", "CANCELED");

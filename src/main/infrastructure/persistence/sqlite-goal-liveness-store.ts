@@ -8,6 +8,7 @@ import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-wor
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { queryGoalPartnerInspection } from "./sqlite-goal-partner-inspection.js";
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
+import { finalizeGoalWithAvailableEvidence } from "./sqlite-goal-liveness-finalization.js";
 
 interface Database { transaction<T>(operation: (db: DatabaseSync) => T): T }
 
@@ -52,11 +53,10 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
       if (current?.epoch!==identity.epoch || current.checkVersion!==identity.checkVersion) return;
       const decision=transitionGoalControl(current,{kind:'CHECK_FAILED',now:failure.now});
       db.prepare(`UPDATE joi_goal_liveness SET authority='LIVENESS',check_version=check_version+1,check_failure_count=?,
-        last_check_error=?,last_checked_at=?,next_check_at=?,paused_reason=COALESCE(?,paused_reason),updated_at=?
+        last_check_error=?,last_checked_at=?,next_check_at=?,updated_at=?
         WHERE goal_input_id=? AND epoch=? AND check_version=?`).run(decision.inspectionFailureCount,"goal_inspection_failed",failure.now,
-        decision.nextCheckAt ?? null,decision.pausedReason ?? null,failure.now,
+        decision.nextCheckAt ?? null,failure.now,
         identity.goalInputId,identity.epoch,identity.checkVersion);
-      if (decision.pausedReason!==undefined) retirePausedInputs(db,identity.goalInputId,decision.pausedReason,failure.now);
     });
   }
 
@@ -69,45 +69,52 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         || current.factSignature!==candidate.factSignature || current.healthyExecution!==candidate.healthyExecution) return false;
       const changed = db.prepare(`UPDATE joi_goal_liveness SET authority='LIVENESS',check_version=check_version+1,
         next_check_at=?,last_checked_at=?,business_signature=?,fact_signature=?,no_progress_count=?,check_failure_count=?,last_check_error=NULL,
-        pending_inspection_signature=CASE WHEN ? THEN ? ELSE pending_inspection_signature END,
-        paused_reason=COALESCE(?,paused_reason),last_business_progress_at=CASE WHEN ? THEN ? ELSE last_business_progress_at END,updated_at=?
+        pending_inspection_signature=NULL,inspected_business_signature=?,
+        idle_since=CASE WHEN idle_since>? THEN ? ELSE idle_since END,
+        last_business_progress_at=CASE WHEN ? THEN ? ELSE last_business_progress_at END,updated_at=?
         WHERE goal_input_id=? AND epoch=? AND check_version=?`).run(decision.nextCheckAt ?? null,now,
-        candidate.businessSignature,candidate.factSignature,decision.noProgressCount,decision.inspectionFailureCount,candidate.needsInspection ? 1 : 0,candidate.businessSignature,decision.pausedReason ?? null,
+        candidate.businessSignature,candidate.factSignature,decision.noProgressCount,decision.inspectionFailureCount,candidate.businessSignature,now,now,
         candidate.businessChanged ? 1 : 0,now,now,candidate.goalInputId,candidate.epoch,candidate.checkVersion);
       if (changed.changes!==1) return false;
-      if (decision.pausedReason!==undefined) {
-        retirePausedInputs(db,candidate.goalInputId,decision.pausedReason,now);
-        return true;
-      }
+      if(current.invalidRetryInputId!==undefined) db.prepare("UPDATE joi_inbox_messages SET turn_retry_at=NULL WHERE input_id=? AND status='PENDING'").run(current.invalidRetryInputId);
       if (decision.intent===undefined || candidate.hasPendingInput || candidate.facts.main!==undefined) return true;
-      const goal = db.prepare("SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?").get(candidate.goalInputId);
+      if (decision.intent==='FINALIZE') {
+        return finalizeGoalWithAvailableEvidence(db,candidate.goalInputId,now);
+      }
+      const goal = db.prepare("SELECT workbench_id,reopened_at FROM joi_inbox_messages WHERE input_id=?").get(candidate.goalInputId);
       if (typeof goal?.workbench_id!=="string") return true;
+      let intent=decision.intent;
       if (decision.intent==="SYNTHESIZE") {
-        if (enqueueGoalResultSynthesis(db,candidate.goalInputId,goal.workbench_id,now)!==null) revealGoal(db,candidate.goalInputId,now);
-        return true;
+        const queued=enqueueGoalResultSynthesis(db,candidate.goalInputId,goal.workbench_id,now,typeof goal.reopened_at==='string'?goal.reopened_at:undefined);
+        if (queued!==null && db.prepare("SELECT 1 FROM joi_inbox_messages WHERE input_id=? AND status='PENDING'").get(queued)!==undefined) {
+          revealGoal(db,candidate.goalInputId,now);return true;
+        }
+        intent='RECONCILE';
       }
       const sequence = db.prepare("SELECT next_intent_no FROM joi_goal_liveness WHERE goal_input_id=?").get(candidate.goalInputId)?.next_intent_no;
       let inputId = `joi_stability:goal:${candidate.goalInputId}:e${String(candidate.epoch)}:n${String(sequence)}`;
       let key = inputId;
-      if (decision.intent==="RECOVER") {
+      if (intent==="RECOVER") {
         const source = db.prepare(`SELECT w.work_id,${workRecoveryHighWaterSql("w.work_id","w.input_id")} AS ordinal
           FROM work_items w WHERE w.input_id=? AND w.status='FAILED' AND ${unresolvedWorkFailureSql("w.work_id","w.input_id")}
             AND ${workRecoveryHighWaterSql("w.work_id","w.input_id")}<2 ORDER BY w.updated_at DESC,w.work_id LIMIT 1`).get(candidate.goalInputId);
-        if (source===undefined) return true;
-        const ordinal = Number(source.ordinal)+1;
-        inputId=`joi_recovery:goal:${candidate.goalInputId}:work:${String(source.work_id)}:a${String(ordinal)}`;
-        key=`work_recovery:${String(source.work_id)}:${String(ordinal)}`;
+        if (source===undefined) intent='RECONCILE';
+        else {
+          const ordinal = Number(source.ordinal)+1;
+          inputId=`joi_recovery:goal:${candidate.goalInputId}:work:${String(source.work_id)}:a${String(ordinal)}`;
+          key=`work_recovery:${String(source.work_id)}:${String(ordinal)}`;
+        }
       }
-      const body = `[joi ${decision.intent.toLowerCase()}] Inspect the current goal facts and committed evidence. Reuse completed Work. `
+      const body = `[joi ${intent.toLowerCase()}] Inspect the current goal facts and committed evidence. Reuse completed Work. `
         + "Read work_list_goal and work_read_evidence as needed. Check dependencies, partial deliverables and independent work that can run concurrently. "
         + "Never replay OBSERVED or UNKNOWN side effects; resource waits resume automatically. Supplement only verified remaining gaps. "
-        + "End only after a committed goal action, evidence advance, a confirmed execution wait or a durable user gate. A prose answer alone does not complete this intent.";
+        + "Commit the next concrete action if one exists. If the goal is already answered, settle it from current evidence. If the remaining gap cannot be safely filled, preserve the confirmed result and gap. Ask only when an actual user decision is necessary. Do not dispatch simply to manufacture progress.";
       const inserted = db.prepare(`INSERT INTO joi_inbox_messages
         (input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
         VALUES (?,?,?,'PENDING',?,?,?,?) ON CONFLICT(idempotency_key) DO NOTHING`).run(inputId,key,body,goal.workbench_id,candidate.goalInputId,now,now);
       if (inserted.changes===1) {
         db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
-          VALUES (?,?,?,?,?,?,'PENDING',?)`).run(inputId,inputId,candidate.goalInputId,candidate.epoch,decision.intent,candidate.businessSignature,now);
+          VALUES (?,?,?,?,?,?,'PENDING',?)`).run(inputId,inputId,candidate.goalInputId,candidate.epoch,intent,candidate.businessSignature,now);
         db.prepare("UPDATE joi_goal_liveness SET next_intent_no=next_intent_no+1 WHERE goal_input_id=?").run(candidate.goalInputId);
         revealGoal(db,candidate.goalInputId,now);
       }
@@ -122,15 +129,4 @@ function isUserGoal(db: DatabaseSync, goalInputId: string): boolean {
 
 function revealGoal(db: DatabaseSync, goalInputId: string, now: string): void {
   db.prepare("UPDATE joi_inbox_messages SET archived_at=NULL,updated_at=? WHERE input_id=? AND archived_at IS NOT NULL").run(now,goalInputId);
-}
-
-function retirePausedInputs(db: DatabaseSync, goalInputId: string, reason: string, now: string): void {
-  db.prepare(`UPDATE joi_inbox_messages SET status='CONSUMED',updated_at=?
-    WHERE (input_id=? OR goal_input_id=?) AND status IN ('PENDING','ROUTED')
-      AND input_id NOT LIKE 'joi_goal_resume:goal:%'
-      AND NOT EXISTS(SELECT 1 FROM joi_turns t WHERE t.input_id=joi_inbox_messages.input_id AND t.status IN ('PENDING','RUNNING','WAITING'))`)
-    .run(now,goalInputId,goalInputId);
-  db.prepare(`UPDATE joi_goal_intents SET status='FAILED',receipt_kind='BUDGET_EXHAUSTED',receipt_reference=?,completed_at=?
-    WHERE goal_input_id=? AND status='PENDING'`).run(reason,now,goalInputId);
-  db.prepare("UPDATE joi_goal_liveness SET next_check_at=NULL WHERE goal_input_id=?").run(goalInputId);
 }

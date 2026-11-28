@@ -7021,7 +7021,7 @@
     "description": "Goal lifecycle",
     "placeholders": {}
   },
-  "homeLifecycleScheduled": "Waiting to wake",
+  "homeLifecycleScheduled": "Waiting for idle check",
   "@homeLifecycleScheduled": {
     "description": "Goal lifecycle",
     "placeholders": {}
@@ -7051,7 +7051,7 @@
     "description": "Goal lifecycle",
     "placeholders": {}
   },
-  "homeLifecycleNoProgress": "Checks without progress: {count}/{limit}",
+  "homeLifecycleNoProgress": "Recovery attempts without progress: {count}/{limit}",
   "@homeLifecycleNoProgress": {
     "description": "Goal lifecycle",
     "placeholders": {
@@ -7103,7 +7103,7 @@
     "description": "Goal lifecycle",
     "placeholders": {}
   },
-  "homeLifecycleCheckScheduled": "Will check again at {time}.",
+  "homeLifecycleCheckScheduled": "Will check again at {time} while idle.",
   "@homeLifecycleCheckScheduled": {
     "description": "Goal lifecycle",
     "placeholders": {

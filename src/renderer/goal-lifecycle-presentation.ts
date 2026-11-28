@@ -37,7 +37,7 @@ export function goalLifecycleNotice(lifecycle: JoiGoalLifecycleDto): string | un
   }
   const displayTime=(value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(currentLocale()) : "—";
   if (lifecycle.nextActionAt!==undefined) return t("home.lifecycleActionScheduled",{ time: displayTime(lifecycle.nextActionAt) });
-  if (lifecycle.nextCheckAt!==undefined && (lifecycle.executionState==='SCHEDULED' || lifecycle.executionState==='QUEUED' || lifecycle.policyClass==='WAITING_PARTNERS')) {
+  if (lifecycle.ownerTurnId===undefined && lifecycle.nextCheckAt!==undefined && (lifecycle.executionState==='SCHEDULED' || lifecycle.executionState==='QUEUED' || lifecycle.policyClass==='WAITING_PARTNERS')) {
     return t("home.lifecycleCheckScheduled",{ time: displayTime(lifecycle.nextCheckAt) });
   }
   return undefined;

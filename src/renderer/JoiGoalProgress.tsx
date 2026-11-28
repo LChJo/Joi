@@ -110,14 +110,14 @@ function ProgressFacts({ progress, time }: { progress: JoiGoalProgressDto; time:
       <div><dt>{t("home.joiProgressStarted")}</dt><dd><time dateTime={progress.startedAt}>{time(progress.startedAt)}</time></dd></div>
       {lifecycle===undefined ? null : <>
         <div><dt>{t("home.lifecycleObserved")}</dt><dd><time dateTime={lifecycle.observedAt}>{time(lifecycle.observedAt)}</time></dd></div>
-        {lifecycle.nextCheckAt===undefined ? null : <div><dt>{t("home.lifecycleNextCheck")}</dt><dd><time dateTime={lifecycle.nextCheckAt}>{time(lifecycle.nextCheckAt)}</time></dd></div>}
+        {lifecycle.ownerTurnId!==undefined || lifecycle.nextCheckAt===undefined ? null : <div><dt>{t("home.lifecycleNextCheck")}</dt><dd><time dateTime={lifecycle.nextCheckAt}>{time(lifecycle.nextCheckAt)}</time></dd></div>}
         {lifecycle.nextActionAt===undefined ? null : <div><dt>{t("home.lifecycleNextAction")}</dt><dd><time dateTime={lifecycle.nextActionAt}>{time(lifecycle.nextActionAt)}</time></dd></div>}
         {lifecycle.lastDataAt===undefined ? null : <div><dt>{t("home.lifecycleLastData")}</dt><dd><time dateTime={lifecycle.lastDataAt}>{time(lifecycle.lastDataAt)}</time></dd></div>}
         {lifecycle.lastBusinessProgressAt===undefined ? null : <div><dt>{t("home.lifecycleLastBusiness")}</dt><dd><time dateTime={lifecycle.lastBusinessProgressAt}>{time(lifecycle.lastBusinessProgressAt)}</time></dd></div>}
       </>}
     </dl>
     {lifecycle!==undefined && now-Date.parse(lifecycle.observedAt)>15_000 ? <p role="status">{t("home.lifecycleSnapshotStale")}</p> : null}
-    {lifecycle===undefined || lifecycle.noProgressCount===0 ? null : <p>{t("home.lifecycleNoProgress",{ count: lifecycle.noProgressCount,limit: lifecycle.noProgressLimit })}</p>}
+    {lifecycle===undefined || lifecycle.noProgressCount===0 || lifecycle.policyClass==='FINISHED' || lifecycle.policyClass==='WAITING_USER' ? null : <p>{t("home.lifecycleNoProgress",{ count: lifecycle.noProgressCount,limit: lifecycle.noProgressLimit })}</p>}
     {!terminal && now - Date.parse(progress.updatedAt) >= 60_000 ? <p className="joi-progress-quiet">{t("home.joiProgressQuiet", { duration: duration(progress.updatedAt, now) })}</p> : null}
     <div className="joi-progress-counts"><p>{t("home.joiProgressCounts", { turns: String(progress.turnCount), reviews: String(progress.reviewCount) })}</p>
       <p>{t("home.joiProgressWork", { completed: String(progress.work.completed), active: String(progress.work.active), failed: String(progress.work.failed), total: String(progress.work.total) })}</p></div>

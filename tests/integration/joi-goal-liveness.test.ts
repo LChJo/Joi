@@ -71,7 +71,7 @@ describe("durable goal liveness", () => {
       fixture.clock.advance(86_400_000);
       await tick();
       expect(await store.listDue({ now: fixture.clock.now().toISOString(),limit: 25 })).toEqual([]);
-      expect(await store.load("clock-goal",fixture.clock.now().toISOString())).toMatchObject({ noProgressCount: 2 });
+      expect(await store.load("clock-goal",fixture.clock.now().toISOString())).toMatchObject({ noProgressCount: 0 });
     } finally { await fixture.close(); }
   });
   it("recognizes an already verified goal settlement without treating the inspection controller as unfinished work", async () => {
@@ -84,13 +84,12 @@ describe("durable goal liveness", () => {
       await inbox.createTurn({ inputId: "settled-goal",turnId: "settled-first",sessionId: "settled-first",workbenchId: wb.workbenchId,createdAt: now });
       await inbox.completeInput("settled-goal","settled-first",{ outcome: "DIRECT_ANSWER",completionSummary: "Synthetic answer",committedByTool: true });
       const store=new SqliteGoalLivenessStore(fixture.database);
-      const baseline=await store.loadCandidate({ goalInputId: "settled-goal",epoch: 1,checkVersion: 0 },now);
-      expect(baseline?.facts).toMatchObject({ terminal: "SUCCESS" });
+      expect(await store.load("settled-goal",now)).toMatchObject({ policyClass:"FINISHED" });
       fixture.database.transaction(db => {
         db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
           VALUES ('settled-check','settled-check','Synthetic','PENDING',?,'settled-goal',?,?)`).run(wb.workbenchId,now,now);
         db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
-          VALUES ('settled-check','settled-check','settled-goal',1,'RECONCILE',?,'PENDING',?)`).run(baseline?.businessSignature ?? '',now);
+          VALUES ('settled-check','settled-check','settled-goal',1,'RECONCILE',?,'PENDING',?)`).run('',now);
       });
       await inbox.createTurn({ inputId: "settled-check",turnId: "settled-current",sessionId: "settled-current",workbenchId: wb.workbenchId,createdAt: now });
       await inbox.completeInput("settled-check","settled-current",{ outcome: "DIRECT_ANSWER",completionSummary: "Verified the committed answer",committedByTool: true });
@@ -110,7 +109,8 @@ describe("durable goal liveness", () => {
         await new GoalLivenessComponent({ store,gate: { hasReadySource: () => Promise.resolve(true) } })
           .update({ now: fixture.clock.now(),clock: fixture.clock,tickId: i });
       }
-      expect(await store.load("unbounded",fixture.clock.now().toISOString())).toMatchObject({ policyClass: "PAUSED",reasonCode: "goal_queue_stalled" });
+      expect(await store.load("unbounded",fixture.clock.now().toISOString())).toMatchObject({ policyClass: "DISPATCHING",noProgressCount:0 });
+      expect(fixture.database.transaction(db=>db.prepare("SELECT turn_retry_at FROM joi_inbox_messages WHERE input_id='unbounded'").get())).toEqual({turn_retry_at:null});
     } finally { await fixture.close(); }
   });
   it.each([10,100,1000])("bounds inspection failures independently and drains %i due goals fairly", async size => {
@@ -142,7 +142,8 @@ describe("durable goal liveness", () => {
         if (identity===undefined) throw new Error("Missing due check");
         await store.failCheck(identity,{ now: fixture.clock.now().toISOString(),reasonCode: "goal_inspection_failed" });
       }
-      expect(await store.load('batch-0000')).toMatchObject({ policyClass: "PAUSED",reasonCode: "goal_inspection_failed" });
+      expect(await store.load('batch-0000')).toMatchObject({ policyClass: "EXPLORING",noProgressCount:0 });
+      expect(fixture.database.transaction(db=>db.prepare("SELECT check_failure_count FROM joi_goal_liveness WHERE goal_input_id='batch-0000'").get())).toEqual({check_failure_count:3});
     } finally { await fixture.close(); }
   });
 
@@ -194,7 +195,7 @@ describe("durable goal liveness", () => {
     } finally { await fixture.close(); }
   });
 
-  it("rejects prose-only completion for a typed state-reconciliation intent", async () => {
+  it("records a settled no-action recovery attempt without declaring the goal complete", async () => {
     const fixture = await createRuntimeFixture();
     try {
       const now=fixture.clock.now().toISOString();
@@ -208,13 +209,14 @@ describe("durable goal liveness", () => {
       const pending=(await reader.listPendingInputs())[0];
       if (pending===undefined) throw new Error("Missing reconciliation intent");
       await inbox.createTurn({ inputId: pending.inputId,turnId: "typed-intent-turn",sessionId: "typed-intent-session",workbenchId: wb.workbenchId,createdAt: fixture.clock.now().toISOString() });
-      await expect(inbox.completeInput(pending.inputId,"typed-intent-turn",{ outcome: "DIRECT_ANSWER",completionSummary: "Still investigating",committedByTool: true }))
-        .rejects.toMatchObject({ code: "joi_intent_postcondition_missing" });
-      expect(await inbox.loadInput(pending.inputId)).toMatchObject({ status: "ROUTED" });
+      await inbox.completeInput(pending.inputId,"typed-intent-turn",{ outcome: "DIRECT_ANSWER",completionSummary: "Still investigating",committedByTool: true });
+      expect(await inbox.loadInput(pending.inputId)).toMatchObject({ status: "CONSUMED" });
+      expect(fixture.database.transaction(db=>db.prepare("SELECT receipt_kind FROM joi_goal_intents WHERE input_id=?").get(pending.inputId))).toEqual({receipt_kind:'NO_ACTION'});
+      expect(await store.load('typed-intent-goal',fixture.clock.now().toISOString())).toMatchObject({policyClass:'EXPLORING',noProgressCount:1});
     } finally { await fixture.close(); }
   });
 
-  it("checks an ownerless goal at three minutes and pauses repeated queue starvation across reconstruction", async () => {
+  it("checks an idle goal at three minutes and counts only completed recovery attempts across reconstruction", async () => {
     const fixture = await createRuntimeFixture();
     try {
       const now = fixture.clock.now().toISOString();
@@ -233,7 +235,7 @@ describe("durable goal liveness", () => {
       expect((await store.load("liveness-goal"))?.noProgressCount).toBe(0);
       fixture.clock.advance(1_000);
       await tick();
-      expect(await store.load("liveness-goal")).toMatchObject({ policyClass: "EXPLORING", executionState: "QUEUED", noProgressCount: 1 });
+      expect(await store.load("liveness-goal")).toMatchObject({ policyClass: "EXPLORING", executionState: "QUEUED", noProgressCount: 0 });
       const feed = new SqliteJoiHomeFeedRepository(fixture.database);
       expect((await feed.load(fixture.clock.now())).goals[0]?.lifecycle).toMatchObject({ policyClass: "EXPLORING", executionState: "QUEUED" });
       expect((await feed.loadGoalDetail("liveness-goal", {}))?.harness?.progress?.lifecycle)
@@ -242,9 +244,19 @@ describe("durable goal liveness", () => {
       await tick();
       fixture.clock.advance(180_000);
       await tick();
-      expect(await store.load("liveness-goal")).toMatchObject({ policyClass: "PAUSED", noProgressCount: 3, reasonCode: "goal_queue_stalled" });
-      expect(await inbox.retry("liveness-goal", { text: "Continue the remaining goal" })).toMatchObject({ status: "PENDING" });
-      expect(await store.load("liveness-goal")).toMatchObject({ policyClass: "DISPATCHING", noProgressCount: 0 });
+      expect(await store.load("liveness-goal")).toMatchObject({ policyClass: "EXPLORING", executionState:"QUEUED",noProgressCount:0 });
+      for(let attempt=1;attempt<=3;attempt++){
+        const pending=fixture.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='liveness-goal' AND status='PENDING'").get());
+        if(typeof pending?.input_id!=='string')throw new Error('Missing actual recovery');
+        const turnId=`recovery-${String(attempt)}`;
+        await inbox.createTurn({ inputId:pending.input_id,turnId,sessionId:turnId,workbenchId:wb.workbenchId,createdAt:fixture.clock.now().toISOString() });
+        fixture.clock.advance(180_000);await tick();
+        expect((await store.load('liveness-goal'))?.nextCheckAt).toBeUndefined();
+        await inbox.completeInput(pending.input_id,turnId);
+        expect((await store.load('liveness-goal'))?.noProgressCount).toBe(attempt);
+        fixture.clock.advance(180_000);await tick();
+      }
+      expect(await store.load('liveness-goal')).toMatchObject({policyClass:'FINISHED',homeStatus:'FAILED',noProgressCount:3});
     } finally { await fixture.close(); }
   });
 });

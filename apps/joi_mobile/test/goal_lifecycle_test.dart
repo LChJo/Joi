@@ -21,6 +21,7 @@ void main() {
           'executionState': 'SCHEDULED',
           'observedAt': '2026-11-27T00:00:00Z',
           'nextCheckAt': '2026-11-27T00:03:00Z',
+          'idleSince': '2026-11-27T00:00:00Z',
           'noProgressCount': 1,
           'noProgressLimit': 3,
         },
@@ -31,9 +32,26 @@ void main() {
         'SCHEDULED',
       );
       expect(goalStatusLabel(goal), 'Checking goal state');
-      expect(goalRecoveryHint(goal), contains('Will check again at'));
+      expect(goalRecoveryHint(goal), contains('while idle'));
+      expect(goal.lifecycle?.idleSince, DateTime.utc(2026, 11, 27));
     },
   );
+
+  test('a running main Joi does not show a legacy inspection deadline', () {
+    final goal = RemoteGoalCard.fromJson({
+      'status': 'RUNNING',
+      'lifecycle': {
+        'version': 1,
+        'policyClass': 'WAITING_PARTNERS',
+        'detailedState': 'RUNNING',
+        'executionState': 'EXECUTING',
+        'ownerTurnId': 'main-turn',
+        'nextCheckAt': '2026-11-27T00:03:00Z',
+      },
+    });
+    expect(goalRecoveryHint(goal), isNull);
+    expect(goal.lifecycle?.ownerTurnId, 'main-turn');
+  });
 
   test(
     'distinguishes an automatic pause and keeps legacy responses readable',

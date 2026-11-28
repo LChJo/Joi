@@ -34,7 +34,7 @@ export function assertRecoveryPostcondition(db: DatabaseSync, inputId: string, t
   else if (settlement?.facts.terminal==='SUCCESS' || settlement?.facts.terminal==='GAPS') { kind="GOAL_SETTLED";reference=intent.goal_input_id; }
   else if (candidate?.facts.waitingUser) { kind="USER_GATE_CREATED";reference=intent.goal_input_id; }
   else if (candidate?.facts.pausedReason!==undefined) { kind="BUDGET_EXHAUSTED";reference=candidate.facts.pausedReason; }
-  else if (candidate?.partnerHealthyExecution) {
+  else if (settlement?.hasKnownNextStep || settlement?.hasPendingInput || candidate?.partnerHealthyExecution) {
     kind="WAIT_CONFIRMED";reference=intent.goal_input_id;
     const deadline=new Date(Date.parse(now)+180_000).toISOString();
     db.prepare(`UPDATE joi_goal_liveness SET next_check_at=CASE WHEN next_check_at IS NULL OR next_check_at>? THEN ? ELSE next_check_at END
@@ -42,14 +42,16 @@ export function assertRecoveryPostcondition(db: DatabaseSync, inputId: string, t
   } else if (candidate!==undefined && typeof intent.fact_signature==='string' && intent.fact_signature!==candidate.businessSignature) {
     kind="EVIDENCE_ADVANCED";reference=candidate.businessSignature;
   }
-  if (kind===undefined || reference===undefined) throw new DomainError("joi_intent_postcondition_missing", "Recovery must commit a goal action or a verified recovery receipt before ending.");
+  if (kind===undefined || reference===undefined) {
+    kind="NO_ACTION";reference=candidate?.businessSignature ?? intent.goal_input_id;
+  }
   db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,receipt_kind,receipt_reference,created_at)
     VALUES (?,?,?,?,?,?,'RUNNING',?,?,?) ON CONFLICT(input_id) DO UPDATE SET receipt_kind=excluded.receipt_kind,receipt_reference=excluded.receipt_reference`)
     .run(inputId,inputId,intent.goal_input_id,Number(intent.current_epoch ?? 1),intent.kind ?? "RECOVER",candidate?.businessSignature ?? "",kind,reference,now);
   if (intent.kind==='INSPECT' && candidate!==undefined && typeof intent.fact_signature==='string') {
     const watermark=settleGoalInspection({ inspectedSignature: intent.fact_signature,currentSignature: candidate.businessSignature });
     db.prepare(`UPDATE joi_goal_liveness SET inspected_business_signature=?,pending_inspection_signature=?,
-      next_check_at=CASE WHEN ? THEN ? ELSE next_check_at END WHERE goal_input_id=? AND epoch=?`)
-      .run(watermark.inspectedSignature,watermark.pendingSignature ?? null,watermark.pendingSignature===undefined ? 0 : 1,now,intent.goal_input_id,candidate.epoch);
+      updated_at=? WHERE goal_input_id=? AND epoch=?`)
+      .run(watermark.inspectedSignature,watermark.pendingSignature ?? null,now,intent.goal_input_id,candidate.epoch);
   }
 }

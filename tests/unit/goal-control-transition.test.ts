@@ -19,7 +19,28 @@ it("retries inspection failures independently and resets only that budget after 
     state.budgets.inspectionFailures=next.inspectionFailureCount;
   }
   const checked=transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:true});
-  expect(checked).toMatchObject({noProgressCount:2,inspectionFailureCount:0,intent:"RECONCILE"});
+  expect(checked).toMatchObject({noProgressCount:1,inspectionFailureCount:0,intent:"RECONCILE"});
   state.budgets={noProgress:checked.noProgressCount,inspectionFailures:checked.inspectionFailureCount};
-  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:true})).toEqual({kind:"PAUSE",noProgressCount:3,inspectionFailureCount:0,pausedReason:"goal_no_progress"});
+  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:true})).toMatchObject({kind:"SCHEDULE",noProgressCount:1,inspectionFailureCount:0});
+});
+
+it("never spends recovery attempts or calls a model for a known ordinary queue or running owner",()=>{
+  for(const state of [
+    {...snapshot(),hasPendingInput:true},
+    {...snapshot(),healthyExecution:true,needsInspection:true},
+    {...snapshot(),legitimateBackoff:true},
+    {...snapshot(),facts:{...snapshot().facts,main:{intent:"PLAN" as const,state:"EXECUTING" as const}}},
+  ]){
+    state.budgets.noProgress=2;
+    const decision=transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:true});
+    expect(decision.noProgressCount).toBe(2);
+    expect(decision.intent).toBeUndefined();
+    expect(decision.pausedReason).toBeUndefined();
+  }
+});
+
+it("does not spend a recovery attempt on a temporarily unavailable model or repeated inspection errors",()=>{
+  const state=snapshot();state.budgets={noProgress:2,inspectionFailures:3};
+  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:false})).toMatchObject({kind:"SCHEDULE",noProgressCount:2});
+  expect(transitionGoalControl(state,{kind:"CHECK_FAILED",now})).toMatchObject({kind:"SCHEDULE",noProgressCount:2,inspectionFailureCount:4});
 });

@@ -2637,13 +2637,13 @@
   "lifecycleUserPaused": { "message": "Paused by you", "description": "Goal lifecycle", "sourceText": "已由用户暂停" },
   "lifecycleInspecting": { "message": "Checking partners", "description": "Goal lifecycle", "sourceText": "正在检查搭档" },
   "lifecycleSettling": { "message": "Settling results", "description": "Goal lifecycle", "sourceText": "正在结算" },
-  "lifecycleScheduled": { "message": "Waiting to wake", "description": "Goal lifecycle", "sourceText": "等待唤醒" },
+  "lifecycleScheduled": { "message": "Waiting for idle check", "description": "Goal lifecycle", "sourceText": "等待空闲巡查" },
   "lifecycleNextCheck": { "message": "Next check", "description": "Goal lifecycle", "sourceText": "下次检查" },
   "lifecycleNextAction": { "message": "Next attempt", "description": "Goal lifecycle", "sourceText": "下次尝试" },
   "lifecycleObserved": { "message": "Last observation", "description": "Goal lifecycle", "sourceText": "最近观测" },
   "lifecycleLastData": { "message": "Last data flow", "description": "Goal lifecycle", "sourceText": "最近数据流" },
   "lifecycleLastBusiness": { "message": "Last goal progress", "description": "Goal lifecycle", "sourceText": "最近业务进展" },
-  "lifecycleNoProgress": { "message": "Checks without progress: {count}/{limit}", "description": "Goal lifecycle", "sourceText": "连续无进展：{count}/{limit}", "placeholders": { "count": "number", "limit": "number" } },
+  "lifecycleNoProgress": { "message": "Recovery attempts without progress: {count}/{limit}", "description": "Goal lifecycle", "sourceText": "有效恢复无进展：{count}/{limit}", "placeholders": { "count": "number", "limit": "number" } },
   "lifecycleSnapshotStale": { "message": "State data is stale; showing the last observation.", "description": "Goal lifecycle", "sourceText": "状态数据已过期，显示最近一次观测。" },
   "lifecycleQueueStalled": { "message": "Scheduling made no progress and has been paused.", "description": "Goal lifecycle", "sourceText": "调度持续没有推进，已暂停。" },
   "lifecycleNoProgressPaused": { "message": "Repeated checks found no goal progress; execution is paused.", "description": "Goal lifecycle", "sourceText": "连续检查没有实际进展，已暂停。" },
@@ -2652,6 +2652,6 @@
   "lifecycleStopUnconfirmedPaused": { "message": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.", "description": "Goal lifecycle", "sourceText": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。" },
   "lifecyclePausedHint": { "message": "Check the blocker before continuing. Existing results will be preserved.", "description": "Goal lifecycle", "sourceText": "请检查阻塞原因后继续，已有成果将保留。" },
   "lifecycleInspectionFailed": { "message": "Repeated status checks failed. Automatic progress is paused.", "description": "Goal lifecycle", "sourceText": "目标状态检查连续失败，已暂停自动推进。" },
-  "lifecycleCheckScheduled": { "message": "Will check again at {time}.", "description": "Goal lifecycle", "sourceText": "将在 {time} 再次检查。", "placeholders": { "time": "string" } },
+  "lifecycleCheckScheduled": { "message": "Will check again at {time} while idle.", "description": "Goal lifecycle", "sourceText": "空闲期间将在 {time} 轻量巡查。", "placeholders": { "time": "string" } },
   "lifecycleActionScheduled": { "message": "Will try again at {time}.", "description": "Goal lifecycle", "sourceText": "将在 {time} 再次尝试。", "placeholders": { "time": "string" } }
 }

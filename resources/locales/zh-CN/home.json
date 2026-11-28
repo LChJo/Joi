@@ -548,13 +548,13 @@
   "lifecycleUserPaused": "已由用户暂停",
   "lifecycleInspecting": "正在检查搭档",
   "lifecycleSettling": "正在结算",
-  "lifecycleScheduled": "等待唤醒",
+  "lifecycleScheduled": "等待空闲巡查",
   "lifecycleNextCheck": "下次检查",
   "lifecycleNextAction": "下次尝试",
   "lifecycleObserved": "最近观测",
   "lifecycleLastData": "最近数据流",
   "lifecycleLastBusiness": "最近业务进展",
-  "lifecycleNoProgress": "连续无进展：{count}/{limit}",
+  "lifecycleNoProgress": "有效恢复无进展：{count}/{limit}",
   "lifecycleSnapshotStale": "状态数据已过期，显示最近一次观测。",
   "lifecycleQueueStalled": "调度持续没有推进，已暂停。",
   "lifecycleNoProgressPaused": "连续检查没有实际进展，已暂停。",
@@ -563,6 +563,6 @@
   "lifecycleStopUnconfirmedPaused": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。",
   "lifecyclePausedHint": "请检查阻塞原因后继续，已有成果将保留。",
   "lifecycleInspectionFailed": "目标状态检查连续失败，已暂停自动推进。",
-  "lifecycleCheckScheduled": "将在 {time} 再次检查。",
+  "lifecycleCheckScheduled": "空闲期间将在 {time} 轻量巡查。",
   "lifecycleActionScheduled": "将在 {time} 再次尝试。"
 }

@@ -4,6 +4,8 @@ import { DomainError } from "../../src/main/domain/errors";
 import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-repository";
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store";
+import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component";
 import { createRuntimeFixture, type RuntimeFixture } from "../support/runtime-fixture";
 import { enqueueHistoricalMemory, SqliteHistoricalMemoryStore } from "../../src/main/infrastructure/persistence/sqlite-historical-memory-store";
 import { historicalMemoryTools } from "../../src/main/infrastructure/pi/pi-historical-memory-tools";
@@ -574,6 +576,28 @@ describe("SqliteJoiHarnessRepository", () => {
 
   afterEach(async () => {
     await fixture.close();
+  });
+
+  it("settles an exhausted continuation with authoritative partial delivery without calling a model", async () => {
+    const goalInputId = "goal-partial-settlement";
+    const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+    await repository.createMap({ workbenchId, goalInputId, now: NOW });
+    seedCompletedLayer(fixture, goalInputId, 1, "CONTINUE");
+    const partner = await fixture.partners.add({ capabilities: [], displayName: "Synthetic", kind: "local-pi", skills: [], tools: [] });
+    seedCompletedWorkWithResult(fixture, { absorbed: true, goalInputId, partnerRevisionId: partner.partnerRevisionId, workId: "partial-delivery" });
+    await repository.synchronizeWorkPaths({ now: NOW });
+    fixture.database.transaction(db => {
+      db.prepare("UPDATE joi_harness_maps SET continuation_used=continuation_allowance WHERE goal_input_id=?").run(goalInputId);
+      db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS' WHERE goal_input_id=?").run(goalInputId);
+    });
+    const store = new SqliteGoalLivenessStore(fixture.database);
+    const hasReadySource = vi.fn(() => Promise.resolve(false));
+    await new GoalLivenessComponent({ store, gate: { hasReadySource } }).update({ clock: fixture.clock, now: new Date(Date.parse(NOW)+180_000), tickId: 1 });
+    expect(hasReadySource).not.toHaveBeenCalled();
+    expect(await store.load(goalInputId, new Date(Date.parse(NOW)+180_000).toISOString())).toMatchObject({ policyClass: "FINISHED", detailedState: "COMPLETED_WITH_GAPS" });
+    expect(fixture.database.transaction(db => db.prepare("SELECT disposition,completion_summary FROM joi_current_goal_outcomes WHERE input_id=?").get(goalInputId)))
+      .toMatchObject({ disposition: "ACCEPTED_WITH_GAPS", completion_summary: "一层完成" });
+    expect(harnessSnapshot(fixture, goalInputId)).toMatchObject({ status: "CLEARED" });
   });
 
   describe("adoption scan and map creation", () => {
@@ -1422,11 +1446,10 @@ describe("SqliteJoiHarnessRepository", () => {
       await inbox.createTurn({ inputId: "evidence-intent",turnId: "evidence-turn",sessionId: "evidence-session",workbenchId,createdAt: NOW });
       read("evidence-turn","current-read");
       const completion=inbox.completeInput("evidence-intent","evidence-turn");
-      if (duplicate) await expect(completion).rejects.toMatchObject({ code: "joi_intent_postcondition_missing" });
-      else {
-        await completion;
-        expect(await inbox.loadInput("evidence-intent")).toMatchObject({ status: "CONSUMED" });
-      }
+      await completion;
+      expect(await inbox.loadInput("evidence-intent")).toMatchObject({ status: "CONSUMED" });
+      expect(fixture.database.transaction(db=>db.prepare("SELECT receipt_kind FROM joi_goal_intents WHERE input_id='evidence-intent'").get()?.receipt_kind))
+        .toBe(duplicate ? 'NO_ACTION' : 'EVIDENCE_ADVANCED');
     });
 
     it("shows current planning before stale historical results after an explicit continuation", async () => {
@@ -1465,7 +1488,7 @@ describe("SqliteJoiHarnessRepository", () => {
       expect(candidates).toHaveLength(verification === "PASSED" ? 0 : 1);
     });
 
-    it.each([undefined, "DIRECT_ANSWER"] as const)("requires a business postcondition before consuming a recovery with %s", async outcome => {
+    it.each([undefined, "DIRECT_ANSWER"] as const)("records a no-action receipt without falsely settling the goal with %s", async outcome => {
       const goalInputId = "goal-recovery-postcondition";
       const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
       await repository.createMap({ workbenchId, goalInputId, now: NOW });
@@ -1480,10 +1503,12 @@ describe("SqliteJoiHarnessRepository", () => {
       const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
       await inbox.createTurn({ inputId, turnId: "postcondition-turn", sessionId: "postcondition-session", workbenchId, createdAt: NOW });
 
-      await expect(inbox.completeInput(inputId, "postcondition-turn", outcome === undefined ? undefined : {
+      await inbox.completeInput(inputId, "postcondition-turn", outcome === undefined ? undefined : {
         outcome, completionSummary: "The recovery needs further work.", committedByTool: true,
-      })).rejects.toMatchObject({ code: "joi_intent_postcondition_missing" });
-      expect(await inbox.loadInput(inputId)).toMatchObject({ status: "ROUTED" });
+      });
+      expect(await inbox.loadInput(inputId)).toMatchObject({ status: "CONSUMED" });
+      expect(fixture.database.transaction(db=>db.prepare("SELECT receipt_kind FROM joi_goal_intents WHERE input_id=?").get(inputId)?.receipt_kind)).toBe('NO_ACTION');
+      expect(fixture.database.transaction(db=>db.prepare("SELECT disposition FROM joi_goal_outcomes WHERE input_id=?").get(goalInputId)?.disposition)).toBe('BLOCKED');
     });
 
     it("exhausts an already consumed second recovery ordinal even when only one input remains", async () => {

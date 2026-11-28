@@ -31,7 +31,9 @@ describe("goal lifecycle policy", () => {
   });
 
   it("never treats an unknown detailed state as successful or static idle", () => {
-    expect(reduceGoalLifecycle({ ...base, detailedState: "FUTURE_STATE" })).toMatchObject({ policyClass: "EXPLORING", executionState: "SCHEDULED", nextCheckAt: NOW });
+    const nextCheckAt = new Date(Date.parse(NOW)+180_000).toISOString();
+    expect(reduceGoalLifecycle({ ...base, detailedState: "FUTURE_STATE", idleSince: NOW, nextCheckAt })).toMatchObject({ policyClass: "EXPLORING", executionState: "SCHEDULED", idleSince: NOW, nextCheckAt });
+    expect(reduceGoalLifecycle({ ...base, detailedState: "FUTURE_STATE" }).nextCheckAt).toBeUndefined();
   });
 
   it("keeps user cancellation and pause independent of automatic budgets", () => {

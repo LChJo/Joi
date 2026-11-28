@@ -20,11 +20,11 @@ export function goalResourceProgress(db: DatabaseSync, goalId: string, now: stri
         JOIN local_work_execution running ON running.dispatch_attempt_id=a.dispatch_attempt_id AND running.phase IN ('READ_RUNNING','WRITE_RUNNING')
         WHERE a.status='RUNNING' AND a.dispatch_attempt_id<>e.dispatch_attempt_id
           AND (e.wait_reason='local_dispatch_global_capacity' OR owner.partner_id=revision.partner_id)) AS capacity_progress
-    FROM work_items w JOIN dispatch_attempts a ON a.work_id=w.work_id AND a.status='RUNNING'
+    FROM work_items w JOIN dispatch_attempts a ON a.work_id=w.work_id AND a.status IN ('PENDING','DISPATCHED','ACCEPTED','RUNNING')
       JOIN partner_revisions revision ON revision.partner_revision_id=a.partner_revision_id
       JOIN local_work_execution e ON e.dispatch_attempt_id=a.dispatch_attempt_id
       LEFT JOIN workspace_write_waiters waiter ON waiter.work_id=w.work_id AND waiter.generation=e.generation
-    WHERE w.input_id=? AND w.status='RUNNING' AND e.phase IN ('READ_QUEUED','WRITE_QUEUED')`).all(now,goalId);
+    WHERE w.input_id=? AND w.status IN ('PLANNED','READY','RUNNING','WAITING') AND e.phase IN ('READ_QUEUED','WRITE_QUEUED')`).all(now,goalId);
   const snapshot=capacity?.inspectCapacity(owners.map(owner => String(owner.partner_id)));
   const progress=owners.flatMap(owner => {
     if (owner.wait_reason==='WORKSPACE_READ' || owner.wait_reason==='WORKSPACE_WRITE') {

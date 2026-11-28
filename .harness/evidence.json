@@ -176,11 +176,11 @@
       "location": {
         "path": "src/shared/joi.ts"
       },
-      "hash": "6865e4af5ee94e16ddf071bd1018f45c70334d09ceb93d7f6801ad92d85e6207",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "d6ac7e71c3910391e3e9306a9c6882bc630b33cae2df97cc99e992b781725068",
+      "observedAt": "2026-11-28T11:32:35.743Z",
       "range": {
         "startLine": 1,
-        "endLine": 922
+        "endLine": 923
       }
     },
     {
@@ -1016,8 +1016,8 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "3fc064ec016417cb51ebc2de990bc3082c9fd3493d0fa2217ea52d08357eefbb",
-      "observedAt": "2026-11-28T05:24:56.431Z",
+      "hash": "e24b1f28b3f333c222d701aeb520e99a8565bf594decddab1196b39fa5207ef6",
+      "observedAt": "2026-11-28T11:32:35.745Z",
       "range": {
         "startLine": 1,
         "endLine": 930
@@ -1352,8 +1352,8 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "3fc064ec016417cb51ebc2de990bc3082c9fd3493d0fa2217ea52d08357eefbb",
-      "observedAt": "2026-11-28T05:24:56.432Z",
+      "hash": "e24b1f28b3f333c222d701aeb520e99a8565bf594decddab1196b39fa5207ef6",
+      "observedAt": "2026-11-28T11:32:35.746Z",
       "range": {
         "startLine": 1,
         "endLine": 930
@@ -1660,8 +1660,8 @@
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "edfcfd13abd20ab6ce09f0d181ec9cc1a14b16a3d1ac922ee12ae7de42665ce2",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "b89a41e743ff72243aa62d904bcdf3367664928ddf39c841e2e5ce269c5592d6",
+      "observedAt": "2026-11-28T11:32:35.746Z",
       "range": {
         "startLine": 1,
         "endLine": 11011
@@ -1670,15 +1670,15 @@
     {
       "id": "4b0b84e3-24d0-44f7-aac1-2c450c507e80",
       "kind": "source-code",
-      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels. Independent waiting-user, active, paused and finished groups with correct resolved-failure counts, no stale lifecycle stage hints, authoritative stop supervision labels.",
+      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels. Independent waiting-user, active, paused and finished groups with correct resolved-failure counts, no stale lifecycle stage hints, authoritative stop supervision labels. Idle inspection hint reflects main owner state and real queued partner work.",
       "location": {
         "path": "apps/joi_mobile/lib/home_screen.dart"
       },
-      "hash": "e6945c06db987998f9a8c01b97222d5ed910ac1ebfb60b6c1a792afc6edd5380",
-      "observedAt": "2026-11-28T08:46:40.890Z",
+      "hash": "9661afadaf5a703dcb4b752e4b78c4c32506ae283502eacbfdb56e3eab40161e",
+      "observedAt": "2026-11-28T11:32:35.748Z",
       "range": {
         "startLine": 1,
-        "endLine": 816
+        "endLine": 818
       }
     },
     {
@@ -1688,8 +1688,8 @@
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "f6f1a258d337b59db589663f4bbfc69107f3399e002446af9e4d7897dd21d1ad",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "8d8cb0b5158f2168f9e1a420fd8fbdfe9c4f1b9ea1a2d28a76ff0948eaf66c69",
+      "observedAt": "2026-11-28T11:32:35.748Z",
       "range": {
         "startLine": 1,
         "endLine": 7674
@@ -1712,15 +1712,15 @@
     {
       "id": "4bf896c9-b798-4616-a9db-8da8c7e8980d",
       "kind": "source-code",
-      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability. Mobile goal grouping and permitted UI actions derive from lifecycle policy class with legacy status fallback, progress counts settled Work, successful zero-work goals display complete, and typed supervision metadata is parsed safely.",
+      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability. Mobile goal grouping and permitted UI actions derive from lifecycle policy class with legacy status fallback, progress counts settled Work, successful zero-work goals display complete, and typed supervision metadata is parsed safely. Parses optional idleSince and current main owner while retaining legacy response compatibility.",
       "location": {
         "path": "apps/joi_mobile/lib/remote_controller.dart"
       },
-      "hash": "a80553811a56d2989e7e757529fcdeee70e09c44b96c03ee2d7eb8ede295fbf7",
-      "observedAt": "2026-11-28T08:43:38.232Z",
+      "hash": "684088c1744d0f3132a29b92ae19f1797c2575d742490672ae037f56bfb9fe60",
+      "observedAt": "2026-11-28T11:32:35.749Z",
       "range": {
         "startLine": 1,
-        "endLine": 686
+        "endLine": 694
       }
     },
     {
@@ -1842,8 +1842,8 @@
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "75ca1883832699f28d5ef888de2a89344233958009de001d25025742c2ec0e45",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "6acec9121edff04c4e37e29043d15fe69c8a8daab079946e2284ac2b89fd734f",
+      "observedAt": "2026-11-28T11:32:35.751Z",
       "range": {
         "startLine": 1,
         "endLine": 9692
@@ -2388,11 +2388,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-harness-repository.ts"
       },
-      "hash": "6f84c849d59aae1d8f806984924295ac3f0447d116e8a2ae1a92cfa2b312aaf2",
-      "observedAt": "2026-11-28T05:40:36.151Z",
+      "hash": "ac377920ef17a3e31d2e0100c541c3fc9e9700f27be7808bb9c2b333871669dc",
+      "observedAt": "2026-11-28T11:32:35.753Z",
       "range": {
         "startLine": 1,
-        "endLine": 1388
+        "endLine": 1390
       }
     },
     {
@@ -2426,15 +2426,15 @@
     {
       "id": "74291112-c1a7-4ac7-b9af-105899a135e8",
       "kind": "source-code",
-      "claim": "Disposable SQLite tests cover Work-backed maps, feedback-based history and compaction. Published conclusions are discoverable before background organization. Cursor and evidence reads enforce Workbench scope and reopening boundaries, and both published and legacy references support evidence pages.",
+      "claim": "Disposable SQLite tests cover Work-backed maps, feedback-based history and compaction. Published conclusions are discoverable before background organization. Cursor and evidence reads enforce Workbench scope and reopening boundaries, and both published and legacy references support evidence pages. Exhausted continuation with authoritative partial delivery settles without model; structured recovery receipts validated.",
       "location": {
         "path": "tests/integration/sqlite-joi-harness-repository.test.ts"
       },
-      "hash": "c6b25874d5157ec7b0d28cce8a84105e4c33ecd84999dcba1b528b5304db9136",
-      "observedAt": "2026-11-28T05:40:36.152Z",
+      "hash": "c8eb79a4ab7b79b29faf18e41d93472742154895c978694114c3b0ef82be1927",
+      "observedAt": "2026-11-28T11:32:35.754Z",
       "range": {
         "startLine": 1,
-        "endLine": 2635
+        "endLine": 2660
       }
     },
     {
@@ -2720,15 +2720,15 @@
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "379b33936e6743a7baca32dc882697015ccca34ee210f45af60fbf452ed10495",
-      "observedAt": "2026-11-28T06:15:57.414Z",
+      "hash": "c5016c05e7300341a2979b502f086bc531f197045623fd51f9f8c1bd7a024575",
+      "observedAt": "2026-11-28T11:32:35.755Z",
       "range": {
         "startLine": 1,
-        "endLine": 2045
+        "endLine": 2072
       }
     },
     {
@@ -3577,12 +3577,12 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-workspace-lease-manager.ts"
       },
-      "claim": "Canonical overlapping directory admission uses a shared fair reader/writer order, read generation reuse, directory-free NONE requests and generation-fenced release.",
-      "hash": "329e703f2f2690e2bdbf8490e1a70b1c70cffd39a6b9e40731f64a08c1209845",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "claim": "Canonical overlapping directory admission uses a shared fair reader/writer order, read generation reuse, directory-free NONE requests and generation-fenced release. FIFO does not reserve a workspace for a paused goal, without releasing physical owner locks.",
+      "hash": "13ea22637033fed71fe1982e98fd21c67e028ab1867e6b3d8d484749d0ca04ba",
+      "observedAt": "2026-11-28T11:32:35.755Z",
       "range": {
         "startLine": 1,
-        "endLine": 210
+        "endLine": 216
       }
     },
     {
@@ -3675,12 +3675,12 @@
       "location": {
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
-      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues.",
-      "hash": "e5afc961ead229d7ea1a092301497b1941899e0f67be3b82cf95d53803400864",
-      "observedAt": "2026-11-28T05:40:36.154Z",
+      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis.",
+      "hash": "1a89685a4a739aeef9d83360a46195becf7f4bffefb6344826d8b50414e3e8fb",
+      "observedAt": "2026-11-28T11:32:35.755Z",
       "range": {
         "startLine": 1,
-        "endLine": 1282
+        "endLine": 1318
       }
     },
     {
@@ -5184,8 +5184,8 @@
       "location": {
         "path": "docs/joi-actor-stability-spec.md"
       },
-      "hash": "772c1c42e179d06de19ca801b56083e485e3f96545cf59b5ccb289b0e68546bb",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "e4ec69eeb9b0dce064279082d2602f00de7891388435f501a28e1a82500e6ed9",
+      "observedAt": "2026-11-28T11:32:35.756Z",
       "range": {
         "startLine": 1,
         "endLine": 369
@@ -5194,29 +5194,29 @@
     {
       "id": "1788e915-5bcb-4b57-af17-7f69260720ab",
       "kind": "source-code",
-      "claim": "Pure goal policy reduction retains detailed states and timing constants for eight supervision classes.",
+      "claim": "Pure goal policy reduction retains detailed states and timing constants for eight supervision classes. Per-goal idle metadata and true owner state control check deadline projection.",
       "location": {
         "path": "src/main/domain/work/goal-lifecycle.ts"
       },
-      "hash": "02ff048133426887554efda67bbb1358a0f2dab43944a97c57dac9625bf11d00",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "ee749ece024b7dcb6a245b6958aa69f87cc5729cf87bd76876567eeba3c58fb3",
+      "observedAt": "2026-11-28T11:32:35.757Z",
       "range": {
         "startLine": 1,
-        "endLine": 108
+        "endLine": 112
       }
     },
     {
       "id": "8107fda0-a854-4738-b408-159de9fe32f9",
       "kind": "source-code",
-      "claim": "Root-tick bounded goal inspection, per-goal failure isolation, finite no-progress budgets and durable advancement through ports.",
+      "claim": "Root-tick bounded goal inspection, per-goal failure isolation, finite no-progress budgets and durable advancement through ports. Readiness is checked only for a necessary model intent; routine inspection and deterministic settlement do not call a model.",
       "location": {
         "path": "src/main/application/actors/components/goal-liveness-component.ts"
       },
-      "hash": "c98e220cb1840d58e7c25ca09bc84050b0a93a7f23798563a6fa2c67573d3217",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "4daf162952edfd64af61995be2fe199e433c22c50b063bc9a73c616914c36bd8",
+      "observedAt": "2026-11-28T11:32:35.757Z",
       "range": {
         "startLine": 1,
-        "endLine": 35
+        "endLine": 36
       }
     },
     {
@@ -5236,43 +5236,43 @@
     {
       "id": "896dc993-96d6-4597-8e24-6a4dd5784533",
       "kind": "source-code",
-      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity. Checks user-goal root eligibility at enumeration and inside check transactions, preventing recurring activity for internal notifications.",
+      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity. Checks user-goal root eligibility at enumeration and inside check transactions, preventing recurring activity for internal notifications. CAS commits facts-only inspection, preserves outbox and enqueues only missing action; result synthesis and partial settlement use durable facts.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-store.ts"
       },
-      "hash": "f2618a9e2977f551b8255d02a4a7e61e76767c247333dd979427e86c680805c0",
-      "observedAt": "2026-11-28T05:40:36.155Z",
+      "hash": "525fb1ebd3b232558bb9a1963a50f50fc81aa4641fe47fe4575d12c1cd93aedd",
+      "observedAt": "2026-11-28T11:32:35.757Z",
       "range": {
         "startLine": 1,
-        "endLine": 136
+        "endLine": 132
       }
     },
     {
       "id": "61e62406-0b2a-402d-9468-d50d9cef09a8",
       "kind": "source-code",
-      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners.",
+      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners. Checks real pending execution, queue owners, review and result availability before creating recovery.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-lifecycle.ts"
       },
-      "hash": "dfeee42e818c4ddf13b0e024db4a0cd4c2934fb78a17da72a6f6527aa8e512d9",
-      "observedAt": "2026-11-28T05:00:57.741Z",
+      "hash": "58b8088b8bfcc12c3417886ec99221442b6e528a4127fea60e6235595b5c2224",
+      "observedAt": "2026-11-28T11:32:35.757Z",
       "range": {
         "startLine": 1,
-        "endLine": 174
+        "endLine": 198
       }
     },
     {
       "id": "6c7ad916-8eee-4b36-b286-d6c3f85183cf",
       "kind": "source-code",
-      "claim": "Recovery and inspection consumption requires host-verified business receipts rather than a prose completion.",
+      "claim": "Recovery and inspection consumption requires host-verified business receipts rather than a prose completion. Durable NO_ACTION receipt counts actual ineffective recovery; confirmed waiting does not consume the recovery budget.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-intent-completion.ts"
       },
-      "hash": "8fa90eb159ed47824179378d1a0cf68a323dc10c2d3fbcc15347a8d74b607dae",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "7cb04cfeb7cbf56a04ab68df98412c7085715621c9403c5aeb616b4c892bb859",
+      "observedAt": "2026-11-28T11:32:35.757Z",
       "range": {
         "startLine": 1,
-        "endLine": 55
+        "endLine": 57
       }
     },
     {
@@ -5320,15 +5320,15 @@
     {
       "id": "ed5ddb70-92d2-4a8c-bb1b-7514226a52a8",
       "kind": "source-code",
-      "claim": "Disposable SQLite regressions cover deadlines, finite budgets, fair bounded batches, clock jumps, owner fencing and durable finalization across reconstruction.",
+      "claim": "Disposable SQLite regressions cover deadlines, finite budgets, fair bounded batches, clock jumps, owner fencing and durable finalization across reconstruction. Persistent idle timing, actual NO_ACTION budget, failure-independent fair thousand-goal sweep and clock adjustment.",
       "location": {
         "path": "tests/integration/joi-goal-liveness.test.ts"
       },
-      "hash": "2f231395d06bdcf75ed01ab2edc94a524be79a4d5fea1601cb0d6ffc7adfa405",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "6451f5598173d11d8d2745a25df539dcebc10f1a324045548d5b834231ea3d97",
+      "observedAt": "2026-11-28T11:32:35.758Z",
       "range": {
         "startLine": 1,
-        "endLine": 250
+        "endLine": 262
       }
     },
     {
@@ -5362,29 +5362,29 @@
     {
       "id": "824b609e-73a3-4cf6-9e4e-6d73cdb1103f",
       "kind": "source-code",
-      "claim": "Adversarial review originally reproduced R-01 to R-05 as failures. The fixture now runs as formal integration regressions for atomic stale-input admission, positive owner fencing, coalesced inspection watermarks, scoped resource witnesses, independent budgets and terminal failure races. It includes valid resource waits, confirmed wait receipts and equal-count Work transitions. Original review history remains in the stability validation document. Legacy internal result roots cannot be adopted recurrently, claimed for autonomous child execution, or projected as anonymous activity; original one-shot admission remains valid.",
+      "claim": "Adversarial review originally reproduced R-01 to R-05 as failures. The fixture now runs as formal integration regressions for atomic stale-input admission, positive owner fencing, coalesced inspection watermarks, scoped resource witnesses, independent budgets and terminal failure races. It includes valid resource waits, confirmed wait receipts and equal-count Work transitions. Original review history remains in the stability validation document. Legacy internal result roots cannot be adopted recurrently, claimed for autonomous child execution, or projected as anonymous activity; original one-shot admission remains valid. Real pending outbox and healthy partner waiting stay active without model; original epoch resume and FIFO.",
       "location": {
         "path": "tests/integration/joi-state-machine-transitions.test.ts"
       },
-      "hash": "c41b6a1b2365a26951e79f85cad46687dea8e95d2f70c5849b8cb8d93ffe2ee2",
-      "observedAt": "2026-11-28T05:40:36.155Z",
+      "hash": "893cc06ebbf644af6d26cb78760ce8cbb0fe200887bac6524cd1c6a310684365",
+      "observedAt": "2026-11-28T11:32:35.758Z",
       "range": {
         "startLine": 1,
-        "endLine": 352
+        "endLine": 371
       }
     },
     {
       "id": "83dbedca-315c-45ce-a903-a01c4d3a8314",
       "kind": "source-code",
-      "claim": "Pure admission and goal-control reducers. Explicit check events produce mutually exclusive quiescent, schedule or pause commands; independent budgets and inspection acknowledgement are separate from execution ownership and eight-class projection.",
+      "claim": "Pure admission and goal-control reducers. Explicit check events produce mutually exclusive quiescent, schedule or pause commands; independent budgets and inspection acknowledgement are separate from execution ownership and eight-class projection. Pure idle-aware transition schedules facts-only checks, creates recovery only for contradictions or missing next action, and never charges passive wait.",
       "location": {
         "path": "src/main/domain/work/goal-control-transition.ts"
       },
-      "hash": "330cda564cac67ac0bc2f74d55e52725a041a587d4a53959098328077a4fecfa",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "542d45787e914a7df08e320f7658310ba2451307440e33162c84d692d54c6c75",
+      "observedAt": "2026-11-28T11:32:35.758Z",
       "range": {
         "startLine": 1,
-        "endLine": 82
+        "endLine": 86
       }
     },
     {
@@ -5408,8 +5408,8 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-resource-witness.ts"
       },
-      "hash": "387857fe24acb9562a6a82e5c566dc193f12882d9564bafc2f8be2645b3e45d6",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "5b066b41df1921b2067bea45fa7c7cf11ce7520a37eb6843e39f747231a149dd",
+      "observedAt": "2026-11-28T11:32:35.758Z",
       "range": {
         "startLine": 1,
         "endLine": 38
@@ -5436,11 +5436,11 @@
       "location": {
         "path": "tests/unit/goal-control-transition.test.ts"
       },
-      "hash": "0f81c6ec68b1130756a08b38faeb9ffdcdf8a28dbefbb1112d69adcfe71b08ef",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "01561f5444442d7ba3bb8631e015f979f81500c9b772072fea8ba314a056753c",
+      "observedAt": "2026-11-28T11:32:35.758Z",
       "range": {
         "startLine": 1,
-        "endLine": 25
+        "endLine": 46
       }
     },
     {
@@ -5562,11 +5562,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
-      "hash": "b6ca11b4844540659855e60dea604bd8e528c2508262b31307e3d7ad7a423db6",
-      "observedAt": "2026-11-28T06:15:57.415Z",
+      "hash": "d6c65601f167aeda389540b9e9740e24fac3b86f4a4f8438de9891575d0a7d66",
+      "observedAt": "2026-11-28T11:32:35.759Z",
       "range": {
         "startLine": 1,
-        "endLine": 139
+        "endLine": 143
       }
     },
     {
@@ -5614,15 +5614,57 @@
     {
       "id": "3ab8f19a-6fa6-402f-b4af-7d9aa89a8201",
       "kind": "source-code",
-      "claim": "Lifecycle classification, action gates, zero-work completion, archived failure counts, legacy hint regression.",
+      "claim": "Lifecycle classification, action gates, zero-work completion, archived failure counts, legacy hint regression. Verifies idle clock parsing and suppression of a stale busy-owner inspection deadline.",
       "location": {
         "path": "apps/joi_mobile/test/goal_lifecycle_test.dart"
       },
-      "hash": "10790e3e2d1414e8d78c24c5a9839f8768eb4dc9aaeec981d67020dabe143b9c",
-      "observedAt": "2026-11-28T08:43:38.234Z",
+      "hash": "b3849fab5a6240c3de551397ac3f78a0cdb8d698c08f29a09090115e0a9ff793",
+      "observedAt": "2026-11-28T11:32:35.759Z",
       "range": {
         "startLine": 1,
-        "endLine": 113
+        "endLine": 131
+      }
+    },
+    {
+      "id": "4546a480-b8be-41e9-a25e-e6084fa03529",
+      "kind": "source-code",
+      "claim": "Settles current authoritative partial delivery as completed with gaps, no-delivery exhausted recovery as failed, and respects current owner and user gate.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-finalization.ts"
+      },
+      "hash": "3b20af09539e253f76d68672e97be6804b8e3d0ef01465e7839b2342adcad1d3",
+      "observedAt": "2026-11-28T11:32:35.759Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 53
+      }
+    },
+    {
+      "id": "0bc4b65b-7c67-406b-a6fb-37c02efa59bb",
+      "kind": "source-code",
+      "claim": "Durable main idle clock, actual settled recovery receipt budget, recovery of historical automatic wait pauses and unstarted synthesis without epoch or lease reset.",
+      "location": {
+        "path": "resources/migrations/125_goal_idle_and_recovery.sql"
+      },
+      "hash": "d324ed4c06576111499d6133f92968bf6d5be2bdc85e8fec4c274d99dc008853",
+      "observedAt": "2026-11-28T11:32:35.759Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 98
+      }
+    },
+    {
+      "id": "50306877-8b8a-4fcf-8240-af40e3443ac2",
+      "kind": "source-code",
+      "claim": "Idle-check hint is shown only without a main owner.",
+      "location": {
+        "path": "src/renderer/goal-lifecycle-presentation.ts"
+      },
+      "hash": "8015df2b9a45cc222d383193cf5c9e94f086a6e62ac389c0f8c1feb59c9f6be9",
+      "observedAt": "2026-11-28T11:32:35.759Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 44
       }
     }
   ]

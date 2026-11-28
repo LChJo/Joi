@@ -12,6 +12,7 @@ export interface GoalCheckCandidate extends GoalCheckIdentity, GoalControlSnapsh
   factSignature: string;
   businessSignature: string;
   partnerHealthyExecution?: boolean;
+  invalidRetryInputId?: string;
 }
 
 export type GoalCheckDecision = GoalControlTransition;

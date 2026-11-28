@@ -279,6 +279,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
          AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
          AND ${SYNTHESIS_IDLE_SQL}
          AND ${CONTINUATION_PAUSED_SQL}
+         AND NOT EXISTS(SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND l.authority='LIVENESS')
          AND g.status = 'CONSUMED'
          AND g.clarification_reason_code IS NULL
          AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
@@ -712,6 +713,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
          AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
          AND ${SYNTHESIS_IDLE_SQL}
          AND ${CONTINUATION_PAUSED_SQL}
+         AND NOT EXISTS(SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND l.authority='LIVENESS')
          AND g.status = 'CONSUMED'
          AND g.clarification_reason_code IS NULL
          AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL

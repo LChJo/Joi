@@ -24,7 +24,7 @@ it("shows a scheduled state inspection and its deadline without claiming active 
   fireEvent.click(screen.getByRole("button", { name: "查看 JOI 工作进展" }));
   const dialog=screen.getByRole("dialog", { name: "JOI 工作进展" });
   expect(within(dialog).getByText("正在核查状态")).toBeVisible();
-  expect(within(dialog).getByText("等待唤醒")).toBeVisible();
+  expect(within(dialog).getByText("等待空闲巡查")).toBeVisible();
   expect(within(dialog).getByText("下次检查")).toBeVisible();
   expect(within(dialog).queryByText("正在处理")).not.toBeInTheDocument();
 });

@@ -152,6 +152,8 @@ class RemoteGoalLifecycle {
     required this.executionState,
     this.reasonCode,
     this.nextCheckAt,
+    this.idleSince,
+    this.ownerTurnId,
     this.nextActionAt,
     this.observedAt,
     this.lastDataAt,
@@ -163,6 +165,8 @@ class RemoteGoalLifecycle {
   final String executionState;
   final String? reasonCode;
   final DateTime? nextCheckAt;
+  final DateTime? idleSince;
+  final String? ownerTurnId;
   final DateTime? nextActionAt;
   final DateTime? observedAt;
   final DateTime? lastDataAt;
@@ -198,6 +202,10 @@ class RemoteGoalLifecycle {
           ? value['reasonCode'] as String
           : null,
       nextCheckAt: date('nextCheckAt'),
+      idleSince: date('idleSince'),
+      ownerTurnId: value['ownerTurnId'] is String
+          ? value['ownerTurnId'] as String
+          : null,
       nextActionAt: date('nextActionAt'),
       observedAt: date('observedAt'),
       lastDataAt: date('lastDataAt'),

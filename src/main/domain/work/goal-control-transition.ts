@@ -39,6 +39,13 @@ export interface GoalControlSnapshot {
   legitimateBackoff: boolean;
   hasPendingInput: boolean;
   needsInspection: boolean;
+  /** The main Turn has settled; partner work and other goals do not reset this clock. */
+  idleSince?: string;
+  hasKnownNextStep?: boolean;
+  stateContradiction?: boolean;
+  canSynthesize?: boolean;
+  canFinalize?: boolean;
+  mustFinalize?: boolean;
 }
 
 export type GoalControlEvent = { kind: "CHECK_DUE"; now: string; sourceReady: boolean } | { kind: "CHECK_FAILED"; now: string };
@@ -50,7 +57,6 @@ export type GoalControlTransition = {
 } & (
   | { kind: "QUIESCENT"; pausedReason?: never; intent?: never; nextCheckAt?: never }
   | { kind: "SCHEDULE"; nextCheckAt: string; intent?: GoalIntentKind; pausedReason?: never }
-  | { kind: "PAUSE"; pausedReason: string; intent?: never; nextCheckAt?: never }
 );
 
 export function goalRequiresCheck(facts: GoalLifecycleFacts): boolean {
@@ -59,24 +65,22 @@ export function goalRequiresCheck(facts: GoalLifecycleFacts): boolean {
 
 export function transitionGoalControl(snapshot: GoalControlSnapshot, event: GoalControlEvent): GoalControlTransition {
   const state = { noProgressCount: snapshot.budgets.noProgress, inspectionFailureCount: snapshot.budgets.inspectionFailures };
-  if (!goalRequiresCheck(snapshot.facts)) return { ...state,kind: "QUIESCENT" };
+  if (!goalRequiresCheck(snapshot.facts) || snapshot.facts.main !== undefined) return { ...state,kind: "QUIESCENT" };
   const nextCheckAt = new Date(Date.parse(event.now) + GOAL_CHECK_INTERVAL_MILLIS).toISOString();
   if (event.kind === "CHECK_FAILED") {
-    const inspectionFailureCount = state.inspectionFailureCount + 1;
-    return { ...state, inspectionFailureCount, ...(inspectionFailureCount >= GOAL_NO_PROGRESS_LIMIT
-      ? { kind: "PAUSE",pausedReason: "goal_inspection_failed" } : { kind: "SCHEDULE",nextCheckAt }) };
+    return { ...state, inspectionFailureCount: state.inspectionFailureCount + 1, kind: "SCHEDULE", nextCheckAt };
   }
   const count = snapshot.businessChanged ? 0 : state.noProgressCount;
-  const checked = { inspectionFailureCount: 0 };
-  if (snapshot.healthyExecution || snapshot.legitimateBackoff) return { ...checked, kind: "SCHEDULE",noProgressCount: count, nextCheckAt,
-    ...(snapshot.needsInspection && !snapshot.facts.main && !snapshot.hasPendingInput && event.sourceReady ? { intent: "INSPECT" as const } : {}) };
-  const noProgressCount = count + 1;
-  if (noProgressCount >= GOAL_NO_PROGRESS_LIMIT) return { ...checked, kind: "PAUSE",noProgressCount,
-    pausedReason: snapshot.facts.stopState ? "main_turn_stop_unconfirmed" : !event.sourceReady ? "goal_source_unavailable"
-      : snapshot.hasPendingInput ? "goal_queue_stalled" : "goal_no_progress" };
-  if (snapshot.hasPendingInput || snapshot.facts.main) return { ...checked, kind: "SCHEDULE",noProgressCount, nextCheckAt };
+  const checked = { kind: "SCHEDULE" as const, inspectionFailureCount: 0, noProgressCount: count, nextCheckAt };
+  if (snapshot.idleSince !== undefined) {
+    const firstCheck = new Date(Math.min(Date.parse(snapshot.idleSince),Date.parse(event.now)) + GOAL_CHECK_INTERVAL_MILLIS).toISOString();
+    if (firstCheck > event.now) return { ...checked, nextCheckAt: firstCheck };
+  }
+  if (snapshot.hasPendingInput || snapshot.legitimateBackoff || snapshot.facts.stopState
+    || !snapshot.stateContradiction && (snapshot.hasKnownNextStep || snapshot.healthyExecution)) return checked;
+  if (snapshot.mustFinalize || count >= GOAL_NO_PROGRESS_LIMIT && snapshot.canFinalize) return { ...checked, intent: "FINALIZE" };
+  if (!event.sourceReady) return checked;
   const lifecycle = reduceGoalLifecycle(snapshot.facts);
-  return { ...checked, kind: "SCHEDULE",noProgressCount, nextCheckAt, ...(event.sourceReady ? {
-    intent: lifecycle.policyClass === "RECOVERING" ? "RECOVER" as const : lifecycle.policyClass === "ORGANIZING" ? "SYNTHESIZE" as const : "RECONCILE" as const,
-  } : {}) };
+  const intent:GoalIntentKind=snapshot.canSynthesize === true ? "SYNTHESIZE" : lifecycle.policyClass === "RECOVERING" ? "RECOVER" : "RECONCILE";
+  return { ...checked, intent };
 }

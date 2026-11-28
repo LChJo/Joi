@@ -35,6 +35,42 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("restores incorrectly suspended queue eligibility without resetting real execution owners or user pauses", async()=>{
+    const root=await mkdtemp(path.join(os.tmpdir(),'joi-auto-pause-upgrade-'));
+    const previousMigrations=path.join(root,'migrations'),databasePath=path.join(root,'runtime.sqlite');
+    const now='2026-11-28T00:00:00.000Z';
+    try{
+      await copyMigrationsThrough(previousMigrations,124);
+      const before=await openRuntimeDatabase({databasePath,migrationsDirectory:previousMigrations});
+      try{before.transaction(db=>{
+        db.prepare(`INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+          VALUES ('wb','Synthetic','p','','','','m','ACTIVE',?,?)`).run(now,now);
+        for(const id of ['auto','manual','quiescent'])db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+          VALUES (?,?,'Synthetic','CONSUMED','wb',?,?)`).run(id,id,now,now);
+        db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS',epoch=7,paused_reason='goal_queue_stalled',no_progress_count=3,next_check_at=NULL WHERE goal_input_id='auto'").run();
+        db.prepare("UPDATE joi_goal_liveness SET user_paused=1,paused_reason='user_paused',next_check_at=NULL WHERE goal_input_id='manual'").run();
+        db.prepare("UPDATE joi_goal_liveness SET next_check_at=NULL WHERE goal_input_id='quiescent'").run();
+        db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at) VALUES ('old-turn','auto','wb','session','COMPLETED',?,?)`).run(now,now);
+        db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at) VALUES ('queued','wb','auto','Synthetic','{}','WRITE','PLANNED',?,?)`).run(now,now);
+        db.prepare(`INSERT INTO workspace_write_waiters(work_id,workspace_ref,root_key,generation,access_mode) VALUES ('queued','synthetic','synthetic',1,'WRITE')`).run();
+        db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,result_revision,created_at,updated_at)
+          VALUES ('joi_result_input:goal:auto','result','Synthetic','CONSUMED','wb','auto',2,?,?)`).run(now,now);
+        db.prepare(`INSERT INTO joi_goal_result_sets(original_input_id,revision,synthesized_revision,synthetic_input_id,updated_at) VALUES ('auto',2,1,'joi_result_input:goal:auto',?)`).run(now);
+        db.prepare("UPDATE joi_goal_liveness SET next_check_at=NULL WHERE goal_input_id='auto'").run();
+      });}finally{before.close();}
+      for(let i=0;i<2;i++){
+        const upgraded=await openRuntimeDatabase({databasePath,migrationsDirectory:path.resolve('resources/migrations')});
+        try{upgraded.transaction(db=>{
+          expect(db.prepare("SELECT paused_reason,epoch,no_progress_count,next_check_at FROM joi_goal_liveness WHERE goal_input_id='auto'").get()).toEqual({paused_reason:null,epoch:7,no_progress_count:0,next_check_at:'2026-11-28T00:03:00.000Z'});
+          expect(db.prepare("SELECT user_paused,paused_reason,next_check_at FROM joi_goal_liveness WHERE goal_input_id='manual'").get()).toEqual({user_paused:1,paused_reason:'user_paused',next_check_at:null});
+          expect(db.prepare("SELECT next_check_at FROM joi_goal_liveness WHERE goal_input_id='quiescent'").get()).toEqual({next_check_at:null});
+          expect(db.prepare("SELECT status FROM work_items WHERE work_id='queued'").get()).toEqual({status:'PLANNED'});
+          expect(db.prepare("SELECT COUNT(*) n FROM workspace_write_waiters WHERE work_id='queued'").get()).toEqual({n:1});
+          expect(db.prepare("SELECT status FROM joi_inbox_messages WHERE input_id='joi_result_input:goal:auto'").get()).toEqual({status:'PENDING'});
+        });}finally{upgraded.close();}
+      }
+    }finally{await rm(root,{recursive:true,force:true});}
+  });
   it("retires recurring internal queues without deleting original inputs or unsettled owners", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-internal-roots-"));
     const previousMigrations = path.join(root, "migrations"), databasePath = path.join(root, "runtime.sqlite");
@@ -110,12 +146,12 @@ describe("JOI-01 non-destructive migration", () => {
         const upgraded=await openRuntimeDatabase({databasePath,migrationsDirectory:path.resolve('resources/migrations')});
         try {
           expect(upgraded.transaction(db=>db.prepare(`SELECT i.input_id,i.archived_at,l.epoch,l.no_progress_count FROM joi_inbox_messages i JOIN joi_goal_liveness l ON l.goal_input_id=i.input_id ORDER BY i.input_id`).all()))
-            .toEqual(['archived-after','closed','current','obsolete'].map(id=>({input_id:id,archived_at:id==='current'?null:id==='archived-after'?later:now,epoch:2,no_progress_count:1})));
+            .toEqual(['archived-after','closed','current','obsolete'].map(id=>({input_id:id,archived_at:id==='current'?null:id==='archived-after'?later:now,epoch:2,no_progress_count:0})));
         } finally {upgraded.close();}
       }
     } finally {await rm(root,{recursive:true,force:true});}
   });
-  it("upgrades schema 121 with owed inspection watermarks while retaining both budgets and the goal epoch", async () => {
+  it("upgrades schema 121 preserving observation facts and epoch while discarding obsolete poll-derived counts", async () => {
     const root=await mkdtemp(path.join(os.tmpdir(),"joi-watermark-upgrade-"));
     const previousMigrations=path.join(root,"migrations"),databasePath=path.join(root,"runtime.sqlite");
     const now="2026-11-28T00:00:00.000Z";
@@ -140,7 +176,7 @@ describe("JOI-01 non-destructive migration", () => {
         const upgraded=await openRuntimeDatabase({databasePath,migrationsDirectory:path.resolve('resources/migrations')});
         try {
           expect(upgraded.transaction(db=>db.prepare(`SELECT epoch,no_progress_count,check_failure_count,pending_inspection_signature,work_revision FROM joi_goal_liveness WHERE goal_input_id='owed'`).get()))
-            .toEqual({epoch:7,no_progress_count:2,check_failure_count:1,pending_inspection_signature:'observed',work_revision:restart});
+            .toEqual({epoch:7,no_progress_count:0,check_failure_count:1,pending_inspection_signature:'observed',work_revision:restart});
           if(restart===0)upgraded.transaction(db=>db.prepare("UPDATE work_items SET status='RUNNING' WHERE work_id='active'").run());
         } finally {upgraded.close();}
       }
@@ -304,7 +340,7 @@ describe("JOI-01 non-destructive migration", () => {
             "110_routine_execution_sequence.sql","111_historical_memory_settlements.sql","112_codex_subscription_model_source.sql",
             "113_goal_route_depth.sql","114_workbench_result_history.sql", "115_antigravity_subscription_model_source.sql",
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
-            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql",
+            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });
