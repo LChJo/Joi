@@ -29,6 +29,18 @@ export function goalLifecycleExecutionLabel(lifecycle: JoiGoalLifecycleDto): str
   return undefined;
 }
 
+export function goalInspectionDeadline(lifecycle: JoiGoalLifecycleDto | undefined): number | undefined {
+  if (lifecycle === undefined || lifecycle.ownerTurnId !== undefined || lifecycle.nextCheckAt === undefined
+    || ["PAUSED", "WAITING_USER", "FINISHED"].includes(lifecycle.policyClass)) return undefined;
+  const deadline = Date.parse(lifecycle.nextCheckAt);
+  return Number.isFinite(deadline) ? deadline : undefined;
+}
+
+export function goalInspectionRemaining(deadline: number, now: number): string {
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export function goalLifecycleNotice(lifecycle: JoiGoalLifecycleDto): string | undefined {
   if (lifecycle.policyClass==='PAUSED') {
     if (lifecycle.detailedState==='USER_PAUSED') return undefined;
@@ -37,8 +49,5 @@ export function goalLifecycleNotice(lifecycle: JoiGoalLifecycleDto): string | un
   }
   const displayTime=(value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(currentLocale()) : "—";
   if (lifecycle.nextActionAt!==undefined) return t("home.lifecycleActionScheduled",{ time: displayTime(lifecycle.nextActionAt) });
-  if (lifecycle.ownerTurnId===undefined && lifecycle.nextCheckAt!==undefined && (lifecycle.executionState==='SCHEDULED' || lifecycle.executionState==='QUEUED' || lifecycle.policyClass==='WAITING_PARTNERS')) {
-    return t("home.lifecycleCheckScheduled",{ time: displayTime(lifecycle.nextCheckAt) });
-  }
   return undefined;
 }

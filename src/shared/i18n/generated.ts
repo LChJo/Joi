@@ -1307,7 +1307,7 @@ export interface MessageParameters {
   "home.lifecycleStopUnconfirmedPaused": undefined;
   "home.lifecyclePausedHint": undefined;
   "home.lifecycleInspectionFailed": undefined;
-  "home.lifecycleCheckScheduled": { "time": string };
+  "home.lifecycleCheckCountdown": { "time": string };
   "home.lifecycleActionScheduled": { "time": string };
   "mobile.homeSyncFailedRetrying": undefined;
   "mobile.bringTheJoiRunningOnYourComputerToYour": undefined;
@@ -3316,7 +3316,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.lifecycleStopUnconfirmedPaused": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.",
     "home.lifecyclePausedHint": "Check the blocker before continuing. Existing results will be preserved.",
     "home.lifecycleInspectionFailed": "Repeated status checks failed. Automatic progress is paused.",
-    "home.lifecycleCheckScheduled": "Will check again at {time} while idle.",
+    "home.lifecycleCheckCountdown": "{time} joi check",
     "home.lifecycleActionScheduled": "Will try again at {time}.",
     "mobile.homeSyncFailedRetrying": "Home sync failed. Retrying automatically; pull down to retry now.",
     "mobile.bringTheJoiRunningOnYourComputerToYour": "Bring the joi running on your computer to your phone",
@@ -5323,7 +5323,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.lifecycleStopUnconfirmedPaused": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。",
     "home.lifecyclePausedHint": "请检查阻塞原因后继续，已有成果将保留。",
     "home.lifecycleInspectionFailed": "目标状态检查连续失败，已暂停自动推进。",
-    "home.lifecycleCheckScheduled": "空闲期间将在 {time} 轻量巡查。",
+    "home.lifecycleCheckCountdown": "{time} joi 巡检",
     "home.lifecycleActionScheduled": "将在 {time} 再次尝试。",
     "mobile.homeSyncFailedRetrying": "首页同步失败，将自动重试；也可下拉立即重试。",
     "mobile.bringTheJoiRunningOnYourComputerToYour": "把正在电脑上运行的 Joi 带到手机上",

@@ -946,11 +946,11 @@
       "location": {
         "path": "src/renderer/styles.css"
       },
-      "hash": "11b668129142e44c1d45e049e6666ac6a4925df638e57a4f0ccc031c1b60de54",
-      "observedAt": "2026-11-26T08:11:42.573Z",
+      "hash": "8cd88f0d58aeb4044264d5e6ceb3625fecb5d1f709bff6229897516899f30806",
+      "observedAt": "2026-11-28T12:45:06.928Z",
       "range": {
         "startLine": 1,
-        "endLine": 1687
+        "endLine": 1688
       }
     },
     {
@@ -1617,12 +1617,12 @@
       "location": {
         "path": "src/renderer/JoiHome.tsx"
       },
-      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state.",
-      "hash": "357e09c063619fec2c141aa0c03e3fef77bbe2511d5e36944edc307e48b610a2",
-      "observedAt": "2026-11-28T05:00:57.737Z",
+      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second.",
+      "hash": "94ad3921380d0acd995a60aae56a2f00c7147775d15522d39884dd75823da5d9",
+      "observedAt": "2026-11-28T12:45:06.930Z",
       "range": {
         "startLine": 1,
-        "endLine": 2095
+        "endLine": 2107
       }
     },
     {
@@ -1631,12 +1631,12 @@
       "location": {
         "path": "tests/renderer/joi-home-single-entry.test.tsx"
       },
-      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen.",
-      "hash": "027c7d4b991816d0f30db30fd7ba3cb81e1c9f3740d8b04728487e0eb9418776",
-      "observedAt": "2026-11-28T05:00:57.738Z",
+      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression.",
+      "hash": "ec92c46ed67f34612ea8af03dbbe664699d69599de1cba7706ba225b879706e1",
+      "observedAt": "2026-11-28T12:45:06.932Z",
       "range": {
         "startLine": 1,
-        "endLine": 2692
+        "endLine": 2716
       }
     },
     {
@@ -1660,8 +1660,8 @@
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "b89a41e743ff72243aa62d904bcdf3367664928ddf39c841e2e5ce269c5592d6",
-      "observedAt": "2026-11-28T11:32:35.746Z",
+      "hash": "d668ab56251e148c85f497a3a3406750decd7a5a13ebe7f8b49ac3edf5dc6e59",
+      "observedAt": "2026-11-28T12:45:06.933Z",
       "range": {
         "startLine": 1,
         "endLine": 11011
@@ -1670,15 +1670,15 @@
     {
       "id": "4b0b84e3-24d0-44f7-aac1-2c450c507e80",
       "kind": "source-code",
-      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels. Independent waiting-user, active, paused and finished groups with correct resolved-failure counts, no stale lifecycle stage hints, authoritative stop supervision labels. Idle inspection hint reflects main owner state and real queued partner work.",
+      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels. Independent waiting-user, active, paused and finished groups with correct resolved-failure counts, no stale lifecycle stage hints, authoritative stop supervision labels. Idle inspection hint reflects main owner state and real queued partner work. Inspection countdown is appended to goal progress, with a scoped timer disposed on removal, not a separate recovery explanation.",
       "location": {
         "path": "apps/joi_mobile/lib/home_screen.dart"
       },
-      "hash": "9661afadaf5a703dcb4b752e4b78c4c32506ae283502eacbfdb56e3eab40161e",
-      "observedAt": "2026-11-28T11:32:35.748Z",
+      "hash": "30e58a462288247e7d54252cf4ccd850bfe25b76600ff8246abdd6204e3760d3",
+      "observedAt": "2026-11-28T12:45:06.934Z",
       "range": {
         "startLine": 1,
-        "endLine": 818
+        "endLine": 871
       }
     },
     {
@@ -1688,8 +1688,8 @@
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "8d8cb0b5158f2168f9e1a420fd8fbdfe9c4f1b9ea1a2d28a76ff0948eaf66c69",
-      "observedAt": "2026-11-28T11:32:35.748Z",
+      "hash": "bbe11f5b31412ba687f27fe24f0904b76f26f24d05d1dc52c1b0ab7d3c43e859",
+      "observedAt": "2026-11-28T12:45:06.934Z",
       "range": {
         "startLine": 1,
         "endLine": 7674
@@ -1842,8 +1842,8 @@
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "6acec9121edff04c4e37e29043d15fe69c8a8daab079946e2284ac2b89fd734f",
-      "observedAt": "2026-11-28T11:32:35.751Z",
+      "hash": "9aba9f9172074450f172e70adae8a67a34203ddde19f37a9bfc8e68b34d4d850",
+      "observedAt": "2026-11-28T12:45:06.936Z",
       "range": {
         "startLine": 1,
         "endLine": 9692
@@ -5184,11 +5184,11 @@
       "location": {
         "path": "docs/joi-actor-stability-spec.md"
       },
-      "hash": "e4ec69eeb9b0dce064279082d2602f00de7891388435f501a28e1a82500e6ed9",
-      "observedAt": "2026-11-28T11:32:35.756Z",
+      "hash": "8dbe7695ebe718f3296b3a6248fd6bcc3c90451e81df1e32827dbd00ad9ac035",
+      "observedAt": "2026-11-28T12:45:06.940Z",
       "range": {
         "startLine": 1,
-        "endLine": 369
+        "endLine": 370
       }
     },
     {
@@ -5614,15 +5614,15 @@
     {
       "id": "3ab8f19a-6fa6-402f-b4af-7d9aa89a8201",
       "kind": "source-code",
-      "claim": "Lifecycle classification, action gates, zero-work completion, archived failure counts, legacy hint regression. Verifies idle clock parsing and suppression of a stale busy-owner inspection deadline.",
+      "claim": "Lifecycle classification, action gates, zero-work completion, archived failure counts, legacy hint regression. Verifies idle clock parsing and suppression of a stale busy-owner inspection deadline. Checks exact remaining time, expiry, owner gating and actual inline progress text.",
       "location": {
         "path": "apps/joi_mobile/test/goal_lifecycle_test.dart"
       },
-      "hash": "b3849fab5a6240c3de551397ac3f78a0cdb8d698c08f29a09090115e0a9ff793",
-      "observedAt": "2026-11-28T11:32:35.759Z",
+      "hash": "c2b75f627ce66d858d25f01450621375652c8f339e1e14cdee3d3aff571cf327",
+      "observedAt": "2026-11-28T12:45:06.940Z",
       "range": {
         "startLine": 1,
-        "endLine": 131
+        "endLine": 183
       }
     },
     {
@@ -5656,15 +5656,15 @@
     {
       "id": "50306877-8b8a-4fcf-8240-af40e3443ac2",
       "kind": "source-code",
-      "claim": "Idle-check hint is shown only without a main owner.",
+      "claim": "Idle-check hint is shown only without a main owner. Derives the deadline for a live ownerless goal; pure remaining duration clamps to zero until a new server deadline arrives.",
       "location": {
         "path": "src/renderer/goal-lifecycle-presentation.ts"
       },
-      "hash": "8015df2b9a45cc222d383193cf5c9e94f086a6e62ac389c0f8c1feb59c9f6be9",
-      "observedAt": "2026-11-28T11:32:35.759Z",
+      "hash": "fee6001902d0fc3ea527d037f53b08678d16ef0e3f1af231a0c162c17a0f77d1",
+      "observedAt": "2026-11-28T12:45:06.940Z",
       "range": {
         "startLine": 1,
-        "endLine": 44
+        "endLine": 53
       }
     }
   ]

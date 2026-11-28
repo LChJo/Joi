@@ -563,6 +563,6 @@
   "lifecycleStopUnconfirmedPaused": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。",
   "lifecyclePausedHint": "请检查阻塞原因后继续，已有成果将保留。",
   "lifecycleInspectionFailed": "目标状态检查连续失败，已暂停自动推进。",
-  "lifecycleCheckScheduled": "空闲期间将在 {time} 轻量巡查。",
+  "lifecycleCheckCountdown": "{time} joi 巡检",
   "lifecycleActionScheduled": "将在 {time} 再次尝试。"
 }

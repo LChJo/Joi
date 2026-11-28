@@ -1045,8 +1045,32 @@ describe("joi home single entry", () => {
     render(<JoiHome api={api} />);
     expect(await screen.findByText("待核查目标")).toBeInTheDocument();
     expect(screen.getByText("正在核查状态 · 等待调度")).toBeInTheDocument();
+    expect(screen.getByText("00:00 joi 巡检").closest(".joi-goal-progress")).not.toBeNull();
+    expect(screen.queryByText(/空闲期间将在/)).not.toBeInTheDocument();
     expect(screen.queryByText("排队中",{selector:".joi-thinking strong"})).not.toBeInTheDocument();
     expect(screen.queryByText("归档目标")).not.toBeInTheDocument();
+  });
+
+  it("counts down the next idle Joi check inside progress and hides it for a busy main Turn", async () => {
+    const now = "2026-11-28T00:00:37.000Z";
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse(now));
+    try {
+      const api = new DigitalLifeApi("");
+      vi.spyOn(api, "joiSnapshot").mockResolvedValue(snapshot([readySource]));
+      const lifecycle: NonNullable<JoiGoalCardDto["lifecycle"]> = { version: 1, policyClass: "WAITING_PARTNERS", detailedState: "RUNNING", executionState: "EXECUTING", enteredAt: now,
+        observedAt: now, nextCheckAt: "2026-11-28T00:03:00.000Z", noProgressCount: 0, noProgressLimit: 3 };
+      const goal: JoiGoalCardDto = { goalId: "idle", title: "空闲目标", workbench: { workbenchId: "bench", name: "测试工坊" },
+        status: "RUNNING", agentCount: 1, canDelete: false, updatedAt: now, work: { active: 1, completed: 0, failed: 0, total: 1 }, lifecycle };
+      vi.spyOn(api, "joiHomeFeed").mockResolvedValue({ goals: [goal, { ...goal, goalId: "busy", title: "忙碌目标",
+        lifecycle: { ...lifecycle, ownerTurnId: "turn" } }], thinking: [], unassignedActions: [] });
+      const view = render(<JoiHome api={api} />);
+      const timer = await screen.findByText("02:23 joi 巡检");
+      expect(within(timer.closest(".joi-goal-progress") as HTMLElement).getByText("1 Agent · 1 进行中")).toBeInTheDocument();
+      expect(screen.getByText("忙碌目标").closest(".joi-goal-copy")?.querySelector(".joi-goal-inspection-countdown")).toBeNull();
+      clock.mockReturnValue(Date.parse(now) + 1000);
+      expect(await screen.findByText("02:22 joi 巡检", {}, { timeout: 2000 })).toBeInTheDocument();
+      view.unmount();
+    } finally { clock.mockRestore(); }
   });
 
   it("renders one minimal goal stream with transient thinking and no right-side work panel", async () => {

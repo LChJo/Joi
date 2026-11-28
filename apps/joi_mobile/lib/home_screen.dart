@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'i18n.dart';
 import 'result_reader.dart';
 import 'package:flutter/material.dart';
@@ -97,14 +99,7 @@ String? goalRecoveryHint(RemoteGoalCard goal) {
     if (lifecycle.nextActionAt case final DateTime at) {
       return tr(Msg.homeLifecycleActionScheduled, {'time': formatUiDate(at)});
     }
-    if (lifecycle.nextCheckAt case final DateTime at) {
-      if (lifecycle.ownerTurnId == null &&
-          (lifecycle.executionState == 'SCHEDULED' ||
-              lifecycle.executionState == 'QUEUED' ||
-              lifecycle.policyClass == 'WAITING_PARTNERS')) {
-        return tr(Msg.homeLifecycleCheckScheduled, {'time': formatUiDate(at)});
-      }
-    }
+    if (goalInspectionDeadline(goal) != null) return null;
     if (lifecycle.executionState == 'QUEUED') {
       return tr(Msg.homeJoiProgressQueuedHint);
     }
@@ -240,6 +235,58 @@ String goalProgressLabel(RemoteGoalCard goal) {
   return parts.join(' · ');
 }
 
+DateTime? goalInspectionDeadline(RemoteGoalCard goal) {
+  final lifecycle = goal.lifecycle;
+  if (lifecycle == null || lifecycle.ownerTurnId != null || !goal.inProgress) {
+    return null;
+  }
+  return lifecycle.nextCheckAt;
+}
+
+String goalInspectionRemaining(DateTime deadline, DateTime now) {
+  final micros = deadline.difference(now).inMicroseconds;
+  final seconds = micros <= 0 ? 0 : (micros + 999999) ~/ 1000000;
+  return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
+class _GoalInspectionProgress extends StatefulWidget {
+  const _GoalInspectionProgress({
+    required this.progress,
+    required this.deadline,
+  });
+
+  final String progress;
+  final DateTime deadline;
+
+  @override
+  State<_GoalInspectionProgress> createState() =>
+      _GoalInspectionProgressState();
+}
+
+class _GoalInspectionProgressState extends State<_GoalInspectionProgress> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final time = goalInspectionRemaining(widget.deadline, DateTime.now());
+    return Text(
+      '${widget.progress} · ${tr(Msg.homeLifecycleCheckCountdown, {'time': time})}',
+    );
+  }
+}
+
 /// The tappable part of a goal card.
 ///
 /// Shared with the archive page, which asks for the [compact] shape: a filed-away goal is not
@@ -317,7 +364,13 @@ class GoalCardBody extends StatelessWidget {
       const SizedBox(height: 12),
       LinearProgressIndicator(value: goal.workProgress),
       const SizedBox(height: 8),
-      Text(goalProgressLabel(goal)),
+      if (goalInspectionDeadline(goal) case final DateTime deadline)
+        _GoalInspectionProgress(
+          progress: goalProgressLabel(goal),
+          deadline: deadline,
+        )
+      else
+        Text(goalProgressLabel(goal)),
       if (goalRecoveryHint(goal) case final String hint) Text(hint),
       if (goal.summary != null &&
           (!supportsHome || !goal.needsContinuationDecision))

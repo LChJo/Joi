@@ -2652,6 +2652,6 @@
   "lifecycleStopUnconfirmedPaused": { "message": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.", "description": "Goal lifecycle", "sourceText": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。" },
   "lifecyclePausedHint": { "message": "Check the blocker before continuing. Existing results will be preserved.", "description": "Goal lifecycle", "sourceText": "请检查阻塞原因后继续，已有成果将保留。" },
   "lifecycleInspectionFailed": { "message": "Repeated status checks failed. Automatic progress is paused.", "description": "Goal lifecycle", "sourceText": "目标状态检查连续失败，已暂停自动推进。" },
-  "lifecycleCheckScheduled": { "message": "Will check again at {time} while idle.", "description": "Goal lifecycle", "sourceText": "空闲期间将在 {time} 轻量巡查。", "placeholders": { "time": "string" } },
+  "lifecycleCheckCountdown": { "message": "{time} joi check", "description": "Countdown to the next idle goal check", "sourceText": "{time} joi 巡检", "placeholders": { "time": "string" } },
   "lifecycleActionScheduled": { "message": "Will try again at {time}.", "description": "Goal lifecycle", "sourceText": "将在 {time} 再次尝试。", "placeholders": { "time": "string" } }
 }

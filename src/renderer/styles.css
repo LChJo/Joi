@@ -167,6 +167,7 @@
 .joi-goal-progress-track i { display: block; height: 100%; border-radius: inherit; background: var(--forest); transition: width .3s ease; }
 .joi-goal-progress-track i.failed { background: var(--amber); }
 .joi-goal-progress > i { color: var(--faint); font-size: 12px; font-style: normal; line-height: 1.5; white-space: nowrap; }
+.joi-goal-inspection-countdown { margin-inline-start: auto; color: var(--muted); font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .joi-goal-agent-warning {
   width: fit-content; margin: 0 18px 12px 80px; padding: 4px 8px; border: 1px solid color-mix(in srgb, var(--amber) 28%, var(--line));
   border-radius: 999px; background: color-mix(in srgb, var(--amber) 6%, var(--paper)); color: var(--muted); cursor: pointer; font: inherit; font-size: .72rem;

@@ -1294,7 +1294,7 @@
   "homeLifecycleStopUnconfirmedPaused": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。",
   "homeLifecyclePausedHint": "请检查阻塞原因后继续，已有成果将保留。",
   "homeLifecycleInspectionFailed": "目标状态检查连续失败，已暂停自动推进。",
-  "homeLifecycleCheckScheduled": "空闲期间将在 {time} 轻量巡查。",
+  "homeLifecycleCheckCountdown": "{time} joi 巡检",
   "homeLifecycleActionScheduled": "将在 {time} 再次尝试。",
   "mobileHomeSyncFailedRetrying": "首页同步失败，将自动重试；也可下拉立即重试。",
   "mobileBringTheJoiRunningOnYourComputerToYour": "把正在电脑上运行的 Joi 带到手机上",

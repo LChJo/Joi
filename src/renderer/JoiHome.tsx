@@ -1,6 +1,6 @@
 import { localizeProductText, currentLocale, errorNotice, noticeMessage, t, translateNotice, useI18n, useNotice } from "./i18n";
 import { WorkbenchChoiceDialog, WorkbenchChoiceForm } from "./WorkbenchChoiceDialog.js";
-import { goalLifecycleExecutionLabel, goalLifecycleLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
+import { goalInspectionDeadline, goalInspectionRemaining, goalLifecycleExecutionLabel, goalLifecycleLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
 import { needsWorkbenchChoice } from "../shared/workbench-choice.js";
 import { GOAL_CONTINUATION_STALLED_PROMPT } from "../shared/joi.js";
 import { ANTIGRAVITY_RECOMMENDED_MODELS, DEFAULT_ANTIGRAVITY_MODEL } from "../shared/antigravity-models.js";
@@ -1277,6 +1277,16 @@ function GoalRecoveryNotice({ goal }: { goal: JoiGoalCardDto }) {
     : t("home.synthesisQueuedHint")}</p>;
 }
 
+function GoalInspectionCountdown({ deadline }: { deadline: number }) {
+  useI18n();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1_000);
+    return () => clearInterval(timer);
+  }, []);
+  return <span className="joi-goal-inspection-countdown">{t("home.lifecycleCheckCountdown", { time: goalInspectionRemaining(deadline, now) })}</span>;
+}
+
 function GoalProgress({ goal }: { goal: JoiGoalCardDto }) {
   useI18n();
   // A Work that ended is finished whether or not it produced what was asked, so a failure has to
@@ -1303,9 +1313,11 @@ function GoalProgress({ goal }: { goal: JoiGoalCardDto }) {
       parts.push(reason === "CAPACITY" ? t("home.waitingForExecutionCapacity") : reason === "WORKSPACE_READ" ? t("home.waitingForWorkspaceReadAccess") : t("home.waitingToWrite"));
     }
   } else if (goal.work.active > 0) parts.push(t("home.valueInProgress", { p0: String(goal.work.active) }));
+  const deadline = goalInspectionDeadline(goal.lifecycle);
   return <span className="joi-goal-progress">
     <span aria-hidden="true" className="joi-goal-progress-track"><i style={{ width: `${String(percent)}%` }} /></span>
     <i>{parts.join(" · ")}</i>
+    {deadline === undefined ? null : <GoalInspectionCountdown deadline={deadline} />}
   </span>;
 }
 

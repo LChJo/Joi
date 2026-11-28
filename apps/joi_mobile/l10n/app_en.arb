@@ -7103,9 +7103,9 @@
     "description": "Goal lifecycle",
     "placeholders": {}
   },
-  "homeLifecycleCheckScheduled": "Will check again at {time} while idle.",
-  "@homeLifecycleCheckScheduled": {
-    "description": "Goal lifecycle",
+  "homeLifecycleCheckCountdown": "{time} joi check",
+  "@homeLifecycleCheckCountdown": {
+    "description": "Countdown to the next idle goal check",
     "placeholders": {
       "time": {
         "type": "String"

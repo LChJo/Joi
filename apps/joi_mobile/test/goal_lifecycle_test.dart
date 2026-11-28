@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:joi_mobile/home_screen.dart';
 import 'package:joi_mobile/i18n.dart';
@@ -32,8 +33,23 @@ void main() {
         'SCHEDULED',
       );
       expect(goalStatusLabel(goal), 'Checking goal state');
-      expect(goalRecoveryHint(goal), contains('while idle'));
+      expect(goalRecoveryHint(goal), isNull);
       expect(goal.lifecycle?.idleSince, DateTime.utc(2026, 11, 27));
+      final deadline = goalInspectionDeadline(goal)!;
+      expect(
+        goalInspectionRemaining(
+          deadline,
+          deadline.subtract(const Duration(seconds: 143)),
+        ),
+        '02:23',
+      );
+      expect(
+        goalInspectionRemaining(
+          deadline,
+          deadline.add(const Duration(seconds: 1)),
+        ),
+        '00:00',
+      );
     },
   );
 
@@ -50,7 +66,43 @@ void main() {
       },
     });
     expect(goalRecoveryHint(goal), isNull);
+    expect(goalInspectionDeadline(goal), isNull);
     expect(goal.lifecycle?.ownerTurnId, 'main-turn');
+  });
+
+  testWidgets('puts the inspection countdown in the same progress text', (
+    tester,
+  ) async {
+    final goal = RemoteGoalCard.fromJson({
+      'goalId': 'idle',
+      'title': 'Synthetic',
+      'status': 'RUNNING',
+      'lifecycle': {
+        'version': 1,
+        'policyClass': 'WAITING_PARTNERS',
+        'detailedState': 'RUNNING',
+        'executionState': 'EXECUTING',
+        'nextCheckAt': '2026-11-27T00:03:00Z',
+      },
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GoalCardBody(
+            goal: goal,
+            supportsHome: true,
+            onOpen: () {},
+            onOpenResult: () {},
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.text('${goalProgressLabel(goal)} · 00:00 joi check'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('while idle'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test(
