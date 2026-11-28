@@ -8,6 +8,7 @@ import type { WorkbenchRoutingRuntime, JoiCoordinatorStore, ReasoningFailureClas
 import { GOAL_SYNTHESIS_YIELD } from "../ports/joi-task.js";
 import { buildJoiAttachmentContext } from "./joi-attachment-context.js";
 import { composeJoiContinuationBackground } from "./joi-continuation-prompt.js";
+import { JoiTurnActivityReporter } from "./joi-turn-activity-reporter.js";
 import { sourceFailureNeedsCorrection, type SourceFailureKind } from "../../domain/model-sources/model-source.js";
 import type { JoiReasoningOutcome, PrimaryReasoningRuntime, ReasoningRepair } from "../ports/primary-reasoning-runtime.js";
 import {
@@ -441,7 +442,11 @@ export class JoiCoordinator {
     let committedTurnOutcome: JoiReasoningOutcome | undefined;
     let committedSynthesisState: GoalSynthesisDraft | undefined;
     const attemptedSources = new Set<string>();
-    let activitySequence = 0;
+    const activityReporter=new JoiTurnActivityReporter({clock:this.dependencies.clock,
+      persist: sample=>this.dependencies.store.recordTurnActivity?.(turnId,sample) ?? Promise.resolve(),
+      onError:()=>emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.pi.projection_degraded",{workId:turnId})});
+    let recordedProgress={formalOutputStarted:false,sideEffectStarted:false};
+    let progressWrites=0;
     let completionRepairAttempted = false;
     let toolLeakRepairAttempted = false;
     let requirementsRepairAttempted = false;
@@ -528,12 +533,7 @@ export class JoiCoordinator {
             inputId,
             modelId: pin.modelId,
             modelRevisionId: pin.modelRevisionId,
-            onActivity: (activity) => {
-              activitySequence += 1;
-              void this.dependencies.store.recordTurnActivity?.(turnId, { ...activity, sequence: activitySequence }).catch(() => {
-                emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.pi.projection_degraded", { workId: turnId });
-              });
-            },
+            onActivity: activity => activityReporter.observe(activity),
             onEvent: (event) => {
               if (event.type === "turn_finished") finishedTurnIds.add(event.turnId);
               if (event.type === "text_delta" && event.delta.length > 0) {
@@ -612,8 +612,16 @@ export class JoiCoordinator {
                 if (event.outcome !== undefined) committedTurnOutcome = event.outcome;
                 if (event.toolName === "turn_complete") committedSynthesisState = event.synthesisState;
               }
-              if (outputProgress.started || sideEffectStarted()) {
-                void this.dependencies.store.recordTurnProgress?.(turnId, { formalOutputStarted: outputProgress.started, sideEffectStarted: sideEffectStarted() });
+              const progress={formalOutputStarted:recordedProgress.formalOutputStarted || outputProgress.started,
+                sideEffectStarted:recordedProgress.sideEffectStarted || sideEffectStarted()};
+              if (progress.formalOutputStarted!==recordedProgress.formalOutputStarted || progress.sideEffectStarted!==recordedProgress.sideEffectStarted) {
+                const previousProgress=recordedProgress;
+                recordedProgress=progress;
+                progressWrites++;
+                void this.dependencies.store.recordTurnProgress?.(turnId, progress).catch(()=>{
+                  if(recordedProgress===progress)recordedProgress=previousProgress;
+                  emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.pi.projection_degraded",{workId:turnId});
+                });
               }
             },
             prompt,
@@ -872,6 +880,7 @@ export class JoiCoordinator {
         throw new DomainError("joi_goal_synthesis_outcome_uncommitted", "Goal synthesis ended without a committed disposition.");
       }
       const directOutcome = completionSummary === "" ? undefined : directOutcomeForTurn();
+      await activityReporter.close();
       persistingOutcome = true;
       const complete=this.dependencies.store.finalizeInput?.bind(this.dependencies.store) ?? this.dependencies.store.completeInput.bind(this.dependencies.store);
       const completion = await complete(inputId, turnId, isGoalSynthesis ? {
@@ -920,6 +929,7 @@ export class JoiCoordinator {
       this.#sessionFailures.delete(goalId);
       await this.dependencies.events?.emit("joi.turn.completed", turnId, { workbenchId, inputId, turnId });
     } catch (error) {
+      await activityReporter.close();
       if (error instanceof DomainError && error.code==='joi_turn_finalization_pending') {
         emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.turn.finalization_pending",{ inputId,turnId });
         return;
@@ -1000,6 +1010,8 @@ export class JoiCoordinator {
       }
       throw error;
     } finally {
+      await activityReporter.close();
+      emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.turn.activity_summary",{turnId,...activityReporter.stats(),progressWrites});
       signal?.removeEventListener("abort", abortRuntime);
     }
   }

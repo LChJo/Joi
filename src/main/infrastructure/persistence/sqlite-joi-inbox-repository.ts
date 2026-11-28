@@ -1496,15 +1496,17 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     ));
   }
 
-  async recordTurnActivity(turnId: string, activity: { sequence: number; kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number }): Promise<void> {
+  async recordTurnActivity(turnId: string, activity: { sequence: number; kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number; observedAt?: string; semanticObservedAt?: string }): Promise<void> {
     if (!Number.isSafeInteger(activity.sequence) || activity.sequence<1 || !Number.isSafeInteger(activity.bytes) || activity.bytes<0) return;
     if (activity.kind==='DATA' && activity.bytes===0) return;
+    const now=this.#clock.now().toISOString();
+    const observedAt=activity.observedAt ?? now;
+    const semanticAt=activity.semanticObservedAt ?? (activity.kind==='LIFECYCLE' ? observedAt : null);
     this.database.transaction(db => db.prepare(`UPDATE joi_main_turn_supervision SET event_sequence=?,last_data_at=?,
-      last_semantic_progress_at=CASE WHEN ? THEN ? ELSE last_semantic_progress_at END,updated_at=?
+      last_semantic_progress_at=COALESCE(?,last_semantic_progress_at),updated_at=?
       WHERE turn_id=? AND state='RUNNING' AND event_sequence<?
         AND epoch=(SELECT epoch FROM joi_goal_liveness WHERE goal_input_id=joi_main_turn_supervision.goal_input_id)`)
-      .run(activity.sequence,this.#clock.now().toISOString(),activity.kind==='LIFECYCLE' ? 1 : 0,this.#clock.now().toISOString(),
-        this.#clock.now().toISOString(),turnId,activity.sequence));
+      .run(activity.sequence,observedAt,semanticAt,now,turnId,activity.sequence));
   }
 
   async updateTurnSource(turnId: string, sourceRevisionId: string, modelRevisionId: string): Promise<void> {

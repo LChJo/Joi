@@ -325,10 +325,17 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       runtimeDatabase = database;
       runtimeListeners = listeners;
       integrity.start();
+      let lastTimerAt=performance.now();
       outboxTimer = setInterval(() => {
+        const cycleStartedAt=performance.now();
+        const delayMs=Math.max(0,cycleStartedAt-lastTimerAt-2_000);
+        lastTimerAt=cycleStartedAt;
+        if(delayMs>=1_000) emitRuntimeDiagnostic(runtimeDiagnostics,"joi.runtime.timer_delayed",{delayMs,cycleInFlight:rootTickInFlight!==null});
         if (rootTickInFlight !== null) return;
+        let actorDurationMs=0;
         const pass = (async () => {
           await runtimeStack.actorTree.tick(clock.now());
+          actorDurationMs=performance.now()-cycleStartedAt;
           await modelSourceStack.recovery.enqueueDue();
           runtimeStack.modelRecoveryDispatcher.startOnce();
           conversationStack.dispatcher.startOnce(20);
@@ -346,6 +353,8 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
             process.stderr.write(`Runtime background dispatch cycle failed (${errorCode}).\n`);
           })
           .finally(() => {
+            const durationMs=performance.now()-cycleStartedAt;
+            if(durationMs>=2_000) emitRuntimeDiagnostic(runtimeDiagnostics,"joi.runtime.cycle_slow",{durationMs,actorDurationMs});
             if (rootTickInFlight === pass) rootTickInFlight = null;
           });
       }, 2_000);

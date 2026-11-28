@@ -15,6 +15,7 @@ import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persiste
 import { SqliteWorkbenchAgentRepository } from "../../src/main/infrastructure/persistence/sqlite-workbench-agent-repository.js";
 import { WorkbenchAgentService } from "../../src/main/application/partners/workbench-agent-service.js";
 import { JoiHomeFeedService } from "../../src/main/application/joi/joi-home-feed-service.js";
+import { JoiTurnActivityReporter } from "../../src/main/application/joi/joi-turn-activity-reporter.js";
 import { createApiHandler } from "../../src/main/interfaces/http/api-handler.js";
 import { startRuntimeListeners } from "../../src/main/interfaces/http/runtime-listeners.js";
 import type { JoiGoalDetailDto, WorkbenchAgentCardDto } from "../../src/shared/joi.js";
@@ -260,6 +261,45 @@ describe("runtime Workers (AC-PERF-01)", () => {
       await next;
     } finally { await reader.close(); await fixture.close(); }
   });
+
+  it("serves HTTP health and home while multiple main Turns stream through real SQLite supervision",async()=>{
+    const fixture=await createRuntimeFixture();
+    const reader=new WorkerHomeFeedRepository(path.join(fixture.root,"runtime.sqlite"),readWorkerUrl);
+    const listeners=await startRuntimeListeners({loopbackPort:0,handler:createApiHandler({...fixture,
+      joiHomeFeed:new JoiHomeFeedService({clock:fixture.clock,repository:reader})})});
+    const reports:JoiTurnActivityReporter[]=[];
+    let writes=0;
+    try {
+      const wb=await fixture.workbenchRegistry.create({name:"Synthetic",personaSummary:"Synthetic",projectLabel:"Synthetic",scopeSummary:"Synthetic"});
+      const inbox=new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      const now=fixture.clock.now().toISOString();
+      for(let i=0;i<5;i++){
+        const id=`stream-${String(i)}`,turnId=`turn-${id}`;
+        await inbox.create({inputId:id,idempotencyKey:id,body:"Synthetic",status:"PENDING",workbenchId:wb.workbenchId,createdAt:now,updatedAt:now});
+        await inbox.createTurn({inputId:id,turnId,sessionId:id,workbenchId:wb.workbenchId,createdAt:now});
+        reports.push(new JoiTurnActivityReporter({clock:fixture.clock,onError:()=>{throw new Error("Fixture write failed");},
+          persist:sample=>{writes++;return inbox.recordTurnActivity(turnId,sample);}}));
+      }
+      const origin=listeners.loopback.url;
+      const bootstrap=await fixture.auth.issueDesktopBootstrap();
+      const auth=await fetch(`${origin}/api/v1/auth/bootstrap`,{method:"POST",headers:{"content-type":"application/json",origin:"null"},body:JSON.stringify({nonce:bootstrap.nonce})});
+      expect(auth.status).toBe(200);
+      const cookie=auth.headers.get("set-cookie")?.split(";",1)[0]??"";
+      const reads=Promise.all(["/api/v1/health","/api/v1/joi/home-feed"].map(url=>fetch(`${origin}${url}`,{headers:{cookie},signal:AbortSignal.timeout(5_000)})));
+      for(let batch=0;batch<20;batch++){
+        for(const reporter of reports)for(let i=0;i<500;i++)reporter.observe({kind:"DATA",bytes:1});
+        await delay(0);
+      }
+      const responses=await reads;
+      expect(responses.map(response=>response.status)).toEqual([200,200]);
+      const feed=await responses[1]?.json() as {goals:unknown[]};expect(feed.goals).toHaveLength(5);
+      await Promise.all(reports.map(r=>r.close()));
+      expect(writes).toBeLessThanOrEqual(25);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM joi_main_turn_supervision WHERE event_sequence=10000").get()?.n)).toBe(5);
+    } finally {
+      await Promise.all(reports.map(r=>r.close()));await listeners.close();await reader.close();await fixture.close();
+    }
+  },30_000);
 
   it("reads an unmigrated legacy question without writing, then sees its committed canonical record", async () => {
     const fixture = await createRuntimeFixture();

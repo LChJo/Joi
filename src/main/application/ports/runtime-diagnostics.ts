@@ -220,6 +220,9 @@ export interface RuntimeDiagnosticEventMap {
   "joi.runtime.tick_failed": {
     errorCode: string;
   };
+  "joi.runtime.timer_delayed": { delayMs: number; cycleInFlight: boolean };
+  "joi.runtime.cycle_slow": { durationMs: number; actorDurationMs: number };
+  "joi.turn.activity_summary": { turnId: string; observations: number; writes: number; failures: number; progressWrites: number };
   "joi.agent.prepare_failed": {
     workbenchId: string;
     errorCode: string;

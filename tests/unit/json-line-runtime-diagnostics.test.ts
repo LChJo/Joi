@@ -8,6 +8,15 @@ import { TestClock } from "../support/runtime-fixture.js";
 import { vi } from "vitest";
 
 describe("json-line runtime diagnostics", () => {
+  it("retains bounded timing and activity counters without private event data",()=>{
+    const lines:string[]=[];
+    const diagnostics=new JsonLineRuntimeDiagnostics({clock:new TestClock(),write:line=>{lines.push(line);}});
+    diagnostics.emit("joi.runtime.timer_delayed",{delayMs:10_000,cycleInFlight:false});
+    diagnostics.emit("joi.runtime.cycle_slow",{durationMs:12_000,actorDurationMs:600});
+    diagnostics.emit("joi.turn.activity_summary",{turnId:"fixture",observations:10_000,writes:2,failures:0,progressWrites:1});
+    expect(lines).toHaveLength(3);
+    expect(JSON.parse(lines[2]??"{}")).toMatchObject({observations:10_000,writes:2,progressWrites:1});
+  });
   it("AC-67 allows only event-specific finite numeric counters with sensitive names", () => {
     const lines: string[] = [];
     const diagnostics = new JsonLineRuntimeDiagnostics({ clock: new TestClock(), write: line => { lines.push(line); } });

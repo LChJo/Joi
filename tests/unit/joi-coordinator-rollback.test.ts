@@ -18,9 +18,12 @@ const workbench = createWorkbench({
  */
 describe("joi coordinator session rollback", () => {
   function makeCoordinator(options: { failureCode: string; toolError?: boolean; toolName?: string; replaySafeRejection?: true;
+    burst?: number;
     calls?: { name: string; id?: string; started?: boolean; finished?: boolean; safe?: true }[] }) {
     const rollbacks: string[] = [];
     const failTurn = vi.fn(async () => undefined);
+    const recordTurnActivity=vi.fn(async (_turnId:string,_activity:{sequence:number})=>undefined);
+    const recordTurnProgress=vi.fn(async (_turnId:string,_progress:{formalOutputStarted:boolean;sideEffectStarted:boolean})=>undefined);
     const coordinator = new JoiCoordinator({
       workbenches: { getWorkbench: async () => workbench, listSummaries: async () => [] },
       clock: new TestClock(), ids: new TestIds(),
@@ -29,6 +32,10 @@ describe("joi coordinator session rollback", () => {
         abort: () => undefined, followUp: () => undefined, isRunning: () => false, restore: async () => false,
         rollbackTurn: async (_sessionId, turnId) => { rollbacks.push(turnId); return true; },
         startTurn: async (turn) => {
+          for(let i=0;i<(options.burst??0);i++) {
+            turn.onActivity?.({kind:"DATA",bytes:1});
+            turn.onEvent?.({type:"text_delta",turnId:turn.turnId,delta:"x"});
+          }
           turn.onEvent?.({ delta: "处理完成", turnId: turn.turnId, type: "text_delta" });
           if (options.toolName !== undefined) {
             turn.onEvent?.({ toolCallId: "call_1", toolName: options.toolName, turnId: turn.turnId, type: "tool_started" });
@@ -49,12 +56,22 @@ describe("joi coordinator session rollback", () => {
         completeInput: async () => { throw Object.assign(new Error(options.failureCode), { code: options.failureCode }); },
         createTurn: async () => undefined,
         failTurn,
+        recordTurnActivity,recordTurnProgress,
         loadInput: async () => ({ body: "研究", inputId: "input", status: "PENDING", workbenchId: "workbench" }),
         requireClarification: async () => undefined,
       },
     });
-    return { coordinator, rollbacks, failTurn };
+    return { coordinator, rollbacks, failTurn,recordTurnActivity,recordTurnProgress };
   }
+
+  it("bounds durable writes for a burst of 10000 streamed data events while retaining the final sequence and safety edge",async()=>{
+    const {coordinator,recordTurnActivity,recordTurnProgress}=makeCoordinator({failureCode:"unused",burst:10_000});
+    await expect(coordinator.handle("input")).rejects.toMatchObject({code:"unused"});
+    expect(recordTurnActivity.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(recordTurnActivity.mock.calls.at(-1)?.[1].sequence).toBe(10_000);
+    expect(recordTurnProgress).toHaveBeenCalledTimes(1);
+    expect(recordTurnProgress.mock.calls[0]?.[1]).toEqual({formalOutputStarted:true,sideEffectStarted:false});
+  });
 
   it("rolls a failed Turn back when its input will be re-queued", async () => {
     const { coordinator, rollbacks } = makeCoordinator({ failureCode: "goal_resume_required" });

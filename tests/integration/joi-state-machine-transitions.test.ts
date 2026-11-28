@@ -6,6 +6,7 @@ import { SqliteJoiTaskReader } from '../../src/main/infrastructure/persistence/s
 import { SqliteJoiHarnessRepository } from '../../src/main/infrastructure/persistence/sqlite-joi-harness-repository';
 import { LocalDispatchCapacityController } from '../../src/main/application/work/local-dispatch-capacity';
 import { SqliteJoiHomeFeedRepository } from '../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository';
+import { JoiTurnActivityReporter } from '../../src/main/application/joi/joi-turn-activity-reporter';
 
 async function seed(f: RuntimeFixture, id: string, healthy=false, accessMode: 'READ'|'WRITE'='READ') {
   const wb=await f.workbenchRegistry.create({name:'Synthetic',personaSummary:'Synthetic',projectLabel:'Synthetic',scopeSummary:'Synthetic'});
@@ -32,6 +33,27 @@ async function seed(f: RuntimeFixture, id: string, healthy=false, accessMode: 'R
 function tick(f: RuntimeFixture, store=new SqliteGoalLivenessStore(f.database)) {
   return new GoalLivenessComponent({store,gate:{hasReadySource:()=>Promise.resolve(true)}}).update({now:f.clock.now(),clock:f.clock,tickId:1});
 }
+
+it('persists a 10000-event real SQLite supervision stream with at most two writes and accurate observation times',async()=>{
+  const f=await createRuntimeFixture();
+  try {
+    const {wb,inbox}=await seed(f,'activity-burst');
+    f.database.transaction(db=>db.prepare("UPDATE joi_inbox_messages SET status='PENDING' WHERE input_id='activity-burst'").run());
+    await inbox.createTurn({inputId:'activity-burst',turnId:'activity-turn',sessionId:'activity-session',workbenchId:wb.workbenchId,createdAt:f.clock.now().toISOString()});
+    let writes=0;
+    const reporter=new JoiTurnActivityReporter({clock:f.clock,monotonicNow:()=>0,onError:()=>{throw new Error('Activity write failed');},persist:sample=>{writes++;return inbox.recordTurnActivity('activity-turn',sample);}});
+    reporter.observe({kind:'LIFECYCLE',bytes:0});
+    f.clock.advance(50);
+    for(let i=0;i<9999;i++)reporter.observe({kind:'DATA',bytes:1});
+    const lastDataAt=f.clock.now().toISOString();
+    f.clock.advance(500);
+    await reporter.close();
+    expect(writes).toBe(2);
+    expect(f.database.transaction(db=>db.prepare("SELECT event_sequence,last_data_at,updated_at FROM joi_main_turn_supervision WHERE turn_id='activity-turn'").get()))
+      .toMatchObject({event_sequence:10000,last_data_at:lastDataAt,updated_at:f.clock.now().toISOString()});
+    await inbox.completeInput('activity-burst','activity-turn');
+  } finally {await f.close();}
+});
 
 it('makes a reactivated archived goal visible and suppresses its duplicate anonymous queue row',async()=>{
   const f=await createRuntimeFixture();

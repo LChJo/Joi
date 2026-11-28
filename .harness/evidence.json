@@ -900,15 +900,15 @@
     {
       "id": "e17342c4-7a41-4245-bbe9-b02def3930fc",
       "kind": "source-code",
-      "claim": "Runtime host coordinates owned worker lifecycle and stops numeric reconciliation during emergency shutdown; no real userData is read in tests. Both normal and recovery listeners use the configured development loopback port when supplied. The exclusive desktop writer awaits Turn and dispatch claim reconciliation before its first outbox dispatch and actor tick. One SQLite-backed question service wires conversation/Pi and HTTP/paired answers, starts deadline/reconciliation processing and invokes goal inbox answer projection. Graceful shutdown first closes conversation/child execution with its shutdown reason, then closes the question service before draining the remaining runtime, preserving pending cards for recovery. Startup marks interrupted conversation questions before enabling the default-answer timer. Agent card list reads use the independent WAL snapshot Worker. The authenticated HTTP handler receives a desktop update control backed by worker RPC. Conversation workspace file actions share the desktop artifact open capability over worker RPC.",
+      "claim": "Runtime host coordinates owned worker lifecycle and stops numeric reconciliation during emergency shutdown; no real userData is read in tests. Both normal and recovery listeners use the configured development loopback port when supplied. The exclusive desktop writer awaits Turn and dispatch claim reconciliation before its first outbox dispatch and actor tick. One SQLite-backed question service wires conversation/Pi and HTTP/paired answers, starts deadline/reconciliation processing and invokes goal inbox answer projection. Graceful shutdown first closes conversation/child execution with its shutdown reason, then closes the question service before draining the remaining runtime, preserving pending cards for recovery. Startup marks interrupted conversation questions before enabling the default-answer timer. Agent card list reads use the independent WAL snapshot Worker. The authenticated HTTP handler receives a desktop update control backed by worker RPC. Conversation workspace file actions share the desktop artifact open capability over worker RPC. Runtime host records delayed root timer and full-cycle duration independently of Actor scan time, using safe numeric metadata.",
       "location": {
         "path": "src/main/composition/runtime-host.ts"
       },
-      "hash": "1715b1e9f9f9bf36d58af55497c998a6c11ddcd25be12bdcc6a89b6b4c29016d",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "62de395fffb14b31a347f6f1fe34acaff1609c1ea9c18189b8a9d7cbb1d859a1",
+      "observedAt": "2026-11-28T05:24:56.430Z",
       "range": {
         "startLine": 1,
-        "endLine": 396
+        "endLine": 405
       }
     },
     {
@@ -1016,11 +1016,11 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "c3d1317b7f4345d79dc25e1160a9983dc4bdca8c441e9bf8ca2e5202866d22e4",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "3fc064ec016417cb51ebc2de990bc3082c9fd3493d0fa2217ea52d08357eefbb",
+      "observedAt": "2026-11-28T05:24:56.431Z",
       "range": {
         "startLine": 1,
-        "endLine": 927
+        "endLine": 930
       }
     },
     {
@@ -1142,11 +1142,11 @@
       "location": {
         "path": "tests/unit/json-line-runtime-diagnostics.test.ts"
       },
-      "hash": "6f1f365fe49cc17c5cf7b8f377575ba95a2308b56cf7556c876d3cb8aab2ee81",
-      "observedAt": "2026-11-12T17:43:19.475Z",
+      "hash": "072cc6bfbaf76de2d185fadf30f3b95d8444f3d30ece0acdeb4366489a33c0c8",
+      "observedAt": "2026-11-28T05:24:56.432Z",
       "range": {
         "startLine": 1,
-        "endLine": 153
+        "endLine": 162
       }
     },
     {
@@ -1352,11 +1352,11 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "c3d1317b7f4345d79dc25e1160a9983dc4bdca8c441e9bf8ca2e5202866d22e4",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "3fc064ec016417cb51ebc2de990bc3082c9fd3493d0fa2217ea52d08357eefbb",
+      "observedAt": "2026-11-28T05:24:56.432Z",
       "range": {
         "startLine": 1,
-        "endLine": 927
+        "endLine": 930
       }
     },
     {
@@ -2682,11 +2682,11 @@
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "3e6b5da23967c71758cdfe419188680ac7ea1dd00e06a479d673666b7945a34d",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "0af180a141f6142f346fa34115856780a9d662c49c8c919797afd8463d23f23f",
+      "observedAt": "2026-11-28T05:24:56.433Z",
       "range": {
         "startLine": 1,
-        "endLine": 1007
+        "endLine": 1019
       }
     },
     {
@@ -2724,11 +2724,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "b0856a01b2f70ff5f7f7b493a538bfafe485b5b8b8b8c7c03b9f358a16ca1c4e",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "6d40c1eb8c06ddfd61781b19ada179a45fddec000d76c93436702996fcd92488",
+      "observedAt": "2026-11-28T05:24:56.433Z",
       "range": {
         "startLine": 1,
-        "endLine": 2041
+        "endLine": 2043
       }
     },
     {
@@ -4280,11 +4280,11 @@
       "location": {
         "path": "tests/integration/runtime-workers.test.ts"
       },
-      "hash": "a5a477976d6690ceb9b54b8f51b89d8a4ab1f8be15dc96a90e8f22040bf8ef96",
-      "observedAt": "2026-11-28T05:00:57.741Z",
+      "hash": "9216f0162e3fcf765cba4c307b6e6d158f914ff5509b5e011e90f37adfae0e74",
+      "observedAt": "2026-11-28T05:24:56.433Z",
       "range": {
         "startLine": 1,
-        "endLine": 396
+        "endLine": 436
       }
     },
     {
@@ -5352,11 +5352,11 @@
       "location": {
         "path": "docs/joi-actor-stability-validation.md"
       },
-      "hash": "d6feb3e9abb4dca0c9f52034efd9234481b5e8da841d32069849af44e0a327a4",
-      "observedAt": "2026-11-28T05:00:57.741Z",
+      "hash": "79608b38e62b84a6fe9de8d1fab52a7d2864fea2ac2218d8ac2d4bf3a461db09",
+      "observedAt": "2026-11-28T05:24:56.434Z",
       "range": {
         "startLine": 1,
-        "endLine": 99
+        "endLine": 107
       }
     },
     {
@@ -5366,11 +5366,11 @@
       "location": {
         "path": "tests/integration/joi-state-machine-transitions.test.ts"
       },
-      "hash": "d80a4c5c450d5538620ef94532c2c8a0f43b0090a287ac497e3e092c639492d4",
-      "observedAt": "2026-11-28T05:00:57.741Z",
+      "hash": "309d609705ab28fc725dab99266fcbc337109a56bbae914d3a41678ca1fd3ee0",
+      "observedAt": "2026-11-28T05:24:56.434Z",
       "range": {
         "startLine": 1,
-        "endLine": 305
+        "endLine": 327
       }
     },
     {
@@ -5483,6 +5483,48 @@
       "range": {
         "startLine": 1,
         "endLine": 76
+      }
+    },
+    {
+      "id": "fd89f55e-6750-4823-8f10-c3b0b2c35536",
+      "kind": "source-code",
+      "claim": "Per-Turn activity reporter bounds durable observation writes to one per second after initial admission, coalesces while a write is outstanding, retains actual event/semantic timestamps and flushes final sequence before settlement. Closing rejects late callbacks.",
+      "location": {
+        "path": "src/main/application/joi/joi-turn-activity-reporter.ts"
+      },
+      "hash": "ca033e69969e899af368bbb676fb7faffdefdbfae0348b838c92be944ecb2a91",
+      "observedAt": "2026-11-28T05:24:56.434Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 71
+      }
+    },
+    {
+      "id": "65040da8-de1e-4bc5-bc70-fb29fe7e4742",
+      "kind": "source-code",
+      "claim": "Fake-clock tests cover trailing real observation, silence without synthetic heartbeat, single outstanding write and final flush.",
+      "location": {
+        "path": "tests/unit/joi-turn-activity-reporter.test.ts"
+      },
+      "hash": "61d71a7890422afbfe6f46179d2d92d0da2cf6af34540507eb6a6a1a369f1ece",
+      "observedAt": "2026-11-28T05:24:56.434Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 46
+      }
+    },
+    {
+      "id": "cc6465fc-30d0-4ab6-a018-9d6f011beed8",
+      "kind": "source-code",
+      "claim": "10,000 streamed data events exercise coordinator activity and output safety edges. Bounded activity writes preserve final sequence and rollback semantics.",
+      "location": {
+        "path": "tests/unit/joi-coordinator-rollback.test.ts"
+      },
+      "hash": "5acadb8571fcb29582b56277839a9d77a18a8ce7efe4422ed143c6c7ae63ec15",
+      "observedAt": "2026-11-28T05:24:56.434Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 144
       }
     }
   ]
