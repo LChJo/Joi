@@ -10,6 +10,7 @@ export class WorkerHomeFeedRepository implements JoiHomeFeedRepository {
   readonly #worker: Worker;
   readonly #rpc: WorkerRpc;
   readonly #agentPages = new Map<string, ReturnType<WorkbenchAgentRepository["listAgents"]>>();
+  #feedInFlight: Promise<JoiHomeFeedDto> | undefined;
   #closePromise: Promise<void> | undefined;
 
   constructor(databasePath: string, workerUrl = new URL("./home-feed-read-worker.js", import.meta.url)) {
@@ -20,7 +21,10 @@ export class WorkerHomeFeedRepository implements JoiHomeFeedRepository {
     this.#worker.on("exit", () => this.#rpc.close());
   }
 
-  load(now: Date): Promise<JoiHomeFeedDto> { return this.#rpc.call("load", now); }
+  load(now: Date): Promise<JoiHomeFeedDto> {
+    this.#feedInFlight ??= this.#rpc.call<JoiHomeFeedDto>("load", now).finally(() => { this.#feedInFlight = undefined; });
+    return this.#feedInFlight;
+  }
   listAgents(query: WorkbenchAgentListQuery): ReturnType<WorkbenchAgentRepository["listAgents"]> {
     const key = JSON.stringify([query.workbenchId, query.goalId, query.cursor, query.limit]);
     const active = this.#agentPages.get(key);

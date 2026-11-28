@@ -546,6 +546,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         ORDER BY 4 DESC, 1 DESC`).all(cutoff) as Row[];
       const thinking = collapseThinkingByGoal(turns.filter((row) => {
         const goal = goalsById.get(text(row, "goal_id"));
+        if (goal?.lifecycle !== undefined || goal?.archivedAt !== undefined) return false;
         return goal === undefined || !["COMPLETED", "COMPLETED_WITH_GAPS", "FAILED", "CANCELED"].includes(goal.status);
       }).map((row) => {
         const status = text(row, "status");

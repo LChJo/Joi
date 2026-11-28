@@ -1,6 +1,11 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DomainError } from "../../domain/errors.js";
 
+/** Shared by claim and observation; a legacy WAITING record is not a running SDK owner. */
+export const GOAL_UNSETTLED_TURN_SQL = `(s.state IN ('STOPPING','STOP_UNCONFIRMED')
+  OR t.status IN ('PENDING','RUNNING','WAITING') AND s.state='RUNNING'
+  OR s.turn_id IS NULL AND t.status='RUNNING')`;
+
 /** The expression is a repository-owned goal reference. */
 export function goalExecutionBlockedSql(goalId: string): string {
   return `(EXISTS(SELECT 1 FROM joi_goal_execution_gates gate WHERE gate.goal_input_id=${goalId} AND gate.status<>'OPEN')

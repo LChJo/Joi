@@ -3,6 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { reduceGoalLifecycle, type GoalIntentKind, type GoalLifecycleDecision, type GoalLifecycleFacts } from "../../domain/work/goal-lifecycle.js";
 import type { GoalCheckCandidate, GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
 import { goalResourceProgress } from "./sqlite-goal-resource-witness.js";
+import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import type { JoiGoalLifecycleDto } from "../../../shared/joi.js";
 import { JOI_TURN_FAILURE_LIMIT,JOI_TURN_RETRY_MAX_MILLIS,isTerminalTurnFailure } from "../../domain/work/joi-turn-recovery.js";
@@ -20,7 +21,7 @@ export function goalIntentKind(inputId: string, declared?: unknown): GoalIntentK
   return "PLAN";
 }
 
-export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: string, settlingTurnId?: string, capacity?: GoalInspectionCapacityReader): GoalCheckCandidate | undefined {
+function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, settlingTurnId?: string) {
   const goal = db.prepare(`SELECT i.status,i.created_at,i.updated_at,i.reopened_at,i.canceled_at,i.failed_at,i.failure_reason_code,
       i.clarification_reason_code,i.dismissed_at,i.workbench_id,l.*,gate.status AS gate_status,
       m.status AS map_status,m.reviewed_revision,m.destination,
@@ -45,25 +46,30 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
       ORDER BY completion.completed_at DESC,completion.input_id DESC LIMIT 1)
     LEFT JOIN joi_goal_requirements gr ON gr.goal_input_id=i.input_id WHERE i.input_id=?`).get(goalId) as Row | undefined;
   if (goal === undefined) return undefined;
+  const currentEpoch = String(goal.reopened_at ?? goal.created_at);
+  const currentOutcome = text(goal.completed_at) !== undefined && String(goal.completed_at) >= currentEpoch
+    && n(goal, "outcome_requirements_revision") === n(goal, "requirements_revision") && n(goal, "requirements_pending") === 0;
+  const blockedOutcome = currentOutcome && goal.disposition === "BLOCKED";
   const work = db.prepare(`SELECT COUNT(*) AS total,
       COALESCE(SUM(status IN ('PLANNED','READY','RUNNING','WAITING')),0) AS active,
       COALESCE(SUM(status='COMPLETED'),0) AS completed,COALESCE(SUM(status='FAILED'),0) AS failed,
       COALESCE(SUM(status='RUNNING'),0) AS running,MAX(created_at) AS newest_work,
-      COALESCE(SUM(status='FAILED' AND ${unresolvedWorkFailureSql("w.work_id", "w.input_id")}),0) AS unresolved,
-      COALESCE(SUM(status='FAILED' AND ${unresolvedWorkFailureSql("w.work_id", "w.input_id")}
-        AND ${workRecoveryHighWaterSql("w.work_id", "w.input_id")}<2),0) AS recoverable
+      ${blockedOutcome ? `COALESCE(SUM(CASE WHEN status='FAILED' THEN ${unresolvedWorkFailureSql("w.work_id", "w.input_id")} ELSE 0 END),0)` : "0"} AS unresolved,
+      ${blockedOutcome ? `COALESCE(SUM(CASE WHEN status='FAILED' THEN CASE WHEN ${unresolvedWorkFailureSql("w.work_id", "w.input_id")} THEN
+        ${workRecoveryHighWaterSql("w.work_id", "w.input_id")}<2 ELSE 0 END ELSE 0 END),0)` : "0"} AS recoverable
     FROM work_items w WHERE input_id=?`).get(goalId) as Row;
   const main = db.prepare(`SELECT t.turn_id,t.input_id,t.status,t.created_at,s.state,s.last_data_at,s.event_sequence,s.epoch,
-      intent.kind,f.status AS finalization_status FROM joi_turns t JOIN joi_inbox_messages i ON i.input_id=t.input_id
+      intent.kind,f.status AS finalization_status FROM joi_inbox_messages i CROSS JOIN joi_turns t ON t.input_id=i.input_id
     LEFT JOIN joi_main_turn_supervision s ON s.turn_id=t.turn_id
     LEFT JOIN joi_goal_intents intent ON intent.input_id=i.input_id
     LEFT JOIN joi_turn_finalizations f ON f.turn_id=t.turn_id AND f.status='PENDING'
-    WHERE COALESCE(i.goal_input_id,i.input_id)=? AND t.turn_id<>? AND (f.status='PENDING' OR t.status IN ('PENDING','RUNNING','WAITING') AND (s.state='RUNNING' OR s.turn_id IS NULL AND t.status='RUNNING')
-      OR s.state IN ('STOPPING','STOP_UNCONFIRMED')) ORDER BY t.rowid DESC LIMIT 1`).get(goalId,settlingTurnId ?? '') as Row | undefined;
+    WHERE (i.input_id=? OR i.goal_input_id=?) AND t.turn_id<>? AND (f.status='PENDING' OR ${GOAL_UNSETTLED_TURN_SQL})
+    ORDER BY t.rowid DESC LIMIT 1`).get(goalId,goalId,settlingTurnId ?? '') as Row | undefined;
   const pending = db.prepare(`SELECT i.input_id,i.created_at,i.turn_retry_at,i.turn_failed_at,i.turn_failure_count,i.turn_failure_reason_code,intent.kind FROM joi_inbox_messages i
     LEFT JOIN joi_goal_intents intent ON intent.input_id=i.input_id
-    WHERE COALESCE(i.goal_input_id,i.input_id)=? AND i.status='PENDING' AND i.failed_at IS NULL
-      AND i.canceled_at IS NULL AND i.dismissed_at IS NULL ORDER BY i.created_at,i.input_id LIMIT 1`).get(goalId) as Row | undefined;
+    WHERE (i.input_id=? OR i.goal_input_id=?) AND i.status='PENDING' AND i.failed_at IS NULL
+      AND (intent.input_id IS NULL OR intent.epoch=?)
+      AND i.canceled_at IS NULL AND i.dismissed_at IS NULL ORDER BY i.created_at,i.input_id LIMIT 1`).get(goalId,goalId,Number(goal.epoch)) as Row | undefined;
   const partners = db.prepare(`SELECT MAX(CASE WHEN r.status='RUNNING' AND s.state='RUNNING'
       AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING')) THEN s.last_progress_at END) AS last_progress_at,
       COALESCE(SUM(r.status='RUNNING' AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING'))),0) AS executing,
@@ -75,10 +81,6 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     LEFT JOIN partner_run_supervision s ON s.dispatch_attempt_id=a.dispatch_attempt_id
     LEFT JOIN partner_run_quarantines q ON q.dispatch_attempt_id=a.dispatch_attempt_id
     WHERE w.input_id=? AND (r.status='RUNNING' OR q.dispatch_attempt_id IS NOT NULL)`).get(goalId) as Row;
-  const resourceProgress=n(work,"active")>0 ? goalResourceProgress(db,goalId,now,capacity) : undefined;
-  const currentEpoch = String(goal.reopened_at ?? goal.created_at);
-  const currentOutcome = text(goal.completed_at) !== undefined && String(goal.completed_at) >= currentEpoch
-    && n(goal, "outcome_requirements_revision") === n(goal, "requirements_revision") && n(goal, "requirements_pending") === 0;
   const hasQueue = pending !== undefined;
   const noExecution = main === undefined && n(work, "active") === 0 && !hasQueue;
   const currentDirect=text(goal.direct_completed_at)!==undefined && String(goal.direct_completed_at)>=currentEpoch;
@@ -114,6 +116,14 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     ...(text(main?.last_data_at) === undefined ? {} : { lastDataAt: String(main?.last_data_at) }),
     ...(text(goal.last_business_progress_at) === undefined ? {} : { lastBusinessProgressAt: String(goal.last_business_progress_at) }),
   };
+  return { goal,work,main,pending,partners,stopState,facts,hasQueue };
+}
+
+export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: string, settlingTurnId?: string, capacity?: GoalInspectionCapacityReader): GoalCheckCandidate | undefined {
+  const observation=loadGoalObservation(db,goalId,now,settlingTurnId);
+  if (observation===undefined) return undefined;
+  const {goal,work,main,pending,partners,stopState,facts,hasQueue}=observation;
+  const resourceProgress=n(work,"active")>0 ? goalResourceProgress(db,goalId,now,capacity) : undefined;
   const coverage = db.prepare(`WITH ranges AS (
       SELECT DISTINCT result_id,source_ref,start_offset,end_offset FROM joi_goal_evidence_reads WHERE goal_input_id=?
     ), ordered AS (
@@ -147,8 +157,8 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
 }
 
 export function queryGoalLifecycle(db: DatabaseSync, goalId: string, now: string): GoalLifecycleDecision | undefined {
-  const candidate = loadGoalCheckCandidate(db,goalId,now);
-  return candidate === undefined ? undefined : reduceGoalLifecycle(candidate.facts);
+  const observation = loadGoalObservation(db,goalId,now);
+  return observation === undefined ? undefined : reduceGoalLifecycle(observation.facts);
 }
 
 export function queryActiveGoalLifecycle(db: DatabaseSync, goalId: string, now: string): GoalLifecycleDecision | undefined {

@@ -78,7 +78,7 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
       const goal = db.prepare("SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?").get(candidate.goalInputId);
       if (typeof goal?.workbench_id!=="string") return true;
       if (decision.intent==="SYNTHESIZE") {
-        enqueueGoalResultSynthesis(db,candidate.goalInputId,goal.workbench_id,now);
+        if (enqueueGoalResultSynthesis(db,candidate.goalInputId,goal.workbench_id,now)!==null) revealGoal(db,candidate.goalInputId,now);
         return true;
       }
       const sequence = db.prepare("SELECT next_intent_no FROM joi_goal_liveness WHERE goal_input_id=?").get(candidate.goalInputId)?.next_intent_no;
@@ -104,10 +104,15 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
           VALUES (?,?,?,?,?,?,'PENDING',?)`).run(inputId,inputId,candidate.goalInputId,candidate.epoch,decision.intent,candidate.businessSignature,now);
         db.prepare("UPDATE joi_goal_liveness SET next_intent_no=next_intent_no+1 WHERE goal_input_id=?").run(candidate.goalInputId);
+        revealGoal(db,candidate.goalInputId,now);
       }
       return true;
     });
   }
+}
+
+function revealGoal(db: DatabaseSync, goalInputId: string, now: string): void {
+  db.prepare("UPDATE joi_inbox_messages SET archived_at=NULL,updated_at=? WHERE input_id=? AND archived_at IS NOT NULL").run(now,goalInputId);
 }
 
 function retirePausedInputs(db: DatabaseSync, goalInputId: string, reason: string, now: string): void {

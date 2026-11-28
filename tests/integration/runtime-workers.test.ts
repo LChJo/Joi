@@ -116,6 +116,7 @@ describe("runtime Workers (AC-PERF-01)", () => {
     it("serves a large goal and its history over HTTP during concurrent status writes", async () => {
       if (fixture === undefined) throw new Error("The large goal fixture is unavailable.");
       const runtime = fixture;
+      runtime.database.transaction(db=>db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS' WHERE goal_input_id IN ('target','history')").run());
       const reader = new WorkerHomeFeedRepository(path.join(runtime.root, "runtime.sqlite"), readWorkerUrl);
       const listeners = await startRuntimeListeners({ loopbackPort: 0, handler: createApiHandler({
         ...runtime,
@@ -170,6 +171,14 @@ describe("runtime Workers (AC-PERF-01)", () => {
         const samples = await samplerRpc.callWithTimeout<GoalHttpSample[]>("sample",25_000,40);
         expect(samples).toHaveLength(40);
         samples.forEach(checkSample);
+        const homeStarted=performance.now();
+        const homes=await Promise.all([clientA,clientB].map(headers=>request(`${origin}/api/v1/joi/home-feed`,{headers})));
+        for(const home of homes) {
+          expect(home.status).toBe(200);
+          const homeFeed=await home.json() as {goals: {goalId:string;lifecycle?:unknown}[]};
+          expect(homeFeed.goals.find(goal=>goal.goalId==='target')?.lifecycle).toBeDefined();
+        }
+        expect(performance.now()-homeStarted).toBeLessThan(5_000);
         const agentP95 = p95(samples.flatMap(sample => sample.agents.map(agent => agent.elapsedMs)));
         const healthP95 = p95(samples.map(sample => sample.health.elapsedMs));
         console.info(`Large-goal HTTP P95: Agent page ${agentP95.toFixed(1)} ms, health ${healthP95.toFixed(1)} ms`);
@@ -237,6 +246,19 @@ describe("runtime Workers (AC-PERF-01)", () => {
       if (writer.isTransaction) writer.exec("ROLLBACK");
       await reader.close(); writer.close(); await fixture.close();
     }
+  });
+
+  it("shares an outstanding home snapshot instead of building a backlog of timed-out reads", async () => {
+    const fixture = await createRuntimeFixture();
+    const reader = new WorkerHomeFeedRepository(path.join(fixture.root, "runtime.sqlite"), readWorkerUrl);
+    try {
+      const first=reader.load(fixture.clock.now());
+      expect(reader.load(new Date(fixture.clock.now().getTime()+1))).toBe(first);
+      await first;
+      const next=reader.load(fixture.clock.now());
+      expect(next).not.toBe(first);
+      await next;
+    } finally { await reader.close(); await fixture.close(); }
   });
 
   it("reads an unmigrated legacy question without writing, then sees its committed canonical record", async () => {

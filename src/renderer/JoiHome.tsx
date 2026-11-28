@@ -1,6 +1,6 @@
 import { localizeProductText, currentLocale, errorNotice, noticeMessage, t, translateNotice, useI18n, useNotice } from "./i18n";
 import { WorkbenchChoiceDialog, WorkbenchChoiceForm } from "./WorkbenchChoiceDialog.js";
-import { goalLifecycleLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
+import { goalLifecycleExecutionLabel, goalLifecycleLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
 import { needsWorkbenchChoice } from "../shared/workbench-choice.js";
 import { GOAL_CONTINUATION_STALLED_PROMPT } from "../shared/joi.js";
 import { ANTIGRAVITY_RECOMMENDED_MODELS, DEFAULT_ANTIGRAVITY_MODEL } from "../shared/antigravity-models.js";
@@ -1260,7 +1260,8 @@ function GoalStatusBadge({ goal }: { goal: JoiGoalCardDto }) {
       : goal.recovery?.phase === "QUEUED" ? t("home.synthesisQueued") : goalStatusLabel(status);
   const active=goal.lifecycle===undefined ? ACTIVE_GOAL_STATUSES.has(status) : goal.lifecycle.executionState==='EXECUTING'
     && !['PAUSED','WAITING_USER','FINISHED'].includes(goal.lifecycle.policyClass);
-  return <span className={`joi-goal-status ${status.toLowerCase()}`}>{active ? <i aria-hidden="true" className="joi-goal-status-dot" /> : null}{label}</span>;
+  const execution = goal.lifecycle?.executionState === "QUEUED" ? goalLifecycleExecutionLabel(goal.lifecycle) : undefined;
+  return <span className={`joi-goal-status ${status.toLowerCase()}`}>{active ? <i aria-hidden="true" className="joi-goal-status-dot" /> : null}{label}{execution !== undefined && execution !== label ? ` · ${execution}` : null}</span>;
 }
 
 function GoalRecoveryNotice({ goal }: { goal: JoiGoalCardDto }) {
@@ -1913,7 +1914,10 @@ function JoiComposer({ api, focusGoalId, onNavigate, onScheduleGoal, snapshot }:
       setError(reason instanceof ApiError ? reason.displayMessage : noticeMessage("home.yourInputCouldNotBeSavedTryAgain"));
     }
   };
-  const visibleThinking = useMemo(() => feed.thinking.filter((item) => item.phase === "queued" || item.phase === "progressing" || Date.parse(item.expiresAt ?? "") > expiryTick), [feed.thinking, expiryTick]);
+  const visibleThinking = useMemo(() => {
+    const represented = new Set(feed.goals.filter(goal => goal.lifecycle !== undefined || goal.archivedAt !== undefined).map(goal => goal.goalId));
+    return feed.thinking.filter((item) => !represented.has(item.goalId) && (item.phase === "queued" || item.phase === "progressing" || Date.parse(item.expiresAt ?? "") > expiryTick));
+  }, [feed.goals, feed.thinking, expiryTick]);
   // Archived cards travel in the same list (they carry `archivedAt`) and belong to the archive
   // screen. Lookups still search every goal, so focusing an archived one opens its detail.
   const visibleGoals = useMemo(() => feed.goals.filter((goal) => goal.archivedAt === undefined), [feed.goals]);

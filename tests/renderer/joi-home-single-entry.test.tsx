@@ -1034,6 +1034,21 @@ describe("joi home single entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "收起" }));
   });
 
+  it("shows the attributed lifecycle queue and hides duplicate rows from older feeds", async () => {
+    const api = new DigitalLifeApi("");
+    vi.spyOn(api, "joiSnapshot").mockResolvedValue(snapshot([readySource]));
+    const now="2026-11-28T00:00:00.000Z";
+    const work={active:0,completed:0,failed:0,total:0};
+    const goal:JoiGoalCardDto={goalId:"named",title:"待核查目标",workbench:{workbenchId:"bench",name:"测试工坊"},status:"ARRANGING",agentCount:0,canDelete:false,updatedAt:now,work,
+      lifecycle:{version:1,policyClass:"EXPLORING",detailedState:"RECONCILING",executionState:"QUEUED",enteredAt:now,observedAt:now,nextCheckAt:"2026-11-28T00:03:00.000Z",noProgressCount:1,noProgressLimit:3}};
+    vi.spyOn(api,"joiHomeFeed").mockResolvedValue({goals:[goal,{...goal,goalId:"archived",title:"归档目标",archivedAt:now}],thinking:["named","archived"].map(goalId=>({goalId,turnId:goalId,phase:"queued",stage:"ROUTING",startedAt:now,agentCount:0,work})),unassignedActions:[]});
+    render(<JoiHome api={api} />);
+    expect(await screen.findByText("待核查目标")).toBeInTheDocument();
+    expect(screen.getByText("正在核查状态 · 等待调度")).toBeInTheDocument();
+    expect(screen.queryByText("排队中",{selector:".joi-thinking strong"})).not.toBeInTheDocument();
+    expect(screen.queryByText("归档目标")).not.toBeInTheDocument();
+  });
+
   it("renders one minimal goal stream with transient thinking and no right-side work panel", async () => {
     const api = new DigitalLifeApi("");
     vi.spyOn(api, "joiSnapshot").mockResolvedValue({ ...snapshot([readySource]), workbenches: [workbenchDto("workbench-1", "登录工程")] });

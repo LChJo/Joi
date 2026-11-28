@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, constants } from "node:sqlite";
 
 import { applyMigrations } from "../../src/main/infrastructure/persistence/runtime-database.js";
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
@@ -60,6 +60,15 @@ describe("home feed historical query scale", () => {
       expect(feed.goals.reduce((total, goal) => total + goal.agentCount, 0)).toBe(812);
       expect(plan).not.toContain("SCAN t");
       expect(plan.some((step) => /^SCAN (?:source|s)(?: |$)/u.test(step))).toBe(false);
+      // Exercise adopted goals, not just the pre-adoption legacy projection.
+      connection.exec("UPDATE joi_goal_liveness SET authority='LIVENESS'");
+      connection.setAuthorizer((action, table) => action === constants.SQLITE_READ && table === "joi_goal_evidence_reads"
+        ? constants.SQLITE_DENY : constants.SQLITE_OK);
+      const started = performance.now();
+      const adopted = await repository.load(new Date(NOW));
+      expect(adopted.goals).toHaveLength(33);
+      expect(adopted.goals.every(goal => goal.lifecycle !== undefined)).toBe(true);
+      expect(performance.now() - started).toBeLessThan(1_000);
     } finally {
       connection.close();
     }

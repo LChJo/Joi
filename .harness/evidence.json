@@ -1618,11 +1618,11 @@
         "path": "src/renderer/JoiHome.tsx"
       },
       "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state.",
-      "hash": "bb2268e0677d01be5c0ca2cb6f7ba057d6ad895612bdc53dad5c52dbaa9dafca",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "357e09c063619fec2c141aa0c03e3fef77bbe2511d5e36944edc307e48b610a2",
+      "observedAt": "2026-11-28T05:00:57.737Z",
       "range": {
         "startLine": 1,
-        "endLine": 2091
+        "endLine": 2095
       }
     },
     {
@@ -1631,12 +1631,12 @@
       "location": {
         "path": "tests/renderer/joi-home-single-entry.test.tsx"
       },
-      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history.",
-      "hash": "bc01f515136758a5c80f8f7e7fcd5f645d61807f3e13384a1c68fb60e1ab3977",
-      "observedAt": "2026-11-26T10:45:30.000Z",
+      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen.",
+      "hash": "027c7d4b991816d0f30db30fd7ba3cb81e1c9f3740d8b04728487e0eb9418776",
+      "observedAt": "2026-11-28T05:00:57.738Z",
       "range": {
         "startLine": 1,
-        "endLine": 2677
+        "endLine": 2692
       }
     },
     {
@@ -2710,11 +2710,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.ts"
       },
-      "hash": "13da861cfeb24ae0a554103f5821e1cbcbc8c5a04304d145dfbd88b6561675a9",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "6f82cfd43d1082f4730c1f9a7f945e49d21aa851f57fcd04f53cef5c2e046f64",
+      "observedAt": "2026-11-28T05:00:57.740Z",
       "range": {
         "startLine": 1,
-        "endLine": 593
+        "endLine": 594
       }
     },
     {
@@ -3284,11 +3284,11 @@
         "path": "resources/migrations/README.md"
       },
       "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations.",
-      "hash": "1be5f5a2a591c0be786e159adc5ba2e5e396bd547089a9d4c9fbf21658ef063e",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "bf81acab9d1c26488de00cec808c512b18489688930434be99e243efdc925a8b",
+      "observedAt": "2026-11-28T05:00:57.740Z",
       "range": {
         "startLine": 1,
-        "endLine": 130
+        "endLine": 132
       }
     },
     {
@@ -3676,11 +3676,11 @@
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
       "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history.",
-      "hash": "d61e20353026a1b92a1f6f09afa69c478ff1ac14d861d923a35408e71bb2bd2d",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "aed9ac6a988cf70e80551e2877dd24f8fcd2425e2a012dac4d5a60eab840d667",
+      "observedAt": "2026-11-28T05:00:57.740Z",
       "range": {
         "startLine": 1,
-        "endLine": 1202
+        "endLine": 1235
       }
     },
     {
@@ -4232,12 +4232,16 @@
     {
       "id": "8b8806b3-9b95-4479-bb95-2dafdcf53b5f",
       "kind": "source-code",
-      "claim": "Equivalent in-flight Agent list reads share one Worker call; the shared reader retains its existing close and failure semantics.",
+      "claim": "Equivalent in-flight Agent list reads share one Worker call; the shared reader retains its existing close and failure semantics. The read worker shares in-flight home snapshots across clients and starts a fresh query after settlement to avoid accumulating abandoned requests during timeout retries.",
       "location": {
         "path": "src/main/infrastructure/persistence/worker-home-feed-repository.ts"
       },
-      "hash": "6cddcf81f095e6c0d0e15e4640d300d80b622f6b43662a5b5b99a4d1ab74d399",
-      "observedAt": "2026-11-19T13:53:57.645Z"
+      "hash": "c57d09f866bd6cc5652cc96c145411bc2433cce4b514065e20697041aa3a5f01",
+      "observedAt": "2026-11-28T05:00:57.740Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 62
+      }
     },
     {
       "id": "88a9fe42-acd0-477e-bfe8-c4b56d0485bf",
@@ -4272,12 +4276,16 @@
     {
       "id": "8ab8a550-f16e-4150-a15a-3e2b881ca7c4",
       "kind": "source-code",
-      "claim": "A disposable SQLite WAL fixture checks two HTTP sessions, concurrent Work updates, paging within the latest 100 of 1,001 goal Agents and across the latest 100 populated layers out of 128 layers and 1,001 paths with 50,000 newer historical Agents, and list and health P95 gates. The real read Worker acknowledges SQLite close and leaves termination to the owner. The latency benchmark uses 40 concurrent samples after warming connections, from a separate HTTP client event loop, with a dedicated keep-alive health connection and the same P95 limits. The bulk database fixture and cleanup have separate bounded hooks, while the original test deadline and per-request HTTP deadlines bound the live reads.",
+      "claim": "A disposable SQLite WAL fixture checks two HTTP sessions, concurrent Work updates, paging within the latest 100 of 1,001 goal Agents and across the latest 100 populated layers out of 128 layers and 1,001 paths with 50,000 newer historical Agents, and list and health P95 gates. The real read Worker acknowledges SQLite close and leaves termination to the owner. The latency benchmark uses 40 concurrent samples after warming connections, from a separate HTTP client event loop, with a dedicated keep-alive health connection and the same P95 limits. The bulk database fixture and cleanup have separate bounded hooks, while the original test deadline and per-request HTTP deadlines bound the live reads. Real read-worker HTTP verification includes adopted lifecycle projections on large goal and history data under concurrent writes, and coalescing overlapping home queries.",
       "location": {
         "path": "tests/integration/runtime-workers.test.ts"
       },
-      "hash": "7edf5fc24814fc8f6d0c0c05d463f0d506569f3f291a94b3c4ea049f1fe7e8c4",
-      "observedAt": "2026-11-23T06:13:05.620Z"
+      "hash": "a5a477976d6690ceb9b54b8f51b89d8a4ab1f8be15dc96a90e8f22040bf8ef96",
+      "observedAt": "2026-11-28T05:00:57.741Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 396
+      }
     },
     {
       "id": "30fe893b-d2e3-4b80-b68f-7f61274be3d1",
@@ -5232,25 +5240,25 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-store.ts"
       },
-      "hash": "2ed00cdf6a5ea447498f2bf89f41d380fea1632f56950c69b44a5026fc9f2d6e",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "70c04a11377885aabcf440f5f5565881b3de3a7cd07b2fd06bd7a7b942b456c0",
+      "observedAt": "2026-11-28T05:00:57.741Z",
       "range": {
         "startLine": 1,
-        "endLine": 122
+        "endLine": 127
       }
     },
     {
       "id": "61e62406-0b2a-402d-9468-d50d9cef09a8",
       "kind": "source-code",
-      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks.",
+      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-lifecycle.ts"
       },
-      "hash": "7f98afabad1743456f886398b99f028ea7e7e1a18bee8fb591d39f482927d4ae",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "dfeee42e818c4ddf13b0e024db4a0cd4c2934fb78a17da72a6f6527aa8e512d9",
+      "observedAt": "2026-11-28T05:00:57.741Z",
       "range": {
         "startLine": 1,
-        "endLine": 164
+        "endLine": 174
       }
     },
     {
@@ -5344,11 +5352,11 @@
       "location": {
         "path": "docs/joi-actor-stability-validation.md"
       },
-      "hash": "d7aeab953df5aeee99807ef5f81cb59789e6edae7207fa744444e246d43f21e8",
-      "observedAt": "2026-11-27T18:31:50.250Z",
+      "hash": "d6feb3e9abb4dca0c9f52034efd9234481b5e8da841d32069849af44e0a327a4",
+      "observedAt": "2026-11-28T05:00:57.741Z",
       "range": {
         "startLine": 1,
-        "endLine": 89
+        "endLine": 99
       }
     },
     {
@@ -5358,11 +5366,11 @@
       "location": {
         "path": "tests/integration/joi-state-machine-transitions.test.ts"
       },
-      "hash": "c9c5c56eee0ef264476b31ea3fc61f2fa59ac4b5ed3c82dca17a6c9fcc4136a6",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "d80a4c5c450d5538620ef94532c2c8a0f43b0090a287ac497e3e092c639492d4",
+      "observedAt": "2026-11-28T05:00:57.741Z",
       "range": {
         "startLine": 1,
-        "endLine": 258
+        "endLine": 305
       }
     },
     {
@@ -5386,11 +5394,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-turn-claim.ts"
       },
-      "hash": "a7861080f69d83d7358385b096ebd8762251c16f3be13f39f986c3c3483eaf5b",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "6d9e644cdabc33dce9cbc359e228d73a0ad4b94a538f98f60c8a28ea00e80166",
+      "observedAt": "2026-11-28T05:00:57.741Z",
       "range": {
         "startLine": 1,
-        "endLine": 29
+        "endLine": 30
       }
     },
     {
@@ -5433,6 +5441,48 @@
       "range": {
         "startLine": 1,
         "endLine": 25
+      }
+    },
+    {
+      "id": "730e1bd5-d229-4f23-925a-fc0d07fb1583",
+      "kind": "source-code",
+      "claim": "Non-destructive repair reveals archived roots with current, non-revoked controller inputs admitted after the archive; preserves later archives, epochs, recovery budgets and execution records.",
+      "location": {
+        "path": "resources/migrations/123_reveal_reactivated_goals.sql"
+      },
+      "hash": "55340ab1169a890c271761c89af6f02e617fdce1facdd6c10a0a11b77cc1ac81",
+      "observedAt": "2026-11-28T05:00:57.741Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "cb1414ac-dcb6-4901-87ba-451bc47f6aa0",
+      "kind": "source-code",
+      "claim": "Claim and lifecycle observations share the unsettled-turn predicate; legacy waiting history without supervision is not an active SDK owner. Current running and unconfirmed stops plus durable finalizations retain protection.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-execution-guard.ts"
+      },
+      "hash": "ee11114ca45f5b82dadb7b039ef82ee561c15039006d6bbad48c7bc7a0cc2e68",
+      "observedAt": "2026-11-28T05:00:57.742Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 28
+      }
+    },
+    {
+      "id": "fddd8e12-60d1-4004-8331-b5f2d95e7e54",
+      "kind": "source-code",
+      "claim": "Adopted lifecycle home projection is validated on 33 goals, 4363 turns, 847 Work with an authorizer denying evidence coverage reads and one-second query budget.",
+      "location": {
+        "path": "tests/integration/sqlite-home-feed-query-scale.test.ts"
+      },
+      "hash": "94f3e2f51e53a17e87085cc3ead7ecfeb4a35534919da611da5c7c36529528b3",
+      "observedAt": "2026-11-28T05:00:57.742Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 76
       }
     }
   ]

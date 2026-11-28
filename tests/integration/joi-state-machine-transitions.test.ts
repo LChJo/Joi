@@ -5,6 +5,7 @@ import { GoalLivenessComponent } from '../../src/main/application/actors/compone
 import { SqliteJoiTaskReader } from '../../src/main/infrastructure/persistence/sqlite-joi-task-reader';
 import { SqliteJoiHarnessRepository } from '../../src/main/infrastructure/persistence/sqlite-joi-harness-repository';
 import { LocalDispatchCapacityController } from '../../src/main/application/work/local-dispatch-capacity';
+import { SqliteJoiHomeFeedRepository } from '../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository';
 
 async function seed(f: RuntimeFixture, id: string, healthy=false, accessMode: 'READ'|'WRITE'='READ') {
   const wb=await f.workbenchRegistry.create({name:'Synthetic',personaSummary:'Synthetic',projectLabel:'Synthetic',scopeSummary:'Synthetic'});
@@ -31,6 +32,52 @@ async function seed(f: RuntimeFixture, id: string, healthy=false, accessMode: 'R
 function tick(f: RuntimeFixture, store=new SqliteGoalLivenessStore(f.database)) {
   return new GoalLivenessComponent({store,gate:{hasReadySource:()=>Promise.resolve(true)}}).update({now:f.clock.now(),clock:f.clock,tickId:1});
 }
+
+it('makes a reactivated archived goal visible and suppresses its duplicate anonymous queue row',async()=>{
+  const f=await createRuntimeFixture();
+  try {
+    const {inbox}=await seed(f,'archived-reconcile');
+    expect(await inbox.archive('archived-reconcile')).not.toBeNull();
+    f.clock.advance(180_000);await tick(f);
+    const feed=await new SqliteJoiHomeFeedRepository(f.database).load(f.clock.now());
+    const card=feed.goals.find(goal=>goal.goalId==='archived-reconcile');
+    expect(card?.archivedAt).toBeUndefined();
+    expect(card?.lifecycle).toMatchObject({policyClass:'EXPLORING',executionState:'QUEUED'});
+    expect(feed.thinking.some(row=>row.goalId==='archived-reconcile')).toBe(false);
+  } finally {await f.close();}
+});
+
+it('does not represent an obsolete typed intent as a queued owner',async()=>{
+  const f=await createRuntimeFixture();
+  try {
+    const {wb}=await seed(f,'obsolete-queue');const now=f.clock.now().toISOString();
+    f.database.transaction(db=>{
+      db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+        VALUES ('old-queue','old-queue','Synthetic','PENDING',?,'obsolete-queue',?,?)`).run(wb.workbenchId,now,now);
+      db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
+        VALUES ('old-queue','old-queue','obsolete-queue',1,'RECONCILE','old','PENDING',?)`).run(now);
+      db.prepare("UPDATE joi_goal_liveness SET epoch=2,authority='LIVENESS' WHERE goal_input_id='obsolete-queue'").run();
+    });
+    const feed=await new SqliteJoiHomeFeedRepository(f.database).load(f.clock.now());
+    expect(feed.goals.find(goal=>goal.goalId==='obsolete-queue')?.lifecycle).toMatchObject({policyClass:'EXPLORING',executionState:'SCHEDULED'});
+    expect(feed.thinking.some(row=>row.goalId==='obsolete-queue')).toBe(false);
+  } finally {await f.close();}
+});
+
+it('admits a current controller after a legacy settled waiting turn without supervision',async()=>{
+  const f=await createRuntimeFixture();
+  try {
+    const {wb,inbox}=await seed(f,'legacy-wait');const now=f.clock.now().toISOString();
+    f.database.transaction(db=>{
+      db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+        VALUES ('old-wait','legacy-wait',?,'old-session','WAITING',?,?)`).run(wb.workbenchId,now,now);
+      db.prepare("DELETE FROM joi_main_turn_supervision WHERE turn_id='old-wait'").run();
+      db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+        VALUES ('new-wait','new-wait','Synthetic','PENDING',?,'legacy-wait',?,?)`).run(wb.workbenchId,now,now);
+    });
+    await expect(inbox.createTurn({inputId:'new-wait',turnId:'new-owner',sessionId:'new-session',workbenchId:wb.workbenchId,createdAt:now})).resolves.toBeUndefined();
+  } finally {await f.close();}
+});
 
 it('rejects a missing execution owner instead of treating it as current',async()=>{
   const f=await createRuntimeFixture();

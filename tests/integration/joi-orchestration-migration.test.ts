@@ -35,6 +35,39 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("reveals only current queued goals hidden by the schema 122 archive regression", async () => {
+    const root=await mkdtemp(path.join(os.tmpdir(),"joi-hidden-goals-"));
+    const previousMigrations=path.join(root,"migrations"),databasePath=path.join(root,"runtime.sqlite");
+    const now="2026-11-28T00:00:00.000Z",later="2026-11-28T00:03:00.000Z";
+    try {
+      await copyMigrationsThrough(previousMigrations,122);
+      const previous=await openRuntimeDatabase({databasePath,migrationsDirectory:previousMigrations});
+      try {
+        previous.transaction(db=>{
+          db.prepare(`INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+            VALUES ('wb','Synthetic','p','','','','m','ACTIVE',?,?)`).run(now,now);
+          for(const id of ['current','obsolete','archived-after','closed']) {
+            db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,archived_at,created_at,updated_at)
+              VALUES (?,?,'Synthetic','CONSUMED','wb',?,?,?)`).run(id,id,id==='archived-after'?later:now,now,now);
+            db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS',epoch=2,no_progress_count=1 WHERE goal_input_id=?").run(id);
+            if(id==='closed')continue;
+            const child=id+'-intent';
+            db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+              VALUES (?,?,'Synthetic','PENDING','wb',?,?,?)`).run(child,child,id,later,later);
+            db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
+              VALUES (?,?,?,?,'RECONCILE','synthetic','PENDING',?)`).run(child,child,id,id==='obsolete'?1:2,later);
+          }
+        });
+      } finally {previous.close();}
+      for(let restart=0;restart<2;restart++) {
+        const upgraded=await openRuntimeDatabase({databasePath,migrationsDirectory:path.resolve('resources/migrations')});
+        try {
+          expect(upgraded.transaction(db=>db.prepare(`SELECT i.input_id,i.archived_at,l.epoch,l.no_progress_count FROM joi_inbox_messages i JOIN joi_goal_liveness l ON l.goal_input_id=i.input_id ORDER BY i.input_id`).all()))
+            .toEqual(['archived-after','closed','current','obsolete'].map(id=>({input_id:id,archived_at:id==='current'?null:id==='archived-after'?later:now,epoch:2,no_progress_count:1})));
+        } finally {upgraded.close();}
+      }
+    } finally {await rm(root,{recursive:true,force:true});}
+  });
   it("upgrades schema 121 with owed inspection watermarks while retaining both budgets and the goal epoch", async () => {
     const root=await mkdtemp(path.join(os.tmpdir(),"joi-watermark-upgrade-"));
     const previousMigrations=path.join(root,"migrations"),databasePath=path.join(root,"runtime.sqlite");
@@ -224,7 +257,7 @@ describe("JOI-01 non-destructive migration", () => {
             "110_routine_execution_sequence.sql","111_historical_memory_settlements.sql","112_codex_subscription_model_source.sql",
             "113_goal_route_depth.sql","114_workbench_result_history.sql", "115_antigravity_subscription_model_source.sql",
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
-            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql",
+            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });
