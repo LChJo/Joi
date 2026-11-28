@@ -17,6 +17,7 @@ import { SafeStoragePiCredentialStore } from "../../src/main/infrastructure/pi/p
 import { revokeAntigravityToken } from "../../src/main/infrastructure/pi/antigravity-revocation.js";
 import { PiModelSourceCatalog } from "../../src/main/infrastructure/pi/pi-model-source-catalog.js";
 import { PiModelSourceValidator } from "../../src/main/infrastructure/pi/pi-model-source-validator.js";
+import { PiModelLimitReader } from "../../src/main/infrastructure/pi/pi-model-limit-reader.js";
 import { ANTIGRAVITY_REDIRECT_URI } from "../../src/shared/antigravity-authorization.js";
 import { openRuntimeDatabaseFixture } from "../support/runtime-database-fixture.js";
 import { TestClock, TestIds } from "../support/runtime-fixture.js";
@@ -53,6 +54,7 @@ describe("Antigravity subscription model network", () => {
       catalog: new PiModelSourceCatalog(), clock, ids: new TestIds(), repository, secrets: credentials,
       endpointPolicy: { validate: async () => { throw new Error("No custom endpoint"); } },
       validator: new PiModelSourceValidator({ clock, credentials }),
+      limits: new PiModelLimitReader(),
       revokeAntigravity: (refreshToken) => revokeAntigravityToken(refreshToken),
       revocations: diagnostics,
     });
@@ -167,6 +169,19 @@ describe("Antigravity subscription model network", () => {
       expect(account).toMatchObject({ maskedAccount: "b***@gmail.com",
         scopes: ["aicode", "cloud-platform", "userinfo.email", "userinfo.profile", "cclog", "experimentsandconfigs"] });
       await expect(sources.update(connected.sourceId, { apiKey: "no" })).rejects.toMatchObject({ code: "antigravity_oauth_required" });
+      await sources.update(connected.sourceId, { maxOutputTokens: 131_072 });
+      const configured = await sources.validate(connected.sourceId);
+      expect(configured).toMatchObject({ status: "READY", activeModel: { maxOutputTokens: 131_072, effective: { contextWindow: 524_288, maxOutputTokens: 131_072 } } });
+      expect(requests.at(-1)?.body).toMatchObject({ request: { generationConfig: { maxOutputTokens: 131_072 } } });
+      const expanded = await new RepositoryPiConfiguredModelResolver({ credentials, repository }).resolve({
+        sourceId: configured.sourceId, sourceRevisionId: configured.activeSourceRevisionId,
+        modelId: configured.activeModel.id, modelRevisionId: configured.activeModel.revisionId,
+      });
+      expect(expanded.model).toMatchObject({ contextWindow: 524_288, maxTokens: 131_072 });
+      expect(expanded.compactionThresholdPercent).toBe(75);
+      const expandedReply = await expanded.models.completeSimple(expanded.model, { messages: [{ role: "user", content: "fixture", timestamp: 1 }] }, { maxTokens: expanded.model.maxTokens });
+      expect(expandedReply.stopReason).toBe("stop");
+      expect(requests.at(-1)?.body).toMatchObject({ request: { generationConfig: { maxOutputTokens: 131_072 } } });
       await expect(sources.update(connected.sourceId, { modelId: "future-model-preview" })).resolves.toMatchObject({ activeModel: { id: "future-model-preview" } });
       expect(await sources.validate(connected.sourceId)).toMatchObject({ status: "READY" });
       expect(requests.at(-1)?.body).toMatchObject({ model: "future-model-preview" });

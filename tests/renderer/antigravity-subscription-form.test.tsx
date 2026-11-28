@@ -1,13 +1,43 @@
 // @vitest-environment jsdom
 /* React act waits for the form's asynchronous handlers. */
 /* eslint-disable @typescript-eslint/require-await */
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CodexSubscriptionForm } from "../../src/renderer/CodexSubscriptionForm.js";
-import { ModelSourceSetup } from "../../src/renderer/JoiHome.js";
+import { ModelSourceManager, ModelSourceSetup } from "../../src/renderer/JoiHome.js";
 import { DigitalLifeApi } from "../../src/renderer/api.js";
 import { ANTIGRAVITY_AUTHORIZATION_WINDOW } from "../../src/shared/antigravity-authorization.js";
+import type { ModelSourceDto } from "../../src/shared/joi.js";
 
 describe("Antigravity subscription form", () => {
+  it("saves the manually selected Neon output tier and displays the validated effective value", async () => {
+    const api = new DigitalLifeApi("", true);
+    const original: ModelSourceDto = {
+      sourceId: "neon-source", activeSourceRevisionId: "source-r1", displayName: "Antigravity", kind: "antigravity",
+      accessMode: "coding-plan", protocol: "google", status: "READY", primary: true, order: 0,
+      credential: { configured: true, version: 1 },
+      activeModel: { id: "gemini-4-neon", revisionId: "model-r1", capability: "custom-unverified-tools", effective: { contextWindow: 524_288, maxOutputTokens: 65_536 } },
+    };
+    const saved: ModelSourceDto = {
+      ...original, status: "DRAFT", activeModel: { ...original.activeModel, revisionId: "model-r2", maxOutputTokens: 131_072, effective: { contextWindow: 524_288, maxOutputTokens: 131_072 } },
+    };
+    vi.spyOn(api, "listModelSources").mockResolvedValue({ items: [original] });
+    vi.spyOn(api, "listPartners").mockResolvedValue({ items: [] });
+    const update = vi.spyOn(api, "updateModelSource").mockResolvedValue(saved);
+    const validate = vi.spyOn(api, "validateModelSource").mockResolvedValue({ ...saved, status: "READY" });
+    render(<ModelSourceManager api={api} />);
+    expect(await screen.findByText("生效：窗口 524,288 · 输出 65,536")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Antigravity 更多操作" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "编辑" }));
+    fireEvent.change(screen.getByLabelText("最大输出（tokens）"), { target: { value: "131072" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存并验证" }));
+    await waitFor(() => expect(update).toHaveBeenCalledExactlyOnceWith(original.sourceId, expect.objectContaining({ maxOutputTokens: 131_072 })));
+    expect(validate).toHaveBeenCalledExactlyOnceWith(original.sourceId);
+    expect(await screen.findByText("生效：窗口 524,288 · 输出 131,072")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Antigravity 更多操作" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "编辑" }));
+    expect(screen.getByLabelText("最大输出（tokens）")).toHaveValue("131072");
+  });
+
   it("uses Google authorization and submits the callback to its own API", async () => {
     vi.useFakeTimers();
     const api = new DigitalLifeApi("", true);

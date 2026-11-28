@@ -8,10 +8,10 @@ import { ANTIGRAVITY_ENDPOINT, antigravityHeaders, requestAntigravity, safeAntig
 
 // Known limits and legacy routing follow the provider documentation and pi-antigravity 0.15.0.
 // The list is metadata, not an availability gate.
-const KNOWN_LIMITS: readonly { id: string; contextWindow?: number; maxTokens?: number }[] = [
-  // The provider documents Neon's 512K window but no output cap; 65_536 is the same ceiling the
-  // documented Gemini family carries, and a server rejection still tightens it through observation.
-  { id: DEFAULT_ANTIGRAVITY_MODEL, contextWindow: 524_288, maxTokens: 65_536 },
+const NEON_DEFAULT_LIMITS = { contextWindow: 524_288, maxTokens: 65_536 };
+const KNOWN_LIMITS: readonly { id: string; contextWindow?: number; maxTokens?: number; defaultMaxTokens?: number }[] = [
+  // Google documents Neon's 512K window but not a hard output cap.
+  { id: DEFAULT_ANTIGRAVITY_MODEL, contextWindow: NEON_DEFAULT_LIMITS.contextWindow, defaultMaxTokens: NEON_DEFAULT_LIMITS.maxTokens },
   { id: "gemini-3.8-flash", contextWindow: 1_048_576, maxTokens: 65_536 },
   { id: "gemini-3.7-flash", contextWindow: 1_048_576, maxTokens: 65_536 },
   { id: "gemini-3.6-flash", contextWindow: 1_048_576, maxTokens: 65_536 },
@@ -45,9 +45,11 @@ export function antigravityDefaultThinkingEffort(modelId: string): ModelThinking
   return modelId === DEFAULT_ANTIGRAVITY_MODEL ? "high" : "low";
 }
 
-/** Neon's reserve must cover its 64K output cap so compaction starts before the window can starve a reply. */
-export function antigravityDefaultCompactionPercent(modelId: string): number | undefined {
-  return modelId === DEFAULT_ANTIGRAVITY_MODEL ? 85 : undefined;
+/** Reserve output room within the supported automatic compaction threshold range. */
+export function antigravityDefaultCompactionPercent(modelId: string, limits = NEON_DEFAULT_LIMITS): number | undefined {
+  return modelId === DEFAULT_ANTIGRAVITY_MODEL
+    ? Math.max(50, Math.min(85, Math.floor((limits.contextWindow - limits.maxTokens) * 100 / limits.contextWindow)))
+    : undefined;
 }
 
 export function antigravityModelLimits(input: Pick<AntigravitySourceProviderInput, "modelId" | "sourceId" | "contextWindow" | "maxOutputTokens">) {
@@ -56,7 +58,7 @@ export function antigravityModelLimits(input: Pick<AntigravitySourceProviderInpu
   return {
     contextWindow: Math.min(input.contextWindow ?? model?.contextWindow ?? DEFAULT_CONTEXT_WINDOW,
       model?.contextWindow ?? Infinity, observedContextWindow(input.sourceId, id) ?? Infinity),
-    maxOutputTokens: Math.min(input.maxOutputTokens ?? model?.maxTokens ?? DEFAULT_MAX_TOKENS,
+    maxOutputTokens: Math.min(input.maxOutputTokens ?? model?.defaultMaxTokens ?? model?.maxTokens ?? DEFAULT_MAX_TOKENS,
       model?.maxTokens ?? Infinity, observedMaxOutputTokens(input.sourceId, id) ?? Infinity),
   };
 }

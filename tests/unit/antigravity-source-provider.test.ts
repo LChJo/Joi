@@ -3,6 +3,7 @@
 import { createModels, type CredentialStore } from "@earendil-works/pi-ai";
 import { createAntigravitySourceProvider, antigravityModelLimits, antigravityDefaultThinkingEffort, antigravityDefaultCompactionPercent } from "../../src/main/infrastructure/pi/antigravity-source-provider.js";
 import { PiModelSourceCatalog } from "../../src/main/infrastructure/pi/pi-model-source-catalog.js";
+import { rememberObservedMaxOutputTokens } from "../../src/main/infrastructure/pi/pi-model-budget.js";
 import { isAntigravityAuthorizationUrl } from "../../src/shared/antigravity-authorization.js";
 
 function fixture() {
@@ -60,7 +61,10 @@ describe("Antigravity source routing", () => {
     expect(antigravityModelLimits({ sourceId: "fixture", modelId: "gemini-4-neon" }))
       .toEqual({ contextWindow: 524_288, maxOutputTokens: 65_536 });
     expect(antigravityModelLimits({ sourceId: "fixture", modelId: "gemini-4-neon", contextWindow: 2_000_000, maxOutputTokens: 131_072 }))
-      .toEqual({ contextWindow: 524_288, maxOutputTokens: 65_536 });
+      .toEqual({ contextWindow: 524_288, maxOutputTokens: 131_072 });
+    expect(antigravityModelLimits({ sourceId: "fixture", modelId: "gemini-4-neon", maxOutputTokens: 32_768 }).maxOutputTokens).toBe(32_768);
+    rememberObservedMaxOutputTokens("neon-observed", "gemini-4-neon", 65_536);
+    expect(antigravityModelLimits({ sourceId: "neon-observed", modelId: "gemini-4-neon", maxOutputTokens: 131_072 }).maxOutputTokens).toBe(65_536);
   });
 
   it("defaults Neon to high thinking and a compaction reserve that covers its output cap", () => {

@@ -57,7 +57,7 @@ export class RepositoryPiConfiguredModelResolver implements PiConfiguredModelRes
     if (model === undefined) throw new Error("model_not_found");
     const configuredPercent = activeModelRevision.compactionThresholdPercent;
     const defaultPercent = source.activeSourceRevision.kind === "antigravity"
-      ? antigravityDefaultCompactionPercent(activeModelRevision.modelId) : undefined;
+      ? antigravityDefaultCompactionPercent(activeModelRevision.modelId, model) : undefined;
     const compactionThresholdPercent = configuredPercent ?? defaultPercent;
     return {
       // Re-clamped as a backstop against a hand-edited database: an out-of-range value would
