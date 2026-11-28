@@ -9,6 +9,7 @@ import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { queryGoalPartnerInspection } from "./sqlite-goal-partner-inspection.js";
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { finalizeGoalWithAvailableEvidence } from "./sqlite-goal-liveness-finalization.js";
+import { raiseGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
 
 interface Database { transaction<T>(operation: (db: DatabaseSync) => T): T }
 
@@ -71,12 +72,14 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         next_check_at=?,last_checked_at=?,business_signature=?,fact_signature=?,no_progress_count=?,check_failure_count=?,last_check_error=NULL,
         pending_inspection_signature=NULL,inspected_business_signature=?,
         idle_since=CASE WHEN idle_since>? THEN ? ELSE idle_since END,
+        recovery_signature=CASE WHEN ? THEN NULL WHEN no_progress_count>0 AND recovery_signature IS NOT NULL AND substr(recovery_signature,1,3)<>'v2:' THEN ? ELSE recovery_signature END,
         last_business_progress_at=CASE WHEN ? THEN ? ELSE last_business_progress_at END,updated_at=?
         WHERE goal_input_id=? AND epoch=? AND check_version=?`).run(decision.nextCheckAt ?? null,now,
         candidate.businessSignature,candidate.factSignature,decision.noProgressCount,decision.inspectionFailureCount,candidate.businessSignature,now,now,
-        candidate.businessChanged ? 1 : 0,now,now,candidate.goalInputId,candidate.epoch,candidate.checkVersion);
+        candidate.businessChanged ? 1 : 0,candidate.businessSignature,candidate.businessChanged ? 1 : 0,now,now,candidate.goalInputId,candidate.epoch,candidate.checkVersion);
       if (changed.changes!==1) return false;
       if(current.invalidRetryInputId!==undefined) db.prepare("UPDATE joi_inbox_messages SET turn_retry_at=NULL WHERE input_id=? AND status='PENDING'").run(current.invalidRetryInputId);
+      if (decision.kind==='REQUEST_CONTINUATION') return raiseGoalContinuationDecision(db,{ goalInputId:candidate.goalInputId, now, cause:'RECOVERY' });
       if (decision.intent===undefined || candidate.hasPendingInput || candidate.facts.main!==undefined) return true;
       if (decision.intent==='FINALIZE') {
         return finalizeGoalWithAvailableEvidence(db,candidate.goalInputId,now);

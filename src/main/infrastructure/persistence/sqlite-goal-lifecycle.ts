@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { reduceGoalLifecycle, type GoalIntentKind, type GoalLifecycleDecision, type GoalLifecycleFacts } from "../../domain/work/goal-lifecycle.js";
+import { GOAL_NO_PROGRESS_LIMIT, reduceGoalLifecycle, type GoalIntentKind, type GoalLifecycleDecision, type GoalLifecycleFacts } from "../../domain/work/goal-lifecycle.js";
 import type { GoalCheckCandidate, GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
 import { goalResourceProgress } from "./sqlite-goal-resource-witness.js";
 import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
@@ -9,11 +9,14 @@ import type { JoiGoalLifecycleDto } from "../../../shared/joi.js";
 import { JOI_TURN_FAILURE_LIMIT,JOI_TURN_RETRY_MAX_MILLIS,isTerminalTurnFailure } from "../../domain/work/joi-turn-recovery.js";
 import { harnessReviewInputIdSql } from "./sqlite-joi-harness-review-identity.js";
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
+import { CONTINUATION_SUPPLEMENT_GATE_REASON, hasGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
 
 type Row = Record<string, unknown>;
 const n = (row: Row, key: string): number => Number(row[key] ?? 0);
 const text = (value: unknown): string | undefined => typeof value === "string" ? value : undefined;
 const signature = (facts: unknown): string => createHash("sha256").update(JSON.stringify(facts)).digest("hex");
+const BUSINESS_SIGNATURE_PREFIX = "v2:";
+export const isCurrentGoalBusinessSignature = (value: unknown): value is string => typeof value==='string' && value.startsWith(BUSINESS_SIGNATURE_PREFIX);
 
 export function goalIntentKind(inputId: string, declared?: unknown): GoalIntentKind {
   if (["PLAN", "INSPECT", "RECOVER", "SYNTHESIZE", "REVIEW", "RECONCILE", "FINALIZE"].includes(String(declared))) return declared as GoalIntentKind;
@@ -25,7 +28,7 @@ export function goalIntentKind(inputId: string, declared?: unknown): GoalIntentK
 
 function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, settlingTurnId?: string) {
   const goal = db.prepare(`SELECT i.status,i.created_at,i.updated_at,i.reopened_at,i.canceled_at,i.failed_at,i.failure_reason_code,
-      i.clarification_reason_code,i.dismissed_at,i.workbench_id,l.*,gate.status AS gate_status,
+      i.clarification_reason_code,i.dismissed_at,i.workbench_id,l.*,gate.status AS gate_status,gate.reason_code AS gate_reason,
       m.status AS map_status,m.reviewed_revision,m.destination,m.continuation_used,m.continuation_allowance,m.continuation_stalled_revision,
       EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.goal_input_id=i.input_id)
         OR EXISTS(SELECT 1 FROM joi_harness_decisions d WHERE d.goal_input_id=i.input_id)
@@ -103,6 +106,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
       ? n(goal, "reviewed_revision") > 0 ? "EXTENDING" : n(partners, "executing") > 0 ? "RUNNING" : "ARRANGED" : "IDLE",
     activeWorkCount: n(work, "active"), workExecuting: n(partners,"executing")>0, canceled: goal.canceled_at !== null, userPaused: goal.user_paused === 1,
     waitingUser: goal.gate_status === "WAITING_INPUT" || typeof goal.clarification_reason_code === "string" && goal.clarification_reason_code !== "work_dispatch_failed",
+    needsSupplement: goal.gate_status==='WAITING_INPUT' && goal.gate_reason===CONTINUATION_SUPPLEMENT_GATE_REASON,
     recovering: currentOutcome && goal.disposition === "BLOCKED" && n(work, "recoverable") > 0,
     organizing: n(work, "active") === 0 && n(goal, "requirements_pending") === 0 && n(goal, "result_revision") > 0
       && (!currentOutcome || goal.map_status === "ACTIVE" && ["COMPLETED", "CONTINUE"].includes(String(goal.disposition))),
@@ -132,11 +136,14 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
       SELECT start_offset,end_offset,MAX(end_offset) OVER (PARTITION BY result_id,source_ref
         ORDER BY start_offset,end_offset ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS previous_end FROM ranges
     ) SELECT COALESCE(SUM(MAX(0,end_offset-MAX(start_offset,COALESCE(previous_end,start_offset)))),0) AS covered FROM ordered`).get(goalId);
-  const businessSignature = signature({ requirements: [goal.requirements_revision,goal.processed_source_revision],
-    results: [goal.result_revision,goal.synthesized_revision,goal.disposition,goal.completed_at],
-    work: [goal.work_revision,work.total,work.active,work.completed,work.failed,work.newest_work], gate: goal.gate_status, reviewed: goal.reviewed_revision,
+  const terminalWork = n(work,'total')===0 ? undefined : db.prepare(`SELECT json_group_array(json_array(work_id,status) ORDER BY work_id) AS watermark
+    FROM work_items WHERE input_id=? AND status IN ('COMPLETED','FAILED','CANCELED')`).get(goalId)?.watermark;
+  const businessSignature = BUSINESS_SIGNATURE_PREFIX+signature({ requirements: [goal.requirements_revision,goal.processed_source_revision],
+    results: [goal.result_revision,goal.synthesized_revision,goal.disposition],
+    work: [work.total,terminalWork], gate: goal.gate_status, reviewed: goal.reviewed_revision,
     coverage: coverage?.covered });
   const factSignature = signature({ businessSignature, epoch: goal.epoch, revision: goal.fact_revision, status: goal.status,
+    workRevision:goal.work_revision, outcomeAt:goal.completed_at,
     main: main===undefined ? undefined : [main.turn_id,main.input_id,main.status,main.state,main.epoch,main.kind,main.finalization_status], pending,
     inspection: [goal.pending_inspection_signature,goal.inspected_business_signature],
     stopped: stopState, canceled: goal.canceled_at, paused: goal.paused_reason, question: goal.clarification_reason_code });
@@ -157,6 +164,9 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
       AND (a.status IN ('PENDING','DISPATCHED','ACCEPTED','RUNNING') AND o.status IN ('PENDING','CLAIMED') OR r.status='RUNNING'))`).get(goalId)?.n ?? 0);
   const queuedWork = n(work,"active")>0 && activeWithOwner===n(work,"active");
   const continuationExhausted = goal.disposition==='CONTINUE' && (n(goal,'continuation_used')>=n(goal,'continuation_allowance') || goal.continuation_stalled_revision===goal.result_revision);
+  const continuationDecisionOwed = noExecution && currentOutcome && continuationExhausted && hasGoalContinuationDecision(db,goalId);
+  const canRequestContinuation = noExecution && currentOutcome && goal.disposition==='CONTINUE' && n(goal,'no_progress_count')>=GOAL_NO_PROGRESS_LIMIT
+    && hasGoalContinuationDecision(db,goalId,'RECOVERY');
   const reviewOwed = noExecution && currentOutcome && goal.map_status==='ACTIVE' && !continuationExhausted
     && ['COMPLETED','CONTINUE'].includes(String(goal.disposition)) && db.prepare(`SELECT 1 FROM joi_harness_maps m JOIN joi_goal_result_sets rs ON rs.original_input_id=m.goal_input_id
       WHERE m.goal_input_id=? AND (rs.revision>m.reviewed_revision OR (m.review_recovery_epoch IS NOT NULL AND NOT EXISTS(
@@ -166,14 +176,14 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     && db.prepare(`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=? AND status='OPEN')
       AND NOT EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=? AND NOT EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id))`).get(goalId,goalId)!==undefined
     && hasCurrentGoalSynthesisCoverage(db,goalId);
-  const canFinalize = noExecution && (currentOutcome && ['CONTINUE','BLOCKED'].includes(String(goal.disposition)) || n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
-  return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,canSynthesize,canFinalize,continuationExhausted}), businessSignature,
+  const canFinalize = noExecution && (currentOutcome && goal.disposition==='BLOCKED' || n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
+  return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,canSynthesize,canFinalize,continuationExhausted,continuationDecisionOwed,canRequestContinuation}), businessSignature,
     budgets: { noProgress: n(goal,"no_progress_count"),inspectionFailures: n(goal,"check_failure_count") },
-    businessChanged: typeof goal.business_signature === "string" && goal.business_signature !== businessSignature,
+    businessChanged: isCurrentGoalBusinessSignature(goal.business_signature) && goal.business_signature !== businessSignature,
     healthyExecution, partnerHealthyExecution, legitimateBackoff, ...(facts.idleSince===undefined ? {} : { idleSince:facts.idleSince }),
     ...(typeof pending?.turn_retry_at==='string' && pending.turn_retry_at>now && !legitimateBackoff && !isTerminalTurnFailure(text(pending.turn_failure_reason_code)??'') ? {invalidRetryInputId:String(pending.input_id)} : {}),
-    hasKnownNextStep:queuedWork || reviewOwed,stateContradiction:n(work,'active')>activeWithOwner,canSynthesize,canFinalize,
-    mustFinalize:canFinalize && (finishedReview || continuationExhausted || goal.disposition==='BLOCKED' && n(work,'unresolved')>0 && n(work,'recoverable')===0),
+    hasKnownNextStep:queuedWork || reviewOwed || continuationDecisionOwed,stateContradiction:n(work,'active')>activeWithOwner,canSynthesize,canFinalize,canRequestContinuation,
+    mustFinalize:canFinalize && (finishedReview || goal.disposition==='BLOCKED' && n(work,'unresolved')>0 && n(work,'recoverable')===0),
     hasPendingInput: hasQueue, needsInspection: n(work,"active")>0 && (typeof goal.pending_inspection_signature==='string'
       || typeof goal.business_signature==='string' && goal.business_signature!==businessSignature
       || goal.business_signature===null && n(work,'failed')>0 && goal.inspected_business_signature!==businessSignature),

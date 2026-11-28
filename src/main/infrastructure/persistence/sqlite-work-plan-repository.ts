@@ -377,10 +377,14 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       const executionNeeds = readExecutionNeeds(input.executionNeeds ?? brief.executionNeeds);
       const revision = readStoredPartnerRevision(db, row.partner_revision_id as string);
       if (revision !== null) assertExecutionAccess(row.access_mode as WorkAccessMode, executionNeeds, localExecutionCapabilities(revision));
-      db.prepare("UPDATE work_items SET intent_json = ? WHERE work_id = ?")
-        .run(JSON.stringify({ ...brief, briefVersion: 3, instructions: input.instructions, requirementsRevision: input.requirementsRevision,
-          requirementIds: input.requirementIds, allRequirements: input.allRequirements, ...(executionNeeds === undefined ? {} : { executionNeeds }) }), input.workId);
-      db.prepare("INSERT INTO joi_work_brief_updates (action_id, work_id) VALUES (?, ?)").run(input.actionId, input.workId);
+      const refreshed={ ...brief, briefVersion: 3, instructions: input.instructions, requirementsRevision: input.requirementsRevision,
+        requirementIds: input.requirementIds, allRequirements: input.allRequirements, ...(executionNeeds === undefined ? {} : { executionNeeds }) };
+      const orderedIds=(value:unknown): unknown=>Array.isArray(value) ? value.filter((id):id is string=>typeof id==='string').sort() : value;
+      const effect=(value:Record<string,unknown>)=>JSON.stringify([typeof value.instructions==='string' ? value.instructions.trim() : value.instructions,
+        value.requirementsRevision,orderedIds(value.requirementIds),value.allRequirements,orderedIds(value.executionNeeds)]);
+      const effective=effect(brief)!==effect(refreshed);
+      db.prepare("UPDATE work_items SET intent_json = ? WHERE work_id = ?").run(JSON.stringify(refreshed),input.workId);
+      db.prepare("INSERT INTO joi_work_brief_updates (action_id, work_id, effective) VALUES (?, ?, ?)").run(input.actionId,input.workId,effective ? 1 : 0);
       const turn = db.prepare("SELECT updated_at FROM joi_turns WHERE turn_id = ?").get(input.turnId);
       if (typeof turn?.updated_at === "string") {
         db.prepare(`UPDATE outbox SET available_at = MIN(available_at, ?)

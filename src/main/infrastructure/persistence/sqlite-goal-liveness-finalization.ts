@@ -7,7 +7,7 @@ export function finalizeGoalWithAvailableEvidence(db: DatabaseSync, goalId: stri
   const outcome=db.prepare(`SELECT o.result_revision,o.requirements_revision,o.disposition,l.epoch
     FROM joi_current_goal_outcomes o JOIN joi_goal_result_sets rs ON rs.original_input_id=o.input_id
     JOIN joi_inbox_messages g ON g.input_id=o.input_id JOIN joi_goal_liveness l ON l.goal_input_id=g.input_id
-    WHERE o.input_id=? AND o.disposition IN ('CONTINUE','BLOCKED','COMPLETED') AND o.result_revision=rs.revision AND rs.synthesized_revision=rs.revision
+    WHERE o.input_id=? AND o.disposition IN ('BLOCKED','COMPLETED') AND o.result_revision=rs.revision AND rs.synthesized_revision=rs.revision
       AND o.completed_at>=COALESCE(g.reopened_at,g.created_at) AND length(trim(o.completion_summary))>0
       AND g.status IN ('CONSUMED','ROUTED') AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
       AND g.clarification_reason_code IS NULL AND l.user_paused=0

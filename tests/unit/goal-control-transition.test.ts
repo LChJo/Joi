@@ -44,3 +44,10 @@ it("does not spend a recovery attempt on a temporarily unavailable model or repe
   expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:false})).toMatchObject({kind:"SCHEDULE",noProgressCount:2});
   expect(transitionGoalControl(state,{kind:"CHECK_FAILED",now})).toMatchObject({kind:"SCHEDULE",noProgressCount:2,inspectionFailureCount:4});
 });
+
+it("requests supplementation only after real ineffective recovery and never when a known action can proceed",()=>{
+  const state={...snapshot(),canRequestContinuation:true,budgets:{noProgress:3,inspectionFailures:0}};
+  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:false})).toMatchObject({kind:"REQUEST_CONTINUATION",noProgressCount:3});
+  expect(transitionGoalControl({...state,hasKnownNextStep:true},{kind:"CHECK_DUE",now,sourceReady:true})).toMatchObject({kind:"SCHEDULE"});
+  expect(transitionGoalControl({...state,businessChanged:true},{kind:"CHECK_DUE",now,sourceReady:true})).toMatchObject({kind:"SCHEDULE",noProgressCount:0,intent:"RECONCILE"});
+});

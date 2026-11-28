@@ -674,7 +674,7 @@ class _GoalDetailPageState extends State<GoalDetailPage>
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           Text(goalStatusLabel(_goal)),
-          Text(goalProgressLabel(_goal)),
+          GoalProgressLine(goal: _goal),
           if (goalRecoveryHint(_goal) case final String hint) Text(hint),
           if (_goal.lifecycle case final RemoteGoalLifecycle lifecycle) ...[
             if (lifecycle.executionState == 'SCHEDULED')
@@ -688,6 +688,18 @@ class _GoalDetailPageState extends State<GoalDetailPage>
             ],
             if (lifecycle.lastDataAt case final DateTime dataAt)
               Text('${tr(Msg.homeLifecycleLastData)}: ${formatUiDate(dataAt)}'),
+            if (goalInspectionDeadline(_goal) case final DateTime deadline)
+              Text(
+                '${tr(Msg.homeLifecycleNextCheck)}: ${formatUiDate(deadline)}',
+              ),
+            if (_goal.inProgress && lifecycle.nextActionAt != null)
+              Text(
+                '${tr(Msg.homeLifecycleNextAction)}: ${formatUiDate(lifecycle.nextActionAt!)}',
+              ),
+            if (lifecycle.lastBusinessProgressAt case final DateTime businessAt)
+              Text(
+                '${tr(Msg.homeLifecycleLastBusiness)}: ${formatUiDate(businessAt)}',
+              ),
             if (lifecycle.noProgressCount > 0 &&
                 !_goal.terminal &&
                 !_goal.awaitingUser)

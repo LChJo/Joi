@@ -369,3 +369,21 @@ it('observes individual work transitions even when aggregate counts are unchange
     expect(f.database.transaction(db=>db.prepare("SELECT COUNT(*) AS count FROM joi_goal_intents WHERE goal_input_id='equal-counts'").get()?.count)).toBe(0);
   } finally {await f.close();}
 });
+
+it('does not reset effective recovery for queue-only status changes and preserves counts when the fingerprint format changes',async()=>{
+  const f=await createRuntimeFixture();
+  try {
+    await seed(f,'queue-watermark',true);
+    const store=new SqliteGoalLivenessStore(f.database);
+    f.database.transaction(db=>db.prepare("UPDATE joi_goal_liveness SET business_signature='legacy-watermark',recovery_signature='legacy-watermark',no_progress_count=2 WHERE goal_input_id='queue-watermark'").run());
+    f.clock.advance(180_000);await tick(f,store);
+    expect(await store.load('queue-watermark',f.clock.now().toISOString())).toMatchObject({noProgressCount:2});
+    const first=f.database.transaction(db=>db.prepare("SELECT business_signature,fact_signature FROM joi_goal_liveness WHERE goal_input_id='queue-watermark'").get());
+    f.database.transaction(db=>db.prepare("UPDATE work_items SET status='READY' WHERE work_id='queue-watermark-work'").run());
+    f.clock.advance(180_000);await tick(f,store);
+    const second=f.database.transaction(db=>db.prepare("SELECT business_signature,fact_signature FROM joi_goal_liveness WHERE goal_input_id='queue-watermark'").get());
+    expect(second?.business_signature).toBe(first?.business_signature);
+    expect(second?.fact_signature).not.toBe(first?.fact_signature);
+    expect(await store.load('queue-watermark',f.clock.now().toISOString())).toMatchObject({noProgressCount:2});
+  } finally {await f.close();}
+});

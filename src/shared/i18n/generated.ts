@@ -1288,6 +1288,7 @@ export interface MessageParameters {
   "home.synthesisRetryScheduled": { "attempts": number; "time": string };
   "home.synthesisQueuedHint": undefined;
   "home.lifecycleExploring": undefined;
+  "home.lifecycleNeedsSupplement": undefined;
   "home.lifecyclePaused": undefined;
   "home.lifecycleUserPaused": undefined;
   "home.lifecycleInspecting": undefined;
@@ -3297,6 +3298,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.synthesisRetryScheduled": "Synthesis temporarily failed after {attempts} attempts. It will retry automatically at {time}.",
     "home.synthesisQueuedHint": "Synthesis is queued and will continue automatically.",
     "home.lifecycleExploring": "Checking goal state",
+    "home.lifecycleNeedsSupplement": "Incomplete (supplement needed)",
     "home.lifecyclePaused": "Automatic progress paused",
     "home.lifecycleUserPaused": "Paused by you",
     "home.lifecycleInspecting": "Checking partners",
@@ -5304,6 +5306,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.synthesisRetryScheduled": "总结暂时失败，已尝试 {attempts} 次，将于 {time} 自动重试。",
     "home.synthesisQueuedHint": "总结已排队，将自动继续。",
     "home.lifecycleExploring": "正在核查状态",
+    "home.lifecycleNeedsSupplement": "未完成（待补充）",
     "home.lifecyclePaused": "已暂停自动推进",
     "home.lifecycleUserPaused": "已由用户暂停",
     "home.lifecycleInspecting": "正在检查搭档",
@@ -8319,6 +8322,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "总结已排队，将自动继续。": "home.synthesisQueuedHint",
   "Checking goal state": "home.lifecycleExploring",
   "正在核查状态": "home.lifecycleExploring",
+  "Incomplete (supplement needed)": "home.lifecycleNeedsSupplement",
+  "未完成（待补充）": "home.lifecycleNeedsSupplement",
   "Automatic progress paused": "home.lifecyclePaused",
   "已暂停自动推进": "home.lifecyclePaused",
   "Paused by you": "home.lifecycleUserPaused",

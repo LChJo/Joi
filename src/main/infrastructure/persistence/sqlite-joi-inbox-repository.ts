@@ -29,7 +29,7 @@ import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
 import { clearJoiTurnRetryState, joiTurnRetryState } from "./sqlite-joi-turn-retry-state.js";
 import { settleInterruptedJoiPlanning } from "./sqlite-joi-planning-failure.js";
 import { nextGoalReopenTime } from "./sqlite-goal-reopen-time.js";
-import { assertRecoveryPostcondition } from "./sqlite-joi-intent-completion.js";
+import { assertRecoveryPostcondition, rebaseRecoveryAtClaim } from "./sqlite-joi-intent-completion.js";
 import { assertGoalTurnCurrent, GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 import { assertGoalTurnClaim } from "./sqlite-goal-turn-claim.js";
 import type { GoalIntentKind } from "../../domain/work/goal-lifecycle.js";
@@ -1134,6 +1134,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
   }): Promise<void> {
     this.database.transaction((connection) => {
       assertGoalTurnClaim(connection,input);
+      rebaseRecoveryAtClaim(connection,input.inputId,input.createdAt,this.capacity);
       const automationRunId = admitAutomationRun(connection, input.inputId, input.workbenchId);
       connection.prepare(`INSERT INTO joi_turns
         (turn_id, input_id, workbench_id, session_id, source_revision_id, model_revision_id, requirements_revision, status, created_at, updated_at, automation_run_id)
@@ -1583,9 +1584,15 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     failure?: { reasonCode: string; reviewReplaySafe?: boolean; replaySafe?: boolean }, interruptedAtBoot = false): boolean {
     const turn = connection.prepare("SELECT status FROM joi_turns WHERE turn_id=? AND input_id=?").get(turnId,inputId);
     if (turn === undefined || !["PENDING","RUNNING","WAITING"].includes(String(turn.status))) return false;
+    let recoverySettled=false;
     if (!interruptedAtBoot && (failure?.reasonCode==='joi_turn_outcome_uncommitted' || failure?.reasonCode==='joi_intent_postcondition_missing')) {
-      connection.prepare(`UPDATE joi_goal_intents SET receipt_kind='NO_ACTION',receipt_reference=fact_signature
-        WHERE input_id=? AND status='RUNNING' AND receipt_kind IS NULL`).run(inputId);
+      const currentRecovery=connection.prepare(`SELECT 1 FROM joi_goal_intents intent JOIN joi_goal_liveness l ON l.goal_input_id=intent.goal_input_id
+        WHERE intent.input_id=? AND intent.status='RUNNING' AND intent.receipt_kind IS NULL AND intent.epoch=l.epoch
+          AND NOT EXISTS(SELECT 1 FROM joi_main_turn_supervision s WHERE s.turn_id=? AND s.state IN ('STOPPING','STOP_UNCONFIRMED'))`).get(inputId,turnId);
+      if(currentRecovery!==undefined){
+        assertRecoveryPostcondition(connection,inputId,turnId,now,this.capacity);
+        recoverySettled=connection.prepare("SELECT 1 FROM joi_goal_intents WHERE input_id=? AND receipt_kind IS NOT NULL").get(inputId)!==undefined;
+      }
     }
     const reviewFailure = inputId.startsWith("joi_harness_review:goal:") && failure?.reviewReplaySafe !== undefined;
     if (reviewFailure || failure?.replaySafe !== undefined) {
@@ -1634,7 +1641,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     // Revocation of the goal also governs late failure cleanup of its derived inputs.
     const reviewNeedsBoundedRecovery = reviewFailure && (failure.reasonCode === "joi_turn_outcome_uncommitted" || failure.replaySafe !== undefined);
     const committedPlan = interruptedAtBoot && connection.prepare("SELECT 1 FROM dispatch_plans WHERE turn_id = ? LIMIT 1").get(turnId) !== undefined;
-    const nextStatus = opened?.revoked === 1 || liveWork !== undefined || sideEffects !== undefined || reviewNeedsBoundedRecovery || committedPlan ? "CONSUMED" : "PENDING";
+    const nextStatus = opened?.revoked === 1 || liveWork !== undefined || sideEffects !== undefined || reviewNeedsBoundedRecovery || committedPlan || recoverySettled ? "CONSUMED" : "PENDING";
     // Never kick a row that is waiting on the user back into the scheduler: an orphan
     // turn cleanup must not swallow a live question card (CLARIFICATION_REQUIRED).
     connection.prepare(`UPDATE joi_inbox_messages
@@ -1902,6 +1909,7 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
               continuation_stalled_revision = NULL, revision = revision + 1, updated_at = ?
           WHERE goal_input_id = ? AND status = 'ACTIVE'`).run(now, inputId);
         if (authorized.changes !== 1) throw new Error("joi_goal_continuation_conflict");
+        connection.prepare("UPDATE joi_goal_liveness SET no_progress_count=0,recovery_signature=NULL WHERE goal_input_id=?").run(inputId);
       } else {
         const reopenedAt = typeof row.reopened_at === "string" && row.reopened_at > now ? row.reopened_at : now;
         const acceptedAt = typeof currentOutcome.completed_at === "string" && currentOutcome.completed_at > reopenedAt ? currentOutcome.completed_at : reopenedAt;

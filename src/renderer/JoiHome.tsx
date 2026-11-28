@@ -1228,9 +1228,10 @@ function goalStatusLabel(status: JoiGoalCardDto["status"]): string {
 function agentExecutionLabel(agent: Pick<WorkbenchAgentCardDto, "executionPhase" | "waitReason" | "resultAssessment" | "questionContinuation" | "supervision"> & { status: string }): string {
   if (agent.supervision?.state === "STOPPING") return t("home.supervisionStopping");
   if (agent.supervision?.state === "STOP_UNCONFIRMED") return t("home.supervisionUnconfirmed");
+  if (agent.status === "FAILED" && agent.resultAssessment === "INSUFFICIENT") return t("home.insufficient");
+  if (["COMPLETED","FAILED","CANCELED","UNKNOWN","IDLE"].includes(agent.status)) return agent.status;
   if (agent.questionContinuation === "QUEUED") return t("home.questionContinuationQueued");
   if (agent.questionContinuation === "CONTINUED") return t("home.questionContinued");
-  if (agent.status === "FAILED" && agent.resultAssessment === "INSUFFICIENT") return t("home.insufficient");
   if (agent.waitReason === "CAPACITY") return t("home.waitingForExecutionCapacity");
   if (agent.waitReason === "WORKSPACE_WRITE" || agent.executionPhase === "WRITE_QUEUED") return t("home.waitingToWrite");
   if (agent.executionPhase === "READ_QUEUED") return t("home.waitingForWorkspaceReadAccess");
@@ -1260,7 +1261,8 @@ function GoalStatusBadge({ goal }: { goal: JoiGoalCardDto }) {
       : goal.recovery?.phase === "QUEUED" ? t("home.synthesisQueued") : goalStatusLabel(status);
   const active=goal.lifecycle===undefined ? ACTIVE_GOAL_STATUSES.has(status) : goal.lifecycle.executionState==='EXECUTING'
     && !['PAUSED','WAITING_USER','FINISHED'].includes(goal.lifecycle.policyClass);
-  const execution = goal.lifecycle?.executionState === "QUEUED" ? goalLifecycleExecutionLabel(goal.lifecycle) : undefined;
+  const execution = goal.lifecycle?.executionState === "QUEUED" && !['PAUSED','WAITING_USER','FINISHED'].includes(goal.lifecycle.policyClass)
+    ? goalLifecycleExecutionLabel(goal.lifecycle) : undefined;
   return <span className={`joi-goal-status ${status.toLowerCase()}`}>{active ? <i aria-hidden="true" className="joi-goal-status-dot" /> : null}{label}{execution !== undefined && execution !== label ? ` · ${execution}` : null}</span>;
 }
 

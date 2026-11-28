@@ -2633,6 +2633,7 @@
     "sourceText": "总结已排队，将自动继续。"
   },
   "lifecycleExploring": { "message": "Checking goal state", "description": "Goal lifecycle", "sourceText": "正在核查状态" },
+  "lifecycleNeedsSupplement": { "message": "Incomplete (supplement needed)", "description": "Goal continuation needs user input after ineffective recovery", "sourceText": "未完成（待补充）" },
   "lifecyclePaused": { "message": "Automatic progress paused", "description": "Goal lifecycle", "sourceText": "已暂停自动推进" },
   "lifecycleUserPaused": { "message": "Paused by you", "description": "Goal lifecycle", "sourceText": "已由用户暂停" },
   "lifecycleInspecting": { "message": "Checking partners", "description": "Goal lifecycle", "sourceText": "正在检查搭档" },

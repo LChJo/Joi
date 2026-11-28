@@ -2642,15 +2642,17 @@ describe("tool trace reveal", () => {
   const liveCall = { createdAt: "2026-09-26T10:00:02.000Z", entryId: "call-2", kind: "TOOL_CALL" as const, role: "TOOL" as const, sequence: 2, text: "npm run lint", toolCallId: "toolu_2", toolName: "bash" };
 
   it.each([
-    ["READ_RUNNING", undefined, "分析中"],
-    ["READ_QUEUED", "WORKSPACE_READ", "等待工作区可读"],
-    ["WRITE_QUEUED", "WORKSPACE_WRITE", "等待写入"],
-    ["READ_QUEUED", "WORKSPACE_WRITE", "等待写入"],
-    ["WRITE_RUNNING", undefined, "写入执行中"],
-    ["READ_QUEUED", "CAPACITY", "等待执行容量"],
-  ] as const)("AC-WR-06 shows %s from the API projection", async (executionPhase, waitReason, label) => {
+    ["READ_RUNNING", undefined, "分析中", undefined],
+    ["READ_QUEUED", "WORKSPACE_READ", "等待工作区可读", undefined],
+    ["WRITE_QUEUED", "WORKSPACE_WRITE", "等待写入", undefined],
+    ["READ_QUEUED", "WORKSPACE_WRITE", "等待写入", undefined],
+    ["WRITE_RUNNING", undefined, "写入执行中", undefined],
+    ["READ_QUEUED", "CAPACITY", "等待执行容量", undefined],
+    ["READ_RUNNING", undefined, "UNKNOWN", "UNKNOWN"],
+    ["WRITE_RUNNING", undefined, "COMPLETED", "COMPLETED"],
+  ] as const)("AC-WR-06 shows %s from the API projection", async (executionPhase, waitReason, label, status) => {
     const api = new DigitalLifeApi("", true);
-    const projected = { ...agent, executionPhase, ...(waitReason === undefined ? {} : { waitReason }) };
+    const projected = { ...agent, ...(status === undefined ? {} : { status }), executionPhase, ...(waitReason === undefined ? {} : { waitReason }) };
     const workbench = workbenchDto("workbench-1", "资源等待");
     vi.spyOn(api, "listWorkbenches").mockResolvedValue({ items: [workbench] });
     vi.spyOn(api, "listWorkbenchAgents").mockResolvedValue({ items: [projected] });

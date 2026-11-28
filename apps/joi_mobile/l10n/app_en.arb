@@ -7001,6 +7001,11 @@
     "description": "Goal lifecycle",
     "placeholders": {}
   },
+  "homeLifecycleNeedsSupplement": "Incomplete (supplement needed)",
+  "@homeLifecycleNeedsSupplement": {
+    "description": "Goal continuation needs user input after ineffective recovery",
+    "placeholders": {}
+  },
   "homeLifecyclePaused": "Automatic progress paused",
   "@homeLifecyclePaused": {
     "description": "Goal lifecycle",

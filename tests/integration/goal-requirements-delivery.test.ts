@@ -87,6 +87,9 @@ describe("requirements dispatch and start gates", () => {
       await ctx.work.refreshBrief({ ...update, instructions: "Duplicate update" });
       expect(fixture.database.transaction(db => db.prepare("SELECT available_at FROM outbox WHERE outbox_id = ?").get(ctx.claim.outboxId))?.available_at).toBe(deferred);
       expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'partner.dispatch'").get())?.n).toBe(1);
+      await ctx.work.refreshBrief({ ...update, actionId: "unchanged-brief" });
+      expect(fixture.database.transaction(db=>db.prepare("SELECT effective FROM joi_work_brief_updates WHERE action_id='unchanged-brief'").get())).toEqual({effective:0});
+      expect(fixture.database.transaction(db=>db.prepare("SELECT effective FROM joi_work_brief_updates WHERE action_id='wake-brief'").get())).toEqual({effective:1});
     } finally { await fixture.close(); }
   });
 

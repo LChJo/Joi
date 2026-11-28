@@ -40,6 +40,15 @@ it("explains an automatic pause and marks an old observation as stale", () => {
   expect(screen.getByText("状态数据已过期，显示最近一次观测。")).toBeVisible();
 });
 
+it("labels an exhausted continuation as unfinished and needing supplementation", () => {
+  render(<GoalMap harness={{ ...harness,progress: { ...progress,state: "WAITING_USER",lifecycle: {
+    version: 1,policyClass: "WAITING_USER",detailedState: "NEEDS_SUPPLEMENT",executionState: "NONE",
+    enteredAt: startedAt,observedAt: startedAt,noProgressCount: 3,noProgressLimit: 3,
+  } } }} />);
+  fireEvent.click(screen.getByRole("button", { name: "查看 JOI 工作进展" }));
+  expect(within(screen.getByRole("dialog")).getByText("未完成（待补充）")).toBeVisible();
+});
+
 it("SUP-06: explains why recovery waits for an unconfirmed stop without promising replay", () => {
   render(<GoalMap harness={{ ...harness, progress: { ...progress, state: "RECOVERING", recoveryBlock: { workId: "work-fixture", reason: "STOP_UNCONFIRMED" } } }} />);
   fireEvent.click(screen.getByRole("button", { name: "查看 JOI 工作进展" }));

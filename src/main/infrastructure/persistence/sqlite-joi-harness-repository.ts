@@ -1,4 +1,5 @@
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
+import { CONTINUATION_PAUSED_SQL, CONTINUATION_DECISION_FROM_SQL, CONTINUATION_DECISION_READY_SQL, raiseGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
@@ -35,7 +36,6 @@ import { DomainError } from "../../domain/errors.js";
 import { harnessReviewInputId as reviewInputId, harnessReviewInputIdSql } from "./sqlite-joi-harness-review-identity.js";
 import { quarantineHistoricalReview } from "./sqlite-joi-historical-review.js";
 import { visibleHarnessPathSql } from "./sqlite-joi-harness-paths.js";
-import { GOAL_CONTINUATION_STALLED_PROMPT } from "../../../shared/joi.js";
 
 interface TransactionalDatabase {
   transaction<T>(operation: (database: DatabaseSync) => T): T;
@@ -70,8 +70,6 @@ const REVIEW_GATE_OPEN_SQL = `NOT EXISTS (SELECT 1 FROM joi_goal_execution_gates
 const REVIEW_UNSEEN_SQL = `(rs.revision > m.reviewed_revision OR (m.review_recovery_epoch IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM joi_inbox_messages epoch_review
     WHERE epoch_review.input_id = ${harnessReviewInputIdSql("m.goal_input_id", "rs.revision")})))`;
-const CONTINUATION_STALLED_SQL = "m.continuation_stalled_revision IS rs.revision";
-const CONTINUATION_PAUSED_SQL = `(m.continuation_used >= m.continuation_allowance OR ${CONTINUATION_STALLED_SQL})`;
 // Outcome-driven actions wait for the current synthesis owner, including a parked clarification.
 const SYNTHESIS_IDLE_SQL = `EXISTS(SELECT 1 FROM joi_inbox_messages goal WHERE goal.input_id=m.goal_input_id AND ${joiUserGoalRootSql("goal")}) AND NOT EXISTS (
                 SELECT 1 FROM joi_inbox_messages synthesis
@@ -268,25 +266,8 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
   async listContinuationDecisionSeeds(): Promise<HarnessContinuationDecisionSeed[]> {
     return (this.database.transaction((connection) => connection.prepare(`
       SELECT m.goal_input_id, m.workbench_id, rs.revision AS result_revision
-        FROM joi_harness_maps m
-        JOIN joi_goal_result_sets rs ON rs.original_input_id = m.goal_input_id
-        JOIN joi_current_goal_outcomes o ON o.input_id = m.goal_input_id AND o.result_revision = rs.revision
-        JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
-       WHERE m.status = 'ACTIVE'
-         AND ${REVIEW_UNSEEN_SQL}
-         AND rs.synthesized_revision = rs.revision
-         AND o.disposition = 'CONTINUE'
-         AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
-         AND ${SYNTHESIS_IDLE_SQL}
-         AND ${CONTINUATION_PAUSED_SQL}
-         AND NOT EXISTS(SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND l.authority='LIVENESS')
-         AND g.status = 'CONSUMED'
-         AND g.clarification_reason_code IS NULL
-         AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
-         AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.input_id = m.goal_input_id
-                           AND w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED'))
-         AND NOT EXISTS (SELECT 1 FROM joi_user_action_requests a
-                          WHERE a.input_id = m.goal_input_id AND a.status = 'OPEN')
+        ${CONTINUATION_DECISION_FROM_SQL}
+       WHERE ${CONTINUATION_DECISION_READY_SQL}
        ORDER BY m.updated_at, m.goal_input_id LIMIT 10`).all()) as Row[])
       .map((row) => ({
         goalInputId: textValue(row, "goal_input_id"),
@@ -701,70 +682,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
   }
 
   async requestContinuationDecision(input: { now: string; seed: HarnessContinuationDecisionSeed }): Promise<boolean> {
-    return this.database.transaction((connection) => {
-      const eligible = connection.prepare(`SELECT ${CONTINUATION_STALLED_SQL} AS stalled
-        FROM joi_harness_maps m
-        JOIN joi_goal_result_sets rs ON rs.original_input_id = m.goal_input_id
-        JOIN joi_current_goal_outcomes o ON o.input_id = m.goal_input_id AND o.result_revision = rs.revision
-        JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
-       WHERE m.goal_input_id = ? AND m.workbench_id = ? AND m.status = 'ACTIVE'
-         AND rs.revision = ? AND ${REVIEW_UNSEEN_SQL}
-         AND rs.synthesized_revision = rs.revision AND o.disposition = 'CONTINUE'
-         AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
-         AND ${SYNTHESIS_IDLE_SQL}
-         AND ${CONTINUATION_PAUSED_SQL}
-         AND NOT EXISTS(SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND l.authority='LIVENESS')
-         AND g.status = 'CONSUMED'
-         AND g.clarification_reason_code IS NULL
-         AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
-         AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.input_id = m.goal_input_id
-                           AND w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED'))
-         AND NOT EXISTS (SELECT 1 FROM joi_user_action_requests a
-                          WHERE a.input_id = m.goal_input_id AND a.status = 'OPEN')`).get(
-        input.seed.goalInputId, input.seed.workbenchId, input.seed.resultRevision,
-      );
-      if (eligible === undefined) return false;
-      const prompt = eligible.stalled === 1 ? GOAL_CONTINUATION_STALLED_PROMPT
-        : "当前结果仍有内容需要补充或核实。自动补充已达到本次上限，joi 已暂停，等待你决定是否继续。";
-      // A prior request for the same revision can be resolved before a later review consumes the grant.
-      const prior = connection.prepare(`SELECT COUNT(*) AS n FROM joi_user_action_requests
-        WHERE input_id = ? AND result_revision = ? AND kind = 'GOAL_CONTINUATION'`).get(
-        input.seed.goalInputId, input.seed.resultRevision) as { n: number | bigint };
-      const inserted = connection.prepare(`INSERT OR IGNORE INTO joi_user_action_requests
-        (action_id, input_id, result_revision, requirements_revision, kind, status, reason_code, prompt, created_at, updated_at)
-        VALUES (?, ?, ?, ?, 'GOAL_CONTINUATION', 'OPEN', 'goal_continuation_required', ?, ?, ?)`).run(
-        `joi_action:goal_continuation:${input.seed.goalInputId}:r${String(input.seed.resultRevision)}:s${String(Number(prior.n) + 1)}`,
-        input.seed.goalInputId, input.seed.resultRevision, loadGoalRequirements(connection, input.seed.goalInputId)?.revision ?? null, prompt, input.now, input.now,
-      );
-      if (inserted.changes === 0) return false;
-      const raised = connection.prepare(`UPDATE joi_inbox_messages
-        SET status = 'CLARIFICATION_REQUIRED', clarification_reason_code = 'goal_continuation_required',
-            clarification_prompt = ?, updated_at = ?
-        WHERE input_id = ? AND status = 'CONSUMED' AND clarification_reason_code IS NULL
-          AND dismissed_at IS NULL AND canceled_at IS NULL AND failed_at IS NULL`).run(
-        prompt, input.now, input.seed.goalInputId,
-      );
-      if (raised.changes !== 1) throw new Error("joi_goal_continuation_request_conflict");
-      // Raise the matching gate question too. Every other clarification path does, and `clarify`
-      // refuses to resolve a card whose gate is not WAITING_INPUT — so without this a goal that
-      // still carried an OPEN gate from an earlier answered question showed a decision card whose
-      // buttons resolved to nothing. The version advances so the answer cannot be replayed against
-      // the question the user already answered, and so the resume input gets a fresh id.
-      const currentGate = connection.prepare(`SELECT question_version FROM joi_goal_execution_gates
-        WHERE goal_input_id = ?`).get(input.seed.goalInputId) as { question_version?: unknown } | undefined;
-      const questionVersion = (typeof currentGate?.question_version === "number" ? currentGate.question_version : 0) + 1;
-      connection.prepare(`INSERT INTO joi_goal_execution_gates
-        (goal_input_id, question_id, question_version, status, reason_code, resume_input_id, created_at, answered_at, updated_at)
-        VALUES (?, ?, ?, 'WAITING_INPUT', 'goal_continuation_required', NULL, ?, NULL, ?)
-        ON CONFLICT(goal_input_id) DO UPDATE SET question_id = excluded.question_id,
-          question_version = excluded.question_version, status = 'WAITING_INPUT',
-          reason_code = excluded.reason_code, resume_input_id = NULL, answered_at = NULL,
-          updated_at = excluded.updated_at`).run(
-        input.seed.goalInputId, `goal_question:${input.seed.goalInputId}:v${String(questionVersion)}`,
-        questionVersion, input.now, input.now,
-      );
-      return true;
-    });
+    return this.database.transaction(connection => raiseGoalContinuationDecision(connection, { ...input.seed, now: input.now }));
   }
 
   /** Ownerless synthesis recovery preserves the execution owner's retry and replay constraints. */

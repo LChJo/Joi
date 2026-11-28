@@ -157,6 +157,7 @@ class RemoteGoalLifecycle {
     this.nextActionAt,
     this.observedAt,
     this.lastDataAt,
+    this.lastBusinessProgressAt,
     this.noProgressCount = 0,
     this.noProgressLimit = 3,
   });
@@ -170,6 +171,7 @@ class RemoteGoalLifecycle {
   final DateTime? nextActionAt;
   final DateTime? observedAt;
   final DateTime? lastDataAt;
+  final DateTime? lastBusinessProgressAt;
   final int noProgressCount;
   final int noProgressLimit;
 
@@ -209,6 +211,7 @@ class RemoteGoalLifecycle {
       nextActionAt: date('nextActionAt'),
       observedAt: date('observedAt'),
       lastDataAt: date('lastDataAt'),
+      lastBusinessProgressAt: date('lastBusinessProgressAt'),
       noProgressCount: value['noProgressCount'] is int
           ? value['noProgressCount'] as int
           : 0,

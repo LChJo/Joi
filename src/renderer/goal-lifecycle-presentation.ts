@@ -16,7 +16,7 @@ const REASON_KEYS={ goal_queue_stalled: "home.lifecycleQueueStalled",goal_no_pro
 
 export function goalLifecycleLabel(lifecycle: JoiGoalLifecycleDto): string {
   if (lifecycle.policyClass==='PAUSED') return t(lifecycle.detailedState==='USER_PAUSED' ? "home.lifecycleUserPaused" : "home.lifecyclePaused");
-  if (lifecycle.policyClass==='WAITING_USER') return t(POLICY_KEYS.WAITING_USER);
+  if (lifecycle.policyClass==='WAITING_USER') return t(lifecycle.detailedState==='NEEDS_SUPPLEMENT' ? "home.lifecycleNeedsSupplement" : POLICY_KEYS.WAITING_USER);
   const key=lifecycle.detailedState in DETAIL_KEYS ? DETAIL_KEYS[lifecycle.detailedState as keyof typeof DETAIL_KEYS] : undefined;
   return t(key ?? POLICY_KEYS[lifecycle.policyClass]);
 }
@@ -47,6 +47,7 @@ export function goalLifecycleNotice(lifecycle: JoiGoalLifecycleDto): string | un
     const key=lifecycle.reasonCode!==undefined && lifecycle.reasonCode in REASON_KEYS ? REASON_KEYS[lifecycle.reasonCode as keyof typeof REASON_KEYS] : undefined;
     return t(key ?? "home.lifecyclePausedHint");
   }
+  if (lifecycle.policyClass==='WAITING_USER' || lifecycle.policyClass==='FINISHED') return undefined;
   const displayTime=(value: string) => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(currentLocale()) : "—";
   if (lifecycle.nextActionAt!==undefined) return t("home.lifecycleActionScheduled",{ time: displayTime(lifecycle.nextActionAt) });
   return undefined;

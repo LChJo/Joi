@@ -19,6 +19,34 @@ String goalWorkbenchName(RemoteGoalCard goal) => goal.workbenchName.isEmpty
 String goalTitle(RemoteGoalCard goal) =>
     goal.title.isEmpty ? tr(Msg.commonInputAwaitingConfirmation) : goal.title;
 
+const _goalDetailMessages = <String, Msg>{
+  'ARRANGING': Msg.homePlanning,
+  'ARRANGED': Msg.homeQueued,
+  'RUNNING': Msg.homeExecuting,
+  'REVIEWING': Msg.homeReviewing,
+  'FINALIZING': Msg.homeSummarizing,
+  'SETTLING': Msg.homeLifecycleSettling,
+  'EXTENDING': Msg.homeExtendingAfterReview,
+  'INSPECTING_PARTNERS': Msg.homeLifecycleInspecting,
+  'RECONCILING': Msg.homeLifecycleExploring,
+  'RECOVERING': Msg.homeJoiProgressRecovering,
+  'STOPPING': Msg.homeSupervisionStopping,
+  'STOP_UNCONFIRMED': Msg.homeSupervisionUnconfirmed,
+  'COMPLETED': Msg.statusCompleted,
+  'COMPLETED_WITH_GAPS': Msg.homeCompletedWithGaps,
+  'FAILED': Msg.homeFailed763284,
+  'CANCELED': Msg.statusCanceled,
+};
+
+const _goalPolicyMessages = <String, Msg>{
+  'WAITING_PARTNERS': Msg.homeJoiProgressPartners,
+  'DISPATCHING': Msg.homePlanning,
+  'ORGANIZING': Msg.homeSummarizing,
+  'RECOVERING': Msg.homeJoiProgressRecovering,
+  'EXPLORING': Msg.homeLifecycleExploring,
+  'FINISHED': Msg.homeJoiProgressCompleted,
+};
+
 String goalStatusLabel(RemoteGoalCard goal) {
   final lifecycle = goal.lifecycle;
   if (lifecycle != null) {
@@ -30,50 +58,33 @@ String goalStatusLabel(RemoteGoalCard goal) {
       );
     }
     if (lifecycle.policyClass == 'WAITING_USER') {
-      return tr(Msg.homeJoiProgressUser);
+      return tr(
+        lifecycle.detailedState == 'NEEDS_SUPPLEMENT'
+            ? Msg.homeLifecycleNeedsSupplement
+            : Msg.homeJoiProgressUser,
+      );
     }
-    final detail = <String, Msg>{
-      'RECONCILING': Msg.homeLifecycleExploring,
-      'INSPECTING_PARTNERS': Msg.homeLifecycleInspecting,
-      'SETTLING': Msg.homeLifecycleSettling,
-      'STOPPING': Msg.homeSupervisionStopping,
-      'STOP_UNCONFIRMED': Msg.homeSupervisionUnconfirmed,
-    }[lifecycle.detailedState];
-    if (detail != null) return tr(detail);
-    if (const [
-      'ARRANGING',
-      'ARRANGED',
-      'RUNNING',
-      'REVIEWING',
-      'EXTENDING',
-      'FINALIZING',
-      'COMPLETED',
-      'COMPLETED_WITH_GAPS',
-      'FAILED',
-      'CANCELED',
-    ].contains(lifecycle.detailedState)) {
-      return statusLabel(lifecycle.detailedState);
-    }
-    return tr(
-      <String, Msg>{
-            'WAITING_PARTNERS': Msg.homeJoiProgressPartners,
-            'DISPATCHING': Msg.homePlanning,
-            'ORGANIZING': Msg.homeSummarizing,
-            'RECOVERING': Msg.homeJoiProgressRecovering,
-            'EXPLORING': Msg.homeLifecycleExploring,
-            'FINISHED': Msg.homeJoiProgressCompleted,
-          }[lifecycle.policyClass] ??
+    final label = tr(
+      _goalDetailMessages[lifecycle.detailedState] ??
+          _goalPolicyMessages[lifecycle.policyClass] ??
           Msg.homeLifecycleExploring,
     );
+    final queued = tr(Msg.homeJoiProgressQueued);
+    return goal.inProgress &&
+            lifecycle.executionState == 'QUEUED' &&
+            label != queued
+        ? '$label · $queued'
+        : label;
   }
   if (goal.status == 'NEEDS_ATTENTION' &&
       goal.reasonCode == 'harness_review_unrecoverable') {
     return tr(Msg.homeReviewInterrupted);
   }
+  final legacyMessage = _goalDetailMessages[goal.status];
   return switch (goal.recovery?.phase) {
     'QUEUED' => tr(Msg.homeSynthesisQueued),
     'WAITING_RETRY' => tr(Msg.homeSynthesisRetryWaiting),
-    _ => statusLabel(goal.status),
+    _ => legacyMessage == null ? statusLabel(goal.status) : tr(legacyMessage),
   };
 }
 
@@ -98,10 +109,6 @@ String? goalRecoveryHint(RemoteGoalCard goal) {
     if (goal.terminal || goal.awaitingUser) return null;
     if (lifecycle.nextActionAt case final DateTime at) {
       return tr(Msg.homeLifecycleActionScheduled, {'time': formatUiDate(at)});
-    }
-    if (goalInspectionDeadline(goal) != null) return null;
-    if (lifecycle.executionState == 'QUEUED') {
-      return tr(Msg.homeJoiProgressQueuedHint);
     }
     return null;
   }
@@ -190,13 +197,10 @@ String executionStatusLabel({
 }
 
 String goalProgressLabel(RemoteGoalCard goal) {
-  final parts = [
-    tr(Msg.mobileValuePartners, {'p0': formatUiNumber(goal.agentCount)}),
-    tr(Msg.mobileValueValueCompleted, {
-      'p0': formatUiNumber(goal.completedWork),
-      'p1': formatUiNumber(goal.totalWork),
-    }),
-  ];
+  final parts = ['${goal.agentCount} Agent'];
+  if (goal.completedWork > 0) {
+    parts.add(tr(Msg.homeValueWorkCompleted, {'p0': '${goal.completedWork}'}));
+  }
   if (goal.failedWork > 0) {
     parts.add(
       goal.failedResolvedWork > 0
@@ -247,6 +251,21 @@ String goalInspectionRemaining(DateTime deadline, DateTime now) {
   final micros = deadline.difference(now).inMicroseconds;
   final seconds = micros <= 0 ? 0 : (micros + 999999) ~/ 1000000;
   return '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+}
+
+class GoalProgressLine extends StatelessWidget {
+  const GoalProgressLine({super.key, required this.goal});
+
+  final RemoteGoalCard goal;
+
+  @override
+  Widget build(BuildContext context) {
+    final progress = goalProgressLabel(goal);
+    final deadline = goalInspectionDeadline(goal);
+    return deadline == null
+        ? Text(progress)
+        : _GoalInspectionProgress(progress: progress, deadline: deadline);
+  }
 }
 
 class _GoalInspectionProgress extends StatefulWidget {
@@ -327,7 +346,10 @@ class GoalCardBody extends StatelessWidget {
             _WorkbenchOrb(name: goalWorkbenchName(goal)),
             const SizedBox(width: 10),
             Expanded(child: Text(goalWorkbenchName(goal))),
-            Text(goalStatusLabel(goal)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(goalStatusLabel(goal), textAlign: TextAlign.end),
+            ),
           ],
         ),
         const SizedBox(height: 6),
@@ -356,7 +378,10 @@ class GoalCardBody extends StatelessWidget {
       Row(
         children: [
           Expanded(child: Text(goalWorkbenchName(goal))),
-          Text(goalStatusLabel(goal)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(goalStatusLabel(goal), textAlign: TextAlign.end),
+          ),
         ],
       ),
       const SizedBox(height: 8),
@@ -364,13 +389,7 @@ class GoalCardBody extends StatelessWidget {
       const SizedBox(height: 12),
       LinearProgressIndicator(value: goal.workProgress),
       const SizedBox(height: 8),
-      if (goalInspectionDeadline(goal) case final DateTime deadline)
-        _GoalInspectionProgress(
-          progress: goalProgressLabel(goal),
-          deadline: deadline,
-        )
-      else
-        Text(goalProgressLabel(goal)),
+      GoalProgressLine(goal: goal),
       if (goalRecoveryHint(goal) case final String hint) Text(hint),
       if (goal.summary != null &&
           (!supportsHome || !goal.needsContinuationDecision))

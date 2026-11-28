@@ -144,7 +144,7 @@ void main() {
       final oldGoal = RemoteGoalCard.fromJson(
         {...peer.goal}..remove('recovery'),
       );
-      expect(goalStatusLabel(oldGoal), tr(Msg.mobilePreparingResults));
+      expect(goalStatusLabel(oldGoal), tr(Msg.homeSummarizing));
       expect(goalStatusLabel(goal), tr(Msg.homeSynthesisQueued));
       final waiting = RemoteGoalCard.fromJson({
         ...peer.goal,

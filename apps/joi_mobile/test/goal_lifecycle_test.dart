@@ -9,6 +9,93 @@ void main() {
   setUp(() async => uiLocale.setPreference('en'));
 
   test(
+    'goal lifecycle labels use the desktop state vocabulary and queue suffix',
+    () async {
+      await uiLocale.setPreference('zh-CN');
+      final rows = <(String, String, String, Msg)>[
+        ('DISPATCHING', 'ARRANGING', 'EXECUTING', Msg.homePlanning),
+        ('WAITING_PARTNERS', 'ARRANGED', 'QUEUED', Msg.homeQueued),
+        ('WAITING_PARTNERS', 'RUNNING', 'EXECUTING', Msg.homeExecuting),
+        ('ORGANIZING', 'FINALIZING', 'EXECUTING', Msg.homeSummarizing),
+        ('ORGANIZING', 'REVIEWING', 'QUEUED', Msg.homeReviewing),
+        ('ORGANIZING', 'SETTLING', 'QUEUED', Msg.homeLifecycleSettling),
+        (
+          'WAITING_PARTNERS',
+          'EXTENDING',
+          'QUEUED',
+          Msg.homeExtendingAfterReview,
+        ),
+        (
+          'WAITING_PARTNERS',
+          'INSPECTING_PARTNERS',
+          'EXECUTING',
+          Msg.homeLifecycleInspecting,
+        ),
+        (
+          'RECOVERING',
+          'RECOVERING',
+          'EXECUTING',
+          Msg.homeJoiProgressRecovering,
+        ),
+        ('RECOVERING', 'STOPPING', 'STOPPING', Msg.homeSupervisionStopping),
+        (
+          'RECOVERING',
+          'STOP_UNCONFIRMED',
+          'STOP_UNCONFIRMED',
+          Msg.homeSupervisionUnconfirmed,
+        ),
+        ('EXPLORING', 'RECONCILING', 'SCHEDULED', Msg.homeLifecycleExploring),
+        ('WAITING_USER', 'NEEDS_ATTENTION', 'NONE', Msg.homeJoiProgressUser),
+        (
+          'WAITING_USER',
+          'NEEDS_SUPPLEMENT',
+          'NONE',
+          Msg.homeLifecycleNeedsSupplement,
+        ),
+        ('PAUSED', 'USER_PAUSED', 'NONE', Msg.homeLifecycleUserPaused),
+        ('PAUSED', 'FAILED', 'NONE', Msg.homeLifecyclePaused),
+        ('FINISHED', 'COMPLETED', 'NONE', Msg.statusCompleted),
+        ('FINISHED', 'COMPLETED_WITH_GAPS', 'NONE', Msg.homeCompletedWithGaps),
+        ('FINISHED', 'FAILED', 'NONE', Msg.homeFailed763284),
+        ('FINISHED', 'CANCELED', 'NONE', Msg.statusCanceled),
+        (
+          'WAITING_PARTNERS',
+          'FUTURE_DETAIL',
+          'QUEUED',
+          Msg.homeJoiProgressPartners,
+        ),
+        ('DISPATCHING', 'FUTURE_DETAIL', 'SCHEDULED', Msg.homePlanning),
+        ('ORGANIZING', 'FUTURE_DETAIL', 'EXECUTING', Msg.homeSummarizing),
+      ];
+      for (final (policy, detail, execution, message) in rows) {
+        final goal = RemoteGoalCard.fromJson({
+          'status': 'RUNNING',
+          'lifecycle': {
+            'version': 1,
+            'policyClass': policy,
+            'detailedState': detail,
+            'executionState': execution,
+          },
+        });
+        final label = tr(message);
+        final queued = tr(Msg.homeJoiProgressQueued);
+        expect(
+          goalStatusLabel(goal),
+          execution == 'QUEUED' && label != queued ? '$label · $queued' : label,
+          reason: '$policy/$detail/$execution',
+        );
+        if (execution == 'QUEUED') {
+          expect(
+            goalRecoveryHint(goal),
+            isNull,
+            reason: 'Queue label belongs with status',
+          );
+        }
+      }
+    },
+  );
+
+  test(
     'preserves a scheduled goal inspection through parsing and archiving',
     () {
       final goal = RemoteGoalCard.fromJson({
@@ -23,6 +110,7 @@ void main() {
           'observedAt': '2026-11-27T00:00:00Z',
           'nextCheckAt': '2026-11-27T00:03:00Z',
           'idleSince': '2026-11-27T00:00:00Z',
+          'lastBusinessProgressAt': '2026-11-26T23:59:00Z',
           'noProgressCount': 1,
           'noProgressLimit': 3,
         },
@@ -35,6 +123,10 @@ void main() {
       expect(goalStatusLabel(goal), 'Checking goal state');
       expect(goalRecoveryHint(goal), isNull);
       expect(goal.lifecycle?.idleSince, DateTime.utc(2026, 11, 27));
+      expect(
+        goal.lifecycle?.lastBusinessProgressAt,
+        DateTime.utc(2026, 11, 26, 23, 59),
+      );
       final deadline = goalInspectionDeadline(goal)!;
       expect(
         goalInspectionRemaining(
@@ -170,6 +262,10 @@ void main() {
     expect(user.awaitingUser, isTrue);
     expect(user.inProgress, isFalse);
     expect(user.stage, isNull);
+    final supplement = card('WAITING_USER', 'NEEDS_SUPPLEMENT', 'RUNNING');
+    expect(supplement.awaitingUser, isTrue);
+    expect(supplement.terminal, isFalse);
+    expect(goalStatusLabel(supplement), 'Incomplete (supplement needed)');
     final active = card('DISPATCHING', 'ARRANGING', 'COMPLETED');
     expect(active.inProgress, isTrue);
     expect(active.terminal, isFalse);

@@ -16,6 +16,7 @@ export interface GoalLifecycleFacts {
   canceled?: boolean;
   userPaused?: boolean;
   waitingUser?: boolean;
+  needsSupplement?: boolean;
   pausedReason?: string;
   recovering?: boolean;
   organizing?: boolean;
@@ -87,7 +88,7 @@ export function reduceGoalLifecycle(facts: GoalLifecycleFacts): GoalLifecycleDec
   };
   if (facts.canceled) return staticState("FINISHED", "CANCELED", "CANCELED", "CANCELED");
   if (facts.userPaused) return { ...staticState("PAUSED", "USER_PAUSED", "FAILED", "FAILED"), reasonCode: "user_paused" };
-  if (facts.waitingUser) return staticState("WAITING_USER", "NEEDS_ATTENTION", "NEEDS_ATTENTION", "WAITING_USER");
+  if (facts.waitingUser) return staticState("WAITING_USER", facts.needsSupplement ? "NEEDS_SUPPLEMENT" : "NEEDS_ATTENTION", "NEEDS_ATTENTION", "WAITING_USER");
   if (facts.pausedReason !== undefined) return { ...staticState("PAUSED", "FAILED", "FAILED", "FAILED"), reasonCode: facts.pausedReason };
   if (facts.stopState !== undefined) return { ...decision, policyClass: "RECOVERING", detailedState: facts.stopState,
     executionState: facts.stopState, homeStatus: "EXTENDING", progressState: "RECOVERING", stage: "RECOVERING",

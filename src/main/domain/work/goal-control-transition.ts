@@ -46,6 +46,7 @@ export interface GoalControlSnapshot {
   canSynthesize?: boolean;
   canFinalize?: boolean;
   mustFinalize?: boolean;
+  canRequestContinuation?: boolean;
 }
 
 export type GoalControlEvent = { kind: "CHECK_DUE"; now: string; sourceReady: boolean } | { kind: "CHECK_FAILED"; now: string };
@@ -56,6 +57,7 @@ export type GoalControlTransition = {
   inspectionFailureCount: number;
 } & (
   | { kind: "QUIESCENT"; pausedReason?: never; intent?: never; nextCheckAt?: never }
+  | { kind: "REQUEST_CONTINUATION"; pausedReason?: never; intent?: never; nextCheckAt?: string }
   | { kind: "SCHEDULE"; nextCheckAt: string; intent?: GoalIntentKind; pausedReason?: never }
 );
 
@@ -78,6 +80,7 @@ export function transitionGoalControl(snapshot: GoalControlSnapshot, event: Goal
   }
   if (snapshot.hasPendingInput || snapshot.legitimateBackoff || snapshot.facts.stopState
     || !snapshot.stateContradiction && (snapshot.hasKnownNextStep || snapshot.healthyExecution)) return checked;
+  if (count >= GOAL_NO_PROGRESS_LIMIT && snapshot.canRequestContinuation) return { ...checked, kind: "REQUEST_CONTINUATION" };
   if (snapshot.mustFinalize || count >= GOAL_NO_PROGRESS_LIMIT && snapshot.canFinalize) return { ...checked, intent: "FINALIZE" };
   if (!event.sourceReady) return checked;
   const lifecycle = reduceGoalLifecycle(snapshot.facts);

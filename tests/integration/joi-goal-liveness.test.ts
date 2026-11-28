@@ -7,7 +7,7 @@ import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persis
 import { SqliteJoiTaskReader } from "../../src/main/infrastructure/persistence/sqlite-joi-task-reader";
 
 describe("durable goal liveness", () => {
-  it("accepts a committed queued-Work brief update as an inspection action", async () => {
+  it.each([true,false])("counts a queued-Work brief update only when it has an effect (effective=%s)", async effective => {
     const fixture=await createRuntimeFixture();
     try {
       const now=fixture.clock.now().toISOString();
@@ -26,10 +26,10 @@ describe("durable goal liveness", () => {
           VALUES ('brief-check','brief-check','brief-goal',1,'INSPECT',?,'PENDING',?)`).run(baseline?.businessSignature ?? '',now);
       });
       await inbox.createTurn({ inputId: "brief-check",turnId: "brief-turn",sessionId: "brief-turn",workbenchId: wb.workbenchId,createdAt: now });
-      fixture.database.transaction(db => db.prepare("INSERT INTO joi_work_brief_updates(action_id,work_id) VALUES ('brief-turn:update','brief-work')").run());
+      fixture.database.transaction(db => db.prepare("INSERT INTO joi_work_brief_updates(action_id,work_id,effective) VALUES ('brief-turn:update','brief-work',?)").run(effective ? 1 : 0));
       await inbox.completeInput("brief-check","brief-turn",{ outcome: "DIRECT_ANSWER",completionSummary: "Updated the queued work",committedByTool: true });
       expect(fixture.database.transaction(db => db.prepare("SELECT receipt_kind,receipt_reference FROM joi_goal_intents WHERE input_id='brief-check'").get()))
-        .toMatchObject({ receipt_kind: "ACTION_COMMITTED",receipt_reference: "brief-turn:update" });
+        .toMatchObject(effective ? { receipt_kind: "ACTION_COMMITTED",receipt_reference: "brief-turn:update" } : {receipt_kind:"NO_ACTION"});
     } finally { await fixture.close(); }
   });
   it("retries a durable finalization after reconstruction without invoking reasoning or releasing a second controller", async () => {
@@ -258,5 +258,33 @@ describe("durable goal liveness", () => {
       }
       expect(await store.load('liveness-goal')).toMatchObject({policyClass:'FINISHED',homeStatus:'FAILED',noProgressCount:3});
     } finally { await fixture.close(); }
+  });
+
+  it("reclaims an intent after a transient failure but consumes an effective no-action attempt exactly once", async () => {
+    const fixture=await createRuntimeFixture();
+    try {
+      const now=fixture.clock.now().toISOString();
+      const wb=await fixture.workbenchRegistry.create({name:"Synthetic",personaSummary:"Synthetic",projectLabel:"Synthetic",scopeSummary:"Synthetic"});
+      const inbox=new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      await inbox.create({inputId:"transient-recovery",idempotencyKey:"transient-recovery",body:"Synthetic",status:"CONSUMED",workbenchId:wb.workbenchId,createdAt:now,updatedAt:now});
+      const store=new SqliteGoalLivenessStore(fixture.database);
+      fixture.clock.advance(180_000);
+      const component=new GoalLivenessComponent({store,gate:{hasReadySource:()=>Promise.resolve(true)}});
+      await component.update({clock:fixture.clock,now:fixture.clock.now(),tickId:1});
+      const pending=fixture.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='transient-recovery'").get());
+      if(typeof pending?.input_id!=='string')throw new Error("Missing recovery input");
+      const inputId=pending.input_id;
+      const claim=(turnId:string)=>inbox.createTurn({inputId,turnId,sessionId:turnId,workbenchId:wb.workbenchId,createdAt:fixture.clock.now().toISOString()});
+      await claim("transient-first");
+      await inbox.failTurn(pending.input_id,"transient-first",{reasonCode:"joi_task_turn_interrupted"});
+      expect((await store.load("transient-recovery"))?.noProgressCount).toBe(0);
+      expect(await inbox.loadInput(pending.input_id)).toMatchObject({status:"PENDING"});
+      fixture.clock.advance(1000);await claim("effective-second");
+      await inbox.failTurn(pending.input_id,"effective-second",{reasonCode:"joi_turn_outcome_uncommitted"});
+      expect((await store.load("transient-recovery"))?.noProgressCount).toBe(1);
+      expect(await inbox.loadInput(pending.input_id)).toMatchObject({status:"CONSUMED"});
+      await inbox.failTurn(pending.input_id,"effective-second",{reasonCode:"joi_turn_outcome_uncommitted"});
+      expect((await store.load("transient-recovery"))?.noProgressCount).toBe(1);
+    }finally{await fixture.close();}
   });
 });

@@ -544,6 +544,7 @@
   "synthesisRetryScheduled": "总结暂时失败，已尝试 {attempts} 次，将于 {time} 自动重试。",
   "synthesisQueuedHint": "总结已排队，将自动继续。",
   "lifecycleExploring": "正在核查状态",
+  "lifecycleNeedsSupplement": "未完成（待补充）",
   "lifecyclePaused": "已暂停自动推进",
   "lifecycleUserPaused": "已由用户暂停",
   "lifecycleInspecting": "正在检查搭档",

@@ -578,7 +578,7 @@ describe("SqliteJoiHarnessRepository", () => {
     await fixture.close();
   });
 
-  it("settles an exhausted continuation with authoritative partial delivery without calling a model", async () => {
+  it.each(["CONTINUE", "ACCEPT_CURRENT"] as const)("asks the user to extend or accept an exhausted continuation (%s), preserving the current result without calling a model", async choice => {
     const goalInputId = "goal-partial-settlement";
     const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
     await repository.createMap({ workbenchId, goalInputId, now: NOW });
@@ -594,10 +594,69 @@ describe("SqliteJoiHarnessRepository", () => {
     const hasReadySource = vi.fn(() => Promise.resolve(false));
     await new GoalLivenessComponent({ store, gate: { hasReadySource } }).update({ clock: fixture.clock, now: new Date(Date.parse(NOW)+180_000), tickId: 1 });
     expect(hasReadySource).not.toHaveBeenCalled();
-    expect(await store.load(goalInputId, new Date(Date.parse(NOW)+180_000).toISOString())).toMatchObject({ policyClass: "FINISHED", detailedState: "COMPLETED_WITH_GAPS" });
     expect(fixture.database.transaction(db => db.prepare("SELECT disposition,completion_summary FROM joi_current_goal_outcomes WHERE input_id=?").get(goalInputId)))
-      .toMatchObject({ disposition: "ACCEPTED_WITH_GAPS", completion_summary: "一层完成" });
-    expect(harnessSnapshot(fixture, goalInputId)).toMatchObject({ status: "CLEARED" });
+      .toMatchObject({ disposition: "CONTINUE", completion_summary: "一层完成" });
+    expect(harnessSnapshot(fixture, goalInputId)).toMatchObject({ status: "ACTIVE" });
+    const seed = (await repository.listContinuationDecisionSeeds())[0];
+    if (seed === undefined) throw new Error("Continuation decision missing");
+    expect(seed).toMatchObject({ goalInputId, resultRevision: 1 });
+    const now = new Date(Date.parse(NOW)+180_000).toISOString();
+    await expect(repository.requestContinuationDecision({ now, seed })).resolves.toBe(true);
+    await expect(repository.requestContinuationDecision({ now, seed })).resolves.toBe(false);
+    expect(await store.load(goalInputId, now)).toMatchObject({ policyClass: "WAITING_USER" });
+    expect(fixture.database.transaction(db => db.prepare("SELECT kind,status FROM joi_user_action_requests WHERE input_id=?").get(goalInputId)))
+      .toEqual({ kind: "GOAL_CONTINUATION", status: "OPEN" });
+    const question = fixture.database.transaction(db => db.prepare("SELECT question_id,question_version FROM joi_goal_execution_gates WHERE goal_input_id=?").get(goalInputId));
+    if (typeof question?.question_id !== "string" || typeof question.question_version !== "number") throw new Error("Continuation question missing");
+    expect(await new SqliteJoiInboxRepository(fixture.database, fixture.clock).clarify(goalInputId, {
+      actionChoice: choice, expectedQuestionId: question.question_id, expectedQuestionVersion: question.question_version,
+    })).not.toBeNull();
+    expect(fixture.database.transaction(db => db.prepare("SELECT disposition FROM joi_current_goal_outcomes WHERE input_id=?").get(goalInputId)))
+      .toEqual({ disposition: choice === "CONTINUE" ? "CONTINUE" : "ACCEPTED_WITH_GAPS" });
+    if (choice === "CONTINUE") expect(await repository.listReviewDigests()).toEqual([expect.objectContaining({ goalInputId })]);
+    else expect(await store.load(goalInputId, now)).toMatchObject({ policyClass: "FINISHED", detailedState: "COMPLETED_WITH_GAPS" });
+  });
+
+  it("can still settle a blocked result with authoritative partial delivery after effective recovery is exhausted", async () => {
+    const goalInputId = "goal-blocked-partial-settlement";
+    const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+    await repository.createMap({ workbenchId, goalInputId, now: NOW });
+    seedCompletedLayer(fixture, goalInputId, 1, "BLOCKED");
+    const partner = await fixture.partners.add({ capabilities: [], displayName: "Synthetic", kind: "local-pi", skills: [], tools: [] });
+    seedCompletedWorkWithResult(fixture, { absorbed: true, goalInputId, partnerRevisionId: partner.partnerRevisionId, workId: "blocked-partial-delivery" });
+    await repository.synchronizeWorkPaths({ now: NOW });
+    fixture.database.transaction(db => db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS',no_progress_count=3 WHERE goal_input_id=?").run(goalInputId));
+    const store = new SqliteGoalLivenessStore(fixture.database);
+    const hasReadySource = vi.fn(() => Promise.resolve(false));
+    const now = new Date(Date.parse(NOW)+180_000);
+    await new GoalLivenessComponent({ store, gate: { hasReadySource } }).update({ clock: fixture.clock, now, tickId: 1 });
+    expect(hasReadySource).not.toHaveBeenCalled();
+    expect(await store.load(goalInputId, now.toISOString())).toMatchObject({ policyClass: "FINISHED", detailedState: "COMPLETED_WITH_GAPS" });
+    expect(await repository.listContinuationDecisionSeeds()).toEqual([]);
+  });
+
+  it("asks a continuation decision after effective recovery is exhausted on CONTINUE even with allowance remaining", async () => {
+    const goalInputId = "goal-recovery-continuation-decision";
+    const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+    await repository.createMap({ workbenchId, goalInputId, now: NOW });
+    seedCompletedLayer(fixture, goalInputId, 1, "CONTINUE");
+    fixture.database.transaction(db => {
+      db.prepare("UPDATE joi_harness_maps SET reviewed_revision=1 WHERE goal_input_id=?").run(goalInputId);
+      db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS',no_progress_count=3 WHERE goal_input_id=?").run(goalInputId);
+    });
+    const store = new SqliteGoalLivenessStore(fixture.database);
+    const hasReadySource = vi.fn(() => Promise.resolve(false));
+    const now = new Date(Date.parse(NOW)+180_000);
+    await new GoalLivenessComponent({ store, gate: { hasReadySource } }).update({ clock: fixture.clock, now, tickId: 1 });
+    expect(hasReadySource).not.toHaveBeenCalled();
+    expect(await store.load(goalInputId, now.toISOString())).toMatchObject({ policyClass: "WAITING_USER", detailedState: "NEEDS_SUPPLEMENT" });
+    const question = fixture.database.transaction(db => db.prepare("SELECT question_id,question_version FROM joi_goal_execution_gates WHERE goal_input_id=?").get(goalInputId));
+    if (typeof question?.question_id !== "string" || typeof question.question_version !== "number") throw new Error("Continuation question missing");
+    expect(await new SqliteJoiInboxRepository(fixture.database, fixture.clock).clarify(goalInputId, {
+      actionChoice: "CONTINUE", expectedQuestionId: question.question_id, expectedQuestionVersion: question.question_version,
+    })).not.toBeNull();
+    expect(await store.load(goalInputId, now.toISOString())).toMatchObject({ noProgressCount: 0 });
+    expect(await repository.listContinuationDecisionSeeds()).toEqual([]);
   });
 
   describe("adoption scan and map creation", () => {
@@ -1418,7 +1477,14 @@ describe("SqliteJoiHarnessRepository", () => {
       });
     });
 
-    it.each([false,true])("counts only new evidence coverage as intent progress (duplicate=%s)", async duplicate => {
+    it.each([
+      { duplicate:false, waiting:false, rewrite:false, failed:false, receipt:"EVIDENCE_ADVANCED", count:0 },
+      { duplicate:true, waiting:false, rewrite:false, failed:false, receipt:"NO_ACTION", count:3 },
+      { duplicate:false, waiting:true, rewrite:false, failed:false, receipt:"EVIDENCE_ADVANCED", count:0 },
+      { duplicate:true, waiting:true, rewrite:false, failed:false, receipt:"WAIT_CONFIRMED", count:2 },
+      { duplicate:true, waiting:false, rewrite:true, failed:false, receipt:"NO_ACTION", count:3 },
+      { duplicate:false, waiting:false, rewrite:false, failed:true, receipt:"EVIDENCE_ADVANCED", count:0 },
+    ])("counts only effective progress in recovery ($receipt, waiting=$waiting, rewrite=$rewrite, failed=$failed)", async ({duplicate,waiting,rewrite,failed,receipt,count}) => {
       const goalInputId="goal-intent-evidence";
       const { workbenchId }=seedGoal(fixture,{ goalInputId,status: "CONSUMED",turn: true });
       await repository.createMap({ workbenchId,goalInputId,now: NOW });
@@ -1429,9 +1495,12 @@ describe("SqliteJoiHarnessRepository", () => {
         (turn_id,tool_call_id,goal_input_id,result_revision,requirements_revision,result_id,source_ref,start_offset,end_offset)
         VALUES (?,?,?,1,0,'result-intent-evidence','body-intent-evidence',0,3)`).run(turnId,callId,goalInputId));
       if (duplicate) read(`turn-${goalInputId}`,"previous-read");
+      if (waiting) fixture.database.transaction(db=>db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+        VALUES ('other-pending','other-pending','Synthetic','PENDING',?,?,?,?)`).run(workbenchId,goalInputId,NOW,NOW));
       const baseline=fixture.database.transaction(db => loadGoalCheckCandidate(db,goalInputId,NOW));
       if (baseline===undefined) throw new Error("Missing goal snapshot");
       fixture.database.transaction(db => {
+        db.prepare("UPDATE joi_goal_liveness SET no_progress_count=2,recovery_signature=?,business_signature=? WHERE goal_input_id=?").run(baseline.businessSignature,baseline.businessSignature,goalInputId);
         db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
           VALUES ('evidence-intent','evidence-intent','Inspect','PENDING',?,?,?,?)`).run(workbenchId,goalInputId,NOW,NOW);
         db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
@@ -1445,11 +1514,28 @@ describe("SqliteJoiHarnessRepository", () => {
       } finally { fixture.database.transaction(db => db.setAuthorizer(null)); }
       await inbox.createTurn({ inputId: "evidence-intent",turnId: "evidence-turn",sessionId: "evidence-session",workbenchId,createdAt: NOW });
       read("evidence-turn","current-read");
-      const completion=inbox.completeInput("evidence-intent","evidence-turn");
-      await completion;
-      expect(await inbox.loadInput("evidence-intent")).toMatchObject({ status: "CONSUMED" });
+      if (rewrite) fixture.database.transaction(db=>db.prepare("UPDATE joi_goal_outcomes SET completed_at=?,updated_at=? WHERE input_id=?").run(new Date(Date.parse(NOW)+1000).toISOString(),NOW,goalInputId));
+      if (failed) await inbox.failTurn("evidence-intent","evidence-turn",{ reasonCode:"joi_turn_outcome_uncommitted" });
+      else {
+        await inbox.completeInput("evidence-intent","evidence-turn");
+        expect(await inbox.loadInput("evidence-intent")).toMatchObject({ status: "CONSUMED" });
+      }
       expect(fixture.database.transaction(db=>db.prepare("SELECT receipt_kind FROM joi_goal_intents WHERE input_id='evidence-intent'").get()?.receipt_kind))
-        .toBe(duplicate ? 'NO_ACTION' : 'EVIDENCE_ADVANCED');
+        .toBe(receipt);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT no_progress_count FROM joi_goal_liveness WHERE goal_input_id=?").get(goalInputId)?.no_progress_count)).toBe(count);
+      if (!duplicate && !waiting && !failed) {
+        const current=fixture.database.transaction(db=>loadGoalCheckCandidate(db,goalInputId,NOW));
+        if (current===undefined) throw new Error("Missing goal snapshot after progress");
+        fixture.database.transaction(db=>{
+          db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+            VALUES ('next-evidence-intent','next-evidence-intent','Synthetic','PENDING',?,?,?,?)`).run(workbenchId,goalInputId,NOW,NOW);
+          db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
+            VALUES ('next-evidence-intent','next-evidence-intent',?,1,'RECONCILE',?,'PENDING',?)`).run(goalInputId,current.businessSignature,NOW);
+        });
+        await inbox.createTurn({ inputId:"next-evidence-intent",turnId:"next-evidence-turn",sessionId:"next-evidence-session",workbenchId,createdAt:NOW });
+        await inbox.completeInput("next-evidence-intent","next-evidence-turn");
+        expect(fixture.database.transaction(db=>db.prepare("SELECT no_progress_count FROM joi_goal_liveness WHERE goal_input_id=?").get(goalInputId)?.no_progress_count)).toBe(1);
+      }
     });
 
     it("shows current planning before stale historical results after an explicit continuation", async () => {
