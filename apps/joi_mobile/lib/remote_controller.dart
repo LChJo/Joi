@@ -211,6 +211,51 @@ class RemoteGoalLifecycle {
   }
 }
 
+class RemoteAgentSupervision {
+  const RemoteAgentSupervision({
+    required this.state,
+    this.lastActivityAt,
+    this.lastProgressAt,
+    this.outputBytes,
+    this.toolName,
+    this.toolStartedAt,
+  });
+  final String state;
+  final DateTime? lastActivityAt;
+  final DateTime? lastProgressAt;
+  final int? outputBytes;
+  final String? toolName;
+  final DateTime? toolStartedAt;
+
+  bool get unsettled =>
+      state == 'RUNNING' || state == 'STOPPING' || state == 'STOP_UNCONFIRMED';
+
+  static RemoteAgentSupervision? parse(Object? value) {
+    if (value is! Map ||
+        !const [
+          'RUNNING',
+          'STOPPING',
+          'STOP_UNCONFIRMED',
+        ].contains(value['state'])) {
+      return null;
+    }
+    DateTime? date(String key) =>
+        value[key] is String ? DateTime.tryParse(value[key] as String) : null;
+    return RemoteAgentSupervision(
+      state: value['state'] as String,
+      lastActivityAt: date('lastActivityAt'),
+      lastProgressAt: date('lastProgressAt'),
+      outputBytes: value['outputBytes'] is int
+          ? value['outputBytes'] as int
+          : null,
+      toolName: value['toolName'] is String
+          ? value['toolName'] as String
+          : null,
+      toolStartedAt: date('toolStartedAt'),
+    );
+  }
+}
+
 class RemoteGoalCard {
   const RemoteGoalCard({
     required this.activeWork,
@@ -233,6 +278,7 @@ class RemoteGoalCard {
     this.workbenchProposal,
     this.agentCount = 0,
     this.failedWork = 0,
+    this.failedResolvedWork = 0,
     this.stage,
     this.executingWork,
     this.resourceWaitingWork,
@@ -291,6 +337,7 @@ class RemoteGoalCard {
     workbenchProposal: workbenchProposal,
     agentCount: agentCount,
     failedWork: failedWork,
+    failedResolvedWork: failedResolvedWork,
     stage: stage,
     executingWork: executingWork,
     resourceWaitingWork: resourceWaitingWork,
@@ -310,7 +357,7 @@ class RemoteGoalCard {
   final int? questionVersion;
   final RemoteWorkbenchProposal? workbenchProposal;
   bool get needsWorkbenchChoice =>
-      status == 'NEEDS_ATTENTION' &&
+      awaitingUser &&
       const [
         'workbench_selection_invalid',
         'workbench_creation_unavailable',
@@ -319,27 +366,50 @@ class RemoteGoalCard {
   final String? stage;
   final int agentCount;
   final int failedWork;
+  final int failedResolvedWork;
   bool get needsContinuationDecision =>
-      status == 'NEEDS_ATTENTION' && reasonCode == 'goal_continuation_required';
-  bool get terminal => const [
+      awaitingUser && reasonCode == 'goal_continuation_required';
+  bool get awaitingUser => lifecycle == null
+      ? status == 'NEEDS_ATTENTION'
+      : lifecycle!.policyClass == 'WAITING_USER';
+  bool get paused => lifecycle?.policyClass == 'PAUSED';
+  bool get terminal => lifecycle == null
+      ? _legacyTerminal(status)
+      : lifecycle!.policyClass == 'FINISHED';
+  bool get inProgress => !terminal && !paused && !awaitingUser;
+  bool get canContinue => terminal || paused;
+  bool get canCancel => !terminal && !paused;
+  double get workProgress {
+    final detail = lifecycle?.detailedState ?? status;
+    if (terminal &&
+        const ['COMPLETED', 'COMPLETED_WITH_GAPS'].contains(detail)) {
+      return 1;
+    }
+    return totalWork == 0
+        ? 0
+        : ((completedWork + failedWork) / totalWork).clamp(0.0, 1.0);
+  }
+
+  static bool _legacyTerminal(String status) => const [
     'COMPLETED',
     'COMPLETED_WITH_GAPS',
     'FAILED',
     'CANCELED',
   ].contains(status);
-  bool get canCancel => !terminal;
 
   factory RemoteGoalCard.fromJson(Map<String, dynamic> json, {String? stage}) {
     final work = json['work'] as Map<String, dynamic>? ?? {};
     final bench = json['workbench'] as Map<String, dynamic>? ?? {};
     final question = json['clarification'] as Map<String, dynamic>? ?? {};
     final recovery = json['recovery'];
+    final lifecycle = RemoteGoalLifecycle.parse(json['lifecycle']);
+    final status = json['status'] == 'CLARIFICATION_REQUIRED'
+        ? 'NEEDS_ATTENTION'
+        : json['status'] as String? ?? 'ARRANGING';
     return RemoteGoalCard(
       goalId: json['goalId'] as String? ?? json['inputId'] as String? ?? '',
       title: json['title'] as String? ?? json['textPreview'] as String? ?? '',
-      status: json['status'] == 'CLARIFICATION_REQUIRED'
-          ? 'NEEDS_ATTENTION'
-          : json['status'] as String? ?? 'ARRANGING',
+      status: status,
       workbenchId:
           bench['workbenchId'] as String? ??
           json['workbenchId'] as String? ??
@@ -349,6 +419,7 @@ class RemoteGoalCard {
       completedWork: work['completed'] as int? ?? 0,
       totalWork: work['total'] as int? ?? 0,
       failedWork: work['failed'] as int? ?? 0,
+      failedResolvedWork: work['failedResolved'] as int? ?? 0,
       executingWork: work['executing'] as int?,
       resourceWaitingWork: work['resourceWaiting'] as int?,
       waitingReasons: List<String>.unmodifiable(
@@ -357,7 +428,7 @@ class RemoteGoalCard {
             .toSet(),
       ),
       questions: RemoteUserQuestion.list(json['questions']),
-      lifecycle: RemoteGoalLifecycle.parse(json['lifecycle']),
+      lifecycle: lifecycle,
       recovery: switch (recovery) {
         {'phase': final String phase, 'attempts': final int attempts} => (
           phase: phase,
@@ -388,7 +459,12 @@ class RemoteGoalCard {
       questionVersion:
           question['questionVersion'] as int? ??
           json['questionVersion'] as int?,
-      stage: stage,
+      stage:
+          lifecycle == null &&
+              !_legacyTerminal(status) &&
+              status != 'NEEDS_ATTENTION'
+          ? stage
+          : null,
       workbenchProposal: RemoteWorkbenchProposal.fromJson(
         json['workbenchProposal'],
       ),

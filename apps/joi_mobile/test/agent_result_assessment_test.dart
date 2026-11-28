@@ -10,4 +10,34 @@ void main() {
     );
     expect(executionStatusLabel(status: 'FAILED'), statusLabel('FAILED'));
   });
+
+  test(
+    'stop supervision and terminal status outrank stale execution phase',
+    () {
+      expect(
+        executionStatusLabel(
+          status: 'UNKNOWN',
+          supervisionState: 'STOP_UNCONFIRMED',
+          executionPhase: 'READ_RUNNING',
+        ),
+        tr(Msg.homeSupervisionUnconfirmed),
+      );
+      expect(
+        executionStatusLabel(
+          status: 'RUNNING',
+          supervisionState: 'STOPPING',
+          waitReason: 'CAPACITY',
+        ),
+        tr(Msg.homeSupervisionStopping),
+      );
+      expect(
+        executionStatusLabel(status: 'UNKNOWN', executionPhase: 'READ_RUNNING'),
+        statusLabel('UNKNOWN'),
+      );
+      expect(
+        executionStatusLabel(status: 'RUNNING', executionPhase: 'READ_RUNNING'),
+        tr(Msg.homeAnalyzing),
+      );
+    },
+  );
 }

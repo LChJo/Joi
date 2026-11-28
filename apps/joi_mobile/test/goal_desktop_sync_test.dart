@@ -69,7 +69,72 @@ class GoalPeer extends PlaceholderRemoteController {
   }
 }
 
+class SupervisedAgentPeer extends GoalPeer {
+  bool stopped = false;
+  int conversationReads = 0;
+
+  @override
+  Future<Map<String, dynamic>> read(
+    String kind, {
+    String? goalId,
+    String? resultId,
+    String? agentId,
+    String? cursor,
+  }) async {
+    if (kind != 'agent.conversation') {
+      return super.read(
+        kind,
+        goalId: goalId,
+        resultId: resultId,
+        agentId: agentId,
+        cursor: cursor,
+      );
+    }
+    conversationReads++;
+    return {
+      'agent': {
+        'status': 'UNKNOWN',
+        if (!stopped)
+          'supervision': {
+            'state': 'STOP_UNCONFIRMED',
+            'lastActivityAt': '2026-11-27T00:00:00Z',
+            'lastProgressAt': '2026-11-27T00:00:00Z',
+            'outputBytes': 20,
+          },
+      },
+      'items': [],
+    };
+  }
+}
+
 void main() {
+  testWidgets(
+    'UNKNOWN partner with unsettled stop continues polling until supervision settles',
+    (tester) async {
+      final peer = SupervisedAgentPeer();
+      addTearDown(peer.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AgentRecordPage(
+            controller: peer,
+            goalId: 'goal',
+            agent: {'agentId': 'agent', 'status': 'UNKNOWN'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(tr(Msg.homeSupervisionUnconfirmed)), findsOneWidget);
+      final reads = peer.conversationReads;
+      peer.stopped = true;
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(peer.conversationReads, reads + 1);
+      expect(find.text(statusLabel('UNKNOWN')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(peer.conversationReads, reads + 1);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   testWidgets(
     'goal card shows synthesis recovery and old cards retain the ordinary state',
     (tester) async {

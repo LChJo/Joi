@@ -77,7 +77,13 @@ List<_ToolCall> _pairTools(List<ConversationEntry> entries) {
     } else {
       final text = (entry['text'] as String?)?.trim();
       if (text != null && text.isNotEmpty) call.parameters ??= text;
-      call.state ??= entry['toolState'] as String?;
+      final state = entry['toolState'] as String?;
+      if (state == 'completed' || state == 'failed') {
+        call.hasResult = true;
+        call.state = state;
+      } else {
+        call.state ??= state;
+      }
     }
   }
   return calls;

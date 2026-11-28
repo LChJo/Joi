@@ -4,6 +4,7 @@ import 'package:joi_mobile/home_screen.dart';
 import 'package:joi_mobile/i18n.dart';
 import 'package:joi_mobile/remote_controller.dart';
 import 'package:joi_mobile/conversation_screen.dart';
+import 'package:joi_mobile/conversation_output.dart';
 import 'package:joi_mobile/user_question_card.dart';
 import 'user_question_card_test.dart' show questionJson;
 import 'package:joi_mobile/goal_detail.dart';
@@ -11,6 +12,44 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+
+void traceBackedToolRegression() {
+  testWidgets(
+    'a persisted tool receipt settles a call independently of UNKNOWN Work',
+    (tester) async {
+      final call = <String, dynamic>{
+        'entryId': 'call',
+        'kind': 'TOOL_CALL',
+        'toolCallId': 'id',
+        'toolName': 'bash',
+        'toolState': 'started',
+      };
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ConversationOutputRow(
+              entries: [
+                call,
+                {...call, 'entryId': 'saved', 'toolState': 'completed'},
+              ],
+              status: 'UNKNOWN',
+            ),
+          ),
+        ),
+      );
+      expect(find.text(tr(Msg.chatToolCompleted)), findsOneWidget);
+      expect(find.text(tr(Msg.chatToolResultMissing)), findsNothing);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ConversationOutputRow(entries: [call], status: 'UNKNOWN'),
+          ),
+        ),
+      );
+      expect(find.text(tr(Msg.chatToolResultMissing)), findsOneWidget);
+    },
+  );
+}
 
 class ChatPeer extends ChangeNotifier implements ConversationRemoteController {
   @override
@@ -207,6 +246,7 @@ class PartnerHistoryPeer extends PlaceholderRemoteController {
 }
 
 void main() {
+  traceBackedToolRegression();
   testWidgets(
     'completed reply forks with a stable retry identity and selected configuration',
     (tester) async {
@@ -253,7 +293,7 @@ void main() {
       expect(find.text('Initial request'), findsNothing);
       expect(peer.inputs, isEmpty);
       await tester.enterText(find.byType(TextField).last, 'Follow-up');
-    await tester.pump();
+      await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(peer.inputs.single['networkId'], 'fork-network');

@@ -416,7 +416,9 @@ class NativeRemoteController extends ChangeNotifier
           throw const FormatException('joi_remote_feed_invalid');
         }
         final thinking = thinkingItems.whereType<Map<String, dynamic>>().where(
-          (t) => t['goalId'] == item['goalId'],
+          (t) =>
+              t['goalId'] == item['goalId'] &&
+              const ['queued', 'progressing'].contains(t['phase']),
         );
         cards.add(
           RemoteGoalCard.fromJson(

@@ -93,6 +93,7 @@ String? goalRecoveryHint(RemoteGoalCard goal) {
             Msg.homeLifecyclePausedHint,
       );
     }
+    if (goal.terminal || goal.awaitingUser) return null;
     if (lifecycle.nextActionAt case final DateTime at) {
       return tr(Msg.homeLifecycleActionScheduled, {'time': formatUiDate(at)});
     }
@@ -154,19 +155,34 @@ Map<String, String> get _waitLabels => {
 
 String executionStatusLabel({
   required String status,
+  String? supervisionState,
   String? resultAssessment,
   String? executionPhase,
   String? waitReason,
   String? questionContinuation,
 }) {
+  if (supervisionState == 'STOPPING') return tr(Msg.homeSupervisionStopping);
+  if (supervisionState == 'STOP_UNCONFIRMED') {
+    return tr(Msg.homeSupervisionUnconfirmed);
+  }
+  if (status == 'FAILED' && resultAssessment == 'INSUFFICIENT') {
+    return tr(Msg.homeInsufficient);
+  }
+  if (const [
+    'COMPLETED',
+    'FAILED',
+    'CANCELED',
+    'UNKNOWN',
+    'IDLE',
+  ].contains(status)) {
+    return statusLabel(status);
+  }
   if (questionContinuation == 'QUEUED') {
     return tr(Msg.homeQuestionContinuationQueued);
   }
   if (questionContinuation == 'CONTINUED') return tr(Msg.homeQuestionContinued);
-  if (status == 'FAILED' && resultAssessment == 'INSUFFICIENT') {
-    return tr(Msg.homeInsufficient);
-  }
   if (waitReason == 'CAPACITY') return _waitLabels['CAPACITY']!;
+  if (waitReason == 'WORKSPACE_WRITE') return _waitLabels['WORKSPACE_WRITE']!;
   return switch (executionPhase) {
     'READ_QUEUED' => _waitLabels['WORKSPACE_READ']!,
     'READ_RUNNING' => tr(Msg.homeAnalyzing),
@@ -185,7 +201,14 @@ String goalProgressLabel(RemoteGoalCard goal) {
     }),
   ];
   if (goal.failedWork > 0) {
-    parts.add(tr(Msg.homeValueFailed, {'p0': formatUiNumber(goal.failedWork)}));
+    parts.add(
+      goal.failedResolvedWork > 0
+          ? tr(Msg.homeValueFailedValueResolved, {
+              'p0': formatUiNumber(goal.failedWork),
+              'p1': formatUiNumber(goal.failedResolvedWork),
+            })
+          : tr(Msg.homeValueFailed, {'p0': formatUiNumber(goal.failedWork)}),
+    );
   }
   if (goal.executingWork != null || goal.resourceWaitingWork != null) {
     if ((goal.executingWork ?? 0) > 0) {
@@ -209,7 +232,9 @@ String goalProgressLabel(RemoteGoalCard goal) {
       tr(Msg.homeValueInProgress, {'p0': formatUiNumber(goal.activeWork)}),
     );
   }
-  if (goal.stage != null) parts.add(statusLabel(goal.stage!));
+  if (goal.lifecycle == null && goal.inProgress && goal.stage != null) {
+    parts.add(statusLabel(goal.stage!));
+  }
   return parts.join(' · ');
 }
 
@@ -288,11 +313,7 @@ class GoalCardBody extends StatelessWidget {
       const SizedBox(height: 8),
       Text(goalTitle(goal), style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 12),
-      LinearProgressIndicator(
-        value: goal.totalWork == 0
-            ? 0
-            : (goal.completedWork / goal.totalWork).clamp(0, 1),
-      ),
+      LinearProgressIndicator(value: goal.workProgress),
       const SizedBox(height: 8),
       Text(goalProgressLabel(goal)),
       if (goalRecoveryHint(goal) case final String hint) Text(hint),
@@ -550,12 +571,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             _ => tr(Msg.mobileConnected),
           };
     final groups = <String, List<RemoteGoalCard>>{
-      tr(Msg.homeNeedsYou): state.goals
-          .where((g) => g.status == 'NEEDS_ATTENTION')
-          .toList(),
-      tr(Msg.statusInProgress): state.goals
-          .where((g) => !g.terminal && g.status != 'NEEDS_ATTENTION')
-          .toList(),
+      tr(Msg.homeNeedsYou): state.goals.where((g) => g.awaitingUser).toList(),
+      tr(Msg.statusInProgress): state.goals.where((g) => g.inProgress).toList(),
+      tr(Msg.statusPaused): state.goals.where((g) => g.paused).toList(),
       tr(Msg.mobileFinished): state.goals.where((g) => g.terminal).toList(),
     };
     return Scaffold(

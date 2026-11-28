@@ -147,7 +147,8 @@ class Peer implements NativeTransport {
                 if (history) 'goal.results.v1',
                 if (conversations) 'conversations.v1',
                 if (questions) 'questions.v1',
-                if (continuationInstructions) 'goal.continuation.instructions.v1',
+                if (continuationInstructions)
+                  'goal.continuation.instructions.v1',
               ],
           },
         ),
@@ -568,6 +569,54 @@ void main() {
     }
   });
 
+  test(
+    'feed ignores settled thinking and uses lifecycle as card authority',
+    () async {
+      final peer = Peer()
+        ..feedResult = {
+          'goals': [
+            {
+              'goalId': 'done',
+              'title': 'No new changes',
+              'status': 'COMPLETED',
+              'lifecycle': {
+                'version': 1,
+                'policyClass': 'FINISHED',
+                'detailedState': 'COMPLETED',
+                'executionState': 'NONE',
+              },
+            },
+            {'goalId': 'legacy', 'title': 'Active', 'status': 'RUNNING'},
+            {'goalId': 'settled', 'title': 'Settled hint', 'status': 'RUNNING'},
+          ],
+          'thinking': [
+            {'goalId': 'done', 'phase': 'progressing', 'stage': 'PLANNING'},
+            {'goalId': 'legacy', 'phase': 'progressing', 'stage': 'RUNNING'},
+            {'goalId': 'settled', 'phase': 'settled', 'stage': 'PLANNING'},
+            {'goalId': 'internal', 'phase': 'queued', 'stage': 'PLANNING'},
+          ],
+        };
+      final controller = NativeRemoteController(
+        credentials: MemoryCredentials(),
+        transport: peer,
+      );
+      try {
+        await controller.initialize();
+        await settleUntil(() => controller.state.goals.length == 3);
+        final cards = {
+          for (final card in controller.state.goals) card.goalId: card,
+        };
+        expect(cards['done']?.stage, isNull);
+        expect(cards['legacy']?.stage, 'RUNNING');
+        expect(cards['settled']?.stage, isNull);
+        expect(cards.containsKey('internal'), isFalse);
+      } finally {
+        controller.dispose();
+        await peer.bus.close();
+      }
+    },
+  );
+
   for (final entry in {
     'remote_cursor_expired': 'feedCursorExpired',
     'remote_read_busy': 'feedBusy',
@@ -921,11 +970,13 @@ void main() {
           } else {
             await expectLater(
               action,
-              throwsA(isA<StateError>().having(
-                (error) => error.message,
-                'message',
-                'remote_upgrade_required',
-              )),
+              throwsA(
+                isA<StateError>().having(
+                  (error) => error.message,
+                  'message',
+                  'remote_upgrade_required',
+                ),
+              ),
             );
             expect(commands, isEmpty);
           }

@@ -151,7 +151,7 @@ class _GoalActionsState extends State<GoalActions> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (goal.terminal)
+            if (goal.canContinue)
               ListTile(
                 leading: const Icon(Icons.play_arrow_rounded),
                 title: Text(
@@ -161,7 +161,7 @@ class _GoalActionsState extends State<GoalActions> {
                 ),
                 onTap: () => Navigator.pop(context, 'continue'),
               ),
-            if (!goal.terminal)
+            if (goal.canCancel)
               ListTile(
                 leading: const Icon(Icons.stop_circle_outlined),
                 title: Text(tr(Msg.homeCancelTask)),
@@ -219,7 +219,7 @@ class _GoalActionsState extends State<GoalActions> {
         final queueCurrent =
             goal.questions.isNotEmpty &&
             (reason == null || reason == 'question_required');
-        final question = goal.status == 'NEEDS_ATTENTION' && !queueCurrent;
+        final question = goal.awaitingUser && !queueCurrent;
         final workbench = const [
           'workbench_selection_invalid',
           'workbench_creation_unavailable',
@@ -491,7 +491,7 @@ class _GoalActionsState extends State<GoalActions> {
               ),
             if (answer ||
                 historical && _showReviewRequirements ||
-                _showContinue) ...[
+                goal.canContinue && _showContinue) ...[
               const SizedBox(height: 8),
               ComposerTextField(
                 controller: _draft,
@@ -688,7 +688,9 @@ class _GoalDetailPageState extends State<GoalDetailPage>
             ],
             if (lifecycle.lastDataAt case final DateTime dataAt)
               Text('${tr(Msg.homeLifecycleLastData)}: ${formatUiDate(dataAt)}'),
-            if (lifecycle.noProgressCount > 0)
+            if (lifecycle.noProgressCount > 0 &&
+                !_goal.terminal &&
+                !_goal.awaitingUser)
               Text(
                 tr(Msg.homeLifecycleNoProgress, {
                   'count': lifecycle.noProgressCount,
@@ -842,6 +844,9 @@ class _GoalDetailPageState extends State<GoalDetailPage>
               subtitle: Text(
                 executionStatusLabel(
                   status: agent['status'] as String? ?? 'UNKNOWN',
+                  supervisionState: RemoteAgentSupervision.parse(
+                    agent['supervision'],
+                  )?.state,
                   resultAssessment: agent['resultAssessment'] as String?,
                   executionPhase: agent['executionPhase'] as String?,
                   waitReason: agent['waitReason'] as String?,
@@ -896,6 +901,7 @@ class _AgentRecordPageState extends State<AgentRecordPage>
   String? _executionPhase;
   String? _waitReason;
   String? _questionContinuation;
+  RemoteAgentSupervision? _supervision;
   bool _loading = false;
   bool _foreground = true;
   int _generation = 0;
@@ -909,11 +915,13 @@ class _AgentRecordPageState extends State<AgentRecordPage>
     _executionPhase = widget.agent['executionPhase'] as String?;
     _waitReason = widget.agent['waitReason'] as String?;
     _questionContinuation = widget.agent['questionContinuation'] as String?;
+    _supervision = RemoteAgentSupervision.parse(widget.agent['supervision']);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_foreground &&
-          ['RUNNING', 'WAITING'].contains(_status) &&
+          (['RUNNING', 'WAITING'].contains(_status) ||
+              _supervision?.unsettled == true) &&
           ModalRoute.of(context)?.isCurrent == true &&
           widget.controller.state.connection ==
               RemoteConnectionState.connected) {
@@ -950,6 +958,7 @@ class _AgentRecordPageState extends State<AgentRecordPage>
       var executionPhase = _executionPhase;
       var waitReason = _waitReason;
       var questionContinuation = _questionContinuation;
+      var supervision = _supervision;
       do {
         final page = await widget.controller.read(
           'agent.conversation',
@@ -969,6 +978,7 @@ class _AgentRecordPageState extends State<AgentRecordPage>
           executionPhase = agent['executionPhase'] as String?;
           waitReason = agent['waitReason'] as String?;
           questionContinuation = agent['questionContinuation'] as String?;
+          supervision = RemoteAgentSupervision.parse(agent['supervision']);
         }
         pages++;
       } while (!more && cursor != null && pages < _loadedPages);
@@ -983,6 +993,7 @@ class _AgentRecordPageState extends State<AgentRecordPage>
         _executionPhase = executionPhase;
         _waitReason = waitReason;
         _questionContinuation = questionContinuation;
+        _supervision = supervision;
         _error = null;
         _loadedPages = more ? _loadedPages + 1 : pages;
       });
@@ -1031,12 +1042,32 @@ class _AgentRecordPageState extends State<AgentRecordPage>
       Text(
         executionStatusLabel(
           status: _status,
+          supervisionState: _supervision?.state,
           resultAssessment: _resultAssessment,
           executionPhase: _executionPhase,
           waitReason: _waitReason,
           questionContinuation: _questionContinuation,
         ),
       ),
+      if (_supervision case final RemoteAgentSupervision supervision) ...[
+        if (supervision.lastActivityAt != null &&
+            supervision.lastProgressAt != null &&
+            supervision.outputBytes != null)
+          Text(
+            tr(Msg.homeSupervisionFacts, {
+              'activity': formatUiDate(supervision.lastActivityAt!),
+              'progress': formatUiDate(supervision.lastProgressAt!),
+              'bytes': formatUiNumber(supervision.outputBytes!),
+            }),
+          ),
+        if (supervision.toolName != null && supervision.toolStartedAt != null)
+          Text(
+            tr(Msg.homeSupervisionTool, {
+              'tool': supervision.toolName!,
+              'started': formatUiDate(supervision.toolStartedAt!),
+            }),
+          ),
+      ],
       if (_error != null) Text(noticeText(_error!)),
       if (rows.isEmpty)
         Padding(

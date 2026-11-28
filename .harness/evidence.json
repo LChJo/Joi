@@ -1670,15 +1670,15 @@
     {
       "id": "4b0b84e3-24d0-44f7-aac1-2c450c507e80",
       "kind": "source-code",
-      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels.",
+      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels. Independent waiting-user, active, paused and finished groups with correct resolved-failure counts, no stale lifecycle stage hints, authoritative stop supervision labels.",
       "location": {
         "path": "apps/joi_mobile/lib/home_screen.dart"
       },
-      "hash": "e967ccf25f7e890251ad4de64e58d75c98ae2987effeb6db40b649aa9e7f0176",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "e6945c06db987998f9a8c01b97222d5ed910ac1ebfb60b6c1a792afc6edd5380",
+      "observedAt": "2026-11-28T08:46:40.890Z",
       "range": {
         "startLine": 1,
-        "endLine": 798
+        "endLine": 816
       }
     },
     {
@@ -1698,43 +1698,43 @@
     {
       "id": "f8b6f0fa-14fe-4833-9554-150cfe6a6c38",
       "kind": "source-code",
-      "claim": "Native conversation RPC negotiates conversations.v1 and reuses serialized encrypted requests, deadlines, generation checks and bounded read.next assembly. Existing task operations remain available on older hosts. questions.v1 is negotiated separately and required for scoped question answers and explicit conversation recovery; responses keep generation checks and unsupported hosts fail locally. Goal map and completed-turn fork RPCs require separately negotiated capabilities. Instructions submitted with CONTINUE require goal.continuation.instructions.v1 and carry the original decision identity.",
+      "claim": "Native conversation RPC negotiates conversations.v1 and reuses serialized encrypted requests, deadlines, generation checks and bounded read.next assembly. Existing task operations remain available on older hosts. questions.v1 is negotiated separately and required for scoped question answers and explicit conversation recovery; responses keep generation checks and unsupported hosts fail locally. Goal map and completed-turn fork RPCs require separately negotiated capabilities. Instructions submitted with CONTINUE require goal.continuation.instructions.v1 and carry the original decision identity. Feed reader admits only real queued/progressing legacy thinking hints; existing single-flight and failure-retaining backoff is preserved.",
       "location": {
         "path": "apps/joi_mobile/lib/native_remote_controller.dart"
       },
-      "hash": "d7fb4950717f574f426d915511d5d36bf12c6918a882378710677618ecfcc28d",
-      "observedAt": "2026-11-24T16:19:53.708Z",
+      "hash": "f88c9cfacf1b2e19117d78489e489a37a3803b82dffbbcd12862deb518a13bd5",
+      "observedAt": "2026-11-28T08:43:38.231Z",
       "range": {
         "startLine": 1,
-        "endLine": 1241
+        "endLine": 1243
       }
     },
     {
       "id": "4bf896c9-b798-4616-a9db-8da8c7e8980d",
       "kind": "source-code",
-      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability.",
+      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability. Mobile goal grouping and permitted UI actions derive from lifecycle policy class with legacy status fallback, progress counts settled Work, successful zero-work goals display complete, and typed supervision metadata is parsed safely.",
       "location": {
         "path": "apps/joi_mobile/lib/remote_controller.dart"
       },
-      "hash": "28101d4c1e9f8225f413acade605b23924deabf0eba100c5887096727eda2def",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "a80553811a56d2989e7e757529fcdeee70e09c44b96c03ee2d7eb8ede295fbf7",
+      "observedAt": "2026-11-28T08:43:38.232Z",
       "range": {
         "startLine": 1,
-        "endLine": 610
+        "endLine": 686
       }
     },
     {
       "id": "baccc11b-b811-475c-8ccc-299ecea71659",
       "kind": "source-code",
-      "claim": "Encrypted native session regressions negotiate normal conversation capability, reassemble full Unicode pages, preserve refusal codes and refuse unsupported hosts locally. Question coverage checks questions.v1, scoped version/default payloads, explicit recovery without resubmitting an answer, disconnection and older-host refusal before sending. The encrypted peer covers both negotiation outcomes and confirms that only the supported host receives continuation instructions with the decision version.",
+      "claim": "Encrypted native session regressions negotiate normal conversation capability, reassemble full Unicode pages, preserve refusal codes and refuse unsupported hosts locally. Question coverage checks questions.v1, scoped version/default payloads, explicit recovery without resubmitting an answer, disconnection and older-host refusal before sending. The encrypted peer covers both negotiation outcomes and confirms that only the supported host receives continuation instructions with the decision version. Actual remote feed fixture retains authoritative lifecycle, admits active legacy hints and filters settled or anonymous thinking.",
       "location": {
         "path": "apps/joi_mobile/test/remote_session_test.dart"
       },
-      "hash": "736ea8ed7d529602cfe140632baa80932689c42b8da063cc7e1218146b8d3df4",
-      "observedAt": "2026-11-24T16:19:53.708Z",
+      "hash": "2b92a39352f79f59abc82734d3ffe105a23b3116c8f0bbf9876da7dcbfb617f1",
+      "observedAt": "2026-11-28T08:43:38.232Z",
       "range": {
         "startLine": 1,
-        "endLine": 1125
+        "endLine": 1176
       }
     },
     {
@@ -1894,15 +1894,15 @@
     {
       "id": "00eddc89-bcf1-43bd-ab95-2532ceb7d32a",
       "kind": "source-code",
-      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration.",
+      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration. Persisted tool receipt overrides started state without a timeline result; truly missing result remains unknown.",
       "location": {
         "path": "apps/joi_mobile/test/conversation_screen_test.dart"
       },
-      "hash": "969bd54dbc972057bd6f35011a339ad8a5e1339b43564a5bde41796888e6b839",
-      "observedAt": "2026-11-22T06:38:10.940Z",
+      "hash": "32ef9d0b14745af1bb8e246494e21299085334e9a200167b13f47dc386e40d6c",
+      "observedAt": "2026-11-28T08:43:38.232Z",
       "range": {
         "startLine": 1,
-        "endLine": 618
+        "endLine": 658
       }
     },
     {
@@ -3700,29 +3700,29 @@
     {
       "id": "a0a831e5-a22b-4ab2-8275-4719a02a488a",
       "kind": "source-code",
-      "claim": "The ordinary and partner transcripts render shared Markdown, compact tool groups with safe parameters and states, and scrollable wide tables in Flutter.",
+      "claim": "The ordinary and partner transcripts render shared Markdown, compact tool groups with safe parameters and states, and scrollable wide tables in Flutter. Tool results settle paired calls from durable toolState even without timeline result receipts, independent of Work outcome.",
       "location": {
         "path": "apps/joi_mobile/lib/conversation_output.dart"
       },
-      "hash": "27e67d658f5ffcb0c698077c5cab8aedfb6f03dcfd2e494e7870d99ef80319b1",
-      "observedAt": "2026-11-18T04:00:07.628Z",
+      "hash": "daed9e58b14b3e43b9d3a56cfc52286f00938521e15f0d80dcc6ee757a23d604",
+      "observedAt": "2026-11-28T08:43:38.233Z",
       "range": {
         "startLine": 1,
-        "endLine": 209
+        "endLine": 215
       }
     },
     {
       "id": "f38946e3-12db-45b8-898b-c8d8eb3bea6b",
       "kind": "source-code",
-      "claim": "Partner records build visible rows lazily while preserving per-page identity and existing refresh/paging. Goal actions render durable question cards with scope/version and negotiated question support, while independent non-question decisions retain their existing controls. Goal actions show compact pending cards, and the detail page puts resolved questions behind a history disclosure. Goal details show synthesis recovery, delegate route map reads on demand and rebuild the loaded Agent prefix from fresh cursors. Goal Agent rows and refreshed records project the current question continuation label. Home and detail use the same optional continuation composer; its versioned submission keeps drafts on failure.",
+      "claim": "Partner records build visible rows lazily while preserving per-page identity and existing refresh/paging. Goal actions render durable question cards with scope/version and negotiated question support, while independent non-question decisions retain their existing controls. Goal actions show compact pending cards, and the detail page puts resolved questions behind a history disclosure. Goal details show synthesis recovery, delegate route map reads on demand and rebuild the loaded Agent prefix from fresh cursors. Goal Agent rows and refreshed records project the current question continuation label. Home and detail use the same optional continuation composer; its versioned submission keeps drafts on failure. Details preserve authoritative stop supervision and safe aggregate timing; UNKNOWN owners with unsettled supervision are polled until settlement.",
       "location": {
         "path": "apps/joi_mobile/lib/goal_detail.dart"
       },
-      "hash": "5ea8f41637e47a1794f3bb73e6506931e1d76da2d671ce5afe36a8bfe93a7dd2",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "ed9da47e5a826447ad574eff64140064d76bb73421ab057dff81520cc71e64ef",
+      "observedAt": "2026-11-28T08:43:38.233Z",
       "range": {
         "startLine": 1,
-        "endLine": 1069
+        "endLine": 1100
       }
     },
     {
@@ -4710,15 +4710,15 @@
     {
       "id": "f32e0182-90c9-477b-ac41-a648c10ebebf",
       "kind": "source-code",
-      "claim": "Synthetic Android widget tests cover old-host compatibility, synthesis status, selected-layer paging, stale-cursor recovery and removal of stale Agent rows.",
+      "claim": "Synthetic Android widget tests cover old-host compatibility, synthesis status, selected-layer paging, stale-cursor recovery and removal of stale Agent rows. Unsettled stop remains actively observed even when the Work is UNKNOWN and stops polling when supervision settles.",
       "location": {
         "path": "apps/joi_mobile/test/goal_desktop_sync_test.dart"
       },
-      "hash": "780ff59f2c575fa490fe1369ad0c4a747287fadf0426145b88582c1ddf06091a",
-      "observedAt": "2026-11-22T06:38:10.940Z",
+      "hash": "c816922fa2b2e07b7477e9d4d67aeb96d7f790e1beb6aea06e3ab70fba0b1390",
+      "observedAt": "2026-11-28T08:46:40.892Z",
       "range": {
         "startLine": 1,
-        "endLine": 186
+        "endLine": 251
       }
     },
     {
@@ -5352,11 +5352,11 @@
       "location": {
         "path": "docs/joi-actor-stability-validation.md"
       },
-      "hash": "7c5e815d5e2ca4a91e85ab5cf1d643fc95e7316ad575121f5c4241e0d7db9868",
-      "observedAt": "2026-11-28T06:21:02.275Z",
+      "hash": "e017c827da4d000397f67fc5093a1ea6e239fea5d65ae2a66725d30a7633a40e",
+      "observedAt": "2026-11-28T08:48:19.170Z",
       "range": {
         "startLine": 1,
-        "endLine": 123
+        "endLine": 131
       }
     },
     {
@@ -5609,6 +5609,20 @@
       "range": {
         "startLine": 1,
         "endLine": 154
+      }
+    },
+    {
+      "id": "3ab8f19a-6fa6-402f-b4af-7d9aa89a8201",
+      "kind": "source-code",
+      "claim": "Lifecycle classification, action gates, zero-work completion, archived failure counts, legacy hint regression.",
+      "location": {
+        "path": "apps/joi_mobile/test/goal_lifecycle_test.dart"
+      },
+      "hash": "10790e3e2d1414e8d78c24c5a9839f8768eb4dc9aaeec981d67020dabe143b9c",
+      "observedAt": "2026-11-28T08:43:38.234Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 113
       }
     }
   ]

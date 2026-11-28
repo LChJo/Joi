@@ -53,4 +53,61 @@ void main() {
       expect(RemoteGoalCard.fromJson({'status': 'RUNNING'}).lifecycle, isNull);
     },
   );
+
+  test('lifecycle owns grouping, actions and legacy stage hints', () {
+    RemoteGoalCard card(String policy, String state, String status) =>
+        RemoteGoalCard.fromJson({
+          'goalId': 'goal',
+          'status': status,
+          'title': 'Check for changes; zero new items',
+          'work': {
+            'total': 10,
+            'completed': 7,
+            'failed': 3,
+            'failedResolved': 2,
+          },
+          'lifecycle': {
+            'version': 1,
+            'policyClass': policy,
+            'detailedState': state,
+            'executionState': 'NONE',
+          },
+        }, stage: 'PLANNING');
+    final finished = card('FINISHED', 'COMPLETED', 'RUNNING');
+    expect(finished.terminal, isTrue);
+    expect(finished.inProgress, isFalse);
+    expect(finished.canCancel, isFalse);
+    expect(finished.stage, isNull);
+    expect(goalStatusLabel(finished), tr(Msg.statusCompleted));
+    expect(finished.workProgress, 1.0);
+    final zero = RemoteGoalCard.fromJson({
+      'status': 'COMPLETED',
+      'work': {'total': 0, 'completed': 0},
+    });
+    expect(zero.workProgress, 1.0);
+    expect(
+      goalProgressLabel(finished),
+      contains(tr(Msg.homeValueFailedValueResolved, {'p0': '3', 'p1': '2'})),
+    );
+    final paused = card('PAUSED', 'FAILED', 'RUNNING');
+    expect(paused.paused, isTrue);
+    expect(paused.terminal, isFalse);
+    expect(paused.inProgress, isFalse);
+    expect(paused.canContinue, isTrue);
+    expect(paused.canCancel, isFalse);
+    expect(paused.withArchivedAt('2026-11-28').failedResolvedWork, 2);
+    final user = card('WAITING_USER', 'NEEDS_ATTENTION', 'RUNNING');
+    expect(user.awaitingUser, isTrue);
+    expect(user.inProgress, isFalse);
+    expect(user.stage, isNull);
+    final active = card('DISPATCHING', 'ARRANGING', 'COMPLETED');
+    expect(active.inProgress, isTrue);
+    expect(active.terminal, isFalse);
+    expect(active.canCancel, isTrue);
+    final legacy = RemoteGoalCard.fromJson({
+      'status': 'COMPLETED',
+    }, stage: 'PLANNING');
+    expect(legacy.terminal, isTrue);
+    expect(legacy.stage, isNull);
+  });
 }
