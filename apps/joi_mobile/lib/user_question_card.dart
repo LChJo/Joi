@@ -601,6 +601,23 @@ class _QuestionCardState extends State<_QuestionCard> {
 bool isPendingQuestion(RemoteUserQuestion question) =>
     question.status == 'ACTIVE' || question.status == 'QUEUED';
 
+String _historyQuestionText(String text) {
+  final prompt = text
+      .replaceFirst(RegExp(r'^搭档『[^\r\n]*?』在执行工作『[^\r\n]*?』时暂停并提问：\r?\n'), '')
+      .trim();
+  // Only remove separately appended shell commands, not inline question content.
+  final summary = prompt
+      .replaceFirst(
+        RegExp(
+          r'\r?\n[ \t]*\r?\n(?:```(?:bash|sh|shell|powershell|pwsh|cmd)[ \t]*\r?\n[\s\S]*?\r?\n```|(?:bash|sh|powershell|pwsh|cmd)\b[ \t]+[^\r\n]+)$',
+          caseSensitive: false,
+        ),
+        '',
+      )
+      .trim();
+  return summary.isEmpty ? prompt : summary;
+}
+
 class GoalQuestionHistory extends StatelessWidget {
   const GoalQuestionHistory({super.key, required this.questions});
 
@@ -609,7 +626,9 @@ class GoalQuestionHistory extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     dependOnUiLocale(context);
-    final history = questions.where((question) => !isPendingQuestion(question));
+    final history = questions.where(
+      (question) => !isPendingQuestion(question) && question.answer != null,
+    );
     if (history.isEmpty) return const SizedBox.shrink();
     return ExpansionTile(
       dense: true,
@@ -618,11 +637,28 @@ class GoalQuestionHistory extends StatelessWidget {
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final question in history)
-          _QuestionCard(
+          Container(
             key: ValueKey(question.identity),
-            question: question,
-            supported: false,
-            compact: false,
+            width: double.infinity,
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(
+                  _historyQuestionText(question.question),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                const Divider(),
+                SelectableText(question.answer?['text'] as String? ?? ''),
+              ],
+            ),
           ),
       ],
     );

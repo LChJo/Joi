@@ -211,7 +211,8 @@ it("ASK-09 keeps the home question compact, then moves its receipt to collapsed 
   const detail = screen.getByRole("dialog");
   expect(within(detail).getByText("只读评估并给出建议")).not.toBeVisible();
   fireEvent.click(within(detail).getByText("问答记录", { selector: "summary" }));
-  expect(within(detail).getByText("回答已交付。")).toBeVisible();
+  expect(within(detail).getByText("只读评估并给出建议")).toBeVisible();
+  expect(within(detail).queryByText("回答已交付。")).not.toBeInTheDocument();
 });
 
 describe("Workbench context center", () => {

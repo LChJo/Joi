@@ -57,11 +57,21 @@ void main() {
       'questions': [
         {
           'questionId': 'depth',
-          'question': '请选择评估深度',
+          'question': '搭档『示例搭档』在执行工作『示例工作』时暂停并提问：\n请选择评估深度\n\nbash example.sh',
+          'sourceName': '示例搭档',
           'status': 'ANSWERED',
           'delivery': 'DELIVERED',
-          'answer': {'text': '已保存的评估要求', 'source': 'USER'},
+          'options': [
+            {'id': 'depth', 'label': '已保存的评估要求'},
+          ],
+          'answer': {
+            'text': '已保存的评估要求',
+            'source': 'USER_DEFAULT',
+            'selectedOptionIds': ['depth'],
+            'answeredAt': '2026-11-19T10:00:00Z',
+          },
         },
+        {'questionId': 'canceled', 'question': '未回答的问题', 'status': 'CANCELED'},
       ],
     });
     await tester.pumpWidget(
@@ -78,7 +88,14 @@ void main() {
     expect(find.text('已保存的评估要求'), findsNothing);
     await tester.tap(history);
     await tester.pumpAndSettle();
+    expect(find.text('请选择评估深度'), findsOneWidget);
     expect(find.text('已保存的评估要求'), findsOneWidget);
+    expect(find.text('已回答'), findsNothing);
+    expect(find.text('来自 示例搭档'), findsNothing);
+    expect(find.text('你采用了推荐回答'), findsNothing);
+    expect(find.text('回答已交付。'), findsNothing);
+    expect(find.textContaining('bash example.sh'), findsNothing);
+    expect(find.text('未回答的问题'), findsNothing);
     await tester.tap(history);
     await tester.pumpAndSettle();
     expect(find.text('已保存的评估要求'), findsNothing);
