@@ -28,8 +28,21 @@ export interface JoiTaskStaleTurn {
   turnId: string;
 }
 
+export interface JoiMainTurnSupervision {
+  superseded?: boolean;
+  turnId: string;
+  state: "RUNNING" | "STOPPING" | "STOP_UNCONFIRMED";
+  lastDataAt: string;
+  eventSequence: number;
+  stopRequestedAt?: string;
+}
+
 /** DB-fact view the joi task component traverses; PENDING rows are the only scheduling truth. */
 export interface JoiTaskInbox {
+  reconcileFinalizations?(): Promise<void>;
+  loadTurnSupervision?(inputId: string): Promise<JoiMainTurnSupervision | undefined>;
+  requestTurnStop?(inputId: string, turnId: string, request: { state: "STOPPING" | "STOP_UNCONFIRMED"; at: string; reasonCode: string }): Promise<void>;
+  confirmTurnStopped?(inputId: string, turnId: string): Promise<void>;
   getRetryState?(inputId: string): Promise<JoiTurnRetryState | undefined>;
   deferRetry?(inputId: string, input: { failureCount: number; retryAt: string; epoch?: number }): Promise<boolean>;
   recordSchedulingFailure?(inputId: string, input: { startedAt: string; failedAt: string; reasonCode: string; epoch?: number }): Promise<void>;

@@ -68,6 +68,11 @@ function makeDatabase(): DatabaseSync {
     );
     CREATE TABLE joi_goal_result_sets (original_input_id TEXT PRIMARY KEY, revision INTEGER, synthetic_input_id TEXT);
     CREATE TABLE joi_goal_requirements (goal_input_id TEXT PRIMARY KEY, revision INTEGER);
+    CREATE TABLE joi_goal_liveness(goal_input_id TEXT PRIMARY KEY,epoch INTEGER,paused_reason TEXT,user_paused INTEGER);
+    CREATE TABLE joi_goal_intents(input_id TEXT PRIMARY KEY,goal_input_id TEXT,epoch INTEGER,kind TEXT,fact_signature TEXT,receipt_kind TEXT);
+    CREATE TABLE joi_main_turn_supervision(turn_id TEXT PRIMARY KEY,input_id TEXT,goal_input_id TEXT,epoch INTEGER,state TEXT,
+      last_data_at TEXT,event_sequence INTEGER,stop_requested_at TEXT,updated_at TEXT,reason_code TEXT);
+    CREATE TABLE joi_turn_finalizations(turn_id TEXT PRIMARY KEY,goal_input_id TEXT,epoch INTEGER,status TEXT);
     CREATE TABLE partner_result_events (work_id TEXT, run_id TEXT, status TEXT, event_id TEXT PRIMARY KEY);
     CREATE TABLE work_results (run_id TEXT, status TEXT, is_authoritative INTEGER, is_late INTEGER);
     CREATE TABLE joi_goal_result_members (event_id TEXT PRIMARY KEY);

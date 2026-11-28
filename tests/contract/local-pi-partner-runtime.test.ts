@@ -1,7 +1,8 @@
 import { SettingsManager } from "@earendil-works/pi-coding-agent";
 /* Faux Pi provider callbacks resolve deterministically in contract tests. */
 /* eslint-disable @typescript-eslint/require-await */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import type { PartnerRunProgress } from "../../src/main/application/ports/partner-execution.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Type } from "typebox";
@@ -364,6 +365,35 @@ describe("local Pi coding partner runtime", () => {
 });
 
 describe("Pi partner engine runtime", () => {
+  it("SUP-02/04: an output budget stops the SDK run, preserves artifacts and cleans only its temporary output", async () => {
+    const root = mkdtempSync(join(tmpdir(), "joi-output-execution-"));
+    const faux = fauxProvider({ provider: "shell-resource-budget" });
+    faux.setResponses([fauxAssistantMessage([fauxToolCall("bash", { command: 'node -e "require(\'fs\').writeFileSync(\'report.txt\',\'partial\');process.stdout.write(String.fromCharCode(120).repeat(131072))"' })], { stopReason: "toolUse" })]);
+    const models = createModels(); models.setProvider(faux.provider);
+    const sourceFailure = vi.fn();
+    const files: string[] = [];
+    const factory = new BuiltinPiCodingToolFactory(undefined, undefined, { perCallBytes: 65536, executionBytes: 131072 });
+    const runtime = new PiPartnerEngineRuntime({
+      contexts: { loadForExecution: async () => ({ promptSection: "Fixture", sanitized: {}, workspacePath: root }) },
+      prompts: { read: async () => null },
+      resolver: { resolve: async () => ({ model: faux.getModel(), models, thinkingLevel: "off" as const }) },
+      sources: { selectInitial: async turnId => ({ modelId: "faux", modelRevisionId: "mr", sourceId: "source", sourceRevisionId: "sr", turnId }), reportRunFailure: sourceFailure },
+      tools: { names: factory.names, create: (cwd, names, options) => factory.create(cwd, names, { ...options, registerTemporaryFile: file => { files.push(file); options?.registerTemporaryFile?.(file); } }) },
+    });
+    const revision = createPartnerRevision({ capabilities: [], createdAt: "2026-11-26T00:00:00Z", displayName: "Fixture", kind: "local-pi",
+      partnerId: "p", partnerRevisionId: "r", registryRevision: 1, skills: [], tools: ["bash"], toolPolicyMode: "CUSTOM" });
+    try {
+      const failure: unknown = await runtime.runEphemeral({ actionId: "a", workId: "w", workbenchId: "b", contextSnapshotId: "c", taskProjection: "Run the fixture tool" }, revision,
+        { knowledgeSection: "", skillSection: "", skillEnvironmentKeys: [] }).catch((error: unknown) => error);
+      expect(failure).toMatchObject({
+        partnerRunFailure: { phase: "EXECUTION", reasonCode: "partner_tool_output_limit", retryable: false, sideEffectState: "OBSERVED" },
+      });
+      expect((failure as { partialArtifacts: { name: string }[] }).partialArtifacts.map(artifact => artifact.name)).toContain("report.txt");
+      expect(sourceFailure).not.toHaveBeenCalled();
+      expect(files.length).toBeGreaterThan(0);
+      for (const file of files) expect(existsSync(file)).toBe(false);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
   // The incident this reproduces: a partner run worked for hours, wrote files, and then found them
   // on disk while unable to remember writing them — so it concluded another process had been
   // editing its workspace and announced it was investigating. Nothing had touched the disk. The
@@ -797,20 +827,21 @@ describe("Pi partner engine runtime", () => {
       partnerId: "partner_streaming", partnerRevisionId: "partner_revision_streaming", registryRevision: 1, skills: [], tools: [],
     });
 
-    const onProgress = vi.fn();
+    const onProgress = vi.fn<(event?: PartnerRunProgress) => void>();
     await expect(runtime.runEphemeral(
       { actionId: "action_streaming", workbenchId: "workbench_1", contextSnapshotId: "context_1", taskProjection: "stream", workId: "work_streaming" },
       revision,
       { onProgress, knowledgeSection: "", skillEnvironmentKeys: [], skillSection: "" },
     )).resolves.toMatchObject({ status: "COMPLETED" });
     expect(onProgress.mock.calls.length).toBeGreaterThan(10);
-    expect(onProgress.mock.calls.every((args) => args.length === 0)).toBe(true);
+    expect(onProgress.mock.calls.every((args) => args[0]?.kind === "PROGRESS")).toBe(true);
     const callsAfterCompletion = onProgress.mock.calls.length;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(onProgress).toHaveBeenCalledTimes(callsAfterCompletion);
   });
 
   it("allows a tool to run longer than the idle interval while tool updates keep arriving", async () => {
+    const onProgress = vi.fn<(event?: PartnerRunProgress) => void>();
     const faux = fauxProvider({ provider: "local-partner-tool-progress" });
     faux.setResponses([
       fauxAssistantMessage([fauxToolCall("bash", { command: "long task" })], { stopReason: "toolUse" }),
@@ -849,8 +880,10 @@ describe("Pi partner engine runtime", () => {
     await expect(runtime.runEphemeral(
       { actionId: "action_tool_progress", workbenchId: "workbench_1", contextSnapshotId: "context_1", taskProjection: "run tool", workId: "work_tool_progress" },
       revision,
-      { knowledgeSection: "", skillEnvironmentKeys: [], skillSection: "" },
+      { onProgress, knowledgeSection: "", skillEnvironmentKeys: [], skillSection: "" },
     )).resolves.toMatchObject({ output: { body: "tool completed" }, status: "COMPLETED" });
+    expect(onProgress.mock.calls.filter(([event]) => event?.kind === "OUTPUT")).toHaveLength(5);
+    expect(onProgress.mock.calls.some(([event]) => event?.kind === "TOOL_START" && event.toolName === "bash")).toBe(true);
   });
 
   it("releases the run idle deadline and tool deadline after a successful run", async () => {

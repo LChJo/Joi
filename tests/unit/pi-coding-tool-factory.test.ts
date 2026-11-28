@@ -15,6 +15,21 @@ import { BuiltinPiCodingToolFactory } from "../../src/main/infrastructure/pi/pi-
 vi.setConfig({ testTimeout: 30_000 });
 
 describe("Pi coding tool workspace scope", () => {
+  it("SUP-02: bounds shell output before accumulation and keeps the budget across calls", async () => {
+    const root = mkdtempSync(join(tmpdir(), "joi-pi-output-budget-"));
+    try {
+      const [bash] = new BuiltinPiCodingToolFactory(undefined, undefined, { perCallBytes: 1024, executionBytes: 2048 }).create(root, ["bash"]);
+      if (bash === undefined) throw new Error("bash tool missing");
+      await expect(bash.execute("large", { command: 'node -e "process.stdout.write(String.fromCharCode(120).repeat(4096))"' }))
+        .rejects.toThrow("partner_tool_output_limit");
+      const result = await bash.execute("small", { command: 'node -e "process.stdout.write(String.fromCharCode(121).repeat(512))"' });
+      expect(JSON.stringify(result.content)).toContain("y".repeat(512));
+      await expect(bash.execute("large-again", { command: 'node -e "process.stdout.write(String.fromCharCode(120).repeat(4096))"' }))
+        .rejects.toThrow("partner_tool_output_limit");
+      await expect(bash.execute("exhausted", { command: 'node -e "process.stdout.write(String.fromCharCode(122))"' }))
+        .rejects.toThrow("partner_tool_output_limit");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
   it.each([
     ["bash", (cwd: string) => createBashToolDefinition(cwd, { exposeSessionEnvironment: false })],
     ["edit", createEditToolDefinition], ["find", createFindToolDefinition],

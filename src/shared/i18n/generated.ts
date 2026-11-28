@@ -743,6 +743,13 @@ export interface MessageParameters {
   "exportState.pair": undefined;
   "exportState.resume": undefined;
   "exportState.none": undefined;
+  "home.supervisionStopping": undefined;
+  "home.supervisionUnconfirmed": undefined;
+  "home.supervisionFacts": { "activity": string; "progress": string; "bytes": string };
+  "home.supervisionTool": { "tool": string; "started": string };
+  "home.recoveryStopUnconfirmed": undefined;
+  "home.recoveryStopping": undefined;
+  "home.recoveryActive": undefined;
   "home.agentModelNotRecorded": undefined;
   "home.antigravitySubscription": undefined;
   "home.antigravitySubscriptionHint": undefined;
@@ -1280,6 +1287,28 @@ export interface MessageParameters {
   "home.synthesisQueued": undefined;
   "home.synthesisRetryScheduled": { "attempts": number; "time": string };
   "home.synthesisQueuedHint": undefined;
+  "home.lifecycleExploring": undefined;
+  "home.lifecyclePaused": undefined;
+  "home.lifecycleUserPaused": undefined;
+  "home.lifecycleInspecting": undefined;
+  "home.lifecycleSettling": undefined;
+  "home.lifecycleScheduled": undefined;
+  "home.lifecycleNextCheck": undefined;
+  "home.lifecycleNextAction": undefined;
+  "home.lifecycleObserved": undefined;
+  "home.lifecycleLastData": undefined;
+  "home.lifecycleLastBusiness": undefined;
+  "home.lifecycleNoProgress": { "count": number; "limit": number };
+  "home.lifecycleSnapshotStale": undefined;
+  "home.lifecycleQueueStalled": undefined;
+  "home.lifecycleNoProgressPaused": undefined;
+  "home.lifecycleRecoveryExhausted": undefined;
+  "home.lifecycleSourceUnavailable": undefined;
+  "home.lifecycleStopUnconfirmedPaused": undefined;
+  "home.lifecyclePausedHint": undefined;
+  "home.lifecycleInspectionFailed": undefined;
+  "home.lifecycleCheckScheduled": { "time": string };
+  "home.lifecycleActionScheduled": { "time": string };
   "mobile.homeSyncFailedRetrying": undefined;
   "mobile.bringTheJoiRunningOnYourComputerToYour": undefined;
   "mobile.scanAQrCodeToPairWithJoi": undefined;
@@ -2723,6 +2752,13 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "exportState.pair": "Initial pairing (pair)",
     "exportState.resume": "Resume connection (resume)",
     "exportState.none": "None",
+    "home.supervisionStopping": "Stopping execution",
+    "home.supervisionUnconfirmed": "Stop unconfirmed",
+    "home.supervisionFacts": "Last activity: {activity} · Last progress: {progress} · Output received: {bytes} bytes",
+    "home.supervisionTool": "Current tool: {tool} · Started {started}",
+    "home.recoveryStopUnconfirmed": "Execution has not confirmed it stopped. The workspace remains isolated while recovery waits for safe cleanup.",
+    "home.recoveryStopping": "Stopping the abnormal execution. Artifact verification and recovery can continue after it stops.",
+    "home.recoveryActive": "A task failed. Recovery is waiting for the remaining executions to finish safely.",
     "home.agentModelNotRecorded": "Model not recorded",
     "home.antigravitySubscription": "Antigravity subscription",
     "home.antigravitySubscriptionHint": "Sign in with a Google account that has Antigravity access. Requests use that account's model quota.",
@@ -3260,6 +3296,28 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.synthesisQueued": "Waiting to summarize",
     "home.synthesisRetryScheduled": "Synthesis temporarily failed after {attempts} attempts. It will retry automatically at {time}.",
     "home.synthesisQueuedHint": "Synthesis is queued and will continue automatically.",
+    "home.lifecycleExploring": "Checking goal state",
+    "home.lifecyclePaused": "Automatic progress paused",
+    "home.lifecycleUserPaused": "Paused by you",
+    "home.lifecycleInspecting": "Checking partners",
+    "home.lifecycleSettling": "Settling results",
+    "home.lifecycleScheduled": "Waiting to wake",
+    "home.lifecycleNextCheck": "Next check",
+    "home.lifecycleNextAction": "Next attempt",
+    "home.lifecycleObserved": "Last observation",
+    "home.lifecycleLastData": "Last data flow",
+    "home.lifecycleLastBusiness": "Last goal progress",
+    "home.lifecycleNoProgress": "Checks without progress: {count}/{limit}",
+    "home.lifecycleSnapshotStale": "State data is stale; showing the last observation.",
+    "home.lifecycleQueueStalled": "Scheduling made no progress and has been paused.",
+    "home.lifecycleNoProgressPaused": "Repeated checks found no goal progress; execution is paused.",
+    "home.lifecycleRecoveryExhausted": "Automatic recovery is exhausted; continuing will preserve existing results.",
+    "home.lifecycleSourceUnavailable": "No model source is available; automatic progress is paused.",
+    "home.lifecycleStopUnconfirmedPaused": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.",
+    "home.lifecyclePausedHint": "Check the blocker before continuing. Existing results will be preserved.",
+    "home.lifecycleInspectionFailed": "Repeated status checks failed. Automatic progress is paused.",
+    "home.lifecycleCheckScheduled": "Will check again at {time}.",
+    "home.lifecycleActionScheduled": "Will try again at {time}.",
     "mobile.homeSyncFailedRetrying": "Home sync failed. Retrying automatically; pull down to retry now.",
     "mobile.bringTheJoiRunningOnYourComputerToYour": "Bring the joi running on your computer to your phone",
     "mobile.scanAQrCodeToPairWithJoi": "Scan a QR code to pair with joi",
@@ -4701,6 +4759,13 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "exportState.pair": "首次配对 pair",
     "exportState.resume": "恢复连接 resume",
     "exportState.none": "无",
+    "home.supervisionStopping": "正在停止执行",
+    "home.supervisionUnconfirmed": "停止未确认",
+    "home.supervisionFacts": "最近活动：{activity} · 最近进度：{progress} · 已接收输出：{bytes} 字节",
+    "home.supervisionTool": "当前工具：{tool} · 开始于 {started}",
+    "home.recoveryStopUnconfirmed": "执行尚未确认停止，工作目录继续隔离；自动补救正在等待安全收尾。",
+    "home.recoveryStopping": "正在停止异常执行；确认停止后继续核验产物并恢复。",
+    "home.recoveryActive": "已有失败任务，恢复正在等待其余执行安全结束。",
     "home.agentModelNotRecorded": "模型信息未记录",
     "home.antigravitySubscription": "反重力订阅",
     "home.antigravitySubscriptionHint": "使用已开通反重力的 Google 账号授权，请求计入该账号的模型额度。",
@@ -5238,6 +5303,28 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.synthesisQueued": "等待总结",
     "home.synthesisRetryScheduled": "总结暂时失败，已尝试 {attempts} 次，将于 {time} 自动重试。",
     "home.synthesisQueuedHint": "总结已排队，将自动继续。",
+    "home.lifecycleExploring": "正在核查状态",
+    "home.lifecyclePaused": "已暂停自动推进",
+    "home.lifecycleUserPaused": "已由用户暂停",
+    "home.lifecycleInspecting": "正在检查搭档",
+    "home.lifecycleSettling": "正在结算",
+    "home.lifecycleScheduled": "等待唤醒",
+    "home.lifecycleNextCheck": "下次检查",
+    "home.lifecycleNextAction": "下次尝试",
+    "home.lifecycleObserved": "最近观测",
+    "home.lifecycleLastData": "最近数据流",
+    "home.lifecycleLastBusiness": "最近业务进展",
+    "home.lifecycleNoProgress": "连续无进展：{count}/{limit}",
+    "home.lifecycleSnapshotStale": "状态数据已过期，显示最近一次观测。",
+    "home.lifecycleQueueStalled": "调度持续没有推进，已暂停。",
+    "home.lifecycleNoProgressPaused": "连续检查没有实际进展，已暂停。",
+    "home.lifecycleRecoveryExhausted": "自动补救次数已用完；继续时将保留已有成果。",
+    "home.lifecycleSourceUnavailable": "没有可用模型来源，已暂停。",
+    "home.lifecycleStopUnconfirmedPaused": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。",
+    "home.lifecyclePausedHint": "请检查阻塞原因后继续，已有成果将保留。",
+    "home.lifecycleInspectionFailed": "目标状态检查连续失败，已暂停自动推进。",
+    "home.lifecycleCheckScheduled": "将在 {time} 再次检查。",
+    "home.lifecycleActionScheduled": "将在 {time} 再次尝试。",
     "mobile.homeSyncFailedRetrying": "首页同步失败，将自动重试；也可下拉立即重试。",
     "mobile.bringTheJoiRunningOnYourComputerToYour": "把正在电脑上运行的 Joi 带到手机上",
     "mobile.scanAQrCodeToPairWithJoi": "扫描二维码绑定 Joi",
@@ -7300,6 +7387,16 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "恢复连接 resume": "exportState.resume",
   "None": "exportState.none",
   "无": "exportState.none",
+  "Stopping execution": "home.supervisionStopping",
+  "正在停止执行": "home.supervisionStopping",
+  "Stop unconfirmed": "home.supervisionUnconfirmed",
+  "停止未确认": "home.supervisionUnconfirmed",
+  "Execution has not confirmed it stopped. The workspace remains isolated while recovery waits for safe cleanup.": "home.recoveryStopUnconfirmed",
+  "执行尚未确认停止，工作目录继续隔离；自动补救正在等待安全收尾。": "home.recoveryStopUnconfirmed",
+  "Stopping the abnormal execution. Artifact verification and recovery can continue after it stops.": "home.recoveryStopping",
+  "正在停止异常执行；确认停止后继续核验产物并恢复。": "home.recoveryStopping",
+  "A task failed. Recovery is waiting for the remaining executions to finish safely.": "home.recoveryActive",
+  "已有失败任务，恢复正在等待其余执行安全结束。": "home.recoveryActive",
   "Model not recorded": "home.agentModelNotRecorded",
   "模型信息未记录": "home.agentModelNotRecorded",
   "Antigravity subscription": "home.antigravitySubscription",
@@ -8220,6 +8317,44 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "等待总结": "home.synthesisQueued",
   "Synthesis is queued and will continue automatically.": "home.synthesisQueuedHint",
   "总结已排队，将自动继续。": "home.synthesisQueuedHint",
+  "Checking goal state": "home.lifecycleExploring",
+  "正在核查状态": "home.lifecycleExploring",
+  "Automatic progress paused": "home.lifecyclePaused",
+  "已暂停自动推进": "home.lifecyclePaused",
+  "Paused by you": "home.lifecycleUserPaused",
+  "已由用户暂停": "home.lifecycleUserPaused",
+  "Checking partners": "home.lifecycleInspecting",
+  "正在检查搭档": "home.lifecycleInspecting",
+  "Settling results": "home.lifecycleSettling",
+  "正在结算": "home.lifecycleSettling",
+  "Waiting to wake": "home.lifecycleScheduled",
+  "等待唤醒": "home.lifecycleScheduled",
+  "Next check": "home.lifecycleNextCheck",
+  "下次检查": "home.lifecycleNextCheck",
+  "Next attempt": "home.lifecycleNextAction",
+  "下次尝试": "home.lifecycleNextAction",
+  "Last observation": "home.lifecycleObserved",
+  "最近观测": "home.lifecycleObserved",
+  "Last data flow": "home.lifecycleLastData",
+  "最近数据流": "home.lifecycleLastData",
+  "Last goal progress": "home.lifecycleLastBusiness",
+  "最近业务进展": "home.lifecycleLastBusiness",
+  "State data is stale; showing the last observation.": "home.lifecycleSnapshotStale",
+  "状态数据已过期，显示最近一次观测。": "home.lifecycleSnapshotStale",
+  "Scheduling made no progress and has been paused.": "home.lifecycleQueueStalled",
+  "调度持续没有推进，已暂停。": "home.lifecycleQueueStalled",
+  "Repeated checks found no goal progress; execution is paused.": "home.lifecycleNoProgressPaused",
+  "连续检查没有实际进展，已暂停。": "home.lifecycleNoProgressPaused",
+  "Automatic recovery is exhausted; continuing will preserve existing results.": "home.lifecycleRecoveryExhausted",
+  "自动补救次数已用完；继续时将保留已有成果。": "home.lifecycleRecoveryExhausted",
+  "No model source is available; automatic progress is paused.": "home.lifecycleSourceUnavailable",
+  "没有可用模型来源，已暂停。": "home.lifecycleSourceUnavailable",
+  "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.": "home.lifecycleStopUnconfirmedPaused",
+  "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。": "home.lifecycleStopUnconfirmedPaused",
+  "Check the blocker before continuing. Existing results will be preserved.": "home.lifecyclePausedHint",
+  "请检查阻塞原因后继续，已有成果将保留。": "home.lifecyclePausedHint",
+  "Repeated status checks failed. Automatic progress is paused.": "home.lifecycleInspectionFailed",
+  "目标状态检查连续失败，已暂停自动推进。": "home.lifecycleInspectionFailed",
   "Home sync failed. Retrying automatically; pull down to retry now.": "mobile.homeSyncFailedRetrying",
   "首页同步失败，将自动重试；也可下拉立即重试。": "mobile.homeSyncFailedRetrying",
   "Bring the joi running on your computer to your phone": "mobile.bringTheJoiRunningOnYourComputerToYour",

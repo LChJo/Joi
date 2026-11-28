@@ -19,6 +19,16 @@ function fixture() {
 }
 
 describe("remote home queries", () => {
+  it("preserves lifecycle policy and observation metadata in the paired goal protocol", async () => {
+    const { dependencies,queries }=fixture();
+    const lifecycle={ version: 1,policyClass: "PAUSED",detailedState: "FAILED",executionState: "STOP_UNCONFIRMED",
+      reasonCode: "main_turn_stop_unconfirmed",observedAt: "2026-11-27T00:00:00.000Z",enteredAt: "2026-11-26T23:00:00.000Z",noProgressCount: 3,noProgressLimit: 3 };
+    dependencies.homeFeed.load.mockResolvedValue({ goals: [{ goalId: "g",workbench: { workbenchId: "b" },lifecycle }],unassignedActions: [] });
+    const service=new RemoteCommandService({ queries,inbox: { accept: vi.fn() },homeFeed: dependencies.homeFeed });
+    const response=await service.handle({ kind: "goal.get",goalId: "g",requestId: "lifecycle" },"phone");
+    const page=JSON.parse((response.result as RemoteReadPage).chunk) as { goal: { lifecycle: unknown } };
+    expect(page.goal.lifecycle).toEqual(lifecycle);
+  });
   it("reads the versioned goal map without exposing the enclosing detail projection", async () => {
     const { dependencies } = fixture();
     const harness = { detailRevision: 9, pathOrderRevision: 4, currentLayer: 33, paths: [{ pathId: "path", title: "token=secret" }] };

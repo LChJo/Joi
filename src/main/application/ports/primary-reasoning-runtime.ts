@@ -4,6 +4,7 @@ import type { PartnerSessionState } from "./partner-instances.js";
 
 export type JoiReasoningOutcome = "DIRECT_ANSWER" | "TEAM_READY" | "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED" | "MAP_CLEARED";
 export type ReasoningRepair = "requirements" | "tool-capability" | "tool-call-markup" | "missing-outcome" | "empty-completion" | "synthesis-state" | "synthesis-disposition";
+export interface ReasoningActivity { kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number }
 
 export type PrimaryReasoningEvent =
   | { type: "turn_started"; turnId: string }
@@ -27,6 +28,8 @@ export interface StartReasoningTurnInput {
   modelId: string;
   modelRevisionId: string;
   onEvent?: (event: PrimaryReasoningEvent) => void;
+  /** Live SDK facts only; restored transcript events do not renew supervision. */
+  onActivity?: (activity: ReasoningActivity) => void;
   prompt: string;
   /** Identifies a bounded repair request within the same business turn. */
   repair?: ReasoningRepair;

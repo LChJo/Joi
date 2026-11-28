@@ -104,6 +104,7 @@ function mapCard(row: Row): WorkbenchAgentCardDto {
   const modelSourceName = modelLabel(row.model_source_name);
   const modelId = modelLabel(row.model_id);
   return {
+    ...(typeof row.supervision_json === "string" ? { supervision: JSON.parse(row.supervision_json) as WorkbenchAgentCardDto["supervision"] & object } : {}),
     ...(row.question_continuation === "QUEUED" || row.question_continuation === "CONTINUED" ? { questionContinuation: row.question_continuation } : {}),
     ...(status === "FAILED" && row.incomplete_result === 1 ? { resultAssessment: "INSUFFICIENT" as const } : {}),
     ...(typeof row.execution_phase === "string" ? { executionPhase: row.execution_phase as WorkbenchAgentCardDto["executionPhase"] & string } : {}),
@@ -171,6 +172,10 @@ function cardSelect(goalScoped: boolean, paged = false): string {
       THEN model_observation.source_name ELSE COALESCE(model_usage.source_name, model_observation.source_name) END AS model_source_name,` : ""}
   i.status AS runtime_status, i.engine, i.cli_protocol, i.last_used_at, i.disposal_reason,
   pr.updated_at AS run_updated_at,
+  (SELECT json_patch(json_object('state',sup.state,'lastProgressAt',sup.last_progress_at,'lastActivityAt',sup.last_activity_at,'outputBytes',sup.output_bytes),
+      json_object('toolName',sup.tool_name,'toolStartedAt',sup.tool_started_at,'stopRequestedAt',sup.stop_requested_at,'reasonCode',sup.reason_code))
+    FROM partner_run_supervision sup WHERE sup.dispatch_attempt_id=chosen.dispatch_attempt_id AND (chosen.status='RUNNING'
+      OR EXISTS (SELECT 1 FROM partner_run_quarantines q WHERE q.dispatch_attempt_id=chosen.dispatch_attempt_id))) AS supervision_json,
   (SELECT e.phase FROM dispatch_attempts ea CROSS JOIN local_work_execution e ON ea.dispatch_attempt_id = e.dispatch_attempt_id
     WHERE ea.instance_id = s.backing_id AND s.backing_kind = 'LOCAL_INSTANCE' ORDER BY ea.created_at DESC LIMIT 1) AS execution_phase,
   (SELECT e.wait_reason FROM dispatch_attempts ea CROSS JOIN local_work_execution e ON ea.dispatch_attempt_id = e.dispatch_attempt_id

@@ -68,6 +68,8 @@ export class SqliteWorkspaceLeaseManager {
 
     connection.prepare("DELETE FROM workspace_leases WHERE expires_at <= ?").run(nowText);
     const rootKey = this.#rootKey(connection, input);
+    if (connection.prepare("SELECT 1 FROM sqlite_master WHERE name='partner_run_quarantines'").get() !== undefined
+      && connection.prepare("SELECT root_key FROM partner_run_quarantines").all().some(row => rootsOverlap(String(row.root_key),rootKey))) return null;
     const hasRootKey = connection.prepare("PRAGMA table_info(workspace_leases)").all().some(row => row.name === "root_key");
     const owned = connection.prepare("SELECT generation, access_mode FROM workspace_leases WHERE workspace_ref = ? AND work_id = ?")
       .get(input.workspaceRef, input.workId);

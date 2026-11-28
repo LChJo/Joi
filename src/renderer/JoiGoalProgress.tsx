@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ClockIcon, PulseIcon, XIcon } from "@phosphor-icons/react";
 import type { JoiGoalProgressDto, JoiGoalTurnProgressDto } from "../shared/joi.js";
 import { t, useI18n } from "./i18n.js";
+import { goalLifecycleLabel, goalLifecycleExecutionLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
 
 const STATE_KEYS = {
   QUEUED: "home.joiProgressQueued", RUNNING: "home.joiProgressRunning", WAITING_PARTNERS: "home.joiProgressPartners",
@@ -86,21 +87,37 @@ function ProgressFacts({ progress, time }: { progress: JoiGoalProgressDto; time:
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1_000); return () => clearInterval(timer); }, []);
   const live = progress.recentTurns.find((turn) => ["RUNNING", "WAITING", "PENDING"].includes(turn.status));
-  const terminal = ["COMPLETED", "FAILED", "CANCELED"].includes(progress.state);
+  const lifecycle=progress.lifecycle;
+  const terminal = lifecycle===undefined ? ["COMPLETED", "FAILED", "CANCELED"].includes(progress.state) : ["FINISHED","PAUSED"].includes(lifecycle.policyClass);
+  const stage=lifecycle===undefined ? progress.stage : lifecycle.stage;
+  const executionLabel=lifecycle===undefined ? undefined : goalLifecycleExecutionLabel(lifecycle);
+  const lifecycleNotice=lifecycle===undefined ? undefined : goalLifecycleNotice(lifecycle);
   const end = terminal ? Date.parse(progress.updatedAt) : now;
   return <>
     <div className={`joi-progress-current ${progress.state.toLowerCase()}`}>
-      <span className="joi-progress-state">{t(STATE_KEYS[progress.state])}</span>
-      {progress.stage === undefined ? null : <h3>{t(STAGE_KEYS[progress.stage])}</h3>}
-      <p>{t(HINT_KEYS[progress.state])}</p>
-      <small><ClockIcon aria-hidden size={14} />{live !== undefined && !terminal
+      <span className="joi-progress-state">{lifecycle===undefined ? t(progress.recoveryBlock?.reason === "STOP_UNCONFIRMED" ? "home.supervisionUnconfirmed" : STATE_KEYS[progress.state]) : goalLifecycleLabel(lifecycle)}</span>
+      {stage === undefined ? null : <h3>{t(STAGE_KEYS[stage])}</h3>}
+      {executionLabel===undefined ? null : <p>{executionLabel}</p>}
+      {lifecycleNotice===undefined ? null : <p role="status">{lifecycleNotice}</p>}
+      {lifecycle!==undefined ? null : progress.recoveryBlock === undefined ? <p>{t(HINT_KEYS[progress.state])}</p> : <p role="status">{t(progress.recoveryBlock.reason === "STOP_UNCONFIRMED" ? "home.recoveryStopUnconfirmed"
+        : progress.recoveryBlock.reason === "STOPPING" ? "home.recoveryStopping" : "home.recoveryActive")}</p>}
+      <small><ClockIcon aria-hidden size={14} />{live !== undefined && !terminal && (lifecycle===undefined || lifecycle.executionState==='EXECUTING' && lifecycle.ownerTurnId!==undefined)
         ? t("home.joiProgressCurrentElapsed", { duration: duration(live.startedAt, now) })
         : t("home.joiProgressElapsed", { duration: duration(progress.startedAt, end) })}</small>
     </div>
     <dl className="joi-progress-times">
       <div><dt>{t("home.joiProgressUpdated")}</dt><dd><time dateTime={progress.updatedAt}>{time(progress.updatedAt)}</time></dd></div>
       <div><dt>{t("home.joiProgressStarted")}</dt><dd><time dateTime={progress.startedAt}>{time(progress.startedAt)}</time></dd></div>
+      {lifecycle===undefined ? null : <>
+        <div><dt>{t("home.lifecycleObserved")}</dt><dd><time dateTime={lifecycle.observedAt}>{time(lifecycle.observedAt)}</time></dd></div>
+        {lifecycle.nextCheckAt===undefined ? null : <div><dt>{t("home.lifecycleNextCheck")}</dt><dd><time dateTime={lifecycle.nextCheckAt}>{time(lifecycle.nextCheckAt)}</time></dd></div>}
+        {lifecycle.nextActionAt===undefined ? null : <div><dt>{t("home.lifecycleNextAction")}</dt><dd><time dateTime={lifecycle.nextActionAt}>{time(lifecycle.nextActionAt)}</time></dd></div>}
+        {lifecycle.lastDataAt===undefined ? null : <div><dt>{t("home.lifecycleLastData")}</dt><dd><time dateTime={lifecycle.lastDataAt}>{time(lifecycle.lastDataAt)}</time></dd></div>}
+        {lifecycle.lastBusinessProgressAt===undefined ? null : <div><dt>{t("home.lifecycleLastBusiness")}</dt><dd><time dateTime={lifecycle.lastBusinessProgressAt}>{time(lifecycle.lastBusinessProgressAt)}</time></dd></div>}
+      </>}
     </dl>
+    {lifecycle!==undefined && now-Date.parse(lifecycle.observedAt)>15_000 ? <p role="status">{t("home.lifecycleSnapshotStale")}</p> : null}
+    {lifecycle===undefined || lifecycle.noProgressCount===0 ? null : <p>{t("home.lifecycleNoProgress",{ count: lifecycle.noProgressCount,limit: lifecycle.noProgressLimit })}</p>}
     {!terminal && now - Date.parse(progress.updatedAt) >= 60_000 ? <p className="joi-progress-quiet">{t("home.joiProgressQuiet", { duration: duration(progress.updatedAt, now) })}</p> : null}
     <div className="joi-progress-counts"><p>{t("home.joiProgressCounts", { turns: String(progress.turnCount), reviews: String(progress.reviewCount) })}</p>
       <p>{t("home.joiProgressWork", { completed: String(progress.work.completed), active: String(progress.work.active), failed: String(progress.work.failed), total: String(progress.work.total) })}</p></div>

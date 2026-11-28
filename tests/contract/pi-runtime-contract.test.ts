@@ -63,6 +63,27 @@ class MemoryCredentialStore implements CredentialStore {
 }
 
 describe("Pi reasoning runtime contract", () => {
+  it("reports safe live data activity without replaying cached transcript activity", async () => {
+    const faux = fauxProvider({ provider: "joi-live-activity" });
+    faux.setResponses([fauxAssistantMessage([fauxToolCall("goal_read_inputs", { offset: 0 })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxText("Synthetic answer")])]);
+    const models = createModels(); models.setProvider(faux.provider);
+    const runtime = new PiReasoningRuntime({ model: faux.getModel(), models, sessionStore: new MemorySessionStore(), thinkingLevel: "off",
+      tools: [{ name: "goal_read_inputs", label: "Read", description: "Read", parameters: Type.Object({ offset: Type.Number() }),
+        execute: async () => ({ content: [{ type: "text" as const, text: "Synthetic evidence" }], details: {} }) }],
+    });
+    const activity = vi.fn();
+    const input = { inputId: "activity-input", workbenchId: "wb", prompt: "Synthetic", sessionId: "activity-session", executionScope: "turn" as const,
+      modelId: "fake", modelRevisionId: "fake", sourceId: "fake", sourceRevisionId: "fake", systemPrompt: "POLICY", turnId: "activity-turn", onActivity: activity };
+    await runtime.startTurn(input);
+    expect(activity).toHaveBeenCalledWith(expect.objectContaining({ kind: "DATA", bytes: expect.any(Number) as unknown }));
+    expect(activity).toHaveBeenCalledWith({ kind: "LIFECYCLE", bytes: 0 });
+    expect(activity.mock.calls.every(([fact]) => Object.keys(fact as object).every(key => ["kind", "bytes"].includes(key)))).toBe(true);
+    activity.mockClear();
+    await runtime.startTurn(input);
+    expect(activity).not.toHaveBeenCalled();
+  });
+
   it("CHAT-21 ships the verified Pi and pi-subagents compatibility versions", () => {
     const pkg = createRequire(import.meta.url)("../../package.json") as { dependencies: Record<string,string> };
     expect([pkg.dependencies["@earendil-works/pi-agent-core"],pkg.dependencies["@earendil-works/pi-ai"],pkg.dependencies["@earendil-works/pi-coding-agent"],pkg.dependencies["pi-subagents"]]).toEqual(["1.6.0","1.6.0","1.6.0","0.88.0"]);
@@ -617,6 +638,7 @@ describe("Pi reasoning runtime contract", () => {
       "context_read_history",
       "workbench_read_history",
       "goal_read_inputs", "goal_update_requirements", "work_list_goal", "work_read_brief", "work_update_brief",
+      "work_inspect_goal",
       "workbench_list_summaries",
       "workbench_select",
       "workbench_create",

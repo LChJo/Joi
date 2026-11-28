@@ -24,6 +24,9 @@ import { wrapPartnerRunFailure } from "../../src/main/application/partners/partn
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 import { SqliteWorkPlanRepository } from "../../src/main/infrastructure/persistence/sqlite-work-plan-repository.js";
 import { SqliteWorkspaceLeaseManager } from "../../src/main/infrastructure/persistence/sqlite-workspace-lease-manager.js";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { goalInspectionTools } from "../../src/main/infrastructure/pi/joi-goal-inspection-tools.js";
+import { LocalDispatchCapacityController } from "../../src/main/application/work/local-dispatch-capacity.js";
 
 function seedDispatchFixture(database: RuntimeDatabase, partnerRevisionId: string): void {
   database.transaction((connection) => {
@@ -96,6 +99,70 @@ const baseRecord = (payload: Record<string, unknown>) => ({
 });
 
 describe("partner dispatch instance routing", () => {
+  it("SUP-03: a stop quarantine survives expired leases and a new owner without replaying the orphan", async () => {
+    const { database, root } = await openWithPartner();
+    const clock = new TestClock();
+    const leases = new SqliteWorkspaceLeaseManager({ database, clock });
+    try {
+      const handler = makeHandler(database, { dispatch: async () => { throw new Error("must not replay"); } }, [], undefined, async () => undefined, clock, leases);
+      const prepared = await handler.prepare({ attemptCount: 0, dispatchAttemptId: "attempt_1", outboxId: "o", payloadJson: "{}" });
+      if (prepared === "skipped_terminal") throw new Error("Expected prepared Work");
+      const workspaceRef = "workbench_workspace:workbench_1";
+      const lease = await leases.acquire({ workId: "work_1", workspaceRef, accessMode: "WRITE" });
+      if (lease === null) throw new Error("Expected write lease");
+      prepared.workspaceLease = lease;
+      database.transaction(db => db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+        VALUES ('other','workbench_1','input_1','Other','{}','WRITE','READY',?,?)`).run(clock.now().toISOString(),clock.now().toISOString()));
+      await handler.superviseRun({ dispatchAttemptId: "attempt_1", state: "STOP_UNCONFIRMED", lastProgressAt: clock.now().toISOString(), lastActivityAt: clock.now().toISOString(),
+        outputBytes: 0, stopRequestedAt: clock.now().toISOString(), now: clock.now().toISOString() });
+      clock.advance(11 * 60_000);
+      const nextOwner = new SqliteWorkspaceLeaseManager({ database, clock, owner: "new-process" });
+      expect(await nextOwner.acquire({ workId: "other", workspaceRef, accessMode: "WRITE" })).toBeNull();
+      await expect(handler.finalizeOrphan({ dispatchAttemptId: "attempt_1", instanceStatus: "DISPOSED", kind: "LOCAL_PI", runId: "partner_run:action_1" })).resolves.toBe("waiting");
+      await handler.complete({ prepared, output: { kind: "terminal", status: "UNKNOWN", artifacts: [], body: "Stopped" } });
+      expect(await nextOwner.acquire({ workId: "other", workspaceRef, accessMode: "WRITE" })).not.toBeNull();
+    } finally { database.close(); await rm(root, { recursive: true, force: true }); }
+  });
+  it("SUP-03/05/06: persists stop supervision and exposes a goal blocker before final synthesis", async () => {
+    const { database, root } = await openWithPartner();
+    try {
+      database.transaction(db => {
+        db.prepare("UPDATE dispatch_attempts SET instance_id='instance_9' WHERE dispatch_attempt_id='attempt_1'").run();
+        db.prepare(`INSERT INTO joi_harness_maps(goal_input_id,workbench_id,status,revision,reviewed_revision,created_at,updated_at)
+          VALUES ('input_1','workbench_1','ACTIVE',1,0,'2026-07-29T10:00:00Z','2026-07-29T10:00:00Z')`).run();
+      });
+      const handler = makeHandler(database, { dispatch: async () => { throw new Error("must not replay"); } });
+      const prepared = await handler.prepare({ attemptCount: 0, dispatchAttemptId: "attempt_1", outboxId: "o", payloadJson: "{}" });
+      if (prepared === "skipped_terminal") throw new Error("Expected prepared Work");
+      const observation = { dispatchAttemptId: "attempt_1", lastProgressAt: "2026-07-29T10:00:00.000Z", lastActivityAt: "2026-07-29T10:01:00.000Z",
+        stopRequestedAt: "2026-07-29T10:01:00.000Z", outputBytes: 8192, toolName: "bash", toolStartedAt: "2026-07-29T10:00:00.000Z", reasonCode: "dispatch_watchdog_timed_out" };
+      await handler.superviseRun({ ...observation, state: "STOP_UNCONFIRMED", now: "2026-07-29T10:01:31.000Z" });
+      await handler.superviseRun({ ...observation, state: "RUNNING", now: "2026-07-29T10:01:00.000Z" });
+      const page = await new SqliteWorkbenchAgentRepository(database).listAgents({ workbenchId: "workbench_1", goalId: "input_1", limit: 20 });
+      expect(page.items.find(item => item.agentId === "instance_9")?.supervision).toMatchObject({ state: "STOP_UNCONFIRMED", outputBytes: 8192, toolName: "bash" });
+      const goal = await new SqliteJoiHomeFeedRepository(database).loadGoalDetail("input_1", {});
+      expect(goal?.harness?.progress).toMatchObject({ state: "RECOVERING", recoveryBlock: { workId: "work_1", reason: "STOP_UNCONFIRMED" } });
+      expect(JSON.stringify(goal?.harness?.progress)).not.toContain("command");
+      const capacity=new LocalDispatchCapacityController({ global: 2,perPartner: 1 });
+      const tools=goalInspectionTools({ store: new SqliteGoalLivenessStore(database,capacity),goalInputId: "input_1",workbenchId: "workbench_1" });
+      const inspect=tools.find(tool => tool.name==="work_inspect_goal");
+      if (inspect===undefined) throw new Error("Missing goal inspection tool");
+      const read=async () => JSON.parse((await inspect.execute("inspect",{})).content.filter(item => item.type==='text').map(item => item.text).join('')) as {
+        items: { workId: string; supervision: { state: string; outputBytes: number }; failure?: { sideEffectState: string } }[];
+        lifecycle: { policyClass: string }; snapshotVersion: string;
+        capacity: { state: string; globalAvailable: number };
+      };
+      expect((await read()).capacity).toMatchObject({ state: "AVAILABLE",globalAvailable: 2 });
+      expect(await read()).toMatchObject({ lifecycle: { policyClass: "RECOVERING" },snapshotVersion: expect.any(String) as unknown,
+        items: [{ workId: "work_1",supervision: { state: "STOP_UNCONFIRMED",outputBytes: 8192 } }] });
+      const foreign=goalInspectionTools({ store: new SqliteGoalLivenessStore(database),goalInputId: "input_1",workbenchId: "foreign" })[0];
+      await expect(foreign?.execute("foreign",{})).rejects.toMatchObject({ code: "goal_inspection_scope_invalid" });
+      await handler.complete({ prepared, output: { kind: "terminal", status: "UNKNOWN", body: "Stopped", artifacts: [],
+        failure: { phase: "EXECUTION",reasonCode: "dispatch_watchdog_timed_out",retryable: false,sideEffectState: "UNKNOWN" } } });
+      expect((await read()).items[0]?.failure).toMatchObject({ sideEffectState: "UNKNOWN" });
+      expect((await new SqliteWorkbenchAgentRepository(database).listAgents({ workbenchId: "workbench_1", goalId: "input_1", limit: 20 })).items[0]?.supervision).toBeUndefined();
+    } finally { database.close(); await rm(root, { recursive: true, force: true }); }
+  });
   it("releases a settled lease before a failed conversation projection and preserves a newer generation on retry", async () => {
     const { database,root } = await openWithPartner();
     const clock = new TestClock(),leases = new SqliteWorkspaceLeaseManager({ database,clock });

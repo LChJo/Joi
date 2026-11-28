@@ -20,11 +20,12 @@ import { guardedEditOperations, guardedWriteOperations } from "./pi-filesystem-b
 import { PI_WEB_ACCESS_TOOL_NAMES, PiWebAccessToolFactory } from "./pi-web-access-tools.js";
 import { PI_FINANCIAL_RESEARCH_TOOL_NAMES, PiFinancialResearchToolFactory } from "./pi-financial-research-tools.js";
 import { createGitReadTool } from "./pi-git-read-tool.js";
+import { boundedShellOperations, type ShellResourceLimits, type ShellResourceObserver } from "./bounded-shell-operations.js";
 
 export type PiCodingTool = AgentTool & Pick<ToolDefinition, "promptSnippet" | "promptGuidelines">;
 
 export interface PiCodingToolFactory {
-  create(cwd: string, names: string[], options?: { environmentKeys?: readonly string[] }): PiCodingTool[];
+  create(cwd: string, names: string[], options?: { environmentKeys?: readonly string[] } & ShellResourceObserver): PiCodingTool[];
   readonly names: readonly string[];
 }
 
@@ -94,22 +95,36 @@ export class BuiltinPiCodingToolFactory implements PiCodingToolFactory {
   constructor(
     private readonly webAccess = new PiWebAccessToolFactory(),
     private readonly financialResearch = new PiFinancialResearchToolFactory(),
+    private readonly shellLimits: ShellResourceLimits = { perCallBytes: 16 * 1024 * 1024, executionBytes: 64 * 1024 * 1024 },
   ) {}
 
-  create(cwd: string, names: string[], options?: { environmentKeys?: readonly string[] }): PiCodingTool[] {
+  create(cwd: string, names: string[], options?: { environmentKeys?: readonly string[] } & ShellResourceObserver): PiCodingTool[] {
     const needsWorkspace = names.some((name) => !(PI_WEB_ACCESS_TOOL_NAMES as readonly string[]).includes(name));
     // Native resolution expands Windows short names to match asynchronous filesystem checks.
     const canonical = needsWorkspace ? realpathSync.native(cwd) : cwd;
     if (needsWorkspace && !statSync(canonical).isDirectory()) throw new Error("partner_workspace_not_directory");
     return [...new Set(names)].map((name): PiCodingTool => {
       if (name === "git_read") return createGitReadTool(canonical, safeEnvironment(process.env, [])) as AgentTool;
-      if (name === "bash") return createBashTool(canonical, {
-        exposeSessionEnvironment: false,
-        spawnHook: (context) => ({
-          ...context,
-          env: safeEnvironment(context.env, options?.environmentKeys ?? []),
-        }),
-      }) as AgentTool;
+      if (name === "bash") {
+        const tool = createBashTool(canonical, {
+          exposeSessionEnvironment: false,
+          operations: boundedShellOperations(this.shellLimits, options ?? {}),
+          spawnHook: (context) => ({
+            ...context,
+            env: safeEnvironment(context.env, options?.environmentKeys ?? []),
+          }),
+        });
+        const execute: typeof tool.execute = async (id, parameters, signal, onUpdate) => {
+          const observe = (result: { details?: unknown }) => {
+            const file = (result.details as { fullOutputPath?: unknown } | undefined)?.fullOutputPath;
+            if (typeof file === "string") options?.registerTemporaryFile?.(file);
+          };
+          const result = await tool.execute(id, parameters, signal, update => { observe(update); onUpdate?.(update); });
+          observe(result);
+          return result;
+        };
+        return { ...tool, execute } as PiCodingTool;
+      }
       if (name === "write") return withPromptMetadata(createWriteTool(canonical, { operations: guardedWriteOperations(canonical) }) as AgentTool, createWriteToolDefinition(canonical));
       if (name === "edit") return withPromptMetadata(createEditTool(canonical, { operations: guardedEditOperations(canonical) }) as AgentTool, createEditToolDefinition(canonical));
       if ((PI_WEB_ACCESS_TOOL_NAMES as readonly string[]).includes(name)) {

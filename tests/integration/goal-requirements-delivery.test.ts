@@ -38,7 +38,7 @@ async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-
     { id: "day", text: "Only reply to today's conversations.", kind: "CONSTRAINT", mandatory: true, scope: "GLOBAL", source: { sourceRevision: 1, start: 0, end: 36 } },
     { id: "local", text: "Unrelated personal background.", kind: "PREFERENCE", mandatory: false, scope: "SCOPED", source: { sourceRevision: 1, start: 37, end: 65 } },
   ], retirements: [] });
-  await inbox.createTurn({ inputId: "goal", turnId: "turn", sessionId: "session", workbenchId: wb.workbenchId, createdAt: now });
+  await inbox.createTurn({ inputId: "goal", turnId: "turn", sessionId: "session", workbenchId: wb.workbenchId, createdAt: now,requirementsRevision:1 });
   const repo = new SqliteWorkPlanRepository(fixture.database);
   const work = new WorkOrchestrationService({ clock: fixture.clock, ids: fixture.ids, requirements, repository: repo, reassignment: repo, recovery: repo, goalGate: repo,
     partners: fixture.partners, policy: { evaluate: async () => ({ allowed: true }) } });
@@ -51,6 +51,12 @@ async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-
   const claim = { outboxId: String(outbox.outbox_id), payload: JSON.parse(String(outbox.payload_json)) as { actionId: string; dispatchAttemptId: string; workId: string },
     kind: "partner.dispatch", status: "CLAIMED" as const, attemptCount: 0, availableAt: now, createdAt: now };
   return { wb, inbox, requirements, work, repo, workId, claim };
+}
+
+function queueControllerInput(fixture: RuntimeFixture, workbenchId: string, inputId: string): void {
+  const now=fixture.clock.now().toISOString();
+  fixture.database.transaction(db=>db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+    VALUES (?,?,'Synthetic','PENDING',?,'goal',?,?)`).run(inputId,inputId,workbenchId,now,now));
 }
 
 function delivery(fixture: RuntimeFixture, capture: (text: string, request?: PartnerRunRequest) => void, afterContext?: () => Promise<void>) {
@@ -105,6 +111,7 @@ describe("requirements dispatch and start gates", () => {
     const fixture = await createRuntimeFixture();
     try {
       const ctx = await setup(fixture);
+      await ctx.inbox.completeInput("goal","turn");
       await delivery(fixture, () => undefined).handle(ctx.claim);
       const event = fixture.database.transaction(db => db.prepare("SELECT e.event_id, r.result_id FROM partner_result_events e JOIN work_results r ON r.run_id = e.run_id LIMIT 1").get());
       const first = await ctx.inbox.enqueuePartnerResult({ workbenchId: ctx.wb.workbenchId, workId: ctx.workId, eventId: String(event?.event_id), status: "COMPLETED", resultId: String(event?.result_id), summary: "Done" });
@@ -139,7 +146,9 @@ describe("requirements dispatch and start gates", () => {
       await ctx.work.reassign(reassign);
       fixture.database.transaction(db => db.prepare("UPDATE work_items SET status = 'WAITING' WHERE work_id = ?").run(ctx.workId));
       const resume = { workbenchId: ctx.wb.workbenchId, workId: ctx.workId, turnId: "turn-resume", actionId: "stable-resume", requirementsRevision: 1, instructions: "Apply the relevant user answer." };
-      await ctx.inbox.createTurn({ inputId: "goal", turnId: "turn-resume", workbenchId: ctx.wb.workbenchId, sessionId: "resume", createdAt: fixture.clock.now().toISOString() });
+      await ctx.inbox.completeInput("goal","turn");
+      queueControllerInput(fixture,ctx.wb.workbenchId,"resume-input");
+      await ctx.inbox.createTurn({ inputId: "resume-input", turnId: "turn-resume", workbenchId: ctx.wb.workbenchId, sessionId: "resume", createdAt: fixture.clock.now().toISOString() });
       const first = await ctx.work.resume(resume);
       expect(await ctx.work.resume({ ...resume, instructions: "Duplicate must not replace" })).toEqual(first);
       expect((await ctx.work.readBrief("goal", ctx.wb.workbenchId, ctx.workId))?.instructions).toBe(resume.instructions);
@@ -215,7 +224,9 @@ describe("requirements dispatch and start gates", () => {
           FROM dispatch_attempts a JOIN work_items w ON w.work_id = a.work_id WHERE w.work_id = ?`).run(ctx.workId);
         db.prepare("UPDATE work_items SET status = 'WAITING' WHERE work_id = ?").run(ctx.workId);
       });
-      await ctx.inbox.createTurn({ inputId: "goal", turnId: "continuation", workbenchId: ctx.wb.workbenchId, sessionId: "continue", createdAt: fixture.clock.now().toISOString() });
+      await ctx.inbox.completeInput("goal","turn");
+      queueControllerInput(fixture,ctx.wb.workbenchId,"continuation-input");
+      await ctx.inbox.createTurn({ inputId: "continuation-input", turnId: "continuation", workbenchId: ctx.wb.workbenchId, sessionId: "continue", createdAt: fixture.clock.now().toISOString() });
       await ctx.work.resume({ workbenchId: ctx.wb.workbenchId, workId: ctx.workId, turnId: "continuation", instructions: "Continue the existing Work.", requirementsRevision: 1 });
       await ctx.work.refreshBrief({ goalInputId: "goal", workbenchId: ctx.wb.workbenchId, workId: ctx.workId, turnId: "continuation", actionId: "refresh-continuation", instructions: "Refined instructions for the unstarted continuation.", requirementsRevision: 1 });
       expect((await ctx.work.readBrief("goal", ctx.wb.workbenchId, ctx.workId))?.instructions).toContain("Refined instructions");
@@ -228,6 +239,7 @@ describe("requirements dispatch and start gates", () => {
     const fixture = await createRuntimeFixture();
     try {
       const ctx = await setup(fixture);
+      await ctx.inbox.completeInput("goal","turn");
       await delivery(fixture, () => undefined).handle(ctx.claim);
       const event = fixture.database.transaction(db => db.prepare("SELECT e.event_id, r.result_id FROM partner_result_events e JOIN work_results r ON r.run_id = e.run_id LIMIT 1").get());
       const resultId = String(event?.result_id);
@@ -251,9 +263,7 @@ describe("requirements dispatch and start gates", () => {
         upserts: [{ id: "format", text, kind: "DELIVERABLE", mandatory: true, scope: "GLOBAL", source: { sourceRevision: 2, start: 0, end: text.length } }] });
       const queued = fixture.database.transaction(db => db.prepare("SELECT input_id, status FROM joi_inbox_messages WHERE goal_input_id = 'goal' AND result_revision = 1 AND requirements_revision = 2").get());
       expect(queued).toMatchObject({ input_id: "joi_result_input:goal:goal:r1:q2", status: "PENDING" });
-      await ctx.inbox.createTurn({ inputId: String(first), turnId: "stale-synthesis", sessionId: "synth", workbenchId: ctx.wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
-      fixture.database.transaction(db => db.prepare("UPDATE joi_turns SET requirements_revision = 1 WHERE turn_id = 'stale-synthesis'").run());
-      await expect(ctx.inbox.completeInput(String(first), "stale-synthesis", { outcome: "RESULT_SYNTHESIZED", completionSummary: "Stale answer", committedByTool: true })).resolves.toMatchObject({ goalOutcomePersisted: false });
+      await expect(ctx.inbox.createTurn({ inputId: String(first), turnId: "stale-synthesis", sessionId: "synth", workbenchId: ctx.wb.workbenchId, createdAt: fixture.clock.now().toISOString() })).rejects.toMatchObject({code:"joi_turn_fenced"});
       expect(fixture.database.transaction(db => db.prepare("SELECT requirements_revision, completion_summary FROM joi_goal_outcomes WHERE input_id = 'goal'").get()))
         .toMatchObject({ requirements_revision: 1, completion_summary: "First answer" });
     } finally { await fixture.close(); }

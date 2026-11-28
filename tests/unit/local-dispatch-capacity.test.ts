@@ -4,6 +4,14 @@ import {
 } from "../../src/main/application/work/local-dispatch-capacity.js";
 
 describe("local dispatch capacity", () => {
+  it("exposes actual free slots for only the requested partners", () => {
+    const capacity=new LocalDispatchCapacityController({ global: 3,perPartner: 2 });
+    capacity.reserve({ dispatchAttemptId: "a",partnerId: "visible" });
+    capacity.reserve({ dispatchAttemptId: "b",partnerId: "other" });
+    expect(capacity.inspectCapacity(["visible","unused"])).toEqual({ state: "AVAILABLE",globalLimit: 3,globalUsed: 2,globalAvailable: 1,
+      perPartnerLimit: 2,partners: { visible: { used: 1,available: 1 },unused: { used: 0,available: 2 } } });
+  });
+
   it("limits one partner to four reservations without consuming a global slot", () => {
     const capacity = new LocalDispatchCapacityController();
     for (let index = 1; index <= 4; index += 1) {

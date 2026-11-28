@@ -5,6 +5,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { JoiInboxRecord, JoiInboxRepository, JoiInboxStatus } from "../../application/ports/joi-inbox.js";
 import type { JoiCoordinatorStore, JoiPendingInput } from "../../application/ports/joi-coordinator.js";
 import type { Clock } from "../../application/ports/runtime-store.js";
+import type { GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
 import type { JoiActivityDto, WorkbenchProposalDto } from "../../../shared/joi.js";
 import { needsWorkbenchChoice, parseWorkbenchProposal } from "../../../shared/workbench-choice.js";
 import { DomainError } from "../../domain/errors.js";
@@ -28,6 +29,10 @@ import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
 import { clearJoiTurnRetryState, joiTurnRetryState } from "./sqlite-joi-turn-retry-state.js";
 import { settleInterruptedJoiPlanning } from "./sqlite-joi-planning-failure.js";
 import { nextGoalReopenTime } from "./sqlite-goal-reopen-time.js";
+import { assertRecoveryPostcondition } from "./sqlite-joi-intent-completion.js";
+import { assertGoalTurnCurrent } from "./sqlite-goal-execution-guard.js";
+import { assertGoalTurnClaim } from "./sqlite-goal-turn-claim.js";
+import type { GoalIntentKind } from "../../domain/work/goal-lifecycle.js";
 import { enqueueUserQuestionInTransaction, answerUserQuestionInTransaction, listUserQuestionsInTransaction, activateUserQuestionInTransaction } from "./sqlite-user-question-store.js";
 import { normalizeUserQuestion } from "../../application/joi/user-question-service.js";
 import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL } from "./sqlite-joi-runnable.js";
@@ -408,7 +413,7 @@ function mapRow(row: Row): JoiInboxRecord {
 export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordinatorStore {
   readonly #clock: Clock;
 
-  constructor(private readonly database: TransactionalDatabase, clock?: Clock) {
+  constructor(private readonly database: TransactionalDatabase, clock?: Clock, private readonly capacity?: GoalInspectionCapacityReader) {
     this.#clock = clock ?? { now: () => new Date() };
   }
 
@@ -799,6 +804,9 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       `SELECT i.input_id, CASE WHEN i.goal_input_id IS NOT NULL AND
           (i.input_id LIKE 'joi_harness_review:goal:%' OR i.result_revision IS NOT NULL) THEN '' ELSE i.body END AS body,
         i.status, i.workbench_id, i.goal_input_id, i.result_revision, i.automation_routine_id,
+        (SELECT intent.kind FROM joi_goal_intents intent WHERE intent.input_id=i.input_id) AS intent_kind,
+        (SELECT intent.epoch FROM joi_goal_intents intent WHERE intent.input_id=i.input_id) AS intent_epoch,
+        (SELECT epoch FROM joi_goal_liveness l WHERE l.goal_input_id=COALESCE(i.goal_input_id,i.input_id)) AS goal_epoch,
         i.continuation_prompt, i.reopened_at, i.requirements_revision,
         i.turn_failure_count,i.turn_failed_at,i.turn_failure_reason_code,i.turn_retry_at,i.session_generation,i.turn_retry_epoch,
         (SELECT run.run_id FROM joi_automation_runs run WHERE run.input_id = i.input_id AND run.routine_id = i.automation_routine_id
@@ -842,6 +850,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       ? this.database.transaction(connection => focusedPartnerQuestionReview(connection, goalId, inputId)) : undefined;
     const reviewRevision = harnessReviewResultRevision(inputId,goalId);
     const isSynthesis = reviewRevision === undefined && typeof row.goal_input_id === "string" && typeof row.result_revision === "number";
+    const inspection = ['RECOVER','INSPECT','RECONCILE'].includes(String(row.intent_kind)) || inputId.startsWith('joi_recovery:goal:');
     const reviewBody = reviewRevision === undefined ? undefined : this.database.transaction(db => {
       const disposition = db.prepare(`SELECT o.disposition FROM joi_current_goal_outcomes o
         JOIN joi_inbox_messages g ON g.input_id=o.input_id
@@ -852,7 +861,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     const synthesisContext = isSynthesis && typeof row.workbench_id === "string"
       ? this.database.transaction(connection => loadGoalSynthesisContext(connection, String(row.goal_input_id), String(row.workbench_id), Number(row.result_revision), Number(row.requirements_revision ?? 0)))
       : undefined;
-    const goalContext = !isSynthesis && reviewRevision === undefined && typeof row.workbench_id === "string"
+    const goalContext = !isSynthesis && !inspection && reviewRevision === undefined && typeof row.workbench_id === "string"
       ? this.database.transaction((connection) => loadJoiGoalContext(connection,
         goalId, row.workbench_id as string, typeof row.automation_routine_id === "string" ? "settled-summary" : "with-bodies"))
       : undefined;
@@ -863,6 +872,8 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       return typeof source?.body === "string" ? source.body : undefined;
     });
     return {
+      ...(typeof row.goal_epoch==='number' ? { goalEpoch: row.goal_epoch } : {}),
+      ...(typeof row.intent_kind==='string' ? { intent: { kind: row.intent_kind as GoalIntentKind,epoch: Number(row.intent_epoch) } } : {}),
       retryState: joiTurnRetryState(row),
       ...(typeof row.workbench_id === "string" ? { workbenchId: row.workbench_id } : {}),
       ...(typeof row.automation_routine_id === "string" ? { automationRoutineId: row.automation_routine_id } : {}),
@@ -1087,6 +1098,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
   }
 
   async createTurn(input: {
+    expectedGoalEpoch?: number;
     workbenchId: string;
     createdAt: string;
     inputId: string;
@@ -1098,6 +1110,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     turnId: string;
   }): Promise<void> {
     this.database.transaction((connection) => {
+      assertGoalTurnClaim(connection,input);
       const automationRunId = admitAutomationRun(connection, input.inputId, input.workbenchId);
       connection.prepare(`INSERT INTO joi_turns
         (turn_id, input_id, workbench_id, session_id, source_revision_id, model_revision_id, requirements_revision, status, created_at, updated_at, automation_run_id)
@@ -1109,6 +1122,63 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         session_generation=MAX(session_generation,?) WHERE input_id = ? AND status <> 'CONSUMED'`)
         .run(input.workbenchId, input.createdAt, input.sessionGeneration ?? 0, input.inputId);
     });
+  }
+
+  async assertTurnActive(turnId: string, mode: "ACTIVE" | "COMPLETION" = "ACTIVE"): Promise<void> {
+    this.database.transaction(db => assertGoalTurnCurrent(db,turnId,mode));
+  }
+
+  async finalizeInput(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown> {
+    const now=this.#clock.now().toISOString();
+    this.database.transaction(db => {
+      assertGoalTurnCurrent(db,turnId,"COMPLETION");
+      const owner=db.prepare("SELECT goal_input_id,epoch FROM joi_main_turn_supervision WHERE turn_id=? AND input_id=?").get(turnId,inputId);
+      if (owner===undefined) throw new DomainError("joi_turn_fenced","The goal completion owner is unavailable.");
+      const payload=JSON.stringify(completion ?? null);
+      const previous=db.prepare("SELECT completion_json FROM joi_turn_finalizations WHERE turn_id=?").get(turnId);
+      if (previous!==undefined && previous.completion_json!==payload) throw new DomainError("joi_finalization_conflict","The finalization identity already has a different outcome.");
+      db.prepare(`INSERT INTO joi_turn_finalizations(turn_id,input_id,goal_input_id,epoch,completion_json,status,next_retry_at,created_at,updated_at)
+        VALUES (?,?,?,?,?,'PENDING',?,?,?) ON CONFLICT(turn_id) DO NOTHING`).run(turnId,inputId,String(owner.goal_input_id),Number(owner.epoch),payload,now,now,now);
+      db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS',next_check_at=CASE WHEN next_check_at IS NULL OR next_check_at>? THEN ? ELSE next_check_at END WHERE goal_input_id=?")
+        .run(new Date(Date.parse(now)+180_000).toISOString(),new Date(Date.parse(now)+180_000).toISOString(),String(owner.goal_input_id));
+    });
+    try {
+      const result=await this.completeInput(inputId,turnId,completion);
+      this.database.transaction(db => db.prepare("UPDATE joi_turn_finalizations SET status='COMPLETED',updated_at=? WHERE turn_id=? AND status='PENDING'").run(now,turnId));
+      return result;
+    }
+    catch (error: unknown) {
+      if (retryableFinalizationError(error)) throw new DomainError("joi_turn_finalization_pending","The committed execution is waiting for durable finalization.");
+      this.database.transaction(db => db.prepare("UPDATE joi_turn_finalizations SET status='FENCED',reason_code='finalization_rejected',updated_at=? WHERE turn_id=? AND status='PENDING'").run(now,turnId));
+      throw error;
+    }
+  }
+
+  async reconcileFinalizations(): Promise<void> {
+    const now=this.#clock.now().toISOString();
+    const rows=this.database.transaction(db => db.prepare(`SELECT f.*,l.epoch AS current_epoch,g.canceled_at,g.dismissed_at FROM joi_turn_finalizations f
+      JOIN joi_goal_liveness l ON l.goal_input_id=f.goal_input_id JOIN joi_inbox_messages g ON g.input_id=f.goal_input_id
+      WHERE f.status='PENDING' AND f.next_retry_at<=? ORDER BY f.next_retry_at,f.turn_id LIMIT 25`).all(now));
+    for (const row of rows) {
+      const turnId=String(row.turn_id);
+      try {
+        if (row.epoch!==row.current_epoch || row.canceled_at!==null || row.dismissed_at!==null) throw new DomainError("joi_turn_fenced","The completion belongs to a revoked goal epoch.");
+        const completion=JSON.parse(String(row.completion_json)) as JoiInputCompletion | null;
+        await this.completeInput(String(row.input_id),turnId,completion ?? undefined);
+        this.database.transaction(db => db.prepare("UPDATE joi_turn_finalizations SET status='COMPLETED',updated_at=? WHERE turn_id=? AND status='PENDING'").run(now,turnId));
+      } catch (error: unknown) {
+        const retry=retryableFinalizationError(error);
+        const next=new Date(Date.parse(now)+Math.min(180_000,2_000*2**Math.min(7,Number(row.attempts)))).toISOString();
+        this.database.transaction(db => {
+          db.prepare(`UPDATE joi_turn_finalizations SET status=?,attempts=attempts+1,next_retry_at=?,reason_code=?,updated_at=? WHERE turn_id=? AND status='PENDING'`)
+            .run(retry ? 'PENDING' : 'FENCED',next,retry ? 'finalization_storage_unavailable' : 'finalization_rejected',now,turnId);
+          if (!retry) {
+            db.prepare("UPDATE joi_turns SET status='ABORTED',updated_at=? WHERE turn_id=? AND status='RUNNING'").run(now,turnId);
+            db.prepare("UPDATE joi_main_turn_supervision SET state='SETTLED',updated_at=? WHERE turn_id=?").run(now,turnId);
+          }
+        });
+      }
+    }
   }
 
   async validateSynthesisState(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean): Promise<void> {
@@ -1147,6 +1217,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     return this.database.transaction((connection) => {
       if ((completion?.outcome === "DIRECT_ANSWER" || completion?.outcome === "TEAM_READY")
         && connection.prepare("SELECT 1 FROM joi_turns WHERE turn_id=? AND input_id=? AND status='COMPLETED'").get(turnId, inputId) !== undefined) return undefined;
+      assertGoalTurnCurrent(connection,turnId,"COMPLETION");
       const now = this.#clock.now().toISOString();
       clearJoiTurnRetryState(connection, inputId);
       const superseded = consumeSupersededGoalSynthesis(connection, inputId, now);
@@ -1168,6 +1239,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         JOIN joi_goal_execution_gates gate ON gate.goal_input_id = i.input_id
         WHERE i.input_id = ?`).get(inputId) as { goal_input_id?: unknown; resume_input_id?: unknown; status?: unknown; reason_code?: unknown } | undefined;
       const directGate = resumeGate ?? originalGate;
+      assertRecoveryPostcondition(connection, inputId, turnId, now, this.capacity);
       if (directGate !== undefined && directGate.status !== "OPEN") {
         connection.prepare("UPDATE joi_turns SET status = 'COMPLETED', updated_at = ? WHERE turn_id = ? AND input_id = ?")
           .run(now, turnId, inputId);
@@ -1424,6 +1496,17 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     ));
   }
 
+  async recordTurnActivity(turnId: string, activity: { sequence: number; kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number }): Promise<void> {
+    if (!Number.isSafeInteger(activity.sequence) || activity.sequence<1 || !Number.isSafeInteger(activity.bytes) || activity.bytes<0) return;
+    if (activity.kind==='DATA' && activity.bytes===0) return;
+    this.database.transaction(db => db.prepare(`UPDATE joi_main_turn_supervision SET event_sequence=?,last_data_at=?,
+      last_semantic_progress_at=CASE WHEN ? THEN ? ELSE last_semantic_progress_at END,updated_at=?
+      WHERE turn_id=? AND state='RUNNING' AND event_sequence<?
+        AND epoch=(SELECT epoch FROM joi_goal_liveness WHERE goal_input_id=joi_main_turn_supervision.goal_input_id)`)
+      .run(activity.sequence,this.#clock.now().toISOString(),activity.kind==='LIFECYCLE' ? 1 : 0,this.#clock.now().toISOString(),
+        this.#clock.now().toISOString(),turnId,activity.sequence));
+  }
+
   async updateTurnSource(turnId: string, sourceRevisionId: string, modelRevisionId: string): Promise<void> {
     this.database.transaction((connection) => connection.prepare(`UPDATE joi_turns
       SET source_revision_id = ?, model_revision_id = ?, updated_at = ? WHERE turn_id = ?`).run(
@@ -1442,13 +1525,16 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
   async recoverOnBoot(): Promise<void> {
     this.database.transaction((connection) => {
       const now = this.#clock.now().toISOString();
+      connection.prepare(`UPDATE joi_main_turn_supervision SET state='SETTLED',updated_at=? WHERE turn_id IN
+        (SELECT turn_id FROM joi_turn_finalizations WHERE status='PENDING')`).run(now);
       const interrupted = connection.prepare(`SELECT t.turn_id, t.input_id,
         COALESCE(direct.completed_at, synthesis.completed_at) AS completed_at
         FROM joi_turns t JOIN joi_inbox_messages i ON i.input_id = t.input_id
         LEFT JOIN joi_turn_completions direct ON direct.input_id = t.input_id AND direct.turn_id = t.turn_id
         LEFT JOIN joi_goal_outcomes synthesis ON synthesis.input_id = i.goal_input_id
           AND synthesis.completion_key = 'turn:' || t.turn_id AND synthesis.result_revision = i.result_revision
-        WHERE t.status = 'RUNNING' ORDER BY t.created_at, t.turn_id`).all() as {
+        WHERE t.status = 'RUNNING' AND NOT EXISTS(SELECT 1 FROM joi_turn_finalizations f WHERE f.turn_id=t.turn_id AND f.status='PENDING')
+        ORDER BY t.created_at, t.turn_id`).all() as {
         turn_id: string; input_id: string; completed_at: string | null;
       }[];
       for (const { turn_id: turnId, input_id: inputId, completed_at: completedAt } of interrupted) {
@@ -1487,6 +1573,9 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         WHERE turn_id = ? AND input_id = ? AND status IN ('PENDING','RUNNING','WAITING')`)
         .run(...values, now, turnId, inputId);
     } else connection.prepare("UPDATE joi_turns SET status = 'FAILED', updated_at = ? WHERE turn_id = ?").run(now, turnId);
+    const superseded=connection.prepare(`SELECT 1 FROM joi_main_turn_supervision s
+      JOIN joi_goal_liveness l ON l.goal_input_id=s.goal_input_id WHERE s.turn_id=? AND s.epoch<>l.epoch`).get(turnId);
+    if (superseded!==undefined) return true;
     if (!interruptedAtBoot) {
       connection.prepare(`UPDATE joi_inbox_messages SET turn_failure_count=turn_failure_count+1,
         turn_failed_at=?,turn_failure_reason_code=?,turn_retry_at=NULL WHERE input_id=?`)
@@ -1532,6 +1621,12 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       settleInterruptedJoiPlanning(connection,{now,stoppedBefore:new Date(Date.parse(now)-30_000).toISOString()});
     });
   }
+}
+
+function retryableFinalizationError(error: unknown): boolean {
+  if (!(error instanceof Error) || !("code" in error)) return false;
+  if (["SQLITE_BUSY","SQLITE_LOCKED","SQLITE_IOERR","SQLITE_FULL"].includes(String(error.code))) return true;
+  return error.code==='ERR_SQLITE_ERROR' && 'errcode' in error && [5,6,7,10,13].includes(Number(error.errcode)&255);
 }
 
 function recoverInterruptedGoalReviews(connection: DatabaseSync, now: string): void {

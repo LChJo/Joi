@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 import { AgentService } from "../application/agents/agent-service.js";
+import { LocalDispatchCapacityController } from "../application/work/local-dispatch-capacity.js";
 import { UserQuestionService } from "../application/joi/user-question-service.js";
 import { AuthService } from "../application/auth/auth-service.js";
 import { LifeService } from "../application/lives/life-service.js";
@@ -122,7 +123,8 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     const vault = desktop.vault;
     homeFeedReader = new WorkerHomeFeedRepository(databasePath);
     const pid = String(process.pid);
-    const persistence = wirePersistence({ clock, database, pid, userDataDirectory,
+    const localDispatchCapacity=new LocalDispatchCapacityController();
+    const persistence = wirePersistence({ clock, database, pid, userDataDirectory,capacity: localDispatchCapacity,
       runDirectory: configuration.runDirectory, homeFeedRepository: homeFeedReader,
     });
     const modelSourceStack = wireModelSources({ clock, ids, persistence, vault });
@@ -148,6 +150,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       workbenchStack,
     });
     const runtimeStack = wireRuntime({
+      localDispatchCapacity,
       clock,
       database,
       diagnostics: runtimeDiagnostics,

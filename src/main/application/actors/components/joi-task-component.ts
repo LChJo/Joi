@@ -5,14 +5,14 @@ import {
 import type { ActorComponent, ActorTickContext } from "../../ports/actor-runtime.js";
 import type { JoiTaskInbox, JoiTaskPendingInput, JoiTurnDriver, ModelSourceGate } from "../../ports/joi-task.js";
 import { GOAL_SYNTHESIS_YIELD } from "../../ports/joi-task.js";
+import { MainTurnSupervisor } from "../main-turn-supervisor.js";
+import { MAIN_TURN_DATA_SILENCE_MILLIS } from "../../../domain/work/goal-lifecycle.js";
 import { isSynthesisOutputFailure, isTerminalTurnFailure, JOI_TURN_FAILURE_LIMIT, JOI_TURN_RETRY_BASE_MILLIS, JOI_TURN_RETRY_MAX_MILLIS } from "../../../domain/work/joi-turn-recovery.js";
 
 const DEFAULT_ORPHAN_SCAN_EVERY_MILLIS = 30_000;
-// The stale-turn orphan sweep must run strictly after the in-memory stall abort so a
-// Turn that is still being driven is never failed out from under the stall watchdog
-// (orphan detection 20 min > stall abort 15 min).
+// Owned Turns are excluded from orphan recovery regardless of total execution age.
 const DEFAULT_STALE_TURN_OLDER_THAN_MILLIS = 20 * 60_000;
-const DEFAULT_STALLED_TURN_AFTER_MILLIS = 15 * 60_000;
+const DEFAULT_STALLED_TURN_AFTER_MILLIS = MAIN_TURN_DATA_SILENCE_MILLIS;
 const DEFAULT_MAX_CONSECUTIVE_FAILURES = JOI_TURN_FAILURE_LIMIT;
 // A deterministic failure re-claimed the very next tick would burn the whole crash-loop
 // budget in seconds while reproducing itself. Back each retry off exponentially so the
@@ -32,6 +32,10 @@ interface InFlightTurn {
   synthesis: boolean;
   userCanceled?: boolean;
   retryEpoch?: number;
+  supervisor: MainTurnSupervisor;
+  supervisedTurnId?: string;
+  stopUnconfirmedRecorded?: boolean;
+  settlementFailureCount?: number;
 }
 
 /**
@@ -58,19 +62,40 @@ export class JoiTaskComponent implements ActorComponent {
   }) {}
 
   async update(ctx: ActorTickContext): Promise<void> {
-    for (const turn of this.#inFlight.values()) await this.#converge(ctx, turn);
+    try { await this.dependencies.inbox.reconcileFinalizations?.(); }
+    catch (error: unknown) { emitRuntimeDiagnostic(ctx.diagnostics,"joi.actor.component_failed",{
+      actorId: "joi",componentName: "joi-finalization",errorCode: runtimeDiagnosticErrorCode(error),
+    }); }
+    for (const turn of this.#inFlight.values()) {
+      try { await this.#converge(ctx, turn); }
+      catch (error: unknown) {
+        emitRuntimeDiagnostic(ctx.diagnostics, "joi.input.scheduler_failed", {
+          inputId: turn.inputId, errorCode: runtimeDiagnosticErrorCode(error),
+        });
+      }
+    }
     await this.#startPending(ctx);
     await this.#recoverOrphanTurns(ctx);
   }
 
   async #converge(ctx: ActorTickContext, turn: InFlightTurn): Promise<void> {
+    const supervision = await this.dependencies.inbox.loadTurnSupervision?.(turn.inputId);
+    if (supervision !== undefined) turn.supervisedTurnId = supervision.turnId;
+    const monotonicNow = ctx.monotonicNow ?? ctx.now.getTime();
+    const assessment = turn.supervisor.observe({ now: ctx.now.getTime(), monotonicNow,
+      ...(supervision === undefined ? {} : { persisted: supervision }),
+      silenceMillis: this.dependencies.stalledTurnAfterMillis ?? DEFAULT_STALLED_TURN_AFTER_MILLIS });
     // A user cancel is a DB fact (canceled_at); abort the live reasoning session instead
     // of letting it run to completion. Checked every tick so the abort lands within one
     // actor cycle of the cancel request.
-    if (turn.settled === undefined && !turn.cancelRequested && await this.dependencies.inbox.isCanceled(turn.inputId)) {
+    if (turn.settled === undefined && !turn.cancelRequested && (supervision?.superseded===true || await this.dependencies.inbox.isCanceled(turn.inputId))) {
       turn.cancelRequested = true;
       turn.userCanceled = true;
-      turn.abortController.abort();
+      turn.supervisor.stopping(monotonicNow);
+      try {
+        if (turn.supervisedTurnId !== undefined) await this.dependencies.inbox.requestTurnStop?.(turn.inputId, turn.supervisedTurnId,
+          { state: "STOPPING", at: ctx.now.toISOString(), reasonCode: supervision?.superseded===true ? "goal_epoch_superseded" : "user_canceled" });
+      } finally { turn.abortController.abort(); }
       emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.turn_cancel_requested", {
         inputId: turn.inputId,
         reason: "user_canceled",
@@ -78,13 +103,21 @@ export class JoiTaskComponent implements ActorComponent {
       // Keep the goal reserved until the driver promise settles.
       return;
     }
-    const stalled = turn.settled === undefined
-      && ctx.now.getTime() - turn.startedAt >= (this.dependencies.stalledTurnAfterMillis ?? DEFAULT_STALLED_TURN_AFTER_MILLIS);
+    const stalled = turn.settled === undefined && assessment.silent;
+    if (turn.settled === undefined && turn.cancelRequested && assessment.stopUnconfirmed && !turn.stopUnconfirmedRecorded) {
+      if (turn.supervisedTurnId !== undefined) await this.dependencies.inbox.requestTurnStop?.(turn.inputId, turn.supervisedTurnId,
+        { state: "STOP_UNCONFIRMED", at: ctx.now.toISOString(), reasonCode: "main_turn_stop_unconfirmed" });
+      turn.stopUnconfirmedRecorded = true;
+    }
     if (turn.settled === undefined && !stalled) return;
     if (turn.settled === undefined && stalled) {
       if (!turn.cancelRequested) {
         turn.cancelRequested = true;
-        turn.abortController.abort();
+        turn.supervisor.stopping(monotonicNow);
+        try {
+          if (turn.supervisedTurnId !== undefined) await this.dependencies.inbox.requestTurnStop?.(turn.inputId, turn.supervisedTurnId,
+            { state: "STOPPING", at: ctx.now.toISOString(), reasonCode: "main_turn_data_stalled" });
+        } finally { turn.abortController.abort(); }
         emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.turn_cancel_requested", {
           inputId: turn.inputId,
           reason: "stalled",
@@ -93,7 +126,7 @@ export class JoiTaskComponent implements ActorComponent {
       // A retry must wait for the aborted provider request to settle.
       return;
     }
-    this.#inFlight.delete(turn.inputId);
+    if (turn.supervisedTurnId !== undefined) await this.dependencies.inbox.confirmTurnStopped?.(turn.inputId, turn.supervisedTurnId);
     const outcome = turn.settled ?? "failed";
     const errorCode = outcome === "failed" ? turn.errorCode ?? "joi_task_turn_stalled" : undefined;
     if (turn.userCanceled === true) {
@@ -118,7 +151,8 @@ export class JoiTaskComponent implements ActorComponent {
         ...(turn.retryEpoch === undefined ? {} : { epoch: turn.retryEpoch }),
       });
       const retryState = await this.dependencies.inbox.getRetryState?.(turn.inputId);
-      const failures = retryState?.failureCount ?? (this.#failures.get(turn.inputId) ?? 0) + 1;
+      const failures = retryState?.failureCount ?? turn.settlementFailureCount ?? (this.#failures.get(turn.inputId) ?? 0) + 1;
+      turn.settlementFailureCount=failures;
       const terminalFailure = isTerminalTurnFailure(errorCode ?? "")
         || turn.inputId.startsWith("joi_result_input:") && isSynthesisOutputFailure(errorCode ?? "");
       const superseded = turn.retryEpoch !== undefined && retryState !== undefined && turn.retryEpoch !== retryState.epoch;
@@ -158,6 +192,7 @@ export class JoiTaskComponent implements ActorComponent {
       this.#failures.delete(turn.inputId);
       this.#backoffUntil.delete(turn.inputId);
     }
+    this.#inFlight.delete(turn.inputId);
     emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.turn_settled", {
       durationMs: Math.max(0, ctx.now.getTime() - turn.startedAt),
       inputId: turn.inputId,
@@ -246,6 +281,7 @@ export class JoiTaskComponent implements ActorComponent {
     const startedAt = ctx.now.getTime();
     const abortController = new AbortController();
     const turn: InFlightTurn = { abortController, cancelRequested: false, goalInputId, inputId, settled: undefined, startedAt, synthesis,
+      supervisor: new MainTurnSupervisor(ctx.monotonicNow ?? startedAt),
       ...(retryState === undefined ? {} : { retryEpoch: retryState.epoch }) };
     this.#inFlight.set(inputId, turn);
     emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.input_started", { inputId });

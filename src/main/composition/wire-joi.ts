@@ -87,6 +87,7 @@ export function wireJoi(input: {
     resolver: modelSourceStack.configuredModelResolver,
     sessionStore: persistence.piReasoningSessionStore,
     tools: (turn) => selectJoiReasoningToolsForInput(createJoiReasoningTools({
+      assertTurnActive: name => persistence.joiInboxRepository.assertTurnActive(turn.turnId,name==='turn_complete' ? "COMPLETION" : "ACTIVE"),
       automation,
       workbenchChanges: workbenchStack.workbenchChanges,
       workbenchId: turn.workbenchId,
@@ -100,6 +101,7 @@ export function wireJoi(input: {
       recordEvidenceRead: (receipt) => methodLearningStore.recordEvidenceRead(receipt),
       goalInputId: turn.goalInputId ?? goalFromInputIdPrefix(turn.inputId),
       requirements: persistence.goalRequirements,
+      inspection: persistence.goalLiveness,
       harness: persistence.joiHarnessRepository,
       inputId: turn.inputId,
       instances: partnerStack.partnerInstances,

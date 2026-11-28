@@ -1,4 +1,5 @@
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
+import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 import { enqueueHistoricalMemory } from "./sqlite-historical-memory-store.js";
@@ -306,17 +307,15 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
       const rows = connection.prepare(`SELECT m.goal_input_id, m.workbench_id,
         (SELECT failed.work_id FROM work_items failed
           WHERE failed.input_id = m.goal_input_id AND failed.status = 'FAILED'
-            AND (SELECT COUNT(*) FROM work_recovery_attempts a WHERE a.source_work_id = failed.work_id) < 2
-            AND (SELECT COUNT(*) FROM joi_inbox_messages recovery
-                  WHERE recovery.goal_input_id = m.goal_input_id
-                    AND substr(recovery.idempotency_key, 1, length('work_recovery:' || failed.work_id || ':'))
-                      = 'work_recovery:' || failed.work_id || ':') < 2
+            AND ${unresolvedWorkFailureSql("failed.work_id", "m.goal_input_id")}
+            AND ${workRecoveryHighWaterSql("failed.work_id", "m.goal_input_id")} < 2
           ORDER BY failed.updated_at DESC, failed.work_id DESC LIMIT 1) AS source_work_id
         FROM joi_harness_maps m
         JOIN joi_goal_result_sets rs ON rs.original_input_id = m.goal_input_id
         JOIN joi_current_goal_outcomes o ON o.input_id = m.goal_input_id AND o.result_revision = rs.revision
         JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
         WHERE m.status = 'ACTIVE' AND rs.synthesized_revision = rs.revision
+          AND NOT EXISTS(SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND l.authority='LIVENESS')
           AND o.disposition = 'BLOCKED'
           AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
           AND ${SYNTHESIS_IDLE_SQL}
@@ -328,17 +327,12 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
       return rows.flatMap((row) => {
         const sourceWorkId = optionalText(row, "source_work_id");
         if (sourceWorkId === null) return [];
-        const prefix = `work_recovery:${sourceWorkId}:`;
         const attemptRow = connection.prepare(`SELECT
-          (SELECT COUNT(*) FROM work_recovery_attempts WHERE source_work_id = ?) AS recorded_attempts,
-          (SELECT COUNT(*) FROM joi_inbox_messages WHERE goal_input_id = ?
-            AND substr(idempotency_key, 1, length(?)) = ?) AS recovery_inputs`)
-          .get(sourceWorkId, textValue(row, "goal_input_id"), prefix, prefix) as Row;
+          ${workRecoveryHighWaterSql("w.work_id", "w.input_id")} AS high_water
+          FROM work_items w WHERE w.work_id=? AND w.input_id=?`)
+          .get(sourceWorkId, textValue(row, "goal_input_id")) as Row;
         return [{
-          attemptNo: Math.max(
-            numberValue(attemptRow, "recorded_attempts"),
-            numberValue(attemptRow, "recovery_inputs"),
-          ) + 1,
+          attemptNo: numberValue(attemptRow, "high_water") + 1,
           goalInputId: textValue(row, "goal_input_id"),
           sourceWorkId,
           workbenchId: textValue(row, "workbench_id"),
@@ -349,17 +343,12 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
 
   async enqueueWorkRecovery(input: { now: string; seed: HarnessWorkRecoverySeed }): Promise<string | null> {
     return this.database.transaction((connection) => {
-      const prefix = `work_recovery:${input.seed.sourceWorkId}:`;
       const recoveryCounts = connection.prepare(`SELECT
-        (SELECT COUNT(*) FROM work_recovery_attempts WHERE source_work_id = ?) AS recorded_attempts,
-        (SELECT COUNT(*) FROM joi_inbox_messages WHERE goal_input_id = ?
-          AND substr(idempotency_key, 1, length(?)) = ?) AS recovery_inputs`).get(
-        input.seed.sourceWorkId, input.seed.goalInputId, prefix, prefix,
-      ) as Row;
-      const currentAttempts = Math.max(
-        numberValue(recoveryCounts, "recorded_attempts"),
-        numberValue(recoveryCounts, "recovery_inputs"),
-      );
+        ${workRecoveryHighWaterSql("w.work_id", "w.input_id")} AS high_water
+        FROM work_items w WHERE w.work_id=? AND w.input_id=?`).get(
+        input.seed.sourceWorkId, input.seed.goalInputId,
+      ) as Row | undefined;
+      const currentAttempts = recoveryCounts === undefined ? 2 : numberValue(recoveryCounts, "high_water");
       if (currentAttempts >= 2 || input.seed.attemptNo !== currentAttempts + 1) return null;
       const eligible = connection.prepare(`SELECT 1 FROM work_items w
         JOIN joi_harness_maps m ON m.goal_input_id = w.input_id AND m.status = 'ACTIVE'
@@ -367,6 +356,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
         JOIN joi_current_goal_outcomes o ON o.input_id = w.input_id AND o.result_revision = rs.revision AND o.disposition = 'BLOCKED'
         JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
         WHERE w.work_id = ? AND w.input_id = ? AND w.workbench_id = ? AND w.status = 'FAILED'
+          AND ${unresolvedWorkFailureSql("w.work_id", "w.input_id")}
           AND rs.synthesized_revision = rs.revision
           AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
           AND ${SYNTHESIS_IDLE_SQL}

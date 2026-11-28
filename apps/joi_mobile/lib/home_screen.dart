@@ -18,6 +18,52 @@ String goalTitle(RemoteGoalCard goal) =>
     goal.title.isEmpty ? tr(Msg.commonInputAwaitingConfirmation) : goal.title;
 
 String goalStatusLabel(RemoteGoalCard goal) {
+  final lifecycle = goal.lifecycle;
+  if (lifecycle != null) {
+    if (lifecycle.policyClass == 'PAUSED') {
+      return tr(
+        lifecycle.detailedState == 'USER_PAUSED'
+            ? Msg.homeLifecycleUserPaused
+            : Msg.homeLifecyclePaused,
+      );
+    }
+    if (lifecycle.policyClass == 'WAITING_USER') {
+      return tr(Msg.homeJoiProgressUser);
+    }
+    final detail = <String, Msg>{
+      'RECONCILING': Msg.homeLifecycleExploring,
+      'INSPECTING_PARTNERS': Msg.homeLifecycleInspecting,
+      'SETTLING': Msg.homeLifecycleSettling,
+      'STOPPING': Msg.homeSupervisionStopping,
+      'STOP_UNCONFIRMED': Msg.homeSupervisionUnconfirmed,
+    }[lifecycle.detailedState];
+    if (detail != null) return tr(detail);
+    if (const [
+      'ARRANGING',
+      'ARRANGED',
+      'RUNNING',
+      'REVIEWING',
+      'EXTENDING',
+      'FINALIZING',
+      'COMPLETED',
+      'COMPLETED_WITH_GAPS',
+      'FAILED',
+      'CANCELED',
+    ].contains(lifecycle.detailedState)) {
+      return statusLabel(lifecycle.detailedState);
+    }
+    return tr(
+      <String, Msg>{
+            'WAITING_PARTNERS': Msg.homeJoiProgressPartners,
+            'DISPATCHING': Msg.homePlanning,
+            'ORGANIZING': Msg.homeSummarizing,
+            'RECOVERING': Msg.homeJoiProgressRecovering,
+            'EXPLORING': Msg.homeLifecycleExploring,
+            'FINISHED': Msg.homeJoiProgressCompleted,
+          }[lifecycle.policyClass] ??
+          Msg.homeLifecycleExploring,
+    );
+  }
   if (goal.status == 'NEEDS_ATTENTION' &&
       goal.reasonCode == 'harness_review_unrecoverable') {
     return tr(Msg.homeReviewInterrupted);
@@ -29,15 +75,54 @@ String goalStatusLabel(RemoteGoalCard goal) {
   };
 }
 
-String? goalRecoveryHint(RemoteGoalCard goal) => switch (goal.recovery) {
-  (phase: 'QUEUED', attempts: _, retryAt: _) => tr(Msg.homeSynthesisQueuedHint),
-  (phase: 'WAITING_RETRY', :final attempts, retryAt: final DateTime retryAt) =>
-    tr(Msg.homeSynthesisRetryScheduled, {
-      'attempts': attempts,
-      'time': formatUiDate(retryAt),
-    }),
-  _ => null,
-};
+String? goalRecoveryHint(RemoteGoalCard goal) {
+  final lifecycle = goal.lifecycle;
+  if (lifecycle != null) {
+    if (lifecycle.policyClass == 'PAUSED') {
+      if (lifecycle.detailedState == 'USER_PAUSED') return null;
+      return tr(
+        <String, Msg>{
+              'goal_queue_stalled': Msg.homeLifecycleQueueStalled,
+              'goal_inspection_failed': Msg.homeLifecycleInspectionFailed,
+              'goal_no_progress': Msg.homeLifecycleNoProgressPaused,
+              'goal_recovery_exhausted': Msg.homeLifecycleRecoveryExhausted,
+              'goal_source_unavailable': Msg.homeLifecycleSourceUnavailable,
+              'main_turn_stop_unconfirmed':
+                  Msg.homeLifecycleStopUnconfirmedPaused,
+            }[lifecycle.reasonCode] ??
+            Msg.homeLifecyclePausedHint,
+      );
+    }
+    if (lifecycle.nextActionAt case final DateTime at) {
+      return tr(Msg.homeLifecycleActionScheduled, {'time': formatUiDate(at)});
+    }
+    if (lifecycle.nextCheckAt case final DateTime at) {
+      if (lifecycle.executionState == 'SCHEDULED' ||
+          lifecycle.policyClass == 'WAITING_PARTNERS') {
+        return tr(Msg.homeLifecycleCheckScheduled, {'time': formatUiDate(at)});
+      }
+    }
+    if (lifecycle.executionState == 'QUEUED') {
+      return tr(Msg.homeJoiProgressQueuedHint);
+    }
+    return null;
+  }
+  return switch (goal.recovery) {
+    (phase: 'QUEUED', attempts: _, retryAt: _) => tr(
+      Msg.homeSynthesisQueuedHint,
+    ),
+    (
+      phase: 'WAITING_RETRY',
+      :final attempts,
+      retryAt: final DateTime retryAt,
+    ) =>
+      tr(Msg.homeSynthesisRetryScheduled, {
+        'attempts': attempts,
+        'time': formatUiDate(retryAt),
+      }),
+    _ => null,
+  };
+}
 
 String statusLabel(String value) =>
     {

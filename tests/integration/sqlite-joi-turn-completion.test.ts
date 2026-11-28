@@ -94,7 +94,7 @@ describe("persisted joi Turn completions", () => {
       await inbox.createTurn({ createdAt: now, inputId: goal.inputId, sessionId: "fixture-continued", turnId: "fixture-continued", workbenchId: workbench.workbenchId });
       await inbox.completeInput(goal.inputId, "fixture-continued");
       const retried = (await feed.load(fixture.clock.now())).goals.find((item) => item.goalId === goal.inputId);
-      expect(retried).toMatchObject({ goalId: goal.inputId, status: "FAILED" });
+      expect(retried).toMatchObject({ goalId: goal.inputId, status: "ARRANGING", lifecycle: {policyClass:"EXPLORING",nextCheckAt:expect.any(String) as unknown} });
       expect(retried?.completionSummary).toBeUndefined();
       expect((await feed.listGoalResults(goal.inputId))?.items).toHaveLength(1);
     } finally {

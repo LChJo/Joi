@@ -1,6 +1,13 @@
 /** SQL fragments use the inbox alias `i` in both foreground and background scheduling. */
 export const JOI_ACTIVE_INPUT_SQL = `
   i.canceled_at IS NULL AND i.dismissed_at IS NULL AND i.failed_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM joi_turn_finalizations f WHERE f.goal_input_id=COALESCE(i.goal_input_id,i.input_id) AND f.status='PENDING')
+  AND NOT EXISTS (SELECT 1 FROM joi_goal_liveness paused
+    WHERE paused.goal_input_id=COALESCE(i.goal_input_id,i.input_id) AND (paused.paused_reason IS NOT NULL OR paused.user_paused=1))
+  AND NOT EXISTS (SELECT 1 FROM joi_main_turn_supervision stopping
+    WHERE stopping.goal_input_id=COALESCE(i.goal_input_id,i.input_id) AND stopping.state IN ('STOPPING','STOP_UNCONFIRMED'))
+  AND NOT EXISTS (SELECT 1 FROM joi_goal_intents intent JOIN joi_goal_liveness l ON l.goal_input_id=intent.goal_input_id
+    WHERE intent.input_id=i.input_id AND intent.epoch<>l.epoch)
   AND (i.workbench_id IS NULL OR EXISTS (
     SELECT 1 FROM workbenches input_bench
      WHERE input_bench.workbench_id = i.workbench_id AND input_bench.status = 'ACTIVE'

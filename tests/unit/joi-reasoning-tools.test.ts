@@ -18,6 +18,13 @@ const partnerDto: PartnerDto = {
 };
 
 describe("partner tool access guidance", () => {
+  it("fences tool side effects before invoking a stale controller", async () => {
+    const calls: string[]=[];
+    const { tools }=makeTools({ assertTurnActive: async () => { calls.push("guard"); throw new DomainError("joi_turn_fenced","Synthetic stale owner"); } });
+    const tool=tools.find(item => item.name==='partner_list_available');
+    await expect(tool?.execute("fenced",{})).rejects.toMatchObject({ code: "joi_turn_fenced" });
+    expect(calls).toEqual(["guard"]);
+  });
   it("allows external reads while limiting workspace writes", () => {
     const tool = makeTools().tools.find(candidate => candidate.name === "partner_set_tools");
     expect(tool?.description).toContain("read task inputs inside or outside the Workbench workspace");
@@ -44,6 +51,7 @@ interface HarnessRecorder {
 }
 
 function makeTools(options: {
+  assertTurnActive?: () => Promise<void>;
   requirements?: GoalRequirementsRepository;
   workPage?: (query: GoalWorkListQuery) => Promise<GoalWorkListPage>;
   automationCalls?: { input: Record<string, unknown>; key?: string; method: string }[];
@@ -84,6 +92,7 @@ function makeTools(options: {
   const harnessCalls = options.harness?.calls ?? [];
   const push = (method: string, args: Record<string, unknown>): void => { harnessCalls.push({ args, method }); };
   const tools = createJoiReasoningTools({
+    ...(options.assertTurnActive===undefined ? {} : { assertTurnActive: options.assertTurnActive }),
     ...(options.recordEvidenceRead === undefined ? {} : { recordEvidenceRead: options.recordEvidenceRead }),
     ...(options.requirements === undefined ? {} : { requirements: options.requirements }),
     ...(options.automationCalls === undefined ? {} : { automation: {

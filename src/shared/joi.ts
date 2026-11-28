@@ -454,6 +454,69 @@ export interface JoiGoalMapDetailDto {
 
 export type JoiGoalProgressStageDto = "PLANNING" | "FINALIZING" | "REVIEWING" | "RECOVERING";
 
+export interface JoiGoalLifecycleDto {
+  version: 1;
+  policyClass: "WAITING_PARTNERS" | "DISPATCHING" | "ORGANIZING" | "RECOVERING" | "EXPLORING" | "WAITING_USER" | "PAUSED" | "FINISHED";
+  detailedState: string;
+  executionState: "EXECUTING" | "QUEUED" | "SCHEDULED" | "STOPPING" | "STOP_UNCONFIRMED" | "NONE";
+  enteredAt: string;
+  observedAt: string;
+  reasonCode?: string;
+  nextCheckAt?: string;
+  nextActionAt?: string;
+  lastDataAt?: string;
+  lastBusinessProgressAt?: string;
+  ownerTurnId?: string;
+  noProgressCount: number;
+  noProgressLimit: number;
+  stage?: JoiGoalProgressStageDto;
+}
+
+export interface JoiGoalPartnerInspectionDto {
+  workId: string;
+  status: string;
+  accessMode: string;
+  attemptId?: string;
+  partnerRevisionId?: string;
+  partnerId?: string;
+  runId?: string;
+  runStatus?: string;
+  startedAt?: string;
+  ownerHeartbeatAt?: string;
+  executionPhase?: LocalExecutionPhaseDto;
+  waitReason?: ExecutionWaitReasonDto;
+  generation?: number;
+  supervisionAvailable: boolean;
+  supervision?: {
+    state: "RUNNING" | "STOPPING" | "STOP_UNCONFIRMED";
+    lastProgressAt: string;
+    lastActivityAt: string;
+    outputBytes: number;
+    toolName?: string;
+    toolStartedAt?: string;
+    stopRequestedAt?: string;
+    reasonCode?: string;
+  };
+  quarantined: boolean;
+  failure?: { phase: string; reasonCode: string; retryable: boolean; sideEffectState: "NONE" | "OBSERVED" | "UNKNOWN"; routeLimitLearned: boolean };
+  verification?: { resultId: string; status: "PASSED" | "FAILED" | "NOT_REQUIRED"; artifactCount: number };
+  dependencies: { total: number; completed: number; failed: number; waiting: number };
+  recovery?: { sourceWorkId: string; ordinal: number };
+}
+
+export interface JoiGoalInspectionPageDto {
+  version: 1;
+  observedAt: string;
+  snapshotVersion: string;
+  epoch: number;
+  lifecycle: JoiGoalLifecycleDto;
+  items: JoiGoalPartnerInspectionDto[];
+  dependencies?: { workId: string; status: string }[];
+  nextCursor?: string;
+  capacity: { state: "UNAVAILABLE" } | { state: "AVAILABLE"; globalLimit: number; globalUsed: number; globalAvailable: number;
+    perPartnerLimit: number; partners: Record<string,{ used: number; available: number }> };
+}
+
 export interface JoiGoalTurnProgressDto {
   turnId: string;
   stage: JoiGoalProgressStageDto;
@@ -464,6 +527,8 @@ export interface JoiGoalTurnProgressDto {
 
 /** Safe execution facts only; private reasoning and tool bodies never enter this projection. */
 export interface JoiGoalProgressDto {
+  lifecycle?: JoiGoalLifecycleDto;
+  recoveryBlock?: { workId: string; reason: "STOPPING" | "STOP_UNCONFIRMED" | "ACTIVE_WORK" };
   state: "QUEUED" | "RUNNING" | "WAITING_PARTNERS" | "WAITING_USER" | "RECOVERING" | "IDLE" | "COMPLETED" | "FAILED" | "CANCELED";
   stage?: JoiGoalProgressStageDto;
   startedAt: string;
@@ -504,6 +569,7 @@ export interface JoiGoalWorkDto {
 }
 
 export interface JoiGoalCardBaseDto {
+  lifecycle?: JoiGoalLifecycleDto;
   agentCount: number;
   questions?: UserQuestionDto[];
   artifacts?: WorkbenchArtifactDto[];
@@ -575,6 +641,16 @@ export type LocalExecutionPhaseDto = "READ_QUEUED" | "READ_RUNNING" | "WRITE_QUE
 export type ExecutionWaitReasonDto = "CAPACITY" | "WORKSPACE_READ" | "WORKSPACE_WRITE";
 
 export interface WorkbenchAgentCardDto {
+  supervision?: {
+    state: "RUNNING" | "STOPPING" | "STOP_UNCONFIRMED";
+    lastProgressAt: string;
+    lastActivityAt: string;
+    outputBytes: number;
+    toolName?: string;
+    toolStartedAt?: string;
+    stopRequestedAt?: string;
+    reasonCode?: string;
+  };
   questionContinuation?: "QUEUED" | "CONTINUED";
   /** A retained deliverable whose acceptance could not be established; execution status is unchanged. */
   resultAssessment?: "INSUFFICIENT";

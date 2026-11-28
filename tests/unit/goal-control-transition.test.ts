@@ -1,0 +1,25 @@
+import { transitionGoalControl, type GoalControlEvent, type GoalControlSnapshot } from "../../src/main/domain/work/goal-control-transition";
+
+const now="2026-11-28T00:00:00.000Z";
+const snapshot=(): GoalControlSnapshot => ({ facts:{observedAt:now,enteredAt:now,detailedState:"IDLE",activeWorkCount:0},
+  budgets:{noProgress:0,inspectionFailures:0},businessChanged:false,healthyExecution:false,legitimateBackoff:false,
+  hasPendingInput:false,needsInspection:false });
+
+it.each([{terminal:"SUCCESS" as const},{terminal:"GAPS" as const},{canceled:true},{userPaused:true},{waitingUser:true},{pausedReason:"goal_no_progress"}])("keeps static business gates closed for both check events: %j",gate=>{
+  const state=snapshot();state.facts={...state.facts,...gate};state.budgets={noProgress:2,inspectionFailures:2};
+  const events:GoalControlEvent[]=[{kind:"CHECK_DUE",now,sourceReady:false},{kind:"CHECK_FAILED",now}];
+  for(const event of events)expect(transitionGoalControl(state,event)).toEqual({kind:"QUIESCENT",noProgressCount:2,inspectionFailureCount:2});
+});
+
+it("retries inspection failures independently and resets only that budget after a successful observation",()=>{
+  const state=snapshot();state.budgets.noProgress=1;
+  for(let i=1;i<=2;i++){
+    const next=transitionGoalControl(state,{kind:"CHECK_FAILED",now});
+    expect(next).toMatchObject({noProgressCount:1,inspectionFailureCount:i,nextCheckAt:expect.any(String) as unknown});
+    state.budgets.inspectionFailures=next.inspectionFailureCount;
+  }
+  const checked=transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:true});
+  expect(checked).toMatchObject({noProgressCount:2,inspectionFailureCount:0,intent:"RECONCILE"});
+  state.budgets={noProgress:checked.noProgressCount,inspectionFailures:checked.inspectionFailureCount};
+  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:true})).toEqual({kind:"PAUSE",noProgressCount:3,inspectionFailureCount:0,pausedReason:"goal_no_progress"});
+});

@@ -300,7 +300,7 @@ export class WorkOrchestrationService {
     await this.dependencies.goalGate?.assertWorkOpen(input.sourceWorkId);
     const repository = this.dependencies.recovery;
     if (repository === undefined) throw new DomainError("work_recovery_unavailable", "Work recovery is unavailable.");
-    const context = await repository.loadForSupplement(input.sourceWorkId);
+    const context = await repository.loadForSupplement(input.sourceWorkId,input.turnId);
     if (context === null) throw new DomainError("work_not_found", "Work was not found.");
     if (context.item.workbenchId !== input.workbenchId) throw new DomainError("work_workbench_mismatch", "Work belongs to another Workbench.");
     if (context.item.status !== "FAILED") throw new DomainError("work_recovery_status_invalid", "Only failed Work can be supplemented.");

@@ -3,6 +3,9 @@ import type { AgentSession, AgentSessionEvent, ExtensionFactory, SettingsManager
 import { Type } from "typebox";
 import type { ToolCall } from "@earendil-works/pi-ai";
 import { DomainError } from "../../domain/errors.js";
+import { rm } from "node:fs/promises";
+import path from "node:path";
+import { tmpdir } from "node:os";
 import type { PartnerRevision } from "../../domain/partners/partner.js";
 import type { ModelSourceTurnPin } from "../../domain/model-sources/model-source.js";
 import type { PartnerRunRequest } from "../../application/ports/partner-execution.js";
@@ -305,6 +308,10 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       throw wrapPartnerRunFailure({ code: "pi_execution_interrupted" }, { phase: "RECOVERY",sideEffectState: "UNKNOWN" });
     }
     const experience = renderHistoricalContext("partner",this.dependencies.memory?.entries("partner",revision.partnerId) ?? []).text;
+    const resourceAbort = new AbortController();
+    input = { ...input, signal: input.signal === undefined ? resourceAbort.signal : AbortSignal.any([input.signal, resourceAbort.signal]) };
+    let resourceFailure: DomainError | undefined;
+    const temporaryFiles = new Set<string>();
     const names = this.#toolNames(revision).filter(name => request.workspaceExecution?.accessCeiling !== "READ" || classifyLocalToolEffect(name) === "READ");
     const extensions = await createConversationPiExtensions({ selected: request.piExtensions ?? [], allowedTools: names, ...(execution.workspacePath === undefined ? {} : { cwd: execution.workspacePath }) });
     const children = this.#subagents === undefined || request.conversationId === undefined || request.subagentChild === true || request.subagentsEnabled === false ? undefined
@@ -313,7 +320,14 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     let nativeReference: (() => NonNullable<PartnerSessionState["piNativeSession"]>) | undefined;
     const selected = names.filter(name => this.dependencies.tools.names.includes(name) && (execution.workspacePath !== undefined || (PI_WEB_ACCESS_TOOL_NAMES as readonly string[]).includes(name)));
     const tools: AgentTool[] = [
-      ...this.dependencies.tools.create(execution.workspacePath ?? process.cwd(), selected, { environmentKeys: input.skillEnvironmentKeys }).filter(tool => selected.includes(tool.name)),
+      ...this.dependencies.tools.create(execution.workspacePath ?? process.cwd(), selected, { environmentKeys: input.skillEnvironmentKeys,
+        onOutput: outputBytes => { if (isCurrent()) input.onProgress?.({ kind: "OUTPUT", outputBytes }); },
+        onOutputLimit: () => { resourceFailure ??= new DomainError("partner_tool_output_limit", "Shell output exceeded the execution resource budget."); resourceAbort.abort(); },
+        registerTemporaryFile: file => {
+          const absolute = path.resolve(file);
+          if (path.dirname(absolute) === path.resolve(tmpdir()) && /^pi-bash-[a-f0-9]+\.log$/u.test(path.basename(absolute))) temporaryFiles.add(absolute);
+        },
+      }).filter(tool => selected.includes(tool.name)),
       ...(userQuestions === undefined ? [createAskUserTool({ current: tracker })] : []),
       ...(request.conversationId === undefined ? [createWorkHandoffTool(tracker)] : []),
       ...(this.dependencies.memory === undefined ? [] : historicalMemoryTools(this.dependencies.memory,request.workbenchId,workScoped)),
@@ -455,7 +469,14 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     const unsubscribe = active.subscribe(event => {
       if (event.type === "turn_end" || event.type === "agent_settled") reconcileQuestionResults();
       if (event.type === "tool_execution_start" || event.type === "tool_execution_end") latency.event(event);
-      if (isCurrent()) { try { input.onProgress?.(); } catch { /* Activity consumers do not control execution. */ } }
+      if (isCurrent()) {
+        try {
+          input.onProgress?.(event.type === "tool_execution_update" ? { kind: "OUTPUT" }
+            : event.type === "tool_execution_start" || event.type === "tool_execution_end"
+              ? { kind: event.type === "tool_execution_start" ? "TOOL_START" : "TOOL_END", toolName: event.toolName, toolCallId: event.toolCallId }
+              : { kind: "PROGRESS" });
+        } catch { /* Activity consumers do not control execution. */ }
+      }
       if (event.type === "tool_execution_start" && (MUTATING_TOOLS.has(event.toolName) || event.toolName === "subagent" && names.some(name => MUTATING_TOOLS.has(name)))) tracker.state = "OBSERVED";
       if (event.type === "agent_settled") settled = { aborted: event.aborted };
       if (event.type === "auto_retry_start") {
@@ -484,7 +505,9 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     const closeResources = async (cancel: boolean) => {
       if (resourcesClosed) return;
       resourcesClosed = true;
-      try { await children?.close(cancel); } finally { await extensions.close(); }
+      try { await children?.close(cancel); } finally {
+        try { await extensions.close(); } finally { await Promise.allSettled([...temporaryFiles].map(file => rm(file, { force: true }))); }
+      }
     };
     try {
       input.signal?.throwIfAborted();
@@ -505,6 +528,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       await live.start();
       await active.prompt(conversationPrompt(request), { expandPromptTemplates: false });
       await active.waitForIdle();
+      if (resourceFailure !== undefined) throw resourceFailure;
       input.signal?.throwIfAborted();
       if (settled === undefined) throw new DomainError("pi_session_unsettled", "The SDK did not settle the execution.");
       if (settled.aborted) throw new DomainError("partner_run_aborted", "The SDK execution was canceled.");
@@ -534,8 +558,8 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       await questionAcks;
       if (!isPiQuestionShutdown(input.signal)) await userQuestions?.cancelOwner(request.workId).catch(() => undefined);
       await userQuestions?.interruptOwner(request.workId).catch(() => undefined);
-      await this.dependencies.sources.reportRunFailure?.(pin.sourceId, error).catch(() => undefined);
-      const failure = wrapPartnerRunFailure(error, { phase: "MODEL", sideEffectState: tracker.state });
+      if (resourceFailure === undefined) await this.dependencies.sources.reportRunFailure?.(pin.sourceId, error).catch(() => undefined);
+      const failure = wrapPartnerRunFailure(resourceFailure ?? error, { phase: resourceFailure === undefined ? "MODEL" : "EXECUTION", sideEffectState: tracker.state });
       const partialArtifacts = tracker.state === "NONE" ? [] : await collectChangedWorkspaceArtifacts(execution.workspacePath, before);
       if (settled !== undefined) {
         active.sessionManager.appendCustomEntry("joi.work_result", { actionId: request.actionId, result: {

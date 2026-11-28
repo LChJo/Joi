@@ -9,7 +9,7 @@ import { SqlitePartnerRegistryRepository } from "../../src/main/infrastructure/p
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { SqliteWorkPlanRepository } from "../../src/main/infrastructure/persistence/sqlite-work-plan-repository.js";
 import { SqliteWorkspaceLeaseManager } from "../../src/main/infrastructure/persistence/sqlite-workspace-lease-manager.js";
-import { SqlitePartnerDispatchDelivery } from "../../src/main/infrastructure/a2a/partner-dispatch-delivery-adapter.js";
+import { SqlitePartnerDispatchClaims, SqlitePartnerDispatchDelivery } from "../../src/main/infrastructure/a2a/partner-dispatch-delivery-adapter.js";
 import { SqliteWorkbenchAgentScan } from "../../src/main/infrastructure/persistence/sqlite-workbench-agent-scan.js";
 import { SqliteWorkbenchContextRepository } from "../../src/main/infrastructure/persistence/sqlite-workbench-context-repository.js";
 import { SqliteWorkResultRepository } from "../../src/main/infrastructure/persistence/sqlite-work-result-repository.js";
@@ -18,6 +18,41 @@ import { createRuntimeFixture, TestClock, TestIds } from "../support/runtime-fix
 import { openRuntimeDatabaseFixture } from "../support/runtime-database-fixture.js";
 
 describe("SQLite work plan outbox", () => {
+  it("uses the allocated second round when the first recovery committed no supplemental Work", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "Recovery", personaSummary: "fixture", projectLabel: "Report", scopeSummary: "Report" });
+      const now = fixture.clock.now().toISOString();
+      fixture.database.transaction(db => {
+        db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+          VALUES ('ordinal-goal','ordinal-goal','Synthetic','CONSUMED',?,?,?)`).run(wb.workbenchId,now,now);
+        db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+          VALUES ('ordinal-root','ordinal-goal',?,'ordinal-root','COMPLETED',?,?)`).run(wb.workbenchId,now,now);
+        db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+          VALUES ('ordinal-source',?,'ordinal-goal','Report',?,'READ','FAILED',?,?)`).run(wb.workbenchId,
+          JSON.stringify({ instructions: "Save evidence", acceptanceChecks: [{ kind: "BODY_PRESENT" }] }),now,now);
+        for (const round of [1,2]) db.prepare(`INSERT INTO joi_inbox_messages
+          (input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+          VALUES (?,?, 'Recover',?,?,'ordinal-goal',?,?)`).run(`ordinal-recovery-${String(round)}`,
+          `work_recovery:ordinal-source:${String(round)}`,round===1 ? "CONSUMED" : "PENDING",wb.workbenchId,now,now);
+        db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+          VALUES ('ordinal-turn','ordinal-recovery-2',?,'ordinal-session','RUNNING',?,?)`).run(wb.workbenchId,now,now);
+      });
+      const partner = await fixture.partners.add({ capabilities: [], displayName: "Reader", kind: "local-pi", skills: [], tools: [] });
+      const repository = new SqliteWorkPlanRepository(fixture.database);
+      const service = new WorkOrchestrationService({ clock: fixture.clock, ids: fixture.ids, partners: fixture.partners,
+        repository, recovery: repository, goalGate: repository, policy: { evaluate: () => Promise.resolve({ allowed: true }) } });
+      const result = await service.supplement({ sourceWorkId: "ordinal-source",workbenchId: wb.workbenchId,turnId: "ordinal-turn",
+        partnerId: partner.partnerId,accessMode: "READ",title: "Remaining evidence",instructions: "Return the remaining evidence" });
+      expect(result.attemptNo).toBe(2);
+      expect(await repository.loadForSupplement("ordinal-source")).toMatchObject({ attemptCount: 2 });
+      const claims=new SqlitePartnerDispatchClaims(fixture.database);
+      expect(await claims.listClaimable({ workbenchId: wb.workbenchId,partnerId: partner.partnerId,now })).toHaveLength(1);
+      fixture.database.transaction(db => db.prepare("UPDATE joi_goal_liveness SET paused_reason='goal_no_progress' WHERE goal_input_id='ordinal-goal'").run());
+      expect(await claims.listClaimable({ workbenchId: wb.workbenchId,partnerId: partner.partnerId,now })).toEqual([]);
+    } finally { await fixture.close(); }
+  });
+
   it("AC-WR-07 supplements a legacy READ failure once across concurrent requests and replay", async () => {
     const fixture = await createRuntimeFixture();
     let database = fixture.database;

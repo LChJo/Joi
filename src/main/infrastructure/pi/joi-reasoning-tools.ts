@@ -27,6 +27,8 @@ import {
 import type { GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
 import type { MethodEvidenceRead } from "../../application/ports/method-learning.js";
 import { withGoalRequirementsTools } from "./joi-requirements-tools.js";
+import { goalInspectionTools } from "./joi-goal-inspection-tools.js";
+import type { GoalPartnerInspectionStore } from "../../application/ports/goal-liveness.js";
 import { DomainError } from "../../domain/errors.js";
 import { assertMaterialContinuationDraft, GOAL_SYNTHESIS_STATE_SCHEMA, GoalSynthesisCoverageError, parseGoalSynthesisDraft, type GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
 import { partnerClusterKey, partnerClusterName } from "../../domain/workbench/workbench-naming.js";
@@ -100,12 +102,14 @@ function synthesizePartnerProfile(displayName: string, skills: string[], capabil
 }
 
 const SYNTHESIS_TOOL_NAMES = new Set([
+  "work_inspect_goal",
   "goal_read_inputs", "goal_update_requirements", "work_list_goal", "work_read_brief", "work_update_brief",
   "model_list_sources", "partner_list_available", "partner_set_model", "partner_set_tools", "turn_complete", "work_cancel", "work_read_evidence", "work_read_result", "work_reassign", "work_resume", "work_supplement",
 ]);
 
 const ATTACHMENT_CHUNK_CHARS = 8_000;
 const COVERAGE_TOOL_NAMES = new Set(["goal_read_inputs", "goal_update_requirements", "work_list_goal",
+  "work_inspect_goal",
   "work_read_brief", "work_read_evidence", "work_read_result", "turn_complete"]);
 
 export function selectJoiReasoningToolsForInput(tools: AgentTool[], inputId: string): AgentTool[] {
@@ -115,6 +119,8 @@ export function selectJoiReasoningToolsForInput(tools: AgentTool[], inputId: str
 }
 
 export function createJoiReasoningTools(input: {
+  assertTurnActive?: (toolName: string) => Promise<void>;
+  inspection?: GoalPartnerInspectionStore;
   recordEvidenceRead?: (receipt: MethodEvidenceRead) => void;
   requirements?: GoalRequirementsRepository;
   automation?: Pick<AutomationService, "create" | "delete" | "get" | "list" | "revealPrompt" | "runNow" | "setEnabled" | "update">;
@@ -1134,7 +1140,7 @@ export function createJoiReasoningTools(input: {
     harnessNoteFogTool,
     bindWorkspaceTool,
   ];
-  return withGoalRequirementsTools(tools, {
+  const configured=withGoalRequirementsTools(tools, {
     ...(input.requirements === undefined ? {} : { requirements: input.requirements }),
     goalInputId: goalContext(), workbenchId: input.workbenchId, turnId: input.turnId,
     work: {
@@ -1147,4 +1153,10 @@ export function createJoiReasoningTools(input: {
       },
     },
   });
+  const available=input.inspection===undefined ? configured : [...configured,...goalInspectionTools({ store: input.inspection,goalInputId: goalContext(),workbenchId: input.workbenchId })];
+  if (input.assertTurnActive===undefined) return available;
+  return available.map(tool => ({ ...tool,execute: async (...args: Parameters<typeof tool.execute>) => {
+    await input.assertTurnActive?.(tool.name);
+    return tool.execute(...args);
+  } }));
 }

@@ -145,6 +145,72 @@ abstract interface class QuestionRemoteController {
   );
 }
 
+class RemoteGoalLifecycle {
+  const RemoteGoalLifecycle({
+    required this.policyClass,
+    required this.detailedState,
+    required this.executionState,
+    this.reasonCode,
+    this.nextCheckAt,
+    this.nextActionAt,
+    this.observedAt,
+    this.lastDataAt,
+    this.noProgressCount = 0,
+    this.noProgressLimit = 3,
+  });
+  final String policyClass;
+  final String detailedState;
+  final String executionState;
+  final String? reasonCode;
+  final DateTime? nextCheckAt;
+  final DateTime? nextActionAt;
+  final DateTime? observedAt;
+  final DateTime? lastDataAt;
+  final int noProgressCount;
+  final int noProgressLimit;
+
+  static RemoteGoalLifecycle? parse(Object? value) {
+    if (value is! Map ||
+        value['version'] != 1 ||
+        !const [
+          'WAITING_PARTNERS',
+          'DISPATCHING',
+          'ORGANIZING',
+          'RECOVERING',
+          'EXPLORING',
+          'WAITING_USER',
+          'PAUSED',
+          'FINISHED',
+        ].contains(value['policyClass'])) {
+      return null;
+    }
+    DateTime? date(String key) =>
+        value[key] is String ? DateTime.tryParse(value[key] as String) : null;
+    return RemoteGoalLifecycle(
+      policyClass: value['policyClass'] as String,
+      detailedState: value['detailedState'] is String
+          ? value['detailedState'] as String
+          : '',
+      executionState: value['executionState'] is String
+          ? value['executionState'] as String
+          : 'NONE',
+      reasonCode: value['reasonCode'] is String
+          ? value['reasonCode'] as String
+          : null,
+      nextCheckAt: date('nextCheckAt'),
+      nextActionAt: date('nextActionAt'),
+      observedAt: date('observedAt'),
+      lastDataAt: date('lastDataAt'),
+      noProgressCount: value['noProgressCount'] is int
+          ? value['noProgressCount'] as int
+          : 0,
+      noProgressLimit: value['noProgressLimit'] is int
+          ? value['noProgressLimit'] as int
+          : 3,
+    );
+  }
+}
+
 class RemoteGoalCard {
   const RemoteGoalCard({
     required this.activeWork,
@@ -173,6 +239,7 @@ class RemoteGoalCard {
     this.waitingReasons = const [],
     this.questions = const [],
     this.recovery,
+    this.lifecycle,
   });
 
   final int activeWork;
@@ -185,6 +252,7 @@ class RemoteGoalCard {
   final List<String> waitingReasons;
   final List<RemoteUserQuestion> questions;
   final ({String phase, int attempts, DateTime? retryAt})? recovery;
+  final RemoteGoalLifecycle? lifecycle;
   final String goalId;
   final String workbenchId;
   final String workbenchName;
@@ -229,6 +297,7 @@ class RemoteGoalCard {
     waitingReasons: waitingReasons,
     questions: questions,
     recovery: recovery,
+    lifecycle: lifecycle,
   );
   final String? summary;
   final String? resultId;
@@ -288,6 +357,7 @@ class RemoteGoalCard {
             .toSet(),
       ),
       questions: RemoteUserQuestion.list(json['questions']),
+      lifecycle: RemoteGoalLifecycle.parse(json['lifecycle']),
       recovery: switch (recovery) {
         {'phase': final String phase, 'attempts': final int attempts} => (
           phase: phase,
@@ -419,7 +489,8 @@ class RemoteViewState {
     supportsResultHistory: supportsResultHistory ?? this.supportsResultHistory,
     supportsGoalMap: supportsGoalMap ?? this.supportsGoalMap,
     supportsContinuationInstructions:
-        supportsContinuationInstructions ?? this.supportsContinuationInstructions,
+        supportsContinuationInstructions ??
+        this.supportsContinuationInstructions,
     workbenches: workbenches ?? this.workbenches,
     partners: partners ?? this.partners,
     busyGoals: busyGoals ?? this.busyGoals,

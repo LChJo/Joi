@@ -9,6 +9,7 @@ import { cascadeDependencyCancellation } from "./sqlite-work-dependency-cascade.
 import { enqueueGoalQuestionInTransaction } from "./sqlite-joi-inbox-repository.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
 import { enqueueHistoricalMemory } from "./sqlite-historical-memory-store.js";
+import type { PartnerRunFailure } from "../../application/partners/partner-run-failure.js";
 
 interface TransactionalDatabase {
   transaction<T>(operation: (database: DatabaseSync) => T): T;
@@ -25,7 +26,7 @@ function workStatus(status: WorkResult["status"]): "COMPLETED" | "FAILED" | "WAI
 export class SqliteWorkResultRepository implements WorkResultRepository {
   constructor(private readonly database: TransactionalDatabase) {}
 
-  async record(result: WorkResult, question?: UserQuestionPrompt): Promise<RecordedWorkResult> {
+  async record(result: WorkResult, question?: UserQuestionPrompt, failure?: PartnerRunFailure): Promise<RecordedWorkResult> {
     return this.database.transaction((connection) => {
       const current = connection.prepare("SELECT status, input_id FROM work_items WHERE work_id = ? AND workbench_id = ?")
         .get(result.workId, result.workbenchId) as { status?: unknown; input_id?: unknown } | undefined;
@@ -63,6 +64,10 @@ export class SqliteWorkResultRepository implements WorkResultRepository {
       connection.prepare(`INSERT INTO work_result_verifications
         (result_id, status, reason_code, created_at) VALUES (?, ?, ?, ?)`)
         .run(result.resultId, result.verification.status, result.verification.reasonCode ?? null, result.createdAt);
+      if (failure!==undefined) connection.prepare(`INSERT INTO work_result_failure_facts
+        (result_id,phase,reason_code,retryable,side_effect_state,route_limit_learned) VALUES (?,?,?,?,?,?)`)
+        .run(result.resultId,failure.phase,/^[A-Za-z0-9_.:-]{1,120}$/u.test(failure.reasonCode) ? failure.reasonCode : "partner_run_failed",
+          failure.retryable ? 1 : 0,failure.sideEffectState,failure.routeLimitLearned===true ? 1 : 0);
       let cascadedWorkIds: string[] | undefined;
       if (isAuthoritative) {
         connection.prepare("UPDATE partner_runs SET status = ?, updated_at = ? WHERE run_id = ?").run(result.status, result.createdAt, result.runId);

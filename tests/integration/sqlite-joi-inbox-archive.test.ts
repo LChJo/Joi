@@ -11,6 +11,8 @@ async function withDatabase<T>(prefix: string, run: (database: Awaited<ReturnTyp
   const root = await mkdtemp(path.join(os.tmpdir(), prefix));
   const database = await openRuntimeDatabaseFixture(path.join(root, "runtime.sqlite"));
   try {
+    database.transaction(db=>db.prepare(`INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+      VALUES ('completion-owner','Synthetic','p','','','','m','ACTIVE',?,?)`).run(new TestClock().now().toISOString(),new TestClock().now().toISOString()));
     const repository = new SqliteJoiInboxRepository(database);
     return await run(database, repository, new JoiInboxService({ clock: new TestClock(), ids: new TestIds(), repository }));
   } finally {
@@ -24,7 +26,7 @@ describe("sqlite joi inbox archive", () => {
     await withDatabase("joi-archive-", async (_database, repository, inbox) => {
       const completed = await inbox.accept({ idempotencyKey: "key-1", text: "已完成的事" });
       const live = await inbox.accept({ idempotencyKey: "key-2", text: "排队中的事" });
-      await repository.completeInput(completed.inputId, "turn-ghost");
+      await repoComplete(repository, completed.inputId);
 
       expect(await repository.archive("does-not-exist")).toBeNull();
       expect(await repository.archive(live.inputId)).toBeNull();
@@ -106,5 +108,6 @@ describe("sqlite joi inbox archive", () => {
 
 /** `completeInput` is the only way a test can put a goal into the terminal state archiving requires. */
 async function repoComplete(repository: SqliteJoiInboxRepository, inputId: string): Promise<void> {
+  await repository.createTurn({inputId,turnId:`turn-${inputId}`,sessionId:`session-${inputId}`,workbenchId:'completion-owner',createdAt:new TestClock().now().toISOString()});
   await repository.completeInput(inputId, `turn-${inputId}`);
 }

@@ -12,6 +12,15 @@ const agent: WorkbenchAgentCardDto = {
 const entry = (sequence: number): AgentConversationEntryDto => ({ entryId: `e${String(sequence)}`, sequence, createdAt: `2026-09-18T10:${String(sequence).padStart(2, "0")}:00Z`, kind: "MARKDOWN", role: "AGENT", text: `输出 ${String(sequence)}` });
 
 describe("AC-60 latest conversation viewport", () => {
+  it("SUP-06: shows stop supervision independently of transcript entries", async () => {
+    const api = new DigitalLifeApi("", true);
+    const observed = { ...agent, supervision: { state: "STOP_UNCONFIRMED" as const, lastProgressAt: agent.createdAt,
+      lastActivityAt: agent.lastActivityAt, outputBytes: 8192, toolName: "bash", toolStartedAt: agent.createdAt } };
+    vi.spyOn(api, "agentConversation").mockResolvedValue({ agent: observed, items: [] });
+    render(<AgentMessageStream agent={observed} api={api} workbenchId="w" live />);
+    expect(await screen.findByText("停止未确认")).toBeVisible();
+    expect(screen.getByText(/已接收输出：8192 字节/u)).toBeVisible();
+  });
   afterEach(() => vi.useRealTimers());
   it("CHAT-PERF-05 reads completed transcripts without fetching a full card", async () => {
     const api = new DigitalLifeApi("", true);

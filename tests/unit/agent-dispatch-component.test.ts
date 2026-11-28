@@ -46,7 +46,8 @@ function makeHarness(options: HarnessOptions = {}) {
   const released: string[] = [];
   const releaseAvailableAt: string[] = [];
   const runSignals: (AbortSignal | undefined)[] = [];
-  const progressCallbacks: (() => void)[] = [];
+  const progressCallbacks: ((event?: { kind: "OUTPUT" | "PROGRESS"; outputBytes?: number }) => void)[] = [];
+  const supervisions: { dispatchAttemptId: string; state: string; outputBytes: number }[] = [];
   let runCount = 0;
   const component = new AgentDispatchComponent({
     workbenchId: "workbench_1",
@@ -57,6 +58,7 @@ function makeHarness(options: HarnessOptions = {}) {
     ...(options.capacity === undefined ? {} : { capacity: options.capacity }),
     ...(options.leaseRenew === undefined ? {} : { leases: { renew: options.leaseRenew } }),
     delivery: {
+      superviseRun: async (input) => { supervisions.push(input); },
       abandon: async (input) => {
         if (options.abandonError !== undefined) throw options.abandonError;
         abandoned.push({ dispatchAttemptId: input.claim.dispatchAttemptId, reasonCode: input.reasonCode });
@@ -111,7 +113,7 @@ function makeHarness(options: HarnessOptions = {}) {
     ...(options.watchdogMillis === undefined ? {} : { watchdogMillis: options.watchdogMillis }),
     ...(options.workCanceled === undefined ? {} : { workCanceled: options.workCanceled }),
   });
-  return { abandoned, calls, completed, completionOutputs, component, diagnosticEvents, finalized, heartbeats, releaseAvailableAt, released, runSignals, progressCallbacks };
+  return { abandoned, calls, completed, completionOutputs, component, diagnosticEvents, finalized, heartbeats, releaseAvailableAt, released, runSignals, progressCallbacks, supervisions };
 }
 
 function diagnosticsSink(events: { event: string; fields: Record<string, unknown> }[]) {
@@ -124,6 +126,67 @@ function ctxWithDiagnostics(offsetMillis: number, events: { event: string; field
 }
 
 describe("AgentDispatchComponent", () => {
+  it("SUP-01: output activity cannot indefinitely renew the watchdog", async () => {
+    const harness = makeHarness({ claims: [CLAIM], runOverride: () => new Promise(() => undefined) });
+    let now = new Date(BASE);
+    const clock = { now: () => now };
+    await harness.component.update({ clock, now, tickId: 0 });
+    now = new Date(Date.parse(BASE) + 31 * 60_000);
+    harness.progressCallbacks[0]?.({ kind: "OUTPUT", outputBytes: 128 });
+    now = new Date(Date.parse(BASE) + 33 * 60_000);
+    await harness.component.update({ clock, now, tickId: 1 });
+    expect(harness.runSignals[0]?.aborted).toBe(true);
+    expect(harness.completionOutputs[0]?.failure?.reasonCode).toBe("dispatch_watchdog_timed_out");
+  });
+
+  it("SUP-03: exposes unconfirmed stopping without releasing a write directory or execution slot", async () => {
+    const harness = makeHarness({ claims: [CLAIM], watchdogMillis: 60_000,
+      prepareResult: { ...PREPARED, workspaceLease: { expiresAt: "2026-08-05T11:00:00.000Z", workId: "work_1", workspaceRef: "root", generation: 1 } },
+      runOverride: () => new Promise(() => undefined) });
+    await harness.component.update(ctxAt(0));
+    await harness.component.update(ctxAt(61_000));
+    await harness.component.update(ctxAt(93_000));
+    expect(harness.supervisions.at(-1)).toMatchObject({ state: "STOP_UNCONFIRMED", dispatchAttemptId: "attempt_1" });
+    expect(harness.completed).toEqual([]);
+    expect(harness.component.hasPendingWork).toBe(true);
+  });
+
+  it.each(["error", "success"])("SUP-04: retains artifacts after watchdog abort from %s without accepting a late success body", async outcome => {
+    const stopped = Promise.withResolvers<DispatchRunOutput>();
+    const harness = makeHarness({ claims: [CLAIM], watchdogMillis: 60_000,
+      prepareResult: { ...PREPARED, workspaceLease: { expiresAt: "2026-08-05T11:00:00.000Z", workId: "work_1", workspaceRef: "root" } },
+      runOverride: () => stopped.promise });
+    await harness.component.update(ctxAt(0));
+    await harness.component.update(ctxAt(61_000));
+    const artifacts = [{ name: "report.html", size: 100 }];
+    if (outcome === "error") stopped.reject(Object.assign(new Error("aborted"), { partialArtifacts: artifacts }));
+    else stopped.resolve({ ...TERMINAL, kind: "terminal", artifacts, body: "late-success-body", status: "COMPLETED" });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await harness.component.update(ctxAt(63_000));
+    expect(harness.completionOutputs[0]).toMatchObject({ artifacts, status: "UNKNOWN", failure: { reasonCode: "dispatch_watchdog_timed_out" } });
+    expect(harness.completionOutputs[0]?.body).not.toContain("late-success-body");
+  });
+  it("SUP-05: an unconfirmed stop cannot block another independent Work from settling", async () => {
+    let started = 0;
+    const completed = Promise.withResolvers<DispatchRunOutput>();
+    const harness = makeHarness({ watchdogMillis: 60_000, claims: [CLAIM, { ...CLAIM, dispatchAttemptId: "attempt_2", outboxId: "outbox_2" }],
+      prepareOverride: async claim => ({ ...PREPARED, dispatchAttemptId: claim.dispatchAttemptId, workId: claim.dispatchAttemptId,
+        workspaceLease: { workId: claim.dispatchAttemptId, workspaceRef: claim.dispatchAttemptId, expiresAt: "2026-08-05T11:00:00.000Z" } }),
+      runOverride: () => ++started === 1 ? new Promise(() => undefined) : completed.promise });
+    let now = new Date(BASE);
+    const tick = async (offset: number) => { now = new Date(Date.parse(BASE) + offset); await harness.component.update({ clock: { now: () => now }, now, tickId: 0 }); };
+    await tick(0);
+    now = new Date(Date.parse(BASE) + 60_000);
+    harness.progressCallbacks[1]?.({ kind: "PROGRESS" });
+    await tick(61_000);
+    completed.resolve(TERMINAL);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await tick(93_000);
+    expect(harness.completed).toEqual(["attempt_2"]);
+    expect(harness.completionOutputs[0]?.status).toBe("COMPLETED");
+    expect(harness.supervisions).toContainEqual(expect.objectContaining({ dispatchAttemptId: "attempt_1", state: "STOP_UNCONFIRMED" }));
+    expect(harness.component.hasPendingWork).toBe(true);
+  });
   it("AC-WR-02/05 releases execution capacity on suspension without completing or timing out", async () => {
     const capacity = new LocalDispatchCapacityController();
     const harness = makeHarness({ capacity, claims: [{ ...CLAIM, kind: "LOCAL_PI" }], runOutputs: [{ kind: "suspended" }] });

@@ -15,6 +15,7 @@ import type { PartnerRunFailure } from "../../partners/partner-run-failure.js";
 import { partnerRunArtifactsFromError, partnerRunFailureFromError, safePartnerRunFailureBody } from "../../partners/partner-run-failure.js";
 import { DISPATCH_POLICY_REASONS } from "../../work/dispatch-policy.js";
 import type { LocalDispatchCapacityController } from "../../work/local-dispatch-capacity.js";
+import type { PartnerRunOutput, PartnerRunProgress } from "../../ports/partner-execution.js";
 
 const CLAIM_LEASE_MILLIS = 120_000;
 const DEFAULT_ORPHAN_SCAN_EVERY_MILLIS = 30_000;
@@ -31,6 +32,7 @@ const WORKSPACE_CONTENTION_RETRY_MILLIS = 5_000;
 const LEASE_RENEW_MARGIN_MILLIS = 60_000;
 /** Backstop for stalled delivery. Pi progress renews it; native engines retain their own total deadlines. */
 const DEFAULT_WATCHDOG_MILLIS = 32 * 60_000;
+const STOP_CONFIRMATION_MILLIS = 30_000;
 /** A converge that keeps failing to persist is eventually force-cleared instead of jamming the slot. */
 const MAX_COMPLETE_FAILURES = 10;
 /** After this many failed preparation attempts the dispatch is abandoned with a terminal FAILED result. */
@@ -44,6 +46,12 @@ interface InFlightRun {
   settled: DispatchRunOutput | undefined;
   executionStopped: boolean;
   lastProgressAt: number;
+  lastActivityAt: number;
+  outputBytes: number;
+  stopRequestedAt?: number;
+  supervisionAt?: number;
+  supervisionState?: string;
+  tools: Map<string, { name: string; startedAt: number }>;
   /** Last time this run's liveness was written to the database; 0 beats on the first tick. */
   lastHeartbeatAt: number;
   completeFailures: number;
@@ -114,14 +122,13 @@ export class AgentDispatchComponent implements ActorComponent {
    * of an unknown is to keep waiting forever.
    */
   async #heartbeatRuns(ctx: ActorTickContext): Promise<void> {
-    if (this.dependencies.delivery.heartbeatRun === undefined) return;
     const everyMillis = this.dependencies.heartbeatEveryMillis ?? DEFAULT_RUN_HEARTBEAT_EVERY_MILLIS;
     const now = ctx.now.getTime();
     const stamp = ctx.now.toISOString();
     for (const run of this.#inFlight.values()) {
       if (run.settled !== undefined || now - run.lastHeartbeatAt < everyMillis) continue;
       run.lastHeartbeatAt = now;
-      await this.dependencies.delivery.heartbeatRun({ dispatchAttemptId: run.dispatchAttemptId, now: stamp });
+      await this.dependencies.delivery.heartbeatRun?.({ dispatchAttemptId: run.dispatchAttemptId, now: stamp });
     }
   }
 
@@ -197,8 +204,8 @@ export class AgentDispatchComponent implements ActorComponent {
     if (run.settled === undefined) {
       const watchdogMillis = this.dependencies.watchdogMillis ?? DEFAULT_WATCHDOG_MILLIS;
       if (ctx.now.getTime() - run.lastProgressAt > watchdogMillis) {
-        // Engine idle/total deadlines normally fire first. No progress within this
-        // backstop indicates a stalled delivery or cleanup path. Abort it and converge a non-replayable UNKNOWN.
+        // Lifecycle progress renews the backstop; tool output alone does not. A
+        // stopped lifecycle is non-replayable until execution and artifacts are reconciled.
         run.abortController.abort();
         const failure: PartnerRunFailure = {
           phase: "EXECUTION",
@@ -213,11 +220,16 @@ export class AgentDispatchComponent implements ActorComponent {
           partnerId: this.dependencies.partnerId,
         });
       } else {
+        await this.#supervise(ctx, run);
         return;
       }
     }
     const output = run.settled;
-    if (run.prepared.workspaceLease !== undefined && !run.executionStopped) return;
+    if (run.abortController.signal.aborted && !run.executionStopped) {
+      run.stopRequestedAt ??= ctx.now.getTime();
+      await this.#supervise(ctx, run);
+      if (run.prepared.workspaceLease !== undefined) return;
+    }
     if (output.kind === "suspended") {
       this.#releaseSlot(run);
       return;
@@ -266,6 +278,39 @@ export class AgentDispatchComponent implements ActorComponent {
       status: output.status,
     });
     this.#releaseSlot(run);
+  }
+
+  async #supervise(ctx: ActorTickContext, run: InFlightRun): Promise<void> {
+    if (this.dependencies.delivery.superviseRun === undefined) return;
+    const now = ctx.now.getTime();
+    const state = run.stopRequestedAt === undefined ? "RUNNING"
+      : now - run.stopRequestedAt >= STOP_CONFIRMATION_MILLIS ? "STOP_UNCONFIRMED" : "STOPPING";
+    if (run.supervisionState === state && run.supervisionAt !== undefined && now - run.supervisionAt < DEFAULT_RUN_HEARTBEAT_EVERY_MILLIS) return;
+    const tool = run.tools.values().next().value;
+    await this.dependencies.delivery.superviseRun({ dispatchAttemptId: run.dispatchAttemptId, state,
+      lastProgressAt: new Date(run.lastProgressAt).toISOString(), lastActivityAt: new Date(run.lastActivityAt).toISOString(), outputBytes: run.outputBytes,
+      ...(tool === undefined ? {} : { toolName: tool.name, toolStartedAt: new Date(tool.startedAt).toISOString() }),
+      ...(run.stopRequestedAt === undefined ? {} : { stopRequestedAt: new Date(run.stopRequestedAt).toISOString() }),
+      ...(run.settled?.kind === "terminal" && run.settled.failure !== undefined ? { reasonCode: run.settled.failure.reasonCode } : {}), now: ctx.now.toISOString() });
+    if (state === "STOP_UNCONFIRMED" && run.supervisionState !== state) emitRuntimeDiagnostic(ctx.diagnostics, "joi.agent.stop_unconfirmed", {
+      workbenchId: this.dependencies.workbenchId, dispatchAttemptId: run.dispatchAttemptId, partnerId: this.dependencies.partnerId, workId: run.prepared.workId,
+    });
+    run.supervisionState = state; run.supervisionAt = now;
+  }
+
+  #retainStoppedArtifacts(run: InFlightRun, artifacts: PartnerRunOutput["artifacts"]): void {
+    if (run.settled?.kind !== "terminal" || run.settled.failure === undefined) return;
+    const unique = new Map(run.settled.artifacts.map(artifact => [artifact.artifactRef ?? artifact.name, artifact]));
+    for (const artifact of artifacts) unique.set(artifact.artifactRef ?? artifact.name, artifact);
+    run.settled = { ...run.settled, artifacts: [...unique.values()] };
+  }
+
+  #progress(run: InFlightRun, event: PartnerRunProgress | undefined, now: number): void {
+    run.lastActivityAt = now;
+    if (event?.outputBytes !== undefined && Number.isSafeInteger(event.outputBytes) && event.outputBytes > 0) run.outputBytes = Math.min(Number.MAX_SAFE_INTEGER, run.outputBytes + event.outputBytes);
+    if (event?.kind !== "OUTPUT") run.lastProgressAt = now;
+    if (event?.kind === "TOOL_START" && event.toolCallId !== undefined && event.toolName !== undefined) run.tools.set(event.toolCallId, { name: event.toolName, startedAt: now });
+    if (event?.kind === "TOOL_END" && event.toolCallId !== undefined) run.tools.delete(event.toolCallId);
   }
 
   #releaseSlot(run: InFlightRun): void {
@@ -422,6 +467,9 @@ export class AgentDispatchComponent implements ActorComponent {
         // of waiting out a whole interval with no liveness on record.
         lastHeartbeatAt: 0,
         lastProgressAt: ctx.clock.now().getTime(),
+        lastActivityAt: ctx.clock.now().getTime(),
+        outputBytes: 0,
+        tools: new Map(),
         nextWaitingRetryAt: 0,
       };
       this.#inFlight.set(prepared.dispatchAttemptId, run);
@@ -434,19 +482,21 @@ export class AgentDispatchComponent implements ActorComponent {
       const attemptId = prepared.dispatchAttemptId;
       void this.dependencies.delivery.run(prepared, {
         signal: abortController.signal,
-        onProgress: () => {
+        onProgress: (event) => {
           const active = this.#inFlight.get(attemptId);
           if (active !== undefined && !abortController.signal.aborted && active.settled === undefined) {
-            active.lastProgressAt = ctx.clock.now().getTime();
+            this.#progress(active, event, ctx.clock.now().getTime());
           }
         },
       }).then((output) => {
         const active = this.#inFlight.get(attemptId);
         if (active === run) active.executionStopped = true;
+        if (active === run && abortController.signal.aborted && output.kind === "terminal") this.#retainStoppedArtifacts(active, output.artifacts);
         if (active === run && !abortController.signal.aborted && active.settled === undefined) active.settled = output;
       }).catch((error: unknown) => {
         const active = this.#inFlight.get(attemptId);
         if (active === run) active.executionStopped = true;
+        if (active === run && abortController.signal.aborted) this.#retainStoppedArtifacts(active, partnerRunArtifactsFromError(error));
         if (active === run && !abortController.signal.aborted && active.settled === undefined) active.settled = failedOutput(error);
       });
     }

@@ -9,15 +9,16 @@ import { createRuntimeFixture, TestClock, TestIds } from "../support/runtime-fix
 
 describe("sqlite joi inbox dismiss", () => {
   it("dismisses only terminal inputs and hides them from list()", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "joi-dismiss-"));
-    const database = await openRuntimeDatabaseFixture(path.join(root, "runtime.sqlite"));
+    const fixture = await createRuntimeFixture();
     try {
-      const repository = new SqliteJoiInboxRepository(database);
-      const inbox = new JoiInboxService({ clock: new TestClock(), ids: new TestIds(), repository });
-      const completed = await inbox.accept({ idempotencyKey: "key-1", text: "已完成的事" });
+      const workbench=await fixture.workbenchRegistry.create({name:'Synthetic',personaSummary:'Synthetic',projectLabel:'Synthetic',scopeSummary:'Synthetic'});
+      const repository = new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      const inbox = new JoiInboxService({ clock: fixture.clock, ids: fixture.ids, repository });
+      const completed = await inbox.accept({ idempotencyKey: "key-1", text: "已完成的事", workbenchId:workbench.workbenchId });
       const canceled = await inbox.accept({ idempotencyKey: "key-2", text: "被取消的事" });
       const live = await inbox.accept({ idempotencyKey: "key-3", text: "排队中的事" });
-      await repository.completeInput(completed.inputId, "turn-ghost");
+      await repository.createTurn({inputId:completed.inputId,turnId:'turn-completed',sessionId:'session-completed',workbenchId:workbench.workbenchId,createdAt:fixture.clock.now().toISOString()});
+      await repository.completeInput(completed.inputId, "turn-completed");
       await repository.cancel(canceled.inputId);
 
       expect(await repository.dismiss("does-not-exist")).toBeNull();
@@ -36,8 +37,7 @@ describe("sqlite joi inbox dismiss", () => {
       expect(listed).not.toContain(canceled.inputId);
       expect((await repository.loadInput(completed.inputId))?.status).toBe("CONSUMED");
     } finally {
-      database.close();
-      await rm(root, { force: true, recursive: true });
+      await fixture.close();
     }
   });
 

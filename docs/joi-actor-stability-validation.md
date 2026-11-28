@@ -1,0 +1,89 @@
+# Joi Actor 稳定性实施与验证
+
+更新日期：2026-11-28。目标工作树：`I:\AI\Joi\.codux\worktrees\test`。源码已落地；没有提交、发布安装包或改变真实用户任务。本文记录本地可复查证据，不代表生产长时间运行验收。
+
+## 状态机审查及优化
+
+审查参照 `HEAD 395421137cef8526eabafa9ffa6496473bd6ecbb` 及其上的稳定性工作树实现，按规格和代码标准分别检查。下面保留修复前通过临时 SQLite 和公开仓储/组件接口复现的反例；五项现已修复并转为正式回归。
+
+| 编号 | 严重性 | 触发与实际结果 | 违反的不变量 |
+|---|---|---|---|
+| R-01 | P1 | 旧意图已被调度器读出；用户取消并继续目标后，`createTurn` 仍接受这个已消费/取消的旧 epoch 输入，并把新 supervision 绑定到当前 epoch；`assertTurnActive` 也通过 | 取消和新代次必须在认领事务内重新校验，不能把旧意图升级成当前 owner |
+| R-02 | P1 | 主回合运行期间出现新的搭档失败；检查保存当前 `business_signature` 却不登记待复核水位。主回合结束后，下次检查不再产生 `INSPECT` | 主回合占用时合并的新事实，须在结束后重新核查，观测不等于已处理 |
+| R-03 | P1 | 本目标写队列被另一个目标停止未确认的 writer 隔离阻塞；第三个无关目标持续更新心跳，本目标五轮检查仍为 `WAITING_PARTNERS`，没有自身队列进展证明 | 资源等待的健康证明必须绑定相关队列/owner，不能用全局最大心跳无限豁免 |
+| R-04 | P2 | 两次检查失败后，第一次正常检查因 `max(no_progress_count,check_failure_count)` 直接达到三次无进展而暂停 | 检查错误与业务无进展是独立预算，展示聚合值不能反馈到控制 |
+| R-05 | P2 | 已有合法直接回答的结束目标，在模型来源读取连续报错后变成 `PAUSED` | 终态不受无关来源探测失败影响；显式用户继续才开启新业务代次 |
+
+原审查时，已有六组相关测试共 **84 项通过**，新增五个对抗场景 **5 项均失败**。这些是历史审查结果；当前实现的验证范围另列如下。
+
+原复现脚本已迁入 [正式转换集成回归](../tests/integration/joi-state-machine-transitions.test.ts)，由正常测试发现机制执行，不再保留手工复制步骤。
+
+保留 Actor/SQLite/outbox 与展示投影，增加 [纯转换内核](../src/main/domain/work/goal-control-transition.ts)。`CHECK_DUE`、`CHECK_FAILED` 使用同一快照和独立预算；返回的 `QUIESCENT / SCHEDULE / PAUSE` 是互斥联合类型，暂停不能同时登记新意图或下一检查。组件只读取来源、调用领域转换；仓储负责事务、CAS 和执行声明的持久命令。认领另用纯守卫，在写 owner 的同一事务读取输入、scope、原意图 epoch、准备时捕获的 epoch 和未结算 owner。
+
+| 缺陷 | 当前实现及回归 |
+|---|---|
+| R-01 | 旧输入和代次不符均拒绝；缺失 supervision 也拒绝。完成模式只允许可证明的当前 owner 或当前代次的持久结算。旧代次的迟到完成被拒绝，当前代次的合法重复完成仍幂等。 |
+| R-02 | 迁移 122 分开保存观测、待巡检、已巡检水位；忙时合并，owner 结束后立即检查欠账。巡检只确认其起始水位，期间新事实留给下一回合；Work 转换版本覆盖总数不变的状态互换。 |
+| R-03 | [资源证明查询](../src/main/infrastructure/persistence/sqlite-goal-resource-witness.ts) 关联同一物理根的有效、不受隔离影响的锁持有者，或真实容量控制器确认饱和的对应全局/单搭档资源。排队执行自己的旧心跳不算进展。三类合法等待及其 `WAIT_CONFIRMED` 回执均验证；资源证明失效后恢复有限无进展预算。 |
+| R-04 | 领域转换读取两个原始持久计数，展示聚合值不参与控制；正常检查只清除检查失败计数，无进展预算按自身规则变化。 |
+| R-05 | 静止类别先于来源探测判定；错误提交在事务内重读业务状态，结束后的迟到错误不能计数或暂停。恢复子输入上的合法完成参与同源投影；空白地图不遮盖首次直接回答，含实际路线内容的地图仍需收口。 |
+
+[领域事件序列回归](../tests/unit/goal-control-transition.test.ts) 覆盖六类静止事实在两种事件下不产生唤醒副作用，以及两套预算交错；集成回归覆盖取消/继续、忙时变化、巡检中变化、等量 Work 转换、资源等待及完成/检查竞态。升级回归从 121 经生产 opener 升到 122 并重复启动，保留 epoch、检查失败及无进展计数。
+
+设计原则参考 [W3C SCXML 的合法状态配置和 run-to-completion](https://www.w3.org/TR/scxml/) 以及 [Statecharts 正交状态](https://stately.ai/docs/xstate/v5/parallel-states)。当前实现采用纯函数转换与事务提交；没有引入新的执行框架。[XState 持久恢复](https://stately.ai/docs/xstate/v5/persistence) 会重启 invocation，不能直接视为物理执行已安全停止的证明。
+
+## 实现及责任边界
+
+1. [纯领域归约器](../src/main/domain/work/goal-lifecycle.ts) 将执行事实归入八类策略，保留具体状态、详情阶段和兼容首页状态。取消、主动暂停、等待用户优先；未知状态进入有期限的核查。当前规划覆盖旧结果阶段，资源排队不显示为模型正在执行。
+2. [GoalLivenessComponent](../src/main/application/actors/components/goal-liveness-component.ts) 复用根 tick，按到期时间和稳定 ID 每批检查 25 个目标。只做短事务和入队；不调用模型。每个检查通过 epoch、检查版本和事实签名 CAS 提交。健康执行和有限退避继续等待，异常连续三次后显式暂停；检查失败有独立持久计数，不阻塞其他目标。
+3. [持久状态与检查端口](../src/main/infrastructure/persistence/sqlite-goal-liveness-store.ts) 将推进意图、输入和下一检查期限同事务保存。原 Harness 恢复选择器对已接管目标退出写入，新旧恢复不同时派发。检查义务与模型退避分开；任意远期 `retryAt` 不能冒充合法退避。时钟回拨时对账异常远期检查，休眠后合并过期周期。
+4. [MainTurnSupervisor](../src/main/application/actors/main-turn-supervisor.ts) 使用单调时钟监督 600 秒无流和 30 秒停止确认。[SDK 活动分类](../src/main/infrastructure/pi/joi-reasoning-activity.ts) 仅接收当前执行的非空增量、工具进度和真实生命周期事件，排除缓存重放和 UI 心跳。JoiTask 保留目标预约直到驱动 settled；停止未确认不授予重跑权限，旧 epoch 会及时停止并被写入门禁拒绝。
+5. [Inbox 完成入口](../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts) 保存私有 `joi_turn_finalizations`。模型完成后临时 SQLite 错误保留结算；启动及根 tick 只重试原结算，不重复推理。未结算 owner 阻止同目标第二回合；拒绝的、取消的及旧 epoch 结算保留 fencing 处置。普通问答的合法首次直接回答不会被未初始化的需求账本重新打开。
+6. [恢复链规则](../src/main/infrastructure/persistence/sqlite-work-recovery-state.ts) 使用持久序号最大值和已分配输入高水位。当前回合可消费自己的预留轮次；已存在轮次 2 不会再分配一次。补充链须有权威完成结果和 `PASSED` 验收，`NOT_REQUIRED` 不视为解决失败。当前新需求仍服从原需求和覆盖门禁。
+7. [恢复完成校验](../src/main/infrastructure/persistence/sqlite-joi-intent-completion.ts) 验证真实派发、已提交简报更新、证据覆盖推进、健康搭档等待、用户门禁、持久暂停或当前有效结算。纯 `DIRECT_ANSWER` 和裸完成不能消费没有回执的恢复意图；重复读取相同证据区间不算推进，停止未确认不能生成等待成功回执。旧无动作恢复迁移为 `NO_ACTION`。
+8. [正式巡检工具](../src/main/infrastructure/pi/joi-goal-inspection-tools.ts) `work_inspect_goal` 固定目标和工作台授权，分页返回 Work、当前尝试和 Run、执行阶段、依赖、结构化失败、验收、补充链、隔离和真实容量。缺失监督明确不可用；依赖详情单独分页。正文继续通过原取证工具按需读取，不批量放进模型首轮。容量来自派发使用的同一个控制器。
+9. [共享 DTO](../src/shared/joi.ts) 的 lifecycle v1 同时供首页、详情、Joi 工具和远程端使用。桌面和移动端展示观测时间、过期信息、下次检查、预算及暂停原因，保留旧响应兼容；远程协商增加 `goal.lifecycle.v1`。具体状态可以扩展，不限制为八个显示标签。
+
+应用服务责任落在现有 JoiTask、Coordinator 和 GoalLiveness 端口中；SQLite 的检查、完成回执和投影适配器共同使用领域归约器。没有增加第二棵 Actor 树或新的模型执行循环。根 tick 起止、检查失败与结算等待只有安全元数据诊断。实际业务与 SDK 输出仍分别保留原有权威。
+
+## 验收证据索引
+
+| 规格 | 主要证据 |
+|---|---|
+| ACT-STAB-01 | `joi-goal-lifecycle.test.ts`、`sqlite-joi-harness-repository.test.ts`、`joi-goal-progress.test.ts`、renderer 的 `joi-goal-progress.test.tsx` |
+| ACT-STAB-02/09 | `joi-goal-liveness.test.ts` 的 179/180 秒、队列饥饿、1,000 目标分页和单目标失败隔离；`goal-liveness-component.test.ts`、`actor-tree.test.ts`、`joi-actor-tick.test.ts` |
+| ACT-STAB-03/04 | `joi-task-component.test.ts`、`main-turn-supervisor.test.ts`、`pi-runtime-contract.test.ts` 的实时事件及重放区别；持久停止与重建 reader 回归 |
+| ACT-STAB-05/06 | `sqlite-joi-harness-repository.test.ts` 的稀疏轮次 2、纯回答拒绝、有效补充链、新覆盖与重复读取；`joi-goal-liveness.test.ts` 的 typed intent 和当前有效结算 |
+| ACT-STAB-07 | `joi-finalizing-recovery.test.ts` 经真实 Pi SDK、正式巡检工具和 Coordinator 核查健康搭档及新增失败，提交 `WAIT_CONFIRMED` 后派发数不增加；`sqlite-partner-dispatch-instances.test.ts` 检查隔离、失败及真实容量 |
+| ACT-STAB-08 | `joi-goal-liveness.test.ts` 的单 owner、旧 WAITING 排除和持久 FINALIZE 重启重试；真实 SDK 链路的临时锁定回归；`sqlite-work-plan-outbox.test.ts` 的预留轮次与暂停后认领拒绝 |
+| ACT-STAB-10/11 | 持久三次检查暂停、有限退避、取消和旧 epoch 停止；`sqlite-joi-inbox-retry/cancel/clarify/turn-failure` 相关集成测试；静止类别不新建业务意图 |
+| ACT-STAB-12 | `joi-orchestration-migration.test.ts` 使用生产 opener 从 120 升级，重复启动保留终态和预算；时钟回拨、休眠合并与单调执行时钟回归 |
+| ACT-STAB-13 | 有界批次和分页、首轮不读取私有批量报告的 SQLite authorizer 回归、巡检跨工作台拒绝、诊断隐私测试 |
+| ACT-STAB-14 | `agent-dispatch-component.test.ts`、`local-pi-partner-runtime.test.ts`、`pi-coding-tool-factory.test.ts`、`sqlite-partner-dispatch-instances.test.ts`、`sqlite-workspace-lease.test.ts`；保持输出预算、32 分钟监督、迟到产物、需求及验收门禁 |
+
+所有数据库用例使用临时 SQLite 或测试专用内存夹具。SDK 契约使用真实官方 SDK 和本机合成提供方；这些证据验证宿主事件及协议，不等同于所有外部提供方都能及时停止。
+
+## 本地验证范围
+
+验证覆盖领域和组件、Joi 协调器、SQLite inbox/outbox/恢复与升级、SDK 适配器、容量、远程协议、桌面组件及移动端 DTO 消费。相关定向 Vitest、TypeScript typecheck、改动代码 ESLint、架构边界、i18n 生成一致性及 Flutter 定向测试/analyze 均记录在本次终端执行中。
+
+2026-11-28 优化后的本轮验证：
+
+- 依据认领及完成守卫的调用方扩大范围：46 个相关文件 **757 项通过**，覆盖需求/总结/继续目标、inbox/outbox、迁移、正式 SDK 契约、容量和直接消费投影。新增领域和转换回归共 20 项包含在其中。
+- `joi-goal-liveness.test.ts` 独立运行 **12 项通过**，包含 10/100/1,000 目标公平检查和两套持久预算。合计 **47 个文件、769 项通过**，未放宽用例超时。独立运行用于隔离本机并发磁盘准备的干扰；不以该结果代替生产时延观察。
+- `npm run typecheck`、33 个本轮审阅文件中 TypeScript 的定向 ESLint、`npm run check:boundaries`、`git diff --check` 通过。规格、升级说明和本地相对链接已复核。
+- 模型结构验证通过；模型责任与回归证据同步到纯转换内核、原子认领、水位及资源证明。模型中其他范围的既有证据漂移独立保留，不能据此声称全项目语义同步完成。
+
+平台的分范围同步声明两次返回 `SYNC_RACE / observation-changed`。重新捕获后，源码树、模型版本及 33 个审阅文件的哈希均与声明时相同；再次提交仍遇到文件通知竞态，因此平台同步保持待确认。模型文件及证据引用已更新、结构校验通过；此记录不将平台同步声明视为成功，也不清除其他范围的既有待办。
+
+本轮没有更改客户端 DTO、语言资源或移动端实现，沿用前阶段对应证据，没有重跑 i18n/Flutter、完整 E2E、生产构建或打包。部分历史测试夹具此前使用已消费输入、新回合重叠或不存在的完成回合；现改为合法待处理输入及 owner 生命周期。旧代次迟到完成改为断言拒绝，仍验证当前结果不受覆盖。
+
+没有执行生产长时间 soak、真实供应商请求、完整 Electron E2E、生产构建、打包或外部发布验收。规格中的三分钟期限以根运行时和存储可用为前提；未知执行的停止确认与物理目录隔离仍须真实 owner 结算，不因时间到期解除。不会自动修复安装版中正在运行的真实任务。
+
+## 升级与回退
+
+迁移 121 建立检查义务但不重置原预算；初始旧投影继续可读，第一次到期对账在事务内接管目标。原有活动、用户门禁、终态、需求版本及隔离事实仍控制是否能入队，接管后原恢复扫描不再对该目标发起恢复输入。新结算记录只在模型已完成后写入，启动重试不运行模型。
+
+迁移 122 增加待巡检/已巡检水位和 Work 转换版本，对已有活动 Work 与失败并存的目标保留一次巡检义务，未重置预算或业务代次。
+
+回退必须使用理解 120/121/122 安全事实的兼容运行时。不能降级到会忽略停止未确认、最终结算 owner、待巡检水位或物理目录隔离的旧版本。当前没有改动安装版、真实任务数据库或部署设置。

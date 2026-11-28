@@ -49,7 +49,7 @@ describe("AC-43/48 explicit synthesis reconsideration", () => {
       expect(fixture.database.transaction(db => db.prepare("SELECT completion_summary FROM joi_goal_outcomes WHERE input_id='goal'").get())?.completion_summary).toBe("RECONSIDERED_DELIVERABLE");
       expect(fixture.database.transaction(db => db.prepare("SELECT completion_summary FROM joi_goal_outcome_history WHERE goal_input_id='goal'").get())?.completion_summary).toBe("FIRST_REVIEW");
       await fixture.inbox.completeInput(String(owner), "reconsider-turn", { completionSummary: "DUPLICATE_OVERWRITE", outcome: "RESULT_BLOCKED" });
-      await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", { completionSummary: "LATE_OLD_DELIVERY", outcome });
+      await expect(fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", { completionSummary: "LATE_OLD_DELIVERY", outcome })).rejects.toMatchObject({code:'joi_turn_fenced'});
       expect(fixture.database.transaction(db => db.prepare("SELECT completion_summary FROM joi_goal_outcomes WHERE input_id='goal'").get())?.completion_summary).toBe("RECONSIDERED_DELIVERABLE");
       expect(fixture.database.transaction(db => db.prepare("SELECT status FROM joi_inbox_messages WHERE input_id=?").get(String(owner)))?.status).toBe("CONSUMED");
     } finally { await fixture.close(); }

@@ -26,7 +26,8 @@ interface Harness {
 }
 
 function makeHarness(options?: { ignoreAbort?: boolean; ready?: boolean; failureCode?: string;
-  retry?: Pick<JoiTaskInbox, "getRetryState" | "deferRetry" | "recordSchedulingFailure">; canYield?: boolean }): Harness {
+  retry?: Pick<JoiTaskInbox, "getRetryState" | "deferRetry" | "recordSchedulingFailure">;
+  supervision?: Pick<JoiTaskInbox, "loadTurnSupervision" | "requestTurnStop" | "confirmTurnStopped">; canYield?: boolean }): Harness {
   const calls: string[] = [];
   const failTurns: string[] = [];
   const recoverReviews = vi.fn(async () => undefined);
@@ -52,6 +53,7 @@ function makeHarness(options?: { ignoreAbort?: boolean; ready?: boolean; failure
     gate: { hasReadySource: async () => options?.ready ?? true },
     inbox: {
       ...options?.retry,
+      ...options?.supervision,
       canYieldSynthesis: async () => options?.canYield ?? true,
       recoverInterruptedGoalReviews: recoverReviews,
       park: async (inputId, failure) => {
@@ -84,6 +86,71 @@ function makeHarness(options?: { ignoreAbort?: boolean; ready?: boolean; failure
 }
 
 describe("JoiTaskComponent traversal scheduling", () => {
+  it("aborts a superseded goal epoch promptly and keeps it reserved until settlement", async () => {
+    const harness=makeHarness({ ignoreAbort: true,supervision: {
+      loadTurnSupervision: async () => ({ turnId: "stale",state: "RUNNING",lastDataAt: BASE,eventSequence: 0,superseded: true }),
+    } });
+    harness.state.pending=[{ createdAt: BASE,inputId: "epoch" }];
+    await harness.component.update(ctxAt(0));
+    await harness.component.update(ctxAt(1_000));
+    expect(harness.signals.get("epoch")?.aborted).toBe(true);
+    expect(harness.calls).toEqual(["epoch"]);
+  });
+  it("retries settlement persistence before releasing its owner or starting another turn", async () => {
+    const recordSchedulingFailure=vi.fn().mockRejectedValueOnce(new Error("Synthetic storage failure")).mockResolvedValue(undefined);
+    const harness=makeHarness({ retry: { recordSchedulingFailure } });
+    harness.state.pending=[{ createdAt: BASE,inputId: "settlement" }];
+    await harness.component.update(ctxAt(0));
+    harness.settle("settlement","fail");
+    await flush();
+    await harness.component.update(ctxAt(1_000));
+    expect(harness.calls).toEqual(["settlement"]);
+    await harness.component.update(ctxAt(2_000));
+    expect(recordSchedulingFailure).toHaveBeenCalledTimes(2);
+    expect(harness.calls).toEqual(["settlement"]);
+  });
+
+  it("persists cancellation and stop-unconfirmed without releasing an unsettled owner", async () => {
+    const requestTurnStop = vi.fn(async () => undefined);
+    const confirmTurnStopped = vi.fn(async () => undefined);
+    const harness = makeHarness({ ignoreAbort: true, supervision: {
+      loadTurnSupervision: async () => ({ turnId: "current-turn", state: "RUNNING", lastDataAt: BASE, eventSequence: 1 }),
+      requestTurnStop, confirmTurnStopped,
+    } });
+    harness.state.pending = [{ createdAt: BASE, inputId: "input_a" }];
+    await harness.component.update(ctxAt(0));
+    harness.state.canceled = ["input_a"];
+    await harness.component.update(ctxAt(1_000));
+    expect(requestTurnStop).toHaveBeenCalledWith("input_a", "current-turn", expect.objectContaining({ state: "STOPPING", reasonCode: "user_canceled" }));
+    await harness.component.update(ctxAt(31_000));
+    expect(requestTurnStop).toHaveBeenCalledWith("input_a", "current-turn", expect.objectContaining({ state: "STOP_UNCONFIRMED" }));
+    expect(confirmTurnStopped).not.toHaveBeenCalled();
+    expect(harness.calls).toEqual(["input_a"]);
+    harness.settle("input_a");
+    await flush();
+    await harness.component.update(ctxAt(32_000));
+    expect(confirmTurnStopped).toHaveBeenCalledWith("input_a", "current-turn");
+  });
+
+  it("uses ten minutes of data silence rather than total turn age", async () => {
+    let lastDataAt = BASE;
+    const requestTurnStop = vi.fn(async () => undefined);
+    const harness = makeHarness({ ignoreAbort: true, supervision: {
+      loadTurnSupervision: async () => ({ turnId: "current-turn", state: "RUNNING", lastDataAt, eventSequence: 1 }),
+      requestTurnStop,
+    } });
+    harness.state.pending = [{ createdAt: BASE, inputId: "input_a" }];
+    await harness.component.update(ctxAt(0));
+    await harness.component.update(ctxAt(599_000));
+    expect(harness.signals.get("input_a")?.aborted).toBe(false);
+    lastDataAt = new Date(new Date(BASE).getTime() + 590_000).toISOString();
+    await harness.component.update(ctxAt(16 * 60_000));
+    expect(harness.signals.get("input_a")?.aborted).toBe(false);
+    await harness.component.update(ctxAt(1_190_000));
+    expect(harness.signals.get("input_a")?.aborted).toBe(true);
+    expect(requestTurnStop).toHaveBeenCalledWith("input_a", "current-turn", expect.objectContaining({ state: "STOPPING", reasonCode: "main_turn_data_stalled" }));
+  });
+
   it("lets a persisted answer yield its own synthesis without releasing the goal early", async () => {
     const harness = makeHarness({ ignoreAbort: true });
     const synthesis = { createdAt: BASE, goalInputId: "goal", inputId: "joi_result_input:goal:goal:r1:q1", synthesis: true };

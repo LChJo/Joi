@@ -177,6 +177,11 @@ export interface RuntimeDiagnosticEventMap {
     componentName: string;
     errorCode: string;
   };
+  "joi.goal.check_completed": { goalInputId: string; noProgressCount: number; paused: boolean; changed: boolean };
+  "joi.goal.check_failed": { goalInputId: string; errorCode: string };
+  "joi.turn.finalization_pending": { inputId: string; turnId: string };
+  "joi.actor.tick_started": { tickId: number };
+  "joi.actor.tick_completed": { tickId: number; durationMs: number };
   "joi.actor.scan_slow": {
     componentName: string;
     durationMs: number;
@@ -257,6 +262,12 @@ export interface RuntimeDiagnosticEventMap {
     workbenchId: string;
     dispatchAttemptId: string;
     partnerId: string;
+  };
+  "joi.agent.stop_unconfirmed": {
+    workbenchId: string;
+    dispatchAttemptId: string;
+    partnerId: string;
+    workId: string;
   };
   "joi.agent.deadline_grace": {
     workbenchId: string;

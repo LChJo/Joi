@@ -13,6 +13,8 @@ import { SqliteWorkbenchAgentScan } from "../../src/main/infrastructure/persiste
 import { SqliteHistoricalMemoryStore } from "../../src/main/infrastructure/persistence/sqlite-historical-memory-store.js";
 import { latestMigrationVersion, openRuntimeDatabase } from "../../src/main/infrastructure/persistence/runtime-database.js";
 import { TestClock, TestIds } from "../support/runtime-fixture.js";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component.js";
 
 let latestSchemaVersion: number | undefined;
 async function expectedSchemaVersion(): Promise<number> {
@@ -33,6 +35,82 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("upgrades schema 121 with owed inspection watermarks while retaining both budgets and the goal epoch", async () => {
+    const root=await mkdtemp(path.join(os.tmpdir(),"joi-watermark-upgrade-"));
+    const previousMigrations=path.join(root,"migrations"),databasePath=path.join(root,"runtime.sqlite");
+    const now="2026-11-28T00:00:00.000Z";
+    try {
+      await copyMigrationsThrough(previousMigrations,121);
+      const previous=await openRuntimeDatabase({databasePath,migrationsDirectory:previousMigrations});
+      try {
+        previous.transaction(db=>{
+          db.prepare(`INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+            VALUES ('wb','Synthetic','p','','','','m','ACTIVE',?,?)`).run(now,now);
+          db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+            VALUES ('owed','owed','Synthetic','CONSUMED','wb',?,?)`).run(now,now);
+          db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+            VALUES ('owed-history','owed','wb','owed-session','COMPLETED',?,?)`).run(now,now);
+          const insert=db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+            VALUES (?,'wb','owed','Synthetic','{}','READ',?,?,?)`);
+          insert.run('active','READY',now,now);insert.run('failed','FAILED',now,now);
+          db.prepare(`UPDATE joi_goal_liveness SET epoch=7,no_progress_count=2,check_failure_count=1,business_signature='observed' WHERE goal_input_id='owed'`).run();
+        });
+      } finally {previous.close();}
+      for(let restart=0;restart<2;restart++){
+        const upgraded=await openRuntimeDatabase({databasePath,migrationsDirectory:path.resolve('resources/migrations')});
+        try {
+          expect(upgraded.transaction(db=>db.prepare(`SELECT epoch,no_progress_count,check_failure_count,pending_inspection_signature,work_revision FROM joi_goal_liveness WHERE goal_input_id='owed'`).get()))
+            .toEqual({epoch:7,no_progress_count:2,check_failure_count:1,pending_inspection_signature:'observed',work_revision:restart});
+          if(restart===0)upgraded.transaction(db=>db.prepare("UPDATE work_items SET status='RUNNING' WHERE work_id='active'").run());
+        } finally {upgraded.close();}
+      }
+    } finally {await rm(root,{recursive:true,force:true});}
+  });
+  it("upgrades schema 120 with durable checks without reopening a finished goal or resetting budgets", async () => {
+    const root=await mkdtemp(path.join(os.tmpdir(),"joi-liveness-upgrade-"));
+    const previousMigrations=path.join(root,"migrations");
+    const databasePath=path.join(root,"runtime.sqlite");
+    const now="2026-11-27T00:00:00.000Z";
+    try {
+      await copyMigrationsThrough(previousMigrations,120);
+      const previous=await openRuntimeDatabase({ databasePath,migrationsDirectory: previousMigrations });
+      try {
+        previous.transaction(db => {
+          db.exec(`INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+            VALUES ('wb','Synthetic','p','','','','m','ACTIVE','${now}','${now}');
+            INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+            VALUES ('open','open','Synthetic','CONSUMED','wb','${now}','${now}'),('finished','finished','Synthetic','CONSUMED','wb','${now}','${now}');
+            UPDATE joi_inbox_messages SET turn_failure_count=5,turn_retry_epoch=3 WHERE input_id='open';
+            INSERT INTO joi_harness_maps(goal_input_id,workbench_id,status,revision,continuation_allowance,continuation_used,created_at,updated_at)
+            VALUES ('open','wb','ACTIVE',7,8,6,'${now}','${now}');
+            INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+            VALUES ('finished-turn','finished','wb','finished-session','COMPLETED','${now}','${now}');
+            INSERT INTO joi_turn_completions(input_id,turn_id,outcome_kind,completion_summary,completed_at,updated_at)
+            VALUES ('finished','finished-turn','DIRECT_ANSWER','Synthetic','${now}','${now}');
+            INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+            VALUES ('joi_recovery:goal:open:work:source:a2','work_recovery:source:2','Synthetic','CONSUMED','wb','open','${now}','${now}');`);
+        });
+      } finally { previous.close(); }
+      for (let restart=0;restart<2;restart++) {
+        const upgraded=await openRuntimeDatabase({ databasePath,migrationsDirectory: path.resolve("resources/migrations") });
+        try {
+          const clock=new TestClock(now);clock.advance(180_000);
+          const store=new SqliteGoalLivenessStore(upgraded);
+          await new GoalLivenessComponent({ store,gate: { hasReadySource: () => Promise.resolve(true) } })
+            .update({ now: clock.now(),clock,tickId: 1 });
+          expect(await store.load("finished",clock.now().toISOString())).toMatchObject({ policyClass: "FINISHED",detailedState: "COMPLETED" });
+          expect(upgraded.transaction(db => db.prepare("SELECT COUNT(*) AS count FROM joi_inbox_messages WHERE goal_input_id='finished'").get()?.count)).toBe(0);
+          expect(upgraded.transaction(db => db.prepare("SELECT turn_failure_count,turn_retry_epoch FROM joi_inbox_messages WHERE input_id='open'").get()))
+            .toMatchObject({ turn_failure_count: 5,turn_retry_epoch: 3 });
+          expect(upgraded.transaction(db => db.prepare("SELECT continuation_allowance,continuation_used FROM joi_harness_maps WHERE goal_input_id='open'").get()))
+            .toMatchObject({ continuation_allowance: 8,continuation_used: 6 });
+          expect(upgraded.transaction(db => db.prepare("SELECT receipt_kind,status FROM joi_goal_intents WHERE input_id='joi_recovery:goal:open:work:source:a2'").get()))
+            .toMatchObject({ receipt_kind: "NO_ACTION",status: "FAILED" });
+          expect(upgraded.transaction(db => db.prepare("SELECT COUNT(*) AS count FROM joi_goal_intents WHERE goal_input_id='open' AND status='PENDING'").get()?.count)).toBe(1);
+        } finally { upgraded.close(); }
+      }
+    } finally { await rm(root,{ recursive: true,force: true }); }
+  });
   it("upgrades populated goal maps without changing stored paths or remaining continuation allowance", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-depth-upgrade-"));
     const previousMigrations = path.join(root, "migrations");
@@ -146,7 +224,7 @@ describe("JOI-01 non-destructive migration", () => {
             "110_routine_execution_sequence.sql","111_historical_memory_settlements.sql","112_codex_subscription_model_source.sql",
             "113_goal_route_depth.sql","114_workbench_result_history.sql", "115_antigravity_subscription_model_source.sql",
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
-            "119_goal_continuation_progress.sql",
+            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

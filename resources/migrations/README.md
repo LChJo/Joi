@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 120 保存每个派发执行的安全监督事实：活动与进度时间、工具生命周期、输出字节、停止请求和停止未确认状态。仅补充运行投影，不修改 Work 状态、重放权限或写租约。执行进入终态时清除活动监督行；升级不扫描历史私有输出。
+
 Migration 114 indexes original goal inputs by Workbench for browsing published conclusions. It uses the existing immutable result journal and preserves stored results and their identifiers. See [Workbench history](../../docs/historical-context-policy-spec.md#23-工作台近期依据索引与按需查询).
 
 Migration 113 preserves the retired layer boundary for the desktop goal map, carries forward the consumed continuation allowance, and binds Work to the originating planning turn. Existing paths and their references are retained. See [goal route depth](../../docs/design/goal-route-depth-spec.md).
@@ -120,3 +122,9 @@ Migration 112 为模型源修订增加 Codex 订阅来源，固定使用订阅�
 Migration 115 增加 Antigravity 订阅来源与 Google 协议，约束其固定为订阅接入且不允许自定义端点。保留既有来源、修订及历史 Turn 外键，Google 协议仅用于 Antigravity。验收对应 AC-24、AC-55、AC-65。
 
 Migration 119 持久保存补充进展停滞的结果版本，以及定时任务补足额度的 24 小时窗口和累计轮数。已有目标保留续跑额度、使用量和结果。验收对应 AC-66。
+
+Migration 120 保存每次搭档执行的安全监督事实和物理目录隔离。停止未确认不会因租约到期或重启而释放；实际执行结算确认后才清除。验收见 [SUP-01–06](../../docs/runtime-supervision-spec.md)。
+
+Migration 121 为原始目标登记持久检查义务、执行代次和独立检查预算，保存带业务回执的推进意图、主回合数据流与停止状态、私有可重试结算及结构化失败事实。旧消费恢复只有可验证派发引用才登记动作，否则记录 `NO_ACTION`，不退回已分配轮次。迁移不重置原有执行失败、补救或续跑额度；历史终态首次对账后不再生成业务回合。新检查器通过事务接管单目标恢复写入权威。见 [ACT-STAB-01–14](../../docs/joi-actor-stability-spec.md) 与 [升级回归](../../tests/integration/joi-orchestration-migration.test.ts)。
+
+Migration 122 分开保存待巡检和已巡检水位，记录 Work 新增及状态转换的版本。主回合结算后，已有巡检欠账立即到期，其他目标仍在三分钟内检查。已有活动 Work 与失败并存的目标保留巡检义务；升级和重启均不重置原有 epoch 或两套预算。见 [转换回归](../../tests/integration/joi-state-machine-transitions.test.ts) 及从 121 升级的回归。

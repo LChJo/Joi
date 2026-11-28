@@ -14,6 +14,7 @@ import { trackPiModels } from "./pi-usage.js";
 import { PiSessionUsage } from "./pi-session-usage.js";
 import type { PiNativeSessionStore } from "./pi-native-session-store.js";
 import { PiObservationQueue } from "./pi-observation-queue.js";
+import { joiReasoningActivity } from "./joi-reasoning-activity.js";
 import { renderHistoricalContext } from "../../domain/work/historical-context.js";
 import { JOI_MEMORY_OWNER, type HistoricalMemoryReader } from "../../application/ports/historical-memory.js";
 import { historicalMemoryTools } from "./pi-historical-memory-tools.js";
@@ -23,6 +24,7 @@ export const JOI_REASONING_TOOL_NAMES = [
   "context_read_history",
   "workbench_read_history",
   "goal_read_inputs", "goal_update_requirements", "work_list_goal", "work_read_brief", "work_update_brief",
+  "work_inspect_goal",
   "workbench_list_summaries",
   "workbench_select",
   "workbench_create",
@@ -73,6 +75,7 @@ export const JOI_REASONING_TOOL_NAMES = [
 
 const allowedToolNames = new Set<string>(JOI_REASONING_TOOL_NAMES);
 const SYNTHESIS_DISPOSITION_TOOLS = new Set([
+  "work_inspect_goal",
   "goal_read_inputs", "work_list_goal", "work_read_brief", "work_read_evidence", "work_read_result", "turn_complete",
 ]);
 
@@ -373,6 +376,10 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
     }
     const active = runtime.current;
     if (active === undefined) return;
+    const activity = joiReasoningActivity(event);
+    if (activity !== undefined) {
+      try { active.onActivity?.(activity); } catch { /* Runtime settlement remains independent of observation persistence. */ }
+    }
     let mapped: PrimaryReasoningEvent | undefined;
     if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
       mapped = { type: "text_delta", delta: event.assistantMessageEvent.delta, turnId: active.turnId };

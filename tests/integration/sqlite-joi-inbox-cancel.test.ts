@@ -444,10 +444,9 @@ describe("sqlite joi inbox cancel", () => {
         insertWork.run("work_summary_done_2", workbench.workbenchId, accepted.inputId, "已完成二", now, now);
       });
 
-      // Terminal work plus a looping summary turn is the card the home feed shows as
-      // "正在总结" (FINALIZING): cancel must go through instead of being refused.
+      // A live review remains cancelable after all Work is terminal.
       const feedBefore = await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date(now));
-      expect(feedBefore.goals[0]).toMatchObject({ goalId: accepted.inputId, status: "FINALIZING" });
+      expect(feedBefore.goals[0]).toMatchObject({ goalId: accepted.inputId, status: "REVIEWING" });
 
       const canceled = await inbox.cancel({ inputId: accepted.inputId });
       expect(canceled).toMatchObject({ canceled: true, status: "CONSUMED" });

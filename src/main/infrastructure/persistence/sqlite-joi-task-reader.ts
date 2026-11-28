@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
 
-import type { JoiTaskInbox, JoiTaskPendingInput, JoiTaskStaleTurn, JoiTurnRetryState } from "../../application/ports/joi-task.js";
+import type { JoiMainTurnSupervision, JoiTaskInbox, JoiTaskPendingInput, JoiTaskStaleTurn, JoiTurnRetryState } from "../../application/ports/joi-task.js";
 import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, JOI_RUNNABLE_INPUT_SQL, STALE_GOAL_SYNTHESIS_SQL } from "./sqlite-joi-runnable.js";
 import { joiTurnRetryState } from "./sqlite-joi-turn-retry-state.js";
 import { normalizeJoiFailureReasonCode } from "../../application/joi/joi-input-failure.js";
@@ -23,6 +23,7 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
   constructor(private readonly dependencies: {
     background?: { pending(): JoiTaskPendingInput[]; canceled(inputId: string): boolean };
     database: TransactionalDatabase;
+    reconcileFinalizations?: () => Promise<void>;
     recoverInterruptedGoalReviews?: () => Promise<void>;
     failTurn: (inputId: string, turnId: string) => Promise<void>;
     park: (inputId: string, failure: { failureCount: number; reasonCode: string }) => Promise<void>;
@@ -62,8 +63,33 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
     return pending.length === 0 ? this.dependencies.background?.pending() ?? [] : pending;
   }
 
+  async reconcileFinalizations(): Promise<void> { await this.dependencies.reconcileFinalizations?.(); }
+
   async park(inputId: string, failure: { failureCount: number; reasonCode: string }): Promise<void> {
     await this.dependencies.park(inputId, failure);
+  }
+
+  async loadTurnSupervision(inputId: string): Promise<JoiMainTurnSupervision | undefined> {
+    return this.dependencies.database.transaction(db => {
+      const row = db.prepare(`SELECT s.*,l.epoch AS current_epoch FROM joi_main_turn_supervision s JOIN joi_turns t ON t.turn_id=s.turn_id
+        JOIN joi_goal_liveness l ON l.goal_input_id=s.goal_input_id
+        WHERE s.input_id=? AND s.state<>'SETTLED' ORDER BY t.rowid DESC LIMIT 1`).get(inputId);
+      if (row===undefined) return undefined;
+      return { turnId: String(row.turn_id), state: row.state as JoiMainTurnSupervision["state"],superseded: row.epoch!==row.current_epoch,
+        lastDataAt: String(row.last_data_at), eventSequence: Number(row.event_sequence),
+        ...(typeof row.stop_requested_at==='string' ? { stopRequestedAt: row.stop_requested_at } : {}) };
+    });
+  }
+
+  async requestTurnStop(inputId: string, turnId: string, request: { state: "STOPPING" | "STOP_UNCONFIRMED"; at: string; reasonCode: string }): Promise<void> {
+    this.dependencies.database.transaction(db => db.prepare(`UPDATE joi_main_turn_supervision SET state=?,
+      stop_requested_at=COALESCE(stop_requested_at,?),reason_code=?,updated_at=?
+      WHERE turn_id=? AND input_id=? AND state<>'SETTLED'`).run(request.state,request.at,request.reasonCode,request.at,turnId,inputId));
+  }
+
+  async confirmTurnStopped(inputId: string, turnId: string): Promise<void> {
+    this.dependencies.database.transaction(db => db.prepare(`UPDATE joi_main_turn_supervision SET state='SETTLED'
+      WHERE turn_id=? AND input_id=?`).run(turnId,inputId));
   }
 
   async getRetryState(inputId: string): Promise<JoiTurnRetryState | undefined> {
@@ -95,7 +121,8 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
   async listStaleRunningTurns(olderThan: string): Promise<JoiTaskStaleTurn[]> {
     return (this.dependencies.database.transaction((connection) => connection.prepare(`
       SELECT input_id, turn_id FROM joi_turns
-       WHERE status = 'RUNNING' AND updated_at <= ?
+       WHERE status = 'RUNNING' AND updated_at <= ? AND NOT EXISTS(
+         SELECT 1 FROM joi_turn_finalizations f WHERE f.turn_id=joi_turns.turn_id AND f.status='PENDING')
        ORDER BY updated_at, turn_id LIMIT 50`).all(olderThan)) as Row[])
       .map((row) => ({ inputId: textValue(row, "input_id"), turnId: textValue(row, "turn_id") }));
   }

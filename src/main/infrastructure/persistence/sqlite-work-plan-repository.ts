@@ -29,6 +29,8 @@ import { assertGoalRequirementsReady } from "./sqlite-goal-requirements-reposito
 import { DomainError } from "../../domain/errors.js";
 import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
 import { consumeSatisfiedRequirementsReviews } from "./sqlite-goal-requirements-review.js";
+import { nextWorkRecoveryOrdinal } from "./sqlite-work-recovery-state.js";
+import { assertGoalTurnCurrent, goalExecutionBlockedSql } from "./sqlite-goal-execution-guard.js";
 
 interface TransactionalDatabase {
   transaction<T>(operation: (database: DatabaseSync) => T): T;
@@ -54,18 +56,14 @@ function goalPausedError(): Error & { code: string } {
 }
 
 function assertGoalOpen(connection: DatabaseSync, goalInputId: string): void {
-  const blocked = connection.prepare(
-    "SELECT 1 FROM joi_goal_execution_gates WHERE goal_input_id = ? AND status <> 'OPEN'",
-  ).get(goalInputId);
+  const blocked = connection.prepare(`SELECT 1 FROM joi_inbox_messages goal WHERE goal.input_id=?
+    AND ${goalExecutionBlockedSql("goal.input_id")}`).get(goalInputId);
   if (blocked !== undefined) throw goalPausedError();
 }
 
 function assertWorkGoalOpen(connection: DatabaseSync, workId: string): void {
-  const blocked = connection.prepare(`SELECT 1 FROM work_items w
-    JOIN joi_inbox_messages i ON i.input_id = w.input_id
-    JOIN joi_goal_execution_gates gate ON gate.goal_input_id = COALESCE(i.goal_input_id, i.input_id)
-    WHERE w.work_id = ? AND gate.status <> 'OPEN'`).get(workId);
-  if (blocked !== undefined) throw goalPausedError();
+  const row = connection.prepare("SELECT input_id FROM work_items WHERE work_id=?").get(workId);
+  if (typeof row?.input_id === "string") assertGoalOpen(connection,row.input_id);
 }
 
 function workAcceptanceChecks(intentJson: string): WorkAcceptanceCheck[] {
@@ -138,24 +136,18 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
   constructor(private readonly database: TransactionalDatabase) {}
 
   async assertOpen(goalInputId: string): Promise<void> {
-    const blocked = this.database.transaction((connection) => connection.prepare(
-      "SELECT 1 FROM joi_goal_execution_gates WHERE goal_input_id = ? AND status <> 'OPEN'",
-    ).get(goalInputId));
-    if (blocked !== undefined) throw goalPausedError();
+    this.database.transaction(connection => assertGoalOpen(connection,goalInputId));
   }
 
   async assertWorkOpen(workId: string): Promise<void> {
-    const blocked = this.database.transaction((connection) => connection.prepare(`SELECT 1 FROM work_items w
-      JOIN joi_inbox_messages i ON i.input_id = w.input_id
-      JOIN joi_goal_execution_gates gate ON gate.goal_input_id = COALESCE(i.goal_input_id, i.input_id)
-      WHERE w.work_id = ? AND gate.status <> 'OPEN'`).get(workId));
-    if (blocked !== undefined) throw goalPausedError();
+    this.database.transaction(connection => assertWorkGoalOpen(connection,workId));
   }
 
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- Ordinary commits have no result; duplicate supplements return their persisted reference.
   async commit(plan: CommittedWorkPlan): Promise<void | SupplementReference> {
     return this.database.transaction((connection) => {
       assertGoalOpen(connection, plan.inputId);
+      assertGoalTurnCurrent(connection,plan.turnId);
       if (plan.recovery !== undefined) {
         const source = connection.prepare("SELECT input_id,workbench_id,status FROM work_items WHERE work_id=?").get(plan.recovery.sourceWorkId);
         if (source?.input_id !== plan.inputId || source.workbench_id !== plan.items[0]?.workbenchId || source.status !== "FAILED") {
@@ -163,9 +155,9 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
         }
         const existing = this.#findSupplement(connection, plan.recovery.sourceWorkId, plan.turnId);
         if (existing !== null) return existing;
-        const count = connection.prepare("SELECT COUNT(*) AS n FROM work_recovery_attempts WHERE source_work_id=?").get(plan.recovery.sourceWorkId)?.n;
-        if (typeof count !== "number" || count >= 2) throw new DomainError("work_recovery_exhausted", "Work recovery is limited to two rounds.");
-        if (plan.recovery.attemptNo !== count + 1) throw new DomainError("work_recovery_conflict", "The recovery generation has changed.");
+        const nextOrdinal = nextWorkRecoveryOrdinal(connection,plan.recovery.sourceWorkId,plan.turnId);
+        if (nextOrdinal>2) throw new DomainError("work_recovery_exhausted", "Work recovery is limited to two rounds.");
+        if (plan.recovery.attemptNo!==nextOrdinal) throw new DomainError("work_recovery_conflict", "The recovery generation has changed.");
       }
       const workbenchIds = [...new Set(plan.items.map((item) => item.workbenchId))];
       if (workbenchIds.length !== 1) throw new Error("work_plan_workbench_invalid");
@@ -459,7 +451,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
     };
   }
 
-  async loadForSupplement(workId: string): Promise<WorkSupplementContext | null> {
+  async loadForSupplement(workId: string, turnId?: string): Promise<WorkSupplementContext | null> {
     return this.database.transaction((connection) => {
       const row = connection.prepare(`SELECT w.work_id, w.workbench_id, w.input_id, w.title, w.intent_json,
         COALESCE(p.access_mode, w.access_mode) AS access_mode, w.status, w.created_at, w.updated_at,
@@ -483,7 +475,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       });
       const executionNeeds = readExecutionNeeds((JSON.parse(row.intent_json as string) as { executionNeeds?: unknown }).executionNeeds);
       return {
-        attemptCount: row.attempt_count,
+        attemptCount: nextWorkRecoveryOrdinal(connection,workId,turnId)-1,
         evidenceResultIds,
         inputId,
         item: {

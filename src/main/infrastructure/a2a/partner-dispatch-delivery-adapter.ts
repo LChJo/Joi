@@ -1,6 +1,7 @@
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
+import { goalExecutionBlockedSql } from "../persistence/sqlite-goal-execution-guard.js";
 import { isWriteResumeWait } from "../../application/partners/local-write-gate.js";
 import { assertGoalRequirementsReady, loadGoalRequirements } from "../persistence/sqlite-goal-requirements-repository.js";
 import { renderGoalRequirements, type GoalRequirement } from "../../domain/work/goal-requirements.js";
@@ -17,7 +18,7 @@ import {
 import type { WorkbenchAgentRepository } from "../../application/ports/workbench-agents.js";
 import type { InvocationStatus } from "../../application/ports/a2a-ports.js";
 import type { JoiCoordinatorStore } from "../../application/ports/joi-coordinator.js";
-import type { PartnerRunOutput, PartnerRunRequest, PartnerRunStatus } from "../../application/ports/partner-execution.js";
+import type { PartnerRunOutput, PartnerRunRequest, PartnerRunStatus, PartnerRunProgress, PartnerRunSupervision } from "../../application/ports/partner-execution.js";
 import { parseWorkHandoff, WORK_HANDOFF_INSTRUCTION } from "../../domain/work/work-handoff.js";
 import type {
   DispatchRunOutput,
@@ -249,7 +250,7 @@ export class SqlitePartnerDispatchClaims implements PartnerDispatchClaims {
         JOIN joi_inbox_messages i ON i.input_id = w.input_id
         LEFT JOIN joi_goal_execution_gates gate ON gate.goal_input_id = COALESCE(i.goal_input_id, i.input_id)
        WHERE w.workbench_id = ? AND rev.partner_id = ?
-         AND ((w.status IN ('PLANNED', 'READY') AND (gate.status IS NULL OR gate.status = 'OPEN'))
+         AND ((w.status IN ('PLANNED', 'READY') AND (gate.status IS NULL OR gate.status = 'OPEN') AND NOT ${goalExecutionBlockedSql("w.input_id")})
            -- A crash between persisted start and outbox ACK only needs re-ACK, never
            -- another execution. prepare skips existing runs; orphan recovery owns them.
            OR (w.status IN ('PLANNED','READY','RUNNING','CANCELED') AND EXISTS (
@@ -280,6 +281,7 @@ export class SqlitePartnerDispatchClaims implements PartnerDispatchClaims {
       JOIN work_items w ON w.work_id = a.work_id JOIN partner_revisions rev ON rev.partner_revision_id = a.partner_revision_id
       JOIN local_work_execution e ON e.dispatch_attempt_id = a.dispatch_attempt_id
       WHERE o.kind = 'partner.continue' AND w.workbench_id = ? AND rev.partner_id = ?
+        AND NOT ${goalExecutionBlockedSql("w.input_id")}
         AND o.available_at <= ? AND (o.status = 'PENDING' OR (o.status = 'CLAIMED' AND o.claim_until <= ?))
       ORDER BY o.created_at, o.outbox_id LIMIT 10`).all(input.workbenchId, input.partnerId, input.now, input.now));
     return [...continued.map(row => ({ attemptCount: Number(row.attempt_count), continuationGeneration: Number(row.continuation_generation),
@@ -583,8 +585,8 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
           JOIN dispatch_attempts a ON a.dispatch_attempt_id = e.dispatch_attempt_id JOIN work_items w ON w.work_id = a.work_id
           WHERE e.dispatch_attempt_id = ?`).get(row.dispatch_attempt_id);
         if (current?.phase !== "WRITE_QUEUED" || current.generation !== state.generation || current.status !== "RUNNING" || current.attempt_status !== "RUNNING") return null;
-        const gate = db.prepare(`SELECT 1 FROM joi_goal_execution_gates gate JOIN joi_inbox_messages i
-          ON gate.goal_input_id = COALESCE(i.goal_input_id, i.input_id) WHERE i.input_id = ? AND gate.status <> 'OPEN'`).get(row.input_id);
+        const gate = db.prepare(`SELECT 1 FROM joi_inbox_messages i WHERE i.input_id=?
+          AND ${goalExecutionBlockedSql("COALESCE(i.goal_input_id,i.input_id)")}`).get(row.input_id);
         if (gate !== undefined) throw new DomainError("goal_execution_paused", "The goal is awaiting review.");
         this.#assertRequirements(db, row);
         return () => {
@@ -610,7 +612,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
     } catch (error) { await this.dependencies.leases.release(row.work_id, lease.generation); throw error; }
   }
 
-  async run(prepared: PreparedDispatch, options?: { onProgress?: () => void; signal?: AbortSignal }): Promise<DispatchRunOutput> {
+  async run(prepared: PreparedDispatch, options?: { onProgress?: (event?: PartnerRunProgress) => void; signal?: AbortSignal }): Promise<DispatchRunOutput> {
     const row = this.#load(prepared.dispatchAttemptId);
     if (row === undefined) throw new Error("partner_dispatch_attempt_invalid");
     const revision = await this.dependencies.partners.getRevision(row.partner_revision_id);
@@ -794,7 +796,12 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
       if (input.prepared.workspaceLease?.generation !== undefined) await this.#releaseLease(row,input.prepared.workspaceLease.generation);
       return { isAuthoritative: false, resultId: "" };
     }
-    return this.#complete(row, input.output.status, {
+    // Only the owning delivery's settlement acknowledges that tools stopped. Orphan scans
+    // cannot clear a directory quarantine merely because the previous owner disappeared.
+    this.dependencies.database.transaction(db => {
+      db.prepare("DELETE FROM partner_run_quarantines WHERE dispatch_attempt_id=?").run(row.dispatch_attempt_id);
+    });
+    const recorded = await this.#complete(row, input.output.status, {
       artifacts: input.output.artifacts,
       body: input.output.body,
       ...(input.output.handoff === undefined ? {} : { handoff: input.output.handoff }),
@@ -804,10 +811,13 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
       ...(input.output.pendingQuestion === undefined ? {} : { pendingQuestion: input.output.pendingQuestion }),
       ...(input.output.pendingQuestionSpec === undefined ? {} : { pendingQuestionSpec: input.output.pendingQuestionSpec }),
     },input.prepared.workspaceLease?.generation);
+    this.dependencies.database.transaction(db => db.prepare("DELETE FROM partner_run_supervision WHERE dispatch_attempt_id=?").run(row.dispatch_attempt_id));
+    return recorded;
   }
 
   async finalizeOrphan(orphan: PartnerDispatchOrphanRow): Promise<"completed" | "waiting"> {
     const row = this.#load(orphan.dispatchAttemptId);
+    if (this.dependencies.database.transaction(db => db.prepare("SELECT 1 FROM partner_run_quarantines WHERE dispatch_attempt_id=?").get(orphan.dispatchAttemptId)) !== undefined) return "waiting";
     if (row === undefined || attemptTerminal(row.status)) return "completed";
     const revision = row.kind === "LOCAL_PI" ? await this.dependencies.partners.getRevision(row.partner_revision_id) : null;
     if (revision?.engine === "pi-core") {
@@ -886,6 +896,29 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
     this.dependencies.database.transaction((connection) => {
       connection.prepare(`UPDATE partner_runs SET heartbeat_at = ?
         WHERE dispatch_attempt_id = ? AND status = 'RUNNING'`).run(input.now, input.dispatchAttemptId);
+    });
+  }
+
+  async superviseRun(input: PartnerRunSupervision): Promise<void> {
+    const safeName = (value: string | undefined) => value !== undefined && /^[a-zA-Z_][a-zA-Z0-9_.-]{0,63}$/u.test(value) ? value : null;
+    this.dependencies.database.transaction(db => {
+      if (input.state !== "RUNNING") db.prepare(`INSERT OR IGNORE INTO partner_run_quarantines(dispatch_attempt_id,work_id,root_key,created_at)
+        SELECT a.dispatch_attempt_id,a.work_id,COALESCE(l.root_key,l.workspace_ref),? FROM dispatch_attempts a
+        JOIN partner_runs r ON r.dispatch_attempt_id=a.dispatch_attempt_id AND r.status='RUNNING'
+        JOIN workspace_leases l ON l.work_id=a.work_id WHERE a.dispatch_attempt_id=?`).run(input.now,input.dispatchAttemptId);
+      db.prepare(`INSERT INTO partner_run_supervision
+      (dispatch_attempt_id,state,last_progress_at,last_activity_at,output_bytes,tool_name,tool_started_at,stop_requested_at,reason_code,updated_at)
+      SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (
+        SELECT 1 FROM partner_runs WHERE dispatch_attempt_id=? AND status='RUNNING')
+      ON CONFLICT(dispatch_attempt_id) DO UPDATE SET state=excluded.state,last_progress_at=excluded.last_progress_at,
+        last_activity_at=excluded.last_activity_at,output_bytes=excluded.output_bytes,tool_name=excluded.tool_name,
+        tool_started_at=excluded.tool_started_at,stop_requested_at=excluded.stop_requested_at,reason_code=excluded.reason_code,updated_at=excluded.updated_at
+      WHERE excluded.updated_at >= partner_run_supervision.updated_at
+        AND (partner_run_supervision.stop_requested_at IS NULL OR excluded.stop_requested_at IS NOT NULL)
+        AND (partner_run_supervision.state='RUNNING' OR excluded.state<>'RUNNING')
+        AND NOT (partner_run_supervision.state='STOP_UNCONFIRMED' AND excluded.state<>'STOP_UNCONFIRMED')`)
+      .run(input.dispatchAttemptId,input.state,input.lastProgressAt,input.lastActivityAt,input.outputBytes,safeName(input.toolName),input.toolStartedAt ?? null,
+        input.stopRequestedAt ?? null,safeName(input.reasonCode),input.now,input.dispatchAttemptId);
     });
   }
 
@@ -1003,9 +1036,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
         || current.canceled_at !== null || current.failed_at !== null
         || !["PLANNED", "READY"].includes(current.work_status)) return false;
       const blocked = connection.prepare(`SELECT 1 FROM work_items w
-        JOIN joi_inbox_messages i ON i.input_id = w.input_id
-        JOIN joi_goal_execution_gates gate ON gate.goal_input_id = COALESCE(i.goal_input_id, i.input_id)
-        WHERE w.work_id = ? AND gate.status <> 'OPEN' LIMIT 1`).get(row.work_id);
+        WHERE w.work_id=? AND ${goalExecutionBlockedSql("w.input_id")} LIMIT 1`).get(row.work_id);
       if (blocked !== undefined) throw new DomainError("goal_execution_paused", "The goal is waiting for Joi to review a user answer.");
       this.#assertRequirements(connection, row);
       if (current.intent_json !== row.intent_json) throw new DomainError("goal_requirements_stale", "The task brief changed during preparation.");
@@ -1073,9 +1104,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
 
   #goalExecutionOpen(workId: string): boolean {
     return this.dependencies.database.transaction((connection) => connection.prepare(`SELECT 1 FROM work_items w
-      JOIN joi_inbox_messages i ON i.input_id = w.input_id
-      JOIN joi_goal_execution_gates gate ON gate.goal_input_id = COALESCE(i.goal_input_id, i.input_id)
-      WHERE w.work_id = ? AND gate.status <> 'OPEN' LIMIT 1`).get(workId)) === undefined;
+      WHERE w.work_id=? AND ${goalExecutionBlockedSql("w.input_id")} LIMIT 1`).get(workId)) === undefined;
   }
 
   async #complete(row: DispatchRow, status: PartnerRunStatus, output: PartnerRunOutput & {
@@ -1145,7 +1174,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
       ...(verification.status === "FAILED" ? { summary: `Work verification failed (${verification.reasonCode ?? "verification_failed"}).${verification.detail === undefined ? "" : ` ${verification.detail}`}` } : {}),
       verification,
       workId: row.work_id,
-    }), pendingQuestion);
+    }), pendingQuestion, output.failure);
     await this.#releaseResources(row,generation);
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.work.handoff", { workbenchId: row.workbench_id, workId: row.work_id,
       resultId: recorded.result.resultId, handoffStatus: recorded.result.handoffStatus ?? "MISSING",

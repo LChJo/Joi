@@ -1,5 +1,6 @@
 import { localizeProductText, currentLocale, errorNotice, noticeMessage, t, translateNotice, useI18n, useNotice } from "./i18n";
 import { WorkbenchChoiceDialog, WorkbenchChoiceForm } from "./WorkbenchChoiceDialog.js";
+import { goalLifecycleLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
 import { needsWorkbenchChoice } from "../shared/workbench-choice.js";
 import { GOAL_CONTINUATION_STALLED_PROMPT } from "../shared/joi.js";
 import { ANTIGRAVITY_RECOMMENDED_MODELS, DEFAULT_ANTIGRAVITY_MODEL } from "../shared/antigravity-models.js";
@@ -698,6 +699,7 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
   useI18n();
   const [page, setPage] = useState<AgentConversationMessagesDto | null>(null);
   const [observedStatus, setObservedStatus] = useState<WorkbenchAgentStatusDto>();
+  const [observedSupervision, setObservedSupervision] = useState<WorkbenchAgentCardDto["supervision"]>(agent.supervision);
   const [following, setFollowing] = useState(true);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [notice, setNotice] = useNotice();
@@ -741,6 +743,7 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
         });
         const status = snapshot?.agent.status;
         setObservedStatus(status);
+        if (snapshot !== undefined) setObservedSupervision(snapshot.agent.supervision);
         settled = status !== undefined && status !== "RUNNING" && status !== "WAITING";
         setNotice(null);
       } catch (error) {
@@ -830,6 +833,14 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
   };
   return <>
     {notice === null ? null : <p className="inline-notice danger" role="alert">{notice}</p>}
+    {observedSupervision === undefined ? null : <div className="inline-notice info" role="status">
+      {observedSupervision.state === "RUNNING" ? null : <strong>{t(observedSupervision.state === "STOPPING" ? "home.supervisionStopping" : "home.supervisionUnconfirmed")}</strong>}
+      <p>{t("home.supervisionFacts", { activity: new Date(observedSupervision.lastActivityAt).toLocaleString(currentLocale()),
+        progress: new Date(observedSupervision.lastProgressAt).toLocaleString(currentLocale()), bytes: String(observedSupervision.outputBytes) })}</p>
+      {observedSupervision.toolName === undefined || observedSupervision.toolStartedAt === undefined ? null : <p>{t("home.supervisionTool", {
+        tool: observedSupervision.toolName, started: new Date(observedSupervision.toolStartedAt).toLocaleString(currentLocale()),
+      })}</p>}
+    </div>}
     <div className="agent-stream-viewport" ref={viewport} role="log" aria-label={t("home.agentExecutionHistory")} aria-live="off" tabIndex={0} onScroll={() => {
       const element = viewport.current;
       if (element === null || element.clientHeight === 0) return;
@@ -1214,7 +1225,9 @@ function goalStatusLabel(status: JoiGoalCardDto["status"]): string {
   return t("status.canceled");
 }
 
-function agentExecutionLabel(agent: Pick<WorkbenchAgentCardDto, "executionPhase" | "waitReason" | "resultAssessment" | "questionContinuation"> & { status: string }): string {
+function agentExecutionLabel(agent: Pick<WorkbenchAgentCardDto, "executionPhase" | "waitReason" | "resultAssessment" | "questionContinuation" | "supervision"> & { status: string }): string {
+  if (agent.supervision?.state === "STOPPING") return t("home.supervisionStopping");
+  if (agent.supervision?.state === "STOP_UNCONFIRMED") return t("home.supervisionUnconfirmed");
   if (agent.questionContinuation === "QUEUED") return t("home.questionContinuationQueued");
   if (agent.questionContinuation === "CONTINUED") return t("home.questionContinued");
   if (agent.status === "FAILED" && agent.resultAssessment === "INSUFFICIENT") return t("home.insufficient");
@@ -1242,14 +1255,20 @@ const ACTIVE_GOAL_STATUSES: ReadonlySet<JoiGoalCardDto["status"]> = new Set(["AR
 function GoalStatusBadge({ goal }: { goal: JoiGoalCardDto }) {
   useI18n();
   const status = goal.status;
-  const label = status === "NEEDS_ATTENTION" && goal.clarification.reasonCode === "harness_review_unrecoverable"
+  const label = goal.lifecycle!==undefined ? goalLifecycleLabel(goal.lifecycle) : status === "NEEDS_ATTENTION" && goal.clarification.reasonCode === "harness_review_unrecoverable"
     ? t("home.reviewInterrupted") : goal.recovery?.phase === "WAITING_RETRY" ? t("home.synthesisRetryWaiting")
       : goal.recovery?.phase === "QUEUED" ? t("home.synthesisQueued") : goalStatusLabel(status);
-  return <span className={`joi-goal-status ${status.toLowerCase()}`}>{ACTIVE_GOAL_STATUSES.has(status) ? <i aria-hidden="true" className="joi-goal-status-dot" /> : null}{label}</span>;
+  const active=goal.lifecycle===undefined ? ACTIVE_GOAL_STATUSES.has(status) : goal.lifecycle.executionState==='EXECUTING'
+    && !['PAUSED','WAITING_USER','FINISHED'].includes(goal.lifecycle.policyClass);
+  return <span className={`joi-goal-status ${status.toLowerCase()}`}>{active ? <i aria-hidden="true" className="joi-goal-status-dot" /> : null}{label}</span>;
 }
 
 function GoalRecoveryNotice({ goal }: { goal: JoiGoalCardDto }) {
   useI18n();
+  if (goal.lifecycle!==undefined) {
+    const notice=goalLifecycleNotice(goal.lifecycle);
+    return notice===undefined ? null : <p role="status" className="joi-goal-recovery">{notice}</p>;
+  }
   const recovery = goal.recovery;
   if (recovery === undefined) return null;
   return <p role="status" className="joi-goal-recovery">{recovery.phase === "WAITING_RETRY"

@@ -12,12 +12,15 @@ import { createJoiReasoningTools } from "../../src/main/infrastructure/pi/joi-re
 import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-requirements-tools.js";
 import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
 import { createRuntimeFixture, type RuntimeFixture } from "../support/runtime-fixture.js";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component.js";
+import { SqliteJoiTaskReader } from "../../src/main/infrastructure/persistence/sqlite-joi-task-reader.js";
 
 async function seedCanceledHistory(fixture: RuntimeFixture, runStatus?: "RUNNING" | "FAILED") {
   const wb = await fixture.workbenchRegistry.create({ name: "Evidence", personaSummary: "Careful", projectLabel: "Test", scopeSummary: "Test" });
   const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
   const now = fixture.clock.now().toISOString();
-  await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "Return evidence.", status: "CONSUMED", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+  await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "Return evidence.", status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
   await inbox.createTurn({ inputId: "goal", turnId: "history", sessionId: "history", workbenchId: wb.workbenchId, createdAt: now });
   await inbox.completeInput("goal", "history");
   fixture.database.transaction(db => {
@@ -42,6 +45,80 @@ async function seedCanceledHistory(fixture: RuntimeFixture, runStatus?: "RUNNING
 }
 
 describe("goal finalizing recovery", () => {
+  it.each(["available","temporarily-locked"] as const)("inspects a healthy partner with %s storage through real Pi tools without dispatching again", async storage => {
+    const fixture=await createRuntimeFixture();
+    try {
+      const { wb,inbox }=await seedCanceledHistory(fixture,"RUNNING");
+      const now=fixture.clock.now().toISOString();
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE work_items SET status='RUNNING' WHERE work_id='old-read'").run();
+        db.prepare(`INSERT INTO partner_run_supervision(dispatch_attempt_id,state,last_progress_at,last_activity_at,output_bytes,updated_at)
+          VALUES ('old-attempt','RUNNING',?,?,0,?)`).run(now,now,now);
+      });
+      const store=new SqliteGoalLivenessStore(fixture.database);
+      const tick=() => new GoalLivenessComponent({ store,gate: { hasReadySource: () => Promise.resolve(true) } })
+        .update({ now: fixture.clock.now(),clock: fixture.clock,tickId: 1 });
+      fixture.clock.advance(180_000);
+      await tick();
+      fixture.database.transaction(db => {
+        const changedAt=fixture.clock.now().toISOString();
+        db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+          VALUES ('new-failure',?,'goal','Synthetic','{}','READ','FAILED',?,?)`).run(wb.workbenchId,changedAt,changedAt);
+      });
+      fixture.clock.advance(180_000);
+      await tick();
+      const reader=new SqliteJoiTaskReader({ database: fixture.database,failTurn: (id,turn) => inbox.failTurn(id,turn),park: async (id,failure) => { await inbox.park(id,failure); } });
+      const pending=(await reader.listPendingInputs())[0];
+      if (pending===undefined) throw new Error("Missing inspection intent");
+      expect((await inbox.loadInput(pending.inputId))?.intent?.kind).toBe("INSPECT");
+      const requirements=new SqliteGoalRequirementsRepository(fixture.database);
+      await requirements.ensure({ goalInputId: "goal",workbenchId: wb.workbenchId });
+      await requirements.readSource({ goalInputId: "goal",workbenchId: wb.workbenchId,sourceRevision: 1,offset: 0 });
+      await requirements.update({ goalInputId: "goal",workbenchId: wb.workbenchId,expectedRevision: 0,processedSourceRevision: 1,
+        upserts: [{ id: "objective",text: "Return evidence.",kind: "OBJECTIVE",scope: "GLOBAL",mandatory: true,source: { sourceRevision: 1,start: 0,end: 16 } }],retirements: [] });
+      const repo=new SqliteWorkPlanRepository(fixture.database);
+      const work=new WorkOrchestrationService({ clock: fixture.clock,ids: fixture.ids,requirements,repository: repo,
+        partners: fixture.partners,goalGate: repo,policy: { evaluate: () => Promise.resolve({ allowed: true }) } });
+      const faux=fauxProvider({ provider: "healthy-goal-inspection" });
+      faux.setResponses([
+        fauxAssistantMessage([fauxToolCall("work_inspect_goal",{})],{ stopReason: "toolUse" }),
+        fauxAssistantMessage([fauxToolCall("turn_complete",{ outcome: "DIRECT_ANSWER",completionSummary: "The active partner is healthy; keep waiting." })],{ stopReason: "toolUse" }),
+        fauxAssistantMessage([fauxText("Waiting for the current partner.")]),
+      ]);
+      const models=createModels();models.setProvider(faux.provider);
+      const snapshots=new Map<string,JoiReasoningSessionSnapshot>();
+      const runtime=new PiReasoningRuntime({ model: { ...faux.getModel(),contextWindow: 200_000 },models,thinkingLevel: "off",
+        sessionStore: { load: id => Promise.resolve(snapshots.get(id) ?? null),save: next => { snapshots.set(next.sessionId,structuredClone(next));return Promise.resolve(); } },
+        tools: turn => createJoiReasoningTools({ inspection: store,assertTurnActive: () => inbox.assertTurnActive(turn.turnId),
+          goalInputId: "goal",workbenchId: wb.workbenchId,inputId: turn.inputId,turnId: turn.turnId,work,
+          partners: fixture.partners,instances: fixture.instances,memory: fixture.memory,workbenches: fixture.workbenches,
+          workbenchWorkspaces: fixture.workbenchWorkspaces,directoryPicker: () => Promise.resolve(null),skills: fixture.skills,
+          models: { list: () => Promise.resolve([]) },results: { read: ({ resultId }) => Promise.resolve({ resultId,content: "unused" }) },
+          workbenchChanges: { suggestArchive: () => Promise.reject(new Error("unused")),suggestMerge: () => Promise.reject(new Error("unused")) },clarifications: inbox }),
+      });
+      const coordinator=new JoiCoordinator({ requirements,clock: fixture.clock,ids: fixture.ids,runtime,workbenches: fixture.workbenches,
+        store: { loadInput: id => inbox.loadInput(id),createTurn: turn => inbox.createTurn({ inputId: turn.inputId,turnId: turn.turnId,sessionId: turn.sessionId,workbenchId: turn.workbenchId,createdAt: turn.createdAt,
+          ...(turn.requirementsRevision===undefined ? {} : { requirementsRevision: turn.requirementsRevision }) }),
+          recordTurnProgress: (id,progress) => inbox.recordTurnProgress(id,progress),completeInput: (...args) => inbox.completeInput(...args),finalizeInput: (...args) => inbox.finalizeInput(...args),
+          failTurn: (...args) => inbox.failTurn(...args),requireClarification: (...args) => inbox.requireClarification(...args) },
+        router: { decide: () => Promise.reject(new Error("bound goal")) },
+        sources: { selectInitial: turnId => Promise.resolve({ turnId,modelId: "fake",modelRevisionId: "fake",sourceId: "fake",sourceRevisionId: "fake" }) } });
+      const start=vi.spyOn(runtime,"startTurn");
+      if (storage==='temporarily-locked') vi.spyOn(inbox,"completeInput").mockRejectedValueOnce(Object.assign(new Error("Synthetic lock"),{ code: "SQLITE_BUSY" }));
+      await coordinator.handle(pending.inputId);
+      if (storage==='temporarily-locked') {
+        expect(fixture.database.transaction(db => db.prepare("SELECT status FROM joi_turn_finalizations WHERE input_id=?").get(pending.inputId)))
+          .toMatchObject({ status: "PENDING" });
+        await inbox.reconcileFinalizations();
+      }
+      expect(start).toHaveBeenCalledOnce();
+      const receipt=fixture.database.transaction(db => db.prepare("SELECT status,receipt_kind FROM joi_goal_intents WHERE input_id=?").get(pending.inputId));
+      expect(receipt).toMatchObject({ status: "COMPLETED",receipt_kind: "WAIT_CONFIRMED" });
+      expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS count FROM dispatch_attempts").get()?.count)).toBe(1);
+      expect(await store.load("goal",fixture.clock.now().toISOString())).toMatchObject({ policyClass: "WAITING_PARTNERS",noProgressCount: 0,nextCheckAt: expect.any(String) as unknown });
+    } finally { await fixture.close(); }
+  });
+
   it("shares the parameter budget across error reasons but isolates prerequisites and tools", async () => {
     const fixture = await createRuntimeFixture();
     try {
@@ -150,8 +227,12 @@ describe("goal finalizing recovery", () => {
     const fixture = await createRuntimeFixture();
     try {
       const { wb, inbox } = await seedCanceledHistory(fixture, "FAILED");
+      fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='PENDING' WHERE input_id='goal'").run());
       await inbox.createTurn({ inputId: "goal", turnId: "stopped", sessionId: "stopped-session", workbenchId: wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
-      fixture.database.transaction(db => db.prepare("UPDATE joi_turns SET status='FAILED', side_effect_started=1 WHERE turn_id='stopped'").run());
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE joi_turns SET status='FAILED', side_effect_started=1 WHERE turn_id='stopped'").run();
+        db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal'").run();
+      });
       const before = fixture.database.transaction(db => db.prepare("SELECT status,failed_at FROM joi_inbox_messages WHERE input_id='goal'").get());
       for (let i = 0; i < 2; i++) {
         const goal = (await fixture.joiHomeFeed.load()).goals.find(g => g.goalId === "goal");
@@ -174,7 +255,9 @@ describe("goal finalizing recovery", () => {
       const now = fixture.clock.now().toISOString();
       await inbox.createTurn({ inputId: "goal", turnId: "rejected", sessionId: "session", workbenchId: wb.workbenchId, createdAt: now });
       await inbox.recordTurnProgress("rejected", { sideEffectStarted: true, formalOutputStarted: false });
-      if (state === "live-turn") await inbox.createTurn({ inputId: "goal", turnId: "live", sessionId: "live", workbenchId: wb.workbenchId, createdAt: now });
+      if (state === "live-turn") fixture.database.transaction(db => db.prepare(`INSERT INTO joi_turns
+        (turn_id,input_id,workbench_id,session_id,status,created_at,updated_at) VALUES ('live','goal',?,'live','RUNNING',?,?)`)
+        .run(wb.workbenchId,now,now));
       if (state === "child") fixture.database.transaction(db => db.prepare(`INSERT INTO joi_inbox_messages
         (input_id,idempotency_key,body,status,goal_input_id,workbench_id,created_at,updated_at)
         VALUES ('child','child','Review','PENDING','goal',?,?,?)`).run(wb.workbenchId, now, now));

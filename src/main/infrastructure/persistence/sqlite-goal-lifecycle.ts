@@ -1,0 +1,164 @@
+import { createHash } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { reduceGoalLifecycle, type GoalIntentKind, type GoalLifecycleDecision, type GoalLifecycleFacts } from "../../domain/work/goal-lifecycle.js";
+import type { GoalCheckCandidate, GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
+import { goalResourceProgress } from "./sqlite-goal-resource-witness.js";
+import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
+import type { JoiGoalLifecycleDto } from "../../../shared/joi.js";
+import { JOI_TURN_FAILURE_LIMIT,JOI_TURN_RETRY_MAX_MILLIS,isTerminalTurnFailure } from "../../domain/work/joi-turn-recovery.js";
+
+type Row = Record<string, unknown>;
+const n = (row: Row, key: string): number => Number(row[key] ?? 0);
+const text = (value: unknown): string | undefined => typeof value === "string" ? value : undefined;
+const signature = (facts: unknown): string => createHash("sha256").update(JSON.stringify(facts)).digest("hex");
+
+export function goalIntentKind(inputId: string, declared?: unknown): GoalIntentKind {
+  if (["PLAN", "INSPECT", "RECOVER", "SYNTHESIZE", "REVIEW", "RECONCILE", "FINALIZE"].includes(String(declared))) return declared as GoalIntentKind;
+  if (inputId.startsWith("joi_result_input:goal:")) return "SYNTHESIZE";
+  if (inputId.startsWith("joi_harness_review:goal:")) return "REVIEW";
+  if (inputId.startsWith("joi_recovery:goal:") || inputId.startsWith("joi_goal_resume:goal:")) return "RECOVER";
+  return "PLAN";
+}
+
+export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: string, settlingTurnId?: string, capacity?: GoalInspectionCapacityReader): GoalCheckCandidate | undefined {
+  const goal = db.prepare(`SELECT i.status,i.created_at,i.updated_at,i.reopened_at,i.canceled_at,i.failed_at,i.failure_reason_code,
+      i.clarification_reason_code,i.dismissed_at,i.workbench_id,l.*,gate.status AS gate_status,
+      m.status AS map_status,m.reviewed_revision,m.destination,
+      EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.goal_input_id=i.input_id)
+        OR EXISTS(SELECT 1 FROM joi_harness_decisions d WHERE d.goal_input_id=i.input_id)
+        OR EXISTS(SELECT 1 FROM joi_harness_fog f WHERE f.goal_input_id=i.input_id) AS map_has_content,
+      rs.revision AS result_revision,rs.synthesized_revision,
+      o.disposition,o.completed_at,o.requirements_revision AS outcome_requirements_revision,
+      tc.completed_at AS direct_completed_at,gr.revision AS requirements_revision,gr.processed_source_revision,
+      (SELECT MAX(source_revision) FROM joi_goal_requirement_sources source WHERE source.goal_input_id=i.input_id) AS source_revision,
+      EXISTS(SELECT 1 FROM joi_goal_requirement_sources source WHERE source.goal_input_id=i.input_id
+        AND source.kind<>'LEGACY' AND source.source_revision>COALESCE(gr.processed_source_revision,0)) AS requirements_pending
+    FROM joi_inbox_messages i JOIN joi_goal_liveness l ON l.goal_input_id=i.input_id
+    LEFT JOIN joi_goal_execution_gates gate ON gate.goal_input_id=i.input_id
+    LEFT JOIN joi_harness_maps m ON m.goal_input_id=i.input_id
+    LEFT JOIN joi_goal_result_sets rs ON rs.original_input_id=i.input_id
+    LEFT JOIN joi_current_goal_outcomes o ON o.input_id=i.input_id AND o.result_revision=rs.revision
+    LEFT JOIN joi_turn_completions tc ON tc.input_id=(SELECT completion.input_id FROM joi_turn_completions completion
+      WHERE completion.input_id IN (i.input_id,(SELECT resume.input_id FROM joi_inbox_messages resume
+        WHERE gate.status='OPEN' AND resume.input_id=gate.resume_input_id AND resume.goal_input_id=i.input_id
+          AND resume.workbench_id=i.workbench_id AND resume.status='CONSUMED' AND resume.canceled_at IS NULL AND resume.failed_at IS NULL))
+      ORDER BY completion.completed_at DESC,completion.input_id DESC LIMIT 1)
+    LEFT JOIN joi_goal_requirements gr ON gr.goal_input_id=i.input_id WHERE i.input_id=?`).get(goalId) as Row | undefined;
+  if (goal === undefined) return undefined;
+  const work = db.prepare(`SELECT COUNT(*) AS total,
+      COALESCE(SUM(status IN ('PLANNED','READY','RUNNING','WAITING')),0) AS active,
+      COALESCE(SUM(status='COMPLETED'),0) AS completed,COALESCE(SUM(status='FAILED'),0) AS failed,
+      COALESCE(SUM(status='RUNNING'),0) AS running,MAX(created_at) AS newest_work,
+      COALESCE(SUM(status='FAILED' AND ${unresolvedWorkFailureSql("w.work_id", "w.input_id")}),0) AS unresolved,
+      COALESCE(SUM(status='FAILED' AND ${unresolvedWorkFailureSql("w.work_id", "w.input_id")}
+        AND ${workRecoveryHighWaterSql("w.work_id", "w.input_id")}<2),0) AS recoverable
+    FROM work_items w WHERE input_id=?`).get(goalId) as Row;
+  const main = db.prepare(`SELECT t.turn_id,t.input_id,t.status,t.created_at,s.state,s.last_data_at,s.event_sequence,s.epoch,
+      intent.kind,f.status AS finalization_status FROM joi_turns t JOIN joi_inbox_messages i ON i.input_id=t.input_id
+    LEFT JOIN joi_main_turn_supervision s ON s.turn_id=t.turn_id
+    LEFT JOIN joi_goal_intents intent ON intent.input_id=i.input_id
+    LEFT JOIN joi_turn_finalizations f ON f.turn_id=t.turn_id AND f.status='PENDING'
+    WHERE COALESCE(i.goal_input_id,i.input_id)=? AND t.turn_id<>? AND (f.status='PENDING' OR t.status IN ('PENDING','RUNNING','WAITING') AND (s.state='RUNNING' OR s.turn_id IS NULL AND t.status='RUNNING')
+      OR s.state IN ('STOPPING','STOP_UNCONFIRMED')) ORDER BY t.rowid DESC LIMIT 1`).get(goalId,settlingTurnId ?? '') as Row | undefined;
+  const pending = db.prepare(`SELECT i.input_id,i.created_at,i.turn_retry_at,i.turn_failed_at,i.turn_failure_count,i.turn_failure_reason_code,intent.kind FROM joi_inbox_messages i
+    LEFT JOIN joi_goal_intents intent ON intent.input_id=i.input_id
+    WHERE COALESCE(i.goal_input_id,i.input_id)=? AND i.status='PENDING' AND i.failed_at IS NULL
+      AND i.canceled_at IS NULL AND i.dismissed_at IS NULL ORDER BY i.created_at,i.input_id LIMIT 1`).get(goalId) as Row | undefined;
+  const partners = db.prepare(`SELECT MAX(CASE WHEN r.status='RUNNING' AND s.state='RUNNING'
+      AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING')) THEN s.last_progress_at END) AS last_progress_at,
+      COALESCE(SUM(r.status='RUNNING' AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING'))),0) AS executing,
+      MAX(CASE WHEN q.dispatch_attempt_id IS NOT NULL OR r.status='RUNNING' THEN s.last_activity_at END) AS last_activity_at,
+      MAX(CASE s.state WHEN 'STOP_UNCONFIRMED' THEN 2 WHEN 'STOPPING' THEN 1 ELSE 0 END) AS stopping
+    FROM work_items w JOIN dispatch_attempts a ON a.work_id=w.work_id
+    JOIN partner_runs r ON r.dispatch_attempt_id=a.dispatch_attempt_id
+    LEFT JOIN local_work_execution e ON e.dispatch_attempt_id=a.dispatch_attempt_id
+    LEFT JOIN partner_run_supervision s ON s.dispatch_attempt_id=a.dispatch_attempt_id
+    LEFT JOIN partner_run_quarantines q ON q.dispatch_attempt_id=a.dispatch_attempt_id
+    WHERE w.input_id=? AND (r.status='RUNNING' OR q.dispatch_attempt_id IS NOT NULL)`).get(goalId) as Row;
+  const resourceProgress=n(work,"active")>0 ? goalResourceProgress(db,goalId,now,capacity) : undefined;
+  const currentEpoch = String(goal.reopened_at ?? goal.created_at);
+  const currentOutcome = text(goal.completed_at) !== undefined && String(goal.completed_at) >= currentEpoch
+    && n(goal, "outcome_requirements_revision") === n(goal, "requirements_revision") && n(goal, "requirements_pending") === 0;
+  const hasQueue = pending !== undefined;
+  const noExecution = main === undefined && n(work, "active") === 0 && !hasQueue;
+  const currentDirect=text(goal.direct_completed_at)!==undefined && String(goal.direct_completed_at)>=currentEpoch;
+  const initialDirect=currentDirect && goal.reopened_at===null && n(work,'total')===0 && n(goal,'result_revision')===0
+    && n(goal,'requirements_revision')===0 && n(goal,'processed_source_revision')===0 && n(goal,'source_revision')<=1;
+  const trivialDirect=initialDirect && goal.destination===null && n(goal,"map_has_content")===0;
+  const terminal = noExecution && (goal.map_status !== "ACTIVE" || trivialDirect) && (n(goal, "requirements_pending") === 0 || initialDirect)
+    ? currentOutcome && ["COMPLETED", "ACCEPTED_WITH_GAPS"].includes(String(goal.disposition))
+      ? goal.disposition === "ACCEPTED_WITH_GAPS" ? "GAPS" as const : "SUCCESS" as const
+      : currentDirect ? "SUCCESS" as const : undefined
+    : undefined;
+  const mainStop = main?.state === "STOP_UNCONFIRMED" ? "STOP_UNCONFIRMED" : main?.state === "STOPPING" ? "STOPPING" : undefined;
+  const stopState = mainStop ?? (n(partners, "stopping") === 2 ? "STOP_UNCONFIRMED" : n(partners, "stopping") === 1 ? "STOPPING" : undefined);
+  const reason = text(goal.paused_reason) ?? (goal.failed_at !== null ? text(goal.failure_reason_code) ?? "joi_task_turn_failed" : undefined)
+    ?? (currentOutcome && goal.disposition === "BLOCKED" && n(work, "unresolved") > 0 && n(work, "recoverable") === 0 && noExecution ? "goal_recovery_exhausted" : undefined);
+  const mainIntent = main === undefined ? undefined : main.finalization_status==='PENDING' ? "FINALIZE" as const : goalIntentKind(String(main.input_id),main.kind);
+  const facts: GoalLifecycleFacts = {
+    observedAt: now, enteredAt: String(goal.epoch_started_at), detailedState: n(work, "active") > 0
+      ? n(goal, "reviewed_revision") > 0 ? "EXTENDING" : n(partners, "executing") > 0 ? "RUNNING" : "ARRANGED" : "IDLE",
+    activeWorkCount: n(work, "active"), workExecuting: n(partners,"executing")>0, canceled: goal.canceled_at !== null, userPaused: goal.user_paused === 1,
+    waitingUser: goal.gate_status === "WAITING_INPUT" || typeof goal.clarification_reason_code === "string" && goal.clarification_reason_code !== "work_dispatch_failed",
+    recovering: currentOutcome && goal.disposition === "BLOCKED" && n(work, "recoverable") > 0,
+    organizing: n(work, "active") === 0 && n(goal, "requirements_pending") === 0 && n(goal, "result_revision") > 0
+      && (!currentOutcome || goal.map_status === "ACTIVE" && ["COMPLETED", "CONTINUE"].includes(String(goal.disposition))),
+    noProgressCount: Math.max(n(goal, "no_progress_count"),n(goal, "check_failure_count")),
+    ...(reason === undefined ? {} : { pausedReason: reason }), ...(terminal === undefined ? {} : { terminal }),
+    ...(mainIntent === undefined || main === undefined ? {} : { main: { intent: mainIntent,
+      state: main.status === "PENDING" || main.finalization_status==='PENDING' ? "QUEUED" as const : "EXECUTING" as const, turnId: String(main.turn_id) } }),
+    ...(pending === undefined ? {} : { queuedIntent: goalIntentKind(String(pending.input_id),pending.kind) }),
+    ...(stopState === undefined ? {} : { stopState }),
+    ...(text(goal.next_check_at) === undefined ? {} : { nextCheckAt: String(goal.next_check_at) }),
+    ...(text(pending?.turn_retry_at) === undefined ? {} : { nextActionAt: String(pending?.turn_retry_at) }),
+    ...(text(main?.last_data_at) === undefined ? {} : { lastDataAt: String(main?.last_data_at) }),
+    ...(text(goal.last_business_progress_at) === undefined ? {} : { lastBusinessProgressAt: String(goal.last_business_progress_at) }),
+  };
+  const coverage = db.prepare(`WITH ranges AS (
+      SELECT DISTINCT result_id,source_ref,start_offset,end_offset FROM joi_goal_evidence_reads WHERE goal_input_id=?
+    ), ordered AS (
+      SELECT start_offset,end_offset,MAX(end_offset) OVER (PARTITION BY result_id,source_ref
+        ORDER BY start_offset,end_offset ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS previous_end FROM ranges
+    ) SELECT COALESCE(SUM(MAX(0,end_offset-MAX(start_offset,COALESCE(previous_end,start_offset)))),0) AS covered FROM ordered`).get(goalId);
+  const businessSignature = signature({ requirements: [goal.requirements_revision,goal.processed_source_revision],
+    results: [goal.result_revision,goal.synthesized_revision,goal.disposition,goal.completed_at],
+    work: [goal.work_revision,work.total,work.active,work.completed,work.failed,work.newest_work], gate: goal.gate_status, reviewed: goal.reviewed_revision,
+    coverage: coverage?.covered });
+  const factSignature = signature({ businessSignature, epoch: goal.epoch, revision: goal.fact_revision, status: goal.status,
+    main: main===undefined ? undefined : [main.turn_id,main.input_id,main.status,main.state,main.epoch,main.kind,main.finalization_status], pending,
+    inspection: [goal.pending_inspection_signature,goal.inspected_business_signature],
+    stopped: stopState, canceled: goal.canceled_at, paused: goal.paused_reason, question: goal.clarification_reason_code });
+  const fresh = (at: unknown, window: number): boolean => typeof at === "string" && Date.parse(now)-Date.parse(at)<window;
+  const partnerHealthyExecution = stopState === undefined && n(work,"active")>0 && (fresh(partners.last_progress_at,32*60_000)
+    || fresh(resourceProgress,32*60_000));
+  const healthyExecution = stopState === undefined && (main !== undefined && fresh(main.last_data_at ?? main.created_at,600_000) || partnerHealthyExecution);
+  const legitimateBackoff=typeof pending?.turn_retry_at==='string' && pending.turn_retry_at>now
+    && n(pending,'turn_failure_count')>0 && n(pending,'turn_failure_count')<JOI_TURN_FAILURE_LIMIT
+    && !isTerminalTurnFailure(text(pending.turn_failure_reason_code) ?? '') && typeof pending.turn_failed_at==='string'
+    && Date.parse(pending.turn_retry_at)<=Date.parse(pending.turn_failed_at)+JOI_TURN_RETRY_MAX_MILLIS;
+  return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature, businessSignature,
+    budgets: { noProgress: n(goal,"no_progress_count"),inspectionFailures: n(goal,"check_failure_count") },
+    businessChanged: typeof goal.business_signature === "string" && goal.business_signature !== businessSignature,
+    healthyExecution, partnerHealthyExecution, legitimateBackoff,
+    hasPendingInput: hasQueue, needsInspection: n(work,"active")>0 && (typeof goal.pending_inspection_signature==='string'
+      || typeof goal.business_signature==='string' && goal.business_signature!==businessSignature
+      || goal.business_signature===null && n(work,'failed')>0 && goal.inspected_business_signature!==businessSignature),
+    facts };
+}
+
+export function queryGoalLifecycle(db: DatabaseSync, goalId: string, now: string): GoalLifecycleDecision | undefined {
+  const candidate = loadGoalCheckCandidate(db,goalId,now);
+  return candidate === undefined ? undefined : reduceGoalLifecycle(candidate.facts);
+}
+
+export function queryActiveGoalLifecycle(db: DatabaseSync, goalId: string, now: string): GoalLifecycleDecision | undefined {
+  const enabled = db.prepare("SELECT 1 FROM joi_goal_liveness WHERE goal_input_id=? AND authority='LIVENESS'").get(goalId);
+  return enabled === undefined ? undefined : queryGoalLifecycle(db,goalId,now);
+}
+
+export function goalLifecycleDto(decision: GoalLifecycleDecision): JoiGoalLifecycleDto {
+  const { homeStatus: _home, progressState: _progress, ...dto } = decision;
+  void _home;
+  void _progress;
+  return dto;
+}

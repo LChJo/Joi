@@ -2,6 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 import type { JoiGoalProgressDto, JoiGoalProgressStageDto, JoiGoalTurnProgressDto } from "../../../shared/joi.js";
 import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 import { coverageSynthesisSql } from "./sqlite-goal-result-synthesis.js";
+import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
+import { goalLifecycleDto, queryActiveGoalLifecycle } from "./sqlite-goal-lifecycle.js";
 
 type Row = Record<string, string | number | null>;
 const LIVE = new Set(["PENDING", "RUNNING", "WAITING"]);
@@ -50,11 +52,10 @@ export function queryJoiGoalProgress(db: DatabaseSync, goalId: string): JoiGoalP
     COALESCE(SUM(CASE WHEN status IN ('PLANNED','READY','RUNNING','WAITING') THEN 1 ELSE 0 END),0) AS active,
     COALESCE(SUM(CASE WHEN status='COMPLETED' THEN 1 ELSE 0 END),0) AS completed,
     COALESCE(SUM(CASE WHEN status='FAILED' THEN 1 ELSE 0 END),0) AS failed,MAX(updated_at) AS updated_at,
+    MAX(CASE WHEN status='FAILED' THEN updated_at END) AS failed_updated_at,
     COALESCE(SUM(CASE WHEN status='FAILED'
-      AND (SELECT COUNT(*) FROM work_recovery_attempts a WHERE a.source_work_id=w.work_id)<2
-      AND (SELECT COUNT(*) FROM joi_inbox_messages recovery WHERE recovery.goal_input_id=w.input_id
-        AND substr(recovery.idempotency_key,1,length('work_recovery:' || w.work_id || ':'))
-          ='work_recovery:' || w.work_id || ':')<2 THEN 1 ELSE 0 END),0) AS recoverable
+      AND ${unresolvedWorkFailureSql("w.work_id", "w.input_id")}
+      AND ${workRecoveryHighWaterSql("w.work_id", "w.input_id")}<2 THEN 1 ELSE 0 END),0) AS recoverable
     FROM work_items w WHERE input_id=? AND workbench_id IS
       (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?)`).get(goalId, goalId) as Row;
   const recentTurns: JoiGoalTurnProgressDto[] = recent.map((turn) => ({
@@ -64,6 +65,18 @@ export function queryJoiGoalProgress(db: DatabaseSync, goalId: string): JoiGoalP
   }));
   const live = recentTurns.find((turn) => LIVE.has(turn.status));
   const active = Number(work.active);
+  const supervised = db.prepare(`SELECT w.work_id,s.state FROM work_items w
+    JOIN dispatch_attempts a ON a.work_id=w.work_id JOIN partner_runs r ON r.dispatch_attempt_id=a.dispatch_attempt_id
+    LEFT JOIN partner_run_quarantines q ON q.dispatch_attempt_id=a.dispatch_attempt_id
+    LEFT JOIN partner_run_supervision s ON s.dispatch_attempt_id=a.dispatch_attempt_id
+    WHERE w.input_id=? AND w.workbench_id IS (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?)
+      AND (r.status='RUNNING' AND w.status NOT IN ('COMPLETED','FAILED','CANCELED') OR q.dispatch_attempt_id IS NOT NULL)
+      AND (s.state IN ('STOPPING','STOP_UNCONFIRMED') OR ? > 0)
+    ORDER BY CASE s.state WHEN 'STOP_UNCONFIRMED' THEN 0 WHEN 'STOPPING' THEN 1 ELSE 2 END,w.created_at,w.work_id LIMIT 1`)
+    .get(goalId,goalId,typeof work.failed_updated_at === "string" && work.failed_updated_at > String(goal.outcome_updated_at ?? "") ? 1 : 0) as Row | undefined;
+  const recoveryBlock: JoiGoalProgressDto["recoveryBlock"] = supervised === undefined ? undefined : {
+    workId: String(supervised.work_id), reason: supervised.state === "STOPPING" || supervised.state === "STOP_UNCONFIRMED" ? supervised.state : "ACTIVE_WORK",
+  };
   const currentOutcome = goal.outcome_current === 1;
   const blocked = currentOutcome && goal.outcome_disposition === "BLOCKED";
   const complete = goal.map_status === "CLEARED" && active === 0 && pending === undefined
@@ -74,6 +87,7 @@ export function queryJoiGoalProgress(db: DatabaseSync, goalId: string): JoiGoalP
   else if (goal.failed_at !== null) state = "FAILED";
   else if (goal.gate_status === "WAITING_INPUT" || goal.clarification_reason_code !== null) state = "WAITING_USER";
   else if (complete) state = "COMPLETED";
+  else if (recoveryBlock !== undefined && recoveryBlock.reason !== "ACTIVE_WORK") state = "RECOVERING";
   else if (live?.status === "RUNNING") state = "RUNNING";
   else if (live?.status === "PENDING" || pending !== undefined) state = "QUEUED";
   else if (active > 0) state = "WAITING_PARTNERS";
@@ -83,12 +97,16 @@ export function queryJoiGoalProgress(db: DatabaseSync, goalId: string): JoiGoalP
   else if (recentTurns[0]?.stage === "PLANNING" && ["FAILED","ABORTED"].includes(recentTurns[0].status)
     && recentTurns[0].startedAt >= String(goal.reopened_at ?? goal.created_at)) state = "FAILED";
   else state = "IDLE";
-  const currentStage = ["COMPLETED", "FAILED", "CANCELED"].includes(state) ? undefined
-    : live?.stage ?? (pending === undefined ? undefined : stage(String(pending.input_id)));
+  const lifecycle = queryActiveGoalLifecycle(db,goalId,new Date().toISOString());
+  if (lifecycle !== undefined) state=lifecycle.progressState;
+  const currentStage = lifecycle?.stage ?? (["COMPLETED", "FAILED", "CANCELED"].includes(state) ? undefined
+    : live?.stage ?? (pending === undefined ? undefined : stage(String(pending.input_id))));
   const timestamps = [goal.updated_at, goal.map_updated_at, goal.gate_updated_at, goal.outcome_updated_at,
     goal.canceled_at, goal.failed_at, work.updated_at, counts.updated_at, pending?.updated_at]
     .filter((value): value is string => typeof value === "string").sort();
   return {
+    ...(lifecycle === undefined ? {} : { lifecycle: goalLifecycleDto(lifecycle) }),
+    ...(recoveryBlock === undefined ? {} : { recoveryBlock }),
     state, ...(currentStage === undefined ? {} : { stage: currentStage }),
     startedAt: String(goal.created_at), updatedAt: timestamps.at(-1) ?? String(goal.updated_at),
     turnCount: Number(counts.turns), reviewCount: Number(counts.reviews),

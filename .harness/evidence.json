@@ -106,11 +106,11 @@
       "location": {
         "path": "src/main/composition/wire-runtime.ts"
       },
-      "hash": "109604c493f3cfd79b620fa0ba195af7e6fc5f036d8b35163f48d108e49b9428",
-      "observedAt": "2026-11-18T17:12:39.599Z",
+      "hash": "bb0f0cd0125cef33787be4c15700dfd879753614377b1869dd6e963da776314c",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 337
+        "endLine": 342
       }
     },
     {
@@ -120,11 +120,11 @@
       "location": {
         "path": "src/main/composition/wire-joi.ts"
       },
-      "hash": "8c6274a7360fcfa161b195e5e952c0735652413c3b954f29487cde62c2e1a961",
-      "observedAt": "2026-11-24T05:42:25.002Z",
+      "hash": "6f79b410a68aa908da482b810d75c3286ea02eec8603ec41582d41e082f9eb39",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 142
+        "endLine": 145
       }
     },
     {
@@ -162,11 +162,11 @@
       "location": {
         "path": "src/main/composition/wire-persistence.ts"
       },
-      "hash": "39cf1df3fd22ac5859e3e899870bf655c8d5562e6c98c88bbcc6b6ad16b04e5c",
-      "observedAt": "2026-11-19T12:19:45.683Z",
+      "hash": "e29f1cc23da4747ba21a4461af81b1cd4c1e4ce7cf75e51f5171a1553649f176",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 97
+        "endLine": 101
       }
     },
     {
@@ -176,11 +176,11 @@
       "location": {
         "path": "src/shared/joi.ts"
       },
-      "hash": "7e96b49330c0355d257f135326d4f85205a0fb54fe1c30845038f32fc4e5c03c",
-      "observedAt": "2026-11-25T16:57:46.398Z",
+      "hash": "6865e4af5ee94e16ddf071bd1018f45c70334d09ceb93d7f6801ad92d85e6207",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 846
+        "endLine": 922
       }
     },
     {
@@ -844,15 +844,15 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon geometry, thinking and compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon geometry, thinking and compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "f70b657046c16c040b382f16c8d9a159ff35cb9fe30eb7d0296401b4201160bb",
-      "observedAt": "2026-11-26T10:41:12.136Z",
+      "hash": "9558e312f4d091b2feba91ba8203817c0fb06870020d20778c94e8f3bfdcfa83",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 807
+        "endLine": 815
       }
     },
     {
@@ -904,11 +904,11 @@
       "location": {
         "path": "src/main/composition/runtime-host.ts"
       },
-      "hash": "ca1f37f6d00e351fba29916eb81aadd035fb5cf7789020fe191820d2fd8ec1a9",
-      "observedAt": "2026-11-23T12:21:12.982415Z",
+      "hash": "1715b1e9f9f9bf36d58af55497c998a6c11ddcd25be12bdcc6a89b6b4c29016d",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 392
+        "endLine": 396
       }
     },
     {
@@ -988,8 +988,8 @@
       "location": {
         "path": "src/main/application/ports/partner-instances.ts"
       },
-      "hash": "e3fcc0252371320225b84d3c489edd41e7f5e3a0c89f9135a723eb5adb31edd0",
-      "observedAt": "2026-11-24T12:23:02.044Z",
+      "hash": "8c1d17e8edb620312b43239da30be3dce268ab09d0bec76deb5f133362b3bf52",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
         "endLine": 146
@@ -1002,11 +1002,11 @@
       "location": {
         "path": "src/main/application/ports/primary-reasoning-runtime.ts"
       },
-      "hash": "eae4efbd748017d7a7ceef585510348c08ec91cda3cb84ef5b760b1e28d22427",
-      "observedAt": "2026-11-19T16:43:38.659Z",
+      "hash": "3d2deca224930db786c19bfd575cdbec3a6d11c67f067df5d5073f1bdb5046ca",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 98
+        "endLine": 101
       }
     },
     {
@@ -1016,11 +1016,11 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "a20f475fd49d1d71c4279f8426be6f068e80098ea15f5a2f7e85f9f1e97e2692",
-      "observedAt": "2026-11-24T13:22:56.800Z",
+      "hash": "c3d1317b7f4345d79dc25e1160a9983dc4bdca8c441e9bf8ca2e5202866d22e4",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 886
+        "endLine": 927
       }
     },
     {
@@ -1058,11 +1058,11 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "9ae6fe763ceef5905cd9066656de705a5843d8aca58d92c25a2663a1a66aa9d5",
-      "observedAt": "2026-11-24T12:38:28.464Z",
+      "hash": "726a5c0d10db2fdb67fe3f6e771c41c2bd1558c25110926f089376f675bf2c6c",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 685
+        "endLine": 709
       }
     },
     {
@@ -1072,11 +1072,11 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-reasoning-runtime.ts"
       },
-      "hash": "61c96fef1457c9a4b3f0d2ee4c6fe3ba3178449258411b35ff764532680039a1",
-      "observedAt": "2026-11-24T12:38:28.464Z",
+      "hash": "8737f9dc4a4cdb7acbe394cc2c232e5b0e327f938b056b75c975f7587961e6ae",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 446
+        "endLine": 453
       }
     },
     {
@@ -1100,11 +1100,11 @@
       "location": {
         "path": "tests/contract/local-pi-partner-runtime.test.ts"
       },
-      "hash": "c6e0e061cc89e856042b98ba121fa2c6caa82a5c936e8fa85f5d4f646b3c7181",
-      "observedAt": "2026-11-19T11:54:37.020Z",
+      "hash": "bf9be9fd835a2c132579e940a1d13ca0c86a7a9003640e85302c5142e4832d69",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 1078
+        "endLine": 1111
       }
     },
     {
@@ -1114,11 +1114,11 @@
       "location": {
         "path": "tests/contract/pi-runtime-contract.test.ts"
       },
-      "hash": "f159e41e471c9310c4e783ae5cd35c2b8453d03beaadfd2a82fbe9d8fa0c175a",
-      "observedAt": "2026-11-20T12:54:05.752Z",
+      "hash": "95e5dc6b7e9ec2ee451db45264c77348d435ca0dae42833dff32d6ec88991559",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 1036
+        "endLine": 1058
       }
     },
     {
@@ -1296,11 +1296,11 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "9ae6fe763ceef5905cd9066656de705a5843d8aca58d92c25a2663a1a66aa9d5",
-      "observedAt": "2026-11-24T12:38:28.464Z",
+      "hash": "726a5c0d10db2fdb67fe3f6e771c41c2bd1558c25110926f089376f675bf2c6c",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 685
+        "endLine": 709
       }
     },
     {
@@ -1352,11 +1352,11 @@
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "a20f475fd49d1d71c4279f8426be6f068e80098ea15f5a2f7e85f9f1e97e2692",
-      "observedAt": "2026-11-24T13:22:56.800Z",
+      "hash": "c3d1317b7f4345d79dc25e1160a9983dc4bdca8c441e9bf8ca2e5202866d22e4",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 886
+        "endLine": 927
       }
     },
     {
@@ -1618,11 +1618,11 @@
         "path": "src/renderer/JoiHome.tsx"
       },
       "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state.",
-      "hash": "660d163b0fa518e890c09e55cd037d0fd11fe1d4de1a561c1012eb04d1e8e19f",
-      "observedAt": "2026-11-26T10:41:12.136Z",
+      "hash": "bb2268e0677d01be5c0ca2cb6f7ba057d6ad895612bdc53dad5c52dbaa9dafca",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 2072
+        "endLine": 2091
       }
     },
     {
@@ -1660,11 +1660,11 @@
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "4a49bc1e68b71ac83822e5a02c7ec79af8e2e58eafc25c65b9580d28954664cf",
-      "observedAt": "2026-11-25T16:57:46.398Z",
+      "hash": "edfcfd13abd20ab6ce09f0d181ec9cc1a14b16a3d1ac922ee12ae7de42665ce2",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 10834
+        "endLine": 11011
       }
     },
     {
@@ -1674,11 +1674,11 @@
       "location": {
         "path": "apps/joi_mobile/lib/home_screen.dart"
       },
-      "hash": "e9244cbadced5be863e2b395ec16601d6d01a6c843b42cf2877d272d75b52769",
-      "observedAt": "2026-11-24T13:18:35.850Z",
+      "hash": "e967ccf25f7e890251ad4de64e58d75c98ae2987effeb6db40b649aa9e7f0176",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 713
+        "endLine": 798
       }
     },
     {
@@ -1688,11 +1688,11 @@
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "0269577c8f716e650b047b872086528c9b271a7f417075340778ec8cefd3bd21",
-      "observedAt": "2026-11-25T16:57:46.398Z",
+      "hash": "f6f1a258d337b59db589663f4bbfc69107f3399e002446af9e4d7897dd21d1ad",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 7568
+        "endLine": 7674
       }
     },
     {
@@ -1716,11 +1716,11 @@
       "location": {
         "path": "apps/joi_mobile/lib/remote_controller.dart"
       },
-      "hash": "ff0285ffef03613b6b01547af960675bed1a23d0ddefd95cbb87e56287ef3cab",
-      "observedAt": "2026-11-24T16:19:53.708Z",
+      "hash": "28101d4c1e9f8225f413acade605b23924deabf0eba100c5887096727eda2def",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 539
+        "endLine": 610
       }
     },
     {
@@ -1800,8 +1800,8 @@
       "location": {
         "path": "src/main/infrastructure/remote/remote-access-host.ts"
       },
-      "hash": "f2c27de19ab4614ad73111362fca0fb217b351ec633b1f6a67430e644fa03ec5",
-      "observedAt": "2026-11-24T16:19:53.708Z",
+      "hash": "a7914f2a26f5414a5a67d7793fb339106c134b383e1c900166774d4db12bd2ef",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
         "endLine": 462
@@ -1842,11 +1842,11 @@
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "0e65eebc7cf7075acbb1d517e569df5efb66d80cb34f1307894ce4409be4abf0",
-      "observedAt": "2026-11-25T16:57:46.398Z",
+      "hash": "75ca1883832699f28d5ef888de2a89344233958009de001d25025742c2ec0e45",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 9557
+        "endLine": 9692
       }
     },
     {
@@ -1982,11 +1982,11 @@
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "6c9d2a90b712acd1c102e4bd2f8f026b68a55ce0925382812038b2d7c33df8c3",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "8536d79f1947acfee47d9de2f0e9fe7fe11bd09f3f16e7fb9b4958b8fee62fe7",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 67
+        "endLine": 68
       }
     },
     {
@@ -1996,8 +1996,8 @@
       "location": {
         "path": "src/main/application/ports/work-orchestration.ts"
       },
-      "hash": "1a798c951b025ae44809de6f13701dede926599d5dacf2c059665584b997ce46",
-      "observedAt": "2026-11-24T12:23:02.044Z",
+      "hash": "05404196a037f3d5b666b56e2c2c46a94d72c59f4fae19f2b0d3c927644d7f74",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
         "endLine": 157
@@ -2024,11 +2024,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-work-plan-repository.ts"
       },
-      "hash": "b990709d68e81f42f66160c34fff474de1835ebc535357500592db9dc716a268",
-      "observedAt": "2026-11-24T13:22:56.800Z",
+      "hash": "f264dcd51f2e8ee231d5318770a2c948153fd1446d62e4d0b0c514a39c5ab202",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 649
+        "endLine": 641
       }
     },
     {
@@ -2038,11 +2038,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-workbench-agent-repository.ts"
       },
-      "hash": "37fbd2994d4c23bd19600e4f217783cce40048d7ccfef0faac32315d86b2efb2",
-      "observedAt": "2026-11-25T16:57:46.398Z",
+      "hash": "4be915b3c6d85071434c1386d16e33a5dba6dc8c507d97e89bb72cc49844a045",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 523
+        "endLine": 528
       }
     },
     {
@@ -2066,11 +2066,11 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-coding-tool-factory.ts"
       },
-      "hash": "de0dc2accf2c8afc333aca091a18bd6ccbaa43bb7e660e928353ca60946df3cf",
-      "observedAt": "2026-11-17T16:07:18.110585Z",
+      "hash": "32cd225647d35d7d96a488d1c953ec3fdcb3f41788a3d71dab3651c58a92c7ff",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 130
+        "endLine": 145
       }
     },
     {
@@ -2080,11 +2080,11 @@
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "100ae8ab71fee1840bdbf53a681b25aafe2d6325f19d49c3d5b9717e5f2ee04e",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "39a490569b3dce5cd8685e9f235766d3671301e449a7933bdd7e920aadcc92d4",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 1150
+        "endLine": 1162
       }
     },
     {
@@ -2122,11 +2122,11 @@
       "location": {
         "path": "tests/unit/joi-reasoning-tools.test.ts"
       },
-      "hash": "6d5f54536e08fa29abcf6c6292ed7162bc0964ba98ccad545d4804bc05182e13",
-      "observedAt": "2026-11-21T15:17:05.658Z",
+      "hash": "03c069cc07899b894403f972566e57ab2262e95eafb28e5d2e0ae7091cc394d9",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 1154
+        "endLine": 1163
       }
     },
     {
@@ -2136,11 +2136,11 @@
       "location": {
         "path": "tests/integration/sqlite-partner-dispatch-instances.test.ts"
       },
-      "hash": "9e4704d947a1729506cf200fbc97f595953f1fd580a185b60f9df66e13409a5e",
-      "observedAt": "2026-11-18T03:39:04.300Z",
+      "hash": "5cb6b09b4fe27265ad9a324b442ab543fbf9a42dcd73ff40e276f6fb3f8a3180",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 1377
+        "endLine": 1443
       }
     },
     {
@@ -2388,11 +2388,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-harness-repository.ts"
       },
-      "hash": "7f823f8633c386bddcb02f6ff770c479fb7b7656da7b18425c40e0d19c31cbee",
-      "observedAt": "2026-11-24T09:33:37.447Z",
+      "hash": "dabc70a787bef735579fcdf1a0da2e32305a69bce2f463aa38988a077ad5d85d",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 1406
+        "endLine": 1396
       }
     },
     {
@@ -2430,11 +2430,11 @@
       "location": {
         "path": "tests/integration/sqlite-joi-harness-repository.test.ts"
       },
-      "hash": "063d35ae1c23d9d3aea4e5fa6d16dd390320f1fe0253116395798bf204838dea",
-      "observedAt": "2026-11-23T11:53:12.042Z",
+      "hash": "17258042a76fdba08645a79e93e4ba2d1d54028782cfafa7139f42a2ad8ebfc1",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 2508
+        "endLine": 2624
       }
     },
     {
@@ -2682,11 +2682,11 @@
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "dca3c09822a8d78a2bbda7d2c03652b7ee9fd4581ea3ff06b60c07c23d964745",
-      "observedAt": "2026-11-24T13:22:19.250Z",
+      "hash": "3e6b5da23967c71758cdfe419188680ac7ea1dd00e06a479d673666b7945a34d",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 991
+        "endLine": 1007
       }
     },
     {
@@ -2696,11 +2696,11 @@
       "location": {
         "path": "src/main/application/actors/components/joi-task-component.ts"
       },
-      "hash": "455cbc685e69fc32759445d01549f18c6036bd03d660bab57ca3a6b4961b7317",
-      "observedAt": "2026-11-24T13:22:19.250Z",
+      "hash": "ad20d274029dbf5f405630a3d1e3c65a5c3c86ff38c22db954659e877c2ec900",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 289
+        "endLine": 325
       }
     },
     {
@@ -2710,25 +2710,25 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.ts"
       },
-      "hash": "13eb64f3b6594342692186ff20afd5c22aa73d2efdd3220b4151dfb681da338a",
-      "observedAt": "2026-11-21T09:19:40.522Z",
+      "hash": "13da861cfeb24ae0a554103f5821e1cbcbc8c5a04304d145dfbd88b6561675a9",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 580
+        "endLine": 593
       }
     },
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "A first-source direct reply atomically persists its completion without settling a Work contract or queuing historical memory. The current resumed Turn can publish directly to its original zero-Work goal. First Workbench assignment saves its versioned receipt and queues the original input. Existing and interrupted goals retain recovery gates. An explicit continuation decision grants two units above the persisted usage or allowance. Supplemental continuation atomically applies the action, records the user requirement, and queues gated planning. Synthesis checks goal gate, live Work and snapshot freshness. Exact structured choices can qualify the single waiting Work for focused review.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "1640c88f140ce3761b91ce686600b5d83a02b64a302f0505d6f2387794e6cc4b",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "b0856a01b2f70ff5f7f7b493a538bfafe485b5b8b8b8c7c03b9f358a16ca1c4e",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 1946
+        "endLine": 2041
       }
     },
     {
@@ -3018,11 +3018,11 @@
       "location": {
         "path": "docs/adr/0035-sdk-owned-pi-sessions.md"
       },
-      "hash": "81cb97c2de324b56ae182b6770dea6f4f644c2cbf98982e24c77d7f66ed8d4dc",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "e0f79dbfc5e7d39bd0f89e29521bca5952a519d9ab98a953fd73af8e43fcf012",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 29
+        "endLine": 31
       }
     },
     {
@@ -3186,11 +3186,11 @@
         "path": "src/main/infrastructure/a2a/partner-dispatch-delivery-adapter.ts"
       },
       "claim": "Work joins fair directory admission before engine startup, abandons capacity-only waits and releases generation-fenced resources after verification and durable result storage, before conversation projection. Native continuation and A2A contracts remain intact. Exclusive startup releases unstarted dispatch claims and acknowledges persisted starts for existing result recovery. WAITING_INPUT/WAITING_AUTH bypass completion verification; structured pending questions travel with the authoritative result into one result/queue/gate transaction, replacing post-commit clarification. A resumed question supplies the exact same-Work answer and authoritative pause receipts privately.",
-      "hash": "29df900f79f9986350717e6bd324978707d3e124f05ec191c5aa5caed9d706ba",
-      "observedAt": "2026-11-24T12:23:02.044Z",
+      "hash": "0441bc98f84860a4cd931ff2d9d44eafd2045bb60b66f6bd05dd40cac8e7eb7c",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 1266
+        "endLine": 1295
       }
     },
     {
@@ -3200,8 +3200,8 @@
         "path": "src/main/application/partners/partner-instance-manager.ts"
       },
       "claim": "Instance dispatch propagates selected official skill paths, scoped private history and stable source pins. Recovery reads immutable engine results without claiming or executing another instance. Both dispatch result paths preserve structured pendingQuestionSpec alongside existing pause text for atomic goal persistence. Managed Pi questions keep the checkpointed ephemeral instance reserved until continuation or idle cleanup.",
-      "hash": "dfff6f8a8fd6dc794dea898890229b36158902e9b768282e39bfa1bdc876f276",
-      "observedAt": "2026-11-24T12:23:02.044Z",
+      "hash": "5f1f67e19b89b0c06e1d0890a65df7e35ab5d4feba70745ad7a20f1c539cc26c",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
         "endLine": 495
@@ -3284,11 +3284,11 @@
         "path": "resources/migrations/README.md"
       },
       "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations.",
-      "hash": "d053147a1aa13ad7517eb604717b09d806ed869f442f3b5688ea5a55bd67f4b7",
-      "observedAt": "2026-11-24T09:33:37.447Z",
+      "hash": "1be5f5a2a591c0be786e159adc5ba2e5e396bd547089a9d4c9fbf21658ef063e",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 122
+        "endLine": 130
       }
     },
     {
@@ -3508,11 +3508,11 @@
         "path": "tests/unit/pi-coding-tool-factory.test.ts"
       },
       "claim": "Seven tool cases compare retained prompt metadata with locked official definitions; existing execution, workspace write boundaries, external reads and filtered Shell environment remain covered.",
-      "hash": "7fba062ced5cc1760a66503c53cbb86e9ee340cd017dfe343e09d025cffc6902",
-      "observedAt": "2026-11-17T16:07:18.111583Z",
+      "hash": "60e99a80805dcff667dec34174686ed62549b566c49754e0e34539340887b152",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 196
+        "endLine": 211
       }
     },
     {
@@ -3578,11 +3578,11 @@
         "path": "src/main/infrastructure/persistence/sqlite-workspace-lease-manager.ts"
       },
       "claim": "Canonical overlapping directory admission uses a shared fair reader/writer order, read generation reuse, directory-free NONE requests and generation-fenced release.",
-      "hash": "3de53ffef6e727e68e46ddb850197b9b4b655a26f909b3e660bfa2e85409c040",
-      "observedAt": "2026-11-18T03:39:04.292Z",
+      "hash": "329e703f2f2690e2bdbf8490e1a70b1c70cffd39a6b9e40731f64a08c1209845",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 209
+        "endLine": 210
       }
     },
     {
@@ -3591,12 +3591,12 @@
       "location": {
         "path": "src/main/application/actors/components/agent-dispatch-component.ts"
       },
-      "claim": "Cancellation retains workspace ownership until engine settlement, preserving lease renewal while abort cleanup runs.",
-      "hash": "5c77506c607955960decfb2076eeb29640af527a831a057ca7ad1524ae17a2d7",
-      "observedAt": "2026-11-18T03:39:04.294Z",
+      "claim": "Cancellation retains workspace ownership until engine settlement, preserving lease renewal while abort cleanup runs. Supervision separates output activity from progress, persists stop confirmation and retains partial artifacts without accepting late success.",
+      "hash": "b2cacc37d5bbec0f51b58c33ffda0f0cf8964137ae43e3f4af4e66a7a54b5f5d",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 455
+        "endLine": 504
       }
     },
     {
@@ -3648,11 +3648,11 @@
         "path": "tests/unit/agent-dispatch-component.test.ts"
       },
       "claim": "Actor regressions cover dispatch convergence and defer cancellation completion until a leased engine has stopped.",
-      "hash": "4598821b89ac7b50dc48697f14708b2b96196d69d2a19151a27621640ecb5547",
-      "observedAt": "2026-11-18T03:39:04.297Z",
+      "hash": "b84746a4f69d14acf63710b27f98630220db808613fd1a4dfd4dac6c7af9c2d7",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 619
+        "endLine": 681
       }
     },
     {
@@ -3676,11 +3676,11 @@
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
       "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history.",
-      "hash": "a0de54e59745fc07c1996132fb2b2cf979ebd658313b6536a1ab2dc66ce125cb",
-      "observedAt": "2026-11-24T09:33:37.447Z",
+      "hash": "d61e20353026a1b92a1f6f09afa69c478ff1ac14d861d923a35408e71bb2bd2d",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
-        "endLine": 1124
+        "endLine": 1202
       }
     },
     {
@@ -3690,11 +3690,11 @@
       "location": {
         "path": "tests/renderer/agent-message-stream.test.tsx"
       },
-      "hash": "d86e60a8a3adaa8faf447c4d7ef0b5d2e5dc582e33452e57d82e0c4c8cc6a456",
-      "observedAt": "2026-11-18T08:01:25.768Z",
+      "hash": "f286580955068af32bad33d4173873368ba56a89404ea5ca68d36cf04c156251",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 164
+        "endLine": 173
       }
     },
     {
@@ -3718,11 +3718,11 @@
       "location": {
         "path": "apps/joi_mobile/lib/goal_detail.dart"
       },
-      "hash": "1772298f876839272067b90df5da271c52edcc26a4fec6dc40f0ed3493731e39",
-      "observedAt": "2026-11-24T16:19:53.708Z",
+      "hash": "5ea8f41637e47a1794f3bb73e6506931e1d76da2d671ce5afe36a8bfe93a7dd2",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 1048
+        "endLine": 1069
       }
     },
     {
@@ -4138,11 +4138,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-work-result-repository.ts"
       },
-      "hash": "7844555b55bd82c5b7965e295559a3cf6e3198dafb596cca545278214efee074",
-      "observedAt": "2026-11-19T11:54:37.020Z",
+      "hash": "2568f9c7592fd1804a6a1d8ced2512bacf9ef056f88d688391b3857ce643c96c",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 149
+        "endLine": 154
       }
     },
     {
@@ -4494,8 +4494,8 @@
       "location": {
         "path": "tests/integration/sqlite-joi-turn-completion.test.ts"
       },
-      "hash": "17c562ac31cdef53adacb2c8bb00f4e7298871b8f1113ca49378ec99a2a2e455",
-      "observedAt": "2026-11-21T10:29:06.003Z",
+      "hash": "a21ac04313487e325f5a4d8f98a912345af38b421f60e61b4c4922a4491d7372",
+      "observedAt": "2026-11-27T18:25:08.241Z",
       "range": {
         "startLine": 1,
         "endLine": 401
@@ -4980,11 +4980,11 @@
       "location": {
         "path": "tests/integration/native-remote-access-host.test.ts"
       },
-      "hash": "b616f428264c8a6b65151db263cadbb6e02431376766cbc67813710ff03885af",
-      "observedAt": "2026-11-24T16:19:53.708Z",
+      "hash": "ccc30c9a1d50e19484f814bfd239fea150b0c1ee2114c406daadfa1dbf36fb98",
+      "observedAt": "2026-11-27T06:35:29.417Z",
       "range": {
         "startLine": 1,
-        "endLine": 191
+        "endLine": 192
       }
     },
     {
@@ -5111,6 +5111,328 @@
       "range": {
         "startLine": 1,
         "endLine": 146
+      }
+    },
+    {
+      "id": "a51f637f-704f-4469-a120-af6d78334ff5",
+      "kind": "document",
+      "claim": "Execution supervision acceptance SUP-01 through SUP-06 preserves SDK session ownership, bounded shell output, stop confirmation, partial artifacts and safe recovery visibility. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented.",
+      "location": {
+        "path": "docs/runtime-supervision-spec.md"
+      },
+      "hash": "1050d91c21ed50c4a6f25eca931bb752d9de6930f548ee588531e563f6de7cbc",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 44
+      }
+    },
+    {
+      "id": "0e2fd525-4617-4c1f-a0a3-8bd084af99e6",
+      "kind": "source-code",
+      "claim": "Shared per-execution raw-byte budgets cancel the official local shell before excessive output reaches its accumulator.",
+      "location": {
+        "path": "src/main/infrastructure/pi/bounded-shell-operations.ts"
+      },
+      "hash": "b900cc1a9bb930892c92294ae380dbdc0211214a1863e9d107572fe74c02f70d",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 46
+      }
+    },
+    {
+      "id": "49d84a27-0714-4dbb-860a-3f2de13b20f5",
+      "kind": "source-code",
+      "claim": "Per-attempt supervision and root quarantine facts survive restarts without granting replay or releasing uncertain writers.",
+      "location": {
+        "path": "resources/migrations/120_partner_run_supervision.sql"
+      },
+      "hash": "787c8979c83b11d3f28ad37e097f5dc7eea4aeefb0de336e3b8ab1e031d6530c",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 27
+      }
+    },
+    {
+      "id": "92024912-9a51-4ca0-bb60-36dff5e92bb0",
+      "kind": "source-code",
+      "claim": "Goal progress reports a blocking execution before synthesis and prioritizes stopping metadata without weakening active Work gates.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-joi-goal-progress.ts"
+      },
+      "hash": "018243073bafba5d658f47d203fd70f98968a325b9ed5a6e08e16f0dbd12744d",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 115
+      }
+    },
+    {
+      "id": "f03bdcd3-de89-4335-95d5-b2f6e44b6115",
+      "kind": "document",
+      "claim": "Retained Actor stability specification, eight policy mapping and acceptance requirements; current worktree implementation is linked to scoped validation, not a published release. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants.",
+      "location": {
+        "path": "docs/joi-actor-stability-spec.md"
+      },
+      "hash": "772c1c42e179d06de19ca801b56083e485e3f96545cf59b5ccb289b0e68546bb",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 369
+      }
+    },
+    {
+      "id": "1788e915-5bcb-4b57-af17-7f69260720ab",
+      "kind": "source-code",
+      "claim": "Pure goal policy reduction retains detailed states and timing constants for eight supervision classes.",
+      "location": {
+        "path": "src/main/domain/work/goal-lifecycle.ts"
+      },
+      "hash": "02ff048133426887554efda67bbb1358a0f2dab43944a97c57dac9625bf11d00",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 108
+      }
+    },
+    {
+      "id": "8107fda0-a854-4738-b408-159de9fe32f9",
+      "kind": "source-code",
+      "claim": "Root-tick bounded goal inspection, per-goal failure isolation, finite no-progress budgets and durable advancement through ports.",
+      "location": {
+        "path": "src/main/application/actors/components/goal-liveness-component.ts"
+      },
+      "hash": "c98e220cb1840d58e7c25ca09bc84050b0a93a7f23798563a6fa2c67573d3217",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 35
+      }
+    },
+    {
+      "id": "52f3af1c-c76d-411d-89f7-e38a3a4cc4c0",
+      "kind": "source-code",
+      "claim": "Monotonic main Joi data-silence and stop-confirmation supervision without a total Work deadline.",
+      "location": {
+        "path": "src/main/application/actors/main-turn-supervisor.ts"
+      },
+      "hash": "3f1dc0c83454d31eba637eeb7db065c06b4b9748f8c0d9fa8642efed28c1aac0",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 31
+      }
+    },
+    {
+      "id": "896dc993-96d6-4597-8e24-6a4dd5784533",
+      "kind": "source-code",
+      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-store.ts"
+      },
+      "hash": "2ed00cdf6a5ea447498f2bf89f41d380fea1632f56950c69b44a5026fc9f2d6e",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 122
+      }
+    },
+    {
+      "id": "61e62406-0b2a-402d-9468-d50d9cef09a8",
+      "kind": "source-code",
+      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-lifecycle.ts"
+      },
+      "hash": "7f98afabad1743456f886398b99f028ea7e7e1a18bee8fb591d39f482927d4ae",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 164
+      }
+    },
+    {
+      "id": "6c7ad916-8eee-4b36-b286-d6c3f85183cf",
+      "kind": "source-code",
+      "claim": "Recovery and inspection consumption requires host-verified business receipts rather than a prose completion.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-joi-intent-completion.ts"
+      },
+      "hash": "8fa90eb159ed47824179378d1a0cf68a323dc10c2d3fbcc15347a8d74b607dae",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 55
+      }
+    },
+    {
+      "id": "41b8cb09-6f61-4829-8359-fbd943463528",
+      "kind": "source-code",
+      "claim": "Recovery ordinal high-water allocation and authoritative PASSED supplement-chain resolution.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-work-recovery-state.ts"
+      },
+      "hash": "bf13bb7eeef649948e6a2654002eb2f472a0206f8ecd280003ed5d2d0c932dff",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 43
+      }
+    },
+    {
+      "id": "38f62bf7-4830-499f-911f-fb16b5e288a1",
+      "kind": "source-code",
+      "claim": "Formal scope-bound work_inspect_goal tool pages safe partner facts without bulk reports.",
+      "location": {
+        "path": "src/main/infrastructure/pi/joi-goal-inspection-tools.ts"
+      },
+      "hash": "520d4fbbd3b32dffb2c13ba8800bbb4ff1885c03e952d68429eac9f0ed3e1eff",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 16
+      }
+    },
+    {
+      "id": "39c39f26-9398-4a54-85a4-2c33aa65eb2f",
+      "kind": "source-code",
+      "claim": "Durable goal obligations, epochs, typed receipts, main supervision, private finalizations and structured partner failures; legacy NO_ACTION backfill preserves budgets.",
+      "location": {
+        "path": "resources/migrations/121_joi_goal_liveness.sql"
+      },
+      "hash": "287c302aab51ee89065b5d43ce6cb2b10720d3ea3158d7d120cc3f9e3a9e410e",
+      "observedAt": "2026-11-27T06:35:29.417Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 160
+      }
+    },
+    {
+      "id": "ed5ddb70-92d2-4a8c-bb1b-7514226a52a8",
+      "kind": "source-code",
+      "claim": "Disposable SQLite regressions cover deadlines, finite budgets, fair bounded batches, clock jumps, owner fencing and durable finalization across reconstruction.",
+      "location": {
+        "path": "tests/integration/joi-goal-liveness.test.ts"
+      },
+      "hash": "2f231395d06bdcf75ed01ab2edc94a524be79a4d5fea1601cb0d6ffc7adfa405",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 250
+      }
+    },
+    {
+      "id": "3bca5b98-024f-41d3-868f-7a84ace6e53e",
+      "kind": "source-code",
+      "claim": "Real Pi SDK with synthetic provider and formal tools verifies healthy-partner inspection and temporary-lock finalization without duplicate dispatch.",
+      "location": {
+        "path": "tests/integration/joi-finalizing-recovery.test.ts"
+      },
+      "hash": "3835705718e17f4207551bf3ca56d4e4321c0ea09bd3f5e4ea9dd23749d9abd5",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 286
+      }
+    },
+    {
+      "id": "c49c5b7a-a933-4ee6-a42e-cbb07039c007",
+      "kind": "document",
+      "claim": "Actor stability implementation and follow-up optimization: R-01 to R-05 resolved with formal regressions, pure typed transitions, transactional fencing, durable inspection watermarks and scoped queue witnesses. Records selected local validation and production/release limitations; historical failing review results are retained as history.",
+      "location": {
+        "path": "docs/joi-actor-stability-validation.md"
+      },
+      "hash": "d7aeab953df5aeee99807ef5f81cb59789e6edae7207fa744444e246d43f21e8",
+      "observedAt": "2026-11-27T18:31:50.250Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 89
+      }
+    },
+    {
+      "id": "824b609e-73a3-4cf6-9e4e-6d73cdb1103f",
+      "kind": "source-code",
+      "claim": "Adversarial review originally reproduced R-01 to R-05 as failures. The fixture now runs as formal integration regressions for atomic stale-input admission, positive owner fencing, coalesced inspection watermarks, scoped resource witnesses, independent budgets and terminal failure races. It includes valid resource waits, confirmed wait receipts and equal-count Work transitions. Original review history remains in the stability validation document.",
+      "location": {
+        "path": "tests/integration/joi-state-machine-transitions.test.ts"
+      },
+      "hash": "c9c5c56eee0ef264476b31ea3fc61f2fa59ac4b5ed3c82dca17a6c9fcc4136a6",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 258
+      }
+    },
+    {
+      "id": "83dbedca-315c-45ce-a903-a01c4d3a8314",
+      "kind": "source-code",
+      "claim": "Pure admission and goal-control reducers. Explicit check events produce mutually exclusive quiescent, schedule or pause commands; independent budgets and inspection acknowledgement are separate from execution ownership and eight-class projection.",
+      "location": {
+        "path": "src/main/domain/work/goal-control-transition.ts"
+      },
+      "hash": "330cda564cac67ac0bc2f74d55e52725a041a587d4a53959098328077a4fecfa",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 82
+      }
+    },
+    {
+      "id": "6af0c440-cf94-4c39-b98a-9ce0ef65cd7e",
+      "kind": "source-code",
+      "claim": "Atomic claim adapter reads live input, root, expected epoch, original intent epoch, scope and unsettled owners in the owner-creation transaction and delegates admission to the pure domain guard.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-turn-claim.ts"
+      },
+      "hash": "a7861080f69d83d7358385b096ebd8762251c16f3be13f39f986c3c3483eaf5b",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 29
+      }
+    },
+    {
+      "id": "a1198776-1d36-4039-9121-898ff03c5b6c",
+      "kind": "source-code",
+      "claim": "Queue witnesses bind live workspace holders and root quarantine or saturated global/per-partner capacity from the actual controller. Queued metadata and unrelated partner progress cannot substitute for the awaited resource.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-resource-witness.ts"
+      },
+      "hash": "387857fe24acb9562a6a82e5c566dc193f12882d9564bafc2f8be2645b3e45d6",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 38
+      }
+    },
+    {
+      "id": "7d8b9504-a904-428c-8726-417c1c209983",
+      "kind": "source-code",
+      "claim": "Schema 122 persists pending/handled inspection watermarks and Work transition revisions, preserves prior budgets and epoch, and schedules outstanding inspection immediately after owner settlement.",
+      "location": {
+        "path": "resources/migrations/122_goal_control_watermarks.sql"
+      },
+      "hash": "01dce06a3fa68da07575ac864e873576aad0fb10b1c5012e5cf2a3815bd2a4d4",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 35
+      }
+    },
+    {
+      "id": "87ae0c88-55c4-401e-865c-3f1ac6b7cdf1",
+      "kind": "source-code",
+      "claim": "Pure event-sequence tests for static business gates and independent inspection/no-progress budgets.",
+      "location": {
+        "path": "tests/unit/goal-control-transition.test.ts"
+      },
+      "hash": "0f81c6ec68b1130756a08b38faeb9ffdcdf8a28dbefbb1112d69adcfe71b08ef",
+      "observedAt": "2026-11-27T18:25:08.241Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 25
       }
     }
   ]

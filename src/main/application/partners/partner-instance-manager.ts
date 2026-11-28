@@ -1,6 +1,6 @@
 import { DomainError } from "../../domain/errors.js";
 import type { PartnerRevision } from "../../domain/partners/partner.js";
-import type { PartnerRunRequest, PartnerRunResult } from "../ports/partner-execution.js";
+import type { PartnerRunRequest, PartnerRunResult, PartnerRunProgress } from "../ports/partner-execution.js";
 import type {
   PartnerConversationProgress,
   PartnerEngineRuntime,
@@ -121,7 +121,7 @@ export class PartnerInstanceManager {
     dispatchAttemptId?: string;
     instanceId?: string;
     onConversation?: (progress: PartnerConversationProgress) => Promise<void>;
-    onProgress?: () => void;
+    onProgress?: (event?: PartnerRunProgress) => void;
     /** Receives each completed call's private body for the local debug store. */
     onToolTrace?: (progress: PartnerToolTraceProgress) => Promise<void>;
     request: PartnerRunRequest;

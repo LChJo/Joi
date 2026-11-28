@@ -1,6 +1,6 @@
 import type { PartnerEngine, PartnerRevision } from "../../domain/partners/partner.js";
 import type { ModelSourceTurnPin } from "../../domain/model-sources/model-source.js";
-import type { PartnerRunOutput, PartnerRunRequest, PartnerRunStatus } from "./partner-execution.js";
+import type { PartnerRunOutput, PartnerRunRequest, PartnerRunStatus, PartnerRunProgress } from "./partner-execution.js";
 import type { AgentConversationDraft } from "../partners/agent-conversation-presentation.js";
 import type { ToolTraceDraft } from "../partners/tool-trace-presentation.js";
 import type { NativeAgentEvent } from "./native-agent-events.js";
@@ -65,7 +65,7 @@ export interface ResidentTurnInput extends PartnerExecutionContext {
   knowledgeSection: string;
   onEvent?: (event: NativeAgentEvent) => Promise<void>;
   /** Payload-free execution activity; independent of conversation projection. */
-  onProgress?: () => void;
+  onProgress?: (event?: PartnerRunProgress) => void;
   /** Private per-call tool body for local debugging; never a `NativeAgentEvent`. */
   onToolTrace?: (trace: ToolTraceDraft) => Promise<void>;
   request: PartnerRunRequest;
@@ -106,7 +106,7 @@ export interface PartnerExecutionContext {
   knowledgeSection: string;
   onEvent?: (event: NativeAgentEvent) => Promise<void>;
   /** Payload-free execution activity; independent of conversation projection. */
-  onProgress?: () => void;
+  onProgress?: (event?: PartnerRunProgress) => void;
   /** Private per-call tool body for local debugging; never a `NativeAgentEvent`. */
   onToolTrace?: (trace: ToolTraceDraft) => Promise<void>;
   skillEnvironmentKeys: readonly string[];

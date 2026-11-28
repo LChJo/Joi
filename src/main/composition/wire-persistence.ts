@@ -10,6 +10,8 @@ import { SqliteDispatchPolicyGate } from "../infrastructure/persistence/sqlite-d
 import { SqliteJoiHarnessRepository } from "../infrastructure/persistence/sqlite-joi-harness-repository.js";
 import { SqliteJoiHomeFeedRepository } from "../infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 import { SqliteJoiInboxRepository } from "../infrastructure/persistence/sqlite-joi-inbox-repository.js";
+import { SqliteGoalLivenessStore } from "../infrastructure/persistence/sqlite-goal-liveness-store.js";
+import type { GoalInspectionCapacityReader } from "../application/ports/goal-liveness.js";
 import { SqliteGoalRequirementsRepository } from "../infrastructure/persistence/sqlite-goal-requirements-repository.js";
 import { SqliteAutomationStore } from "../infrastructure/persistence/sqlite-automation-store.js";
 import { SqliteModelSourceRepository } from "../infrastructure/persistence/sqlite-model-source-repository.js";
@@ -44,6 +46,7 @@ import type { JoiHomeFeedRepository } from "../application/ports/joi-home-feed.j
  * never instantiates persistence classes directly (composition contract test).
  */
 export function wirePersistence(input: {
+  capacity?: GoalInspectionCapacityReader;
   clock: Clock;
   database: RuntimeDatabase;
   pid: string;
@@ -61,9 +64,10 @@ export function wirePersistence(input: {
     runDirectories: new WorkRunDirectoryProvisioner({ database, clock, baseDirectory: input.runDirectory ?? path.join(userDataDirectory, "runs") }),
     automationStore: new SqliteAutomationStore(database),
     dispatchClaims: new SqlitePartnerDispatchClaims(database),
+    goalLiveness: new SqliteGoalLivenessStore(database,input.capacity),
     joiHarnessRepository: new SqliteJoiHarnessRepository(database),
     joiHomeFeedRepository: input.homeFeedRepository ?? new SqliteJoiHomeFeedRepository(database),
-    joiInboxRepository: new SqliteJoiInboxRepository(database, clock),
+    joiInboxRepository: new SqliteJoiInboxRepository(database, clock,input.capacity),
     goalRequirements: new SqliteGoalRequirementsRepository(database),
     goalEvidence: new SqliteGoalEvidenceRepository(database),
     historicalMemory: new SqliteHistoricalMemoryStore(database),

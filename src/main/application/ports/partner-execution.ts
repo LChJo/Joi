@@ -6,6 +6,27 @@ import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
 
 export type PartnerRunStatus = "COMPLETED" | "FAILED" | "WAITING_INPUT" | "WAITING_AUTH" | "UNKNOWN";
 
+/** Output activity is observable without asserting execution progress. */
+export interface PartnerRunProgress {
+  kind: "PROGRESS" | "OUTPUT" | "TOOL_START" | "TOOL_END";
+  toolCallId?: string;
+  toolName?: string;
+  outputBytes?: number;
+}
+
+export interface PartnerRunSupervision {
+  dispatchAttemptId: string;
+  state: "RUNNING" | "STOPPING" | "STOP_UNCONFIRMED";
+  lastProgressAt: string;
+  lastActivityAt: string;
+  outputBytes: number;
+  toolName?: string;
+  toolStartedAt?: string;
+  stopRequestedAt?: string;
+  reasonCode?: string;
+  now: string;
+}
+
 export interface PartnerRunRequest {
   /** Private facts from the answered question and its authoritative paused Work result. */
   questionContinuation?: { context: string; origin?: { actionId: string; instanceId?: string } };

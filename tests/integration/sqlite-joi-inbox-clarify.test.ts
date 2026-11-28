@@ -365,13 +365,14 @@ describe("sqlite joi inbox clarify", () => {
   });
 
   it("persists the question and does not consume an input that is waiting for an answer", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "joi-question-"));
-    const database = await openRuntimeDatabaseFixture(path.join(root, "runtime.sqlite"));
+    const fixture = await createRuntimeFixture();
     try {
-      const clock = new TestClock();
+      const { clock, database, ids } = fixture;
+      const workbench = await fixture.workbenchRegistry.create({ name: "Synthetic", personaSummary: "Synthetic", projectLabel: "Synthetic", scopeSummary: "Synthetic" });
       const repository = new SqliteJoiInboxRepository(database, clock);
-      const inbox = new JoiInboxService({ clock, ids: new TestIds(), repository });
-      const accepted = await inbox.accept({ idempotencyKey: "key-question", text: "请规划发布" });
+      const inbox = new JoiInboxService({ clock, ids, repository });
+      const accepted = await inbox.accept({ idempotencyKey: "key-question", text: "请规划发布", workbenchId: workbench.workbenchId });
+      await repository.createTurn({inputId:accepted.inputId,turnId:"turn-question",sessionId:"session-question",workbenchId:workbench.workbenchId,createdAt:clock.now().toISOString()});
       await repository.requireClarification(accepted.inputId, "question_required", "生产发布时间是什么时候？");
       await repository.completeInput(accepted.inputId, "turn-question");
 
@@ -381,8 +382,7 @@ describe("sqlite joi inbox clarify", () => {
         status: "CLARIFICATION_REQUIRED",
       });
     } finally {
-      database.close();
-      await rm(root, { force: true, recursive: true });
+      await fixture.close();
     }
   });
 

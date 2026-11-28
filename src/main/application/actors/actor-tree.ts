@@ -1,6 +1,6 @@
 import { updateActorSafely } from "./component-helpers.js";
 import type { Actor, ActorTickContext } from "../ports/actor-runtime.js";
-import type { RuntimeDiagnostics } from "../ports/runtime-diagnostics.js";
+import { emitRuntimeDiagnostic,type RuntimeDiagnostics } from "../ports/runtime-diagnostics.js";
 import type { Clock } from "../ports/runtime-store.js";
 
 /**
@@ -28,14 +28,18 @@ export class ActorTree {
 
   async #tick(now: Date): Promise<void> {
     this.#tickId += 1;
+    const startedAt=performance.now();
+    emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.actor.tick_started",{ tickId: this.#tickId });
     const ctx: ActorTickContext = {
       clock: this.dependencies.clock,
       ...(this.dependencies.diagnostics === undefined ? {} : { diagnostics: this.dependencies.diagnostics }),
       now,
+      monotonicNow: performance.now(),
       tickId: this.#tickId,
     };
     for (const root of this.dependencies.roots) {
       await updateActorSafely(ctx, root);
     }
+    emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.actor.tick_completed",{ tickId: this.#tickId,durationMs: Math.max(0,performance.now()-startedAt) });
   }
 }

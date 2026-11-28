@@ -2,6 +2,7 @@ import type { AgentConversationDraft } from "../partners/agent-conversation-pres
 import type { OutboxRecord, SseEvent } from "./runtime-store.js";
 import type { PartnerRunOutput, PartnerRunStatus } from "./partner-execution.js";
 import type { PartnerRunFailure } from "../partners/partner-run-failure.js";
+import type { PartnerRunProgress, PartnerRunSupervision } from "./partner-execution.js";
 
 export interface PartnerDispatchClaimRow {
   continuationGeneration?: number;
@@ -80,7 +81,8 @@ export interface PartnerDispatchDelivery {
    */
   abandon?(input: { claim: PartnerDispatchClaimRow; reasonCode: string }): Promise<void>;
   prepare(claim: PartnerDispatchClaimRow): Promise<PreparedDispatch | "skipped_terminal">;
-  run(prepared: PreparedDispatch, options?: { onProgress?: () => void; signal?: AbortSignal }): Promise<DispatchRunOutput>;
+  run(prepared: PreparedDispatch, options?: { onProgress?: (event?: PartnerRunProgress) => void; signal?: AbortSignal }): Promise<DispatchRunOutput>;
+  superviseRun?(input: PartnerRunSupervision): Promise<void>;
   complete(input: { output: DispatchRunOutput & { kind: "terminal" }; prepared: PreparedDispatch }): Promise<{ isAuthoritative: boolean; resultId: string }>;
   finalizeOrphan(orphan: PartnerDispatchOrphanRow): Promise<"completed" | "waiting">;
   /**

@@ -32,4 +32,14 @@ export class LocalDispatchCapacityController {
     for (const partnerId of this.#attempts.values()) partners[partnerId] = (partners[partnerId] ?? 0) + 1;
     return { global: this.#attempts.size, partners };
   }
+
+  inspectCapacity(partnerIds: readonly string[]) {
+    const current=this.snapshot(),globalLimit=this.limits.global ?? 8,perPartnerLimit=this.limits.perPartner ?? 4;
+    const partners: Record<string,{ used: number; available: number }>={};
+    for (const id of new Set(partnerIds)) {
+      const used=current.partners[id] ?? 0;
+      partners[id]={ used,available: Math.max(0,perPartnerLimit-used) };
+    }
+    return { state: "AVAILABLE" as const,globalLimit,globalUsed: current.global,globalAvailable: Math.max(0,globalLimit-current.global),perPartnerLimit,partners };
+  }
 }

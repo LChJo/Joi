@@ -6,7 +6,7 @@ async function seed(fixture: RuntimeFixture) {
   const wb = await fixture.workbenchRegistry.create({ name: "Evidence", personaSummary: "Careful", projectLabel: "Test", scopeSummary: "Test" });
   const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
   const now = fixture.clock.now().toISOString();
-  await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "Return evidence.", status: "CONSUMED", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+  await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "Return evidence.", status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
   await inbox.createTurn({ inputId: "goal", turnId: "history", sessionId: "history", workbenchId: wb.workbenchId, createdAt: now });
   await inbox.recordTurnProgress("history", { formalOutputStarted: true, sideEffectStarted: true });
   await inbox.completeInput("goal", "history");
@@ -25,6 +25,7 @@ async function seed(fixture: RuntimeFixture) {
     appendGoalRequirementSource(db, "goal", "Check new evidence.", "ROUTINE", "routine-execution");
   });
   fixture.clock.advance(1_000);
+  fixture.database.transaction(db=>db.prepare("UPDATE joi_inbox_messages SET status='PENDING' WHERE input_id='goal'").run());
   await inbox.createTurn({ inputId: "goal", turnId: "failed", sessionId: "current", workbenchId: wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
   return { inbox, wb, requirements };
 }
@@ -55,6 +56,7 @@ describe("failed requirement processing with historical results", () => {
     try {
       const { inbox, wb, requirements } = await seed(fixture);
       fixture.database.transaction(db => db.prepare("UPDATE joi_turns SET status='FAILED' WHERE turn_id='failed'").run());
+      if(state!=="live-turn")fixture.database.transaction(db=>db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal'").run());
       if (state === "live-turn") await inbox.createTurn({ inputId: "goal", turnId: "live", sessionId: "live", workbenchId: wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
       if (state === "queued-child") fixture.database.transaction(db => db.prepare(`INSERT INTO joi_inbox_messages
         (input_id,idempotency_key,body,goal_input_id,status,workbench_id,created_at,updated_at)

@@ -16,6 +16,36 @@ const harness: JoiGoalMapDetailDto = { revision: 1, currentLayer: 15, mapStatus:
 
 beforeEach(() => configureLocale({ preference: "zh-CN", systemLanguages: ["zh-CN"] }));
 
+it("shows a scheduled state inspection and its deadline without claiming active reasoning", () => {
+  render(<GoalMap harness={{ ...harness,progress: { ...progress,stage: "PLANNING",lifecycle: {
+    version: 1,policyClass: "EXPLORING",detailedState: "RECONCILING",executionState: "SCHEDULED",
+    enteredAt: startedAt,observedAt: new Date().toISOString(),nextCheckAt: new Date(Date.now()+180_000).toISOString(),noProgressCount: 1,noProgressLimit: 3,
+  } } }} />);
+  fireEvent.click(screen.getByRole("button", { name: "查看 JOI 工作进展" }));
+  const dialog=screen.getByRole("dialog", { name: "JOI 工作进展" });
+  expect(within(dialog).getByText("正在核查状态")).toBeVisible();
+  expect(within(dialog).getByText("等待唤醒")).toBeVisible();
+  expect(within(dialog).getByText("下次检查")).toBeVisible();
+  expect(within(dialog).queryByText("正在处理")).not.toBeInTheDocument();
+});
+
+it("explains an automatic pause and marks an old observation as stale", () => {
+  render(<GoalMap harness={{ ...harness,progress: { ...progress,state: "FAILED",lifecycle: {
+    version: 1,policyClass: "PAUSED",detailedState: "FAILED",executionState: "NONE",reasonCode: "goal_no_progress",
+    enteredAt: startedAt,observedAt: startedAt,noProgressCount: 3,noProgressLimit: 3,
+  } } }} />);
+  fireEvent.click(screen.getByRole("button", { name: "查看 JOI 工作进展" }));
+  expect(screen.getByText("已暂停自动推进")).toBeVisible();
+  expect(screen.getByText("连续检查没有实际进展，已暂停。")).toBeVisible();
+  expect(screen.getByText("状态数据已过期，显示最近一次观测。")).toBeVisible();
+});
+
+it("SUP-06: explains why recovery waits for an unconfirmed stop without promising replay", () => {
+  render(<GoalMap harness={{ ...harness, progress: { ...progress, state: "RECOVERING", recoveryBlock: { workId: "work-fixture", reason: "STOP_UNCONFIRMED" } } }} />);
+  fireEvent.click(screen.getByRole("button", { name: "查看 JOI 工作进展" }));
+  expect(screen.getByText("执行尚未确认停止，工作目录继续隔离；自动补救正在等待安全收尾。")).toBeVisible();
+});
+
 it("opens JOI's own live progress from the collapsed goal map and retains the dialog across polling", async () => {
   const parentEscape = vi.fn();
   window.addEventListener("keydown", parentEscape);

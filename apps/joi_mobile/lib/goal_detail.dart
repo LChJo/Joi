@@ -235,7 +235,8 @@ class _GoalActionsState extends State<GoalActions> {
         final canSupplementContinuation =
             state.supportsContinuationInstructions;
         final continuationText = _draft.text.trim();
-        final VoidCallback? submitContinuation = busy || continuationText.isEmpty
+        final VoidCallback? submitContinuation =
+            busy || continuationText.isEmpty
             ? null
             : () => _act(
                 'clarify',
@@ -675,6 +676,26 @@ class _GoalDetailPageState extends State<GoalDetailPage>
           Text(goalStatusLabel(_goal)),
           Text(goalProgressLabel(_goal)),
           if (goalRecoveryHint(_goal) case final String hint) Text(hint),
+          if (_goal.lifecycle case final RemoteGoalLifecycle lifecycle) ...[
+            if (lifecycle.executionState == 'SCHEDULED')
+              Text(tr(Msg.homeLifecycleScheduled)),
+            if (lifecycle.observedAt case final DateTime observed) ...[
+              Text(
+                '${tr(Msg.homeLifecycleObserved)}: ${formatUiDate(observed)}',
+              ),
+              if (DateTime.now().difference(observed).inSeconds > 15)
+                Text(tr(Msg.homeLifecycleSnapshotStale)),
+            ],
+            if (lifecycle.lastDataAt case final DateTime dataAt)
+              Text('${tr(Msg.homeLifecycleLastData)}: ${formatUiDate(dataAt)}'),
+            if (lifecycle.noProgressCount > 0)
+              Text(
+                tr(Msg.homeLifecycleNoProgress, {
+                  'count': lifecycle.noProgressCount,
+                  'limit': lifecycle.noProgressLimit,
+                }),
+              ),
+          ],
           if (_error != null) Text(noticeText(_error!)),
           if (_text == null && _error == null)
             const LinearProgressIndicator()

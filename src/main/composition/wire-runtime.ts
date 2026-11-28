@@ -11,6 +11,7 @@ import { ActorTree } from "../application/actors/actor-tree.js";
 import { JoiActor } from "../application/actors/joi-actor.js";
 import { WorkbenchActor } from "../application/actors/workbench-actor.js";
 import { JoiTaskComponent } from "../application/actors/components/joi-task-component.js";
+import { GoalLivenessComponent } from "../application/actors/components/goal-liveness-component.js";
 import { JoiAutomationComponent } from "../application/actors/components/joi-automation-component.js";
 import { JoiWorkbenchComponent } from "../application/actors/components/joi-workbench-component.js";
 import { JoiHarnessComponent } from "../application/actors/components/joi-harness-component.js";
@@ -57,6 +58,7 @@ import type { PersistenceBundle } from "./wire-persistence.js";
 import type { WorkbenchBundle } from "./wire-workbenches.js";
 
 export function wireRuntime(input: {
+  localDispatchCapacity?: LocalDispatchCapacityController;
   clock: Clock;
   database: RuntimeDatabase;
   diagnostics: RuntimeDiagnostics;
@@ -152,7 +154,7 @@ export function wireRuntime(input: {
     results: persistence.workResultRepository,
     verifier: new WorkspaceWorkVerifier({ contexts: persistence.workbenchContextRepository }),
   });
-  const localDispatchCapacity = new LocalDispatchCapacityController();
+  const localDispatchCapacity = input.localDispatchCapacity ?? new LocalDispatchCapacityController();
   const actorTree = new ActorTree({
     clock,
     diagnostics,
@@ -161,10 +163,13 @@ export function wireRuntime(input: {
       components: [
         new EvolutionComponent(joiStack.evolution),
         new JoiAutomationComponent({ store: persistence.automationStore }),
+        new GoalLivenessComponent({ store: persistence.goalLiveness,
+          gate: { hasReadySource: () => modelSourceStack.modelSources.hasReadySource() } }),
         new JoiTaskComponent({
           driver: { handle: (inputId, signal) => inputId.startsWith("evolution:") ? joiStack.evolution.handle(inputId, signal) : joiStack.joiCoordinator.handle(inputId, signal) },
           gate: { hasReadySource: () => modelSourceStack.modelSources.hasReadySource() },
           inbox: new SqliteJoiTaskReader({
+            reconcileFinalizations: () => persistence.joiInboxRepository.reconcileFinalizations(),
             background: joiStack.evolution,
             database,
             failTurn: (inputId, turnId) => persistence.joiInboxRepository.failTurn(inputId, turnId),

@@ -3957,6 +3957,58 @@
     "description": "No diagnostic failure",
     "placeholders": {}
   },
+  "homeSupervisionStopping": "Stopping execution",
+  "@homeSupervisionStopping": {
+    "description": "home.supervisionStopping",
+    "placeholders": {}
+  },
+  "homeSupervisionUnconfirmed": "Stop unconfirmed",
+  "@homeSupervisionUnconfirmed": {
+    "description": "home.supervisionUnconfirmed",
+    "placeholders": {}
+  },
+  "homeSupervisionFacts": "Last activity: {activity} · Last progress: {progress} · Output received: {bytes} bytes",
+  "@homeSupervisionFacts": {
+    "description": "Safe execution supervision timestamps and output count",
+    "placeholders": {
+      "activity": {
+        "type": "String"
+      },
+      "progress": {
+        "type": "String"
+      },
+      "bytes": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSupervisionTool": "Current tool: {tool} · Started {started}",
+  "@homeSupervisionTool": {
+    "description": "Active tool lifecycle metadata",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "started": {
+        "type": "String"
+      }
+    }
+  },
+  "homeRecoveryStopUnconfirmed": "Execution has not confirmed it stopped. The workspace remains isolated while recovery waits for safe cleanup.",
+  "@homeRecoveryStopUnconfirmed": {
+    "description": "home.recoveryStopUnconfirmed",
+    "placeholders": {}
+  },
+  "homeRecoveryStopping": "Stopping the abnormal execution. Artifact verification and recovery can continue after it stops.",
+  "@homeRecoveryStopping": {
+    "description": "home.recoveryStopping",
+    "placeholders": {}
+  },
+  "homeRecoveryActive": "A task failed. Recovery is waiting for the remaining executions to finish safely.",
+  "@homeRecoveryActive": {
+    "description": "home.recoveryActive",
+    "placeholders": {}
+  },
   "homeAgentModelNotRecorded": "Model not recorded",
   "@homeAgentModelNotRecorded": {
     "description": "home.agentModelNotRecorded",
@@ -6943,6 +6995,131 @@
   "@homeSynthesisQueuedHint": {
     "description": "Synthesis recovery scheduling",
     "placeholders": {}
+  },
+  "homeLifecycleExploring": "Checking goal state",
+  "@homeLifecycleExploring": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecyclePaused": "Automatic progress paused",
+  "@homeLifecyclePaused": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleUserPaused": "Paused by you",
+  "@homeLifecycleUserPaused": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleInspecting": "Checking partners",
+  "@homeLifecycleInspecting": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleSettling": "Settling results",
+  "@homeLifecycleSettling": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleScheduled": "Waiting to wake",
+  "@homeLifecycleScheduled": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleNextCheck": "Next check",
+  "@homeLifecycleNextCheck": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleNextAction": "Next attempt",
+  "@homeLifecycleNextAction": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleObserved": "Last observation",
+  "@homeLifecycleObserved": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleLastData": "Last data flow",
+  "@homeLifecycleLastData": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleLastBusiness": "Last goal progress",
+  "@homeLifecycleLastBusiness": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleNoProgress": "Checks without progress: {count}/{limit}",
+  "@homeLifecycleNoProgress": {
+    "description": "Goal lifecycle",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "limit": {
+        "type": "num"
+      }
+    }
+  },
+  "homeLifecycleSnapshotStale": "State data is stale; showing the last observation.",
+  "@homeLifecycleSnapshotStale": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleQueueStalled": "Scheduling made no progress and has been paused.",
+  "@homeLifecycleQueueStalled": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleNoProgressPaused": "Repeated checks found no goal progress; execution is paused.",
+  "@homeLifecycleNoProgressPaused": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleRecoveryExhausted": "Automatic recovery is exhausted; continuing will preserve existing results.",
+  "@homeLifecycleRecoveryExhausted": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleSourceUnavailable": "No model source is available; automatic progress is paused.",
+  "@homeLifecycleSourceUnavailable": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleStopUnconfirmedPaused": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.",
+  "@homeLifecycleStopUnconfirmedPaused": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecyclePausedHint": "Check the blocker before continuing. Existing results will be preserved.",
+  "@homeLifecyclePausedHint": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleInspectionFailed": "Repeated status checks failed. Automatic progress is paused.",
+  "@homeLifecycleInspectionFailed": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleCheckScheduled": "Will check again at {time}.",
+  "@homeLifecycleCheckScheduled": {
+    "description": "Goal lifecycle",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "homeLifecycleActionScheduled": "Will try again at {time}.",
+  "@homeLifecycleActionScheduled": {
+    "description": "Goal lifecycle",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   },
   "mobileHomeSyncFailedRetrying": "Home sync failed. Retrying automatically; pull down to retry now.",
   "@mobileHomeSyncFailedRetrying": {

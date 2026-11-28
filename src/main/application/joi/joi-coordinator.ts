@@ -59,6 +59,7 @@ const COMMITTED_OUTCOME_TOOL_NAMES = new Set([
 // A lookup does not make replay unsafe. Keep this classification at the coordinator
 // boundary so recovery can distinguish read-only inspection from durable mutations.
 const REPLAY_SAFE_TOOL_NAMES = new Set([
+  "work_inspect_goal",
   "attachment_read",
   "model_list_sources",
   "partner_inspect_revision",
@@ -298,7 +299,8 @@ export class JoiCoordinator {
     });
     if (input.automationRoutineId !== undefined && contract?.executionPrompt !== undefined) requestText = contract.executionPrompt;
     const requirementsStore = this.dependencies.requirements;
-    const evidenceTurn = isGoalSynthesis || inputId.startsWith("joi_harness_review:goal:");
+    const evidenceTurn = isGoalSynthesis || inputId.startsWith("joi_harness_review:goal:") || inputId.startsWith("joi_recovery:goal:")
+      || input.intent!==undefined && ['INSPECT','RECOVER','RECONCILE'].includes(input.intent.kind);
     const renderTurnRequirements = (current: NonNullable<typeof contract>) =>
       renderGoalRequirements(current, undefined, true, evidenceTurn ? 8_000 : undefined);
     let turnStrategyInstructions = "";
@@ -338,6 +340,7 @@ export class JoiCoordinator {
         throw new DomainError("joi_action_resume_unavailable", "The persisted user action cannot be resumed right now.");
       }
       await this.dependencies.store.createTurn({
+        ...(input.goalEpoch===undefined ? {} : { expectedGoalEpoch: input.goalEpoch }),
         workbenchId,
         createdAt: this.dependencies.clock.now().toISOString(),
         inputId,
@@ -393,6 +396,7 @@ export class JoiCoordinator {
     signal?.addEventListener("abort", abortRuntime, { once: true });
     let pin = await this.dependencies.sources.selectInitial(turnId);
     await this.dependencies.store.createTurn({
+      ...(input.goalEpoch===undefined ? {} : { expectedGoalEpoch: input.goalEpoch }),
       workbenchId,
       createdAt: this.dependencies.clock.now().toISOString(),
       inputId,
@@ -437,6 +441,7 @@ export class JoiCoordinator {
     let committedTurnOutcome: JoiReasoningOutcome | undefined;
     let committedSynthesisState: GoalSynthesisDraft | undefined;
     const attemptedSources = new Set<string>();
+    let activitySequence = 0;
     let completionRepairAttempted = false;
     let toolLeakRepairAttempted = false;
     let requirementsRepairAttempted = false;
@@ -523,6 +528,12 @@ export class JoiCoordinator {
             inputId,
             modelId: pin.modelId,
             modelRevisionId: pin.modelRevisionId,
+            onActivity: (activity) => {
+              activitySequence += 1;
+              void this.dependencies.store.recordTurnActivity?.(turnId, { ...activity, sequence: activitySequence }).catch(() => {
+                emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.pi.projection_degraded", { workId: turnId });
+              });
+            },
             onEvent: (event) => {
               if (event.type === "turn_finished") finishedTurnIds.add(event.turnId);
               if (event.type === "text_delta" && event.delta.length > 0) {
@@ -862,7 +873,8 @@ export class JoiCoordinator {
       }
       const directOutcome = completionSummary === "" ? undefined : directOutcomeForTurn();
       persistingOutcome = true;
-      const completion = await this.dependencies.store.completeInput(inputId, turnId, isGoalSynthesis ? {
+      const complete=this.dependencies.store.finalizeInput?.bind(this.dependencies.store) ?? this.dependencies.store.completeInput.bind(this.dependencies.store);
+      const completion = await complete(inputId, turnId, isGoalSynthesis ? {
         ...(committedSynthesisState === undefined ? {} : { synthesisState: committedSynthesisState }),
         completionSummary,
         outcome: synthesisOutcome ?? "RESULT_BLOCKED",
@@ -908,6 +920,10 @@ export class JoiCoordinator {
       this.#sessionFailures.delete(goalId);
       await this.dependencies.events?.emit("joi.turn.completed", turnId, { workbenchId, inputId, turnId });
     } catch (error) {
+      if (error instanceof DomainError && error.code==='joi_turn_finalization_pending') {
+        emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.turn.finalization_pending",{ inputId,turnId });
+        return;
+      }
       // A failed turn must not leave its reasoning session streaming: a leftover
       // isStreaming would make every later turn on this session fail busy at once,
       // turning one failure into a retry crash loop.

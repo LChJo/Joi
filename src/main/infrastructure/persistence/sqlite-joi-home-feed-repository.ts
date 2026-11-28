@@ -20,6 +20,8 @@ import { canRedriveSynthesis, joiTurnRetryDelay } from "../../domain/work/joi-tu
 import type { UserQuestionRecord } from "../../application/ports/user-questions.js";
 import { questionDto } from "../../application/joi/user-question-service.js";
 import { coverageSynthesisSql } from "./sqlite-goal-result-synthesis.js";
+import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
+import { goalLifecycleDto, queryActiveGoalLifecycle } from "./sqlite-goal-lifecycle.js";
 
 interface TransactionalDatabase { transaction<T>(operation: (database: DatabaseSync) => T): T }
 type Row = Record<string, unknown>;
@@ -150,6 +152,13 @@ function goalStatus(row: Row, harness: HarnessGoalProjection | undefined): JoiGo
   // A retry is persisted before its new Turn exists. Keep the card in the arranging
   // state even when the goal still owns planned work from an earlier attempt.
   if (text(row, "inbox_status") === "PENDING") return "ARRANGING";
+  if (typeof row.live_turn_input_id === "string" && number(row, "outcome_current") === 0 && number(row, "work_active") === 0
+    && (row.live_turn_input_id.startsWith("joi_") || number(row,"work_total")===0 || number(row,"outcome_stale")===1)) {
+    if (row.live_turn_input_id.startsWith("joi_result_input:goal:")) return "FINALIZING";
+    if (row.live_turn_input_id.startsWith("joi_harness_review:goal:")) return "REVIEWING";
+    if (row.live_turn_input_id.startsWith("joi_recovery:goal:")) return "EXTENDING";
+    return "ARRANGING";
+  }
   const activeMap = harness?.mapStatus === "ACTIVE";
   // Work still on the floor is the review's answer to a BLOCKED outcome: the replacement it
   // arranged is already running, so the goal is in supplementary execution, not settled. Reporting
@@ -324,6 +333,11 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         (SELECT COUNT(*) FROM joi_turns t JOIN joi_inbox_messages source ON source.input_id = t.input_id
           WHERE (source.input_id = i.input_id OR source.goal_input_id = i.input_id)
             AND t.status IN ('PENDING','RUNNING','WAITING')) AS live_turn_count,
+        (SELECT t.input_id FROM joi_turns t JOIN joi_inbox_messages source ON source.input_id=t.input_id
+          WHERE (source.input_id=i.input_id OR source.goal_input_id=i.input_id)
+            AND t.status IN ('PENDING','RUNNING','WAITING')
+            AND t.created_at>=COALESCE(i.reopened_at,i.created_at)
+          ORDER BY t.created_at DESC,t.turn_id DESC LIMIT 1) AS live_turn_input_id,
         (SELECT COUNT(*) FROM joi_inbox_messages child WHERE child.goal_input_id = i.input_id
           AND child.status IN ('PENDING','ROUTED','CLARIFICATION_REQUIRED')) AS pending_child_count,
         COALESCE(o.completed_at, tc.completed_at, i.updated_at) AS projection_updated_at, a.workbench_id, a.name AS workbench_name, a.project_label,
@@ -380,13 +394,10 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
             AND recovery.status IN ('PENDING','ROUTED')) AS recovery_pending_count,
         (SELECT COUNT(*) FROM work_items failed
           WHERE failed.input_id = i.input_id AND failed.status = 'FAILED'
+            AND ${unresolvedWorkFailureSql("failed.work_id", "i.input_id")}
             AND EXISTS (SELECT 1 FROM joi_harness_maps recovery_map
               WHERE recovery_map.goal_input_id = i.input_id AND recovery_map.status = 'ACTIVE')
-            AND (SELECT COUNT(*) FROM work_recovery_attempts attempt WHERE attempt.source_work_id = failed.work_id) < 2
-            AND (SELECT COUNT(*) FROM joi_inbox_messages recovery
-              WHERE recovery.goal_input_id = i.input_id
-                AND substr(recovery.idempotency_key, 1, length('work_recovery:' || failed.work_id || ':'))
-                  = 'work_recovery:' || failed.work_id || ':') < 2) AS recoverable_failed_count
+            AND ${workRecoveryHighWaterSql("failed.work_id", "i.input_id")} < 2) AS recoverable_failed_count
         FROM joi_inbox_messages i LEFT JOIN workbenches a ON a.workbench_id = i.workbench_id
         LEFT JOIN work_items w ON w.input_id = i.input_id
         LEFT JOIN joi_goal_result_sets rs ON rs.original_input_id = i.input_id
@@ -412,7 +423,8 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
       const goals: JoiGoalCardDto[] = rows.map((row) => {
         const goalId = text(row, "input_id");
         const harnessProjection = harnessByGoal.get(goalId);
-        const status = goalStatus(row, harnessProjection);
+        const lifecycle = queryActiveGoalLifecycle(connection,goalId,now.toISOString());
+        const status = lifecycle?.homeStatus ?? goalStatus(row, harnessProjection);
         const total = number(row, "work_total");
         const active = number(row, "work_active");
         const activeRuns = number(row, "active_runs");
@@ -435,6 +447,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
           : {};
         const questions = projectedGoalQuestions(connection, goalId);
         const base: JoiGoalCardBaseDto = {
+          ...(lifecycle === undefined ? {} : { lifecycle: goalLifecycleDto(lifecycle) }),
           agentCount: number(row, "agent_count"),
           ...(questions.length === 0 ? {} : { questions }),
           ...(status === "FINALIZING" && number(row, "live_turn_count") === 0 && active === 0 && activeRuns === 0

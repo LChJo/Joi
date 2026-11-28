@@ -3,6 +3,7 @@ import type { Clock } from "./runtime-store.js";
 
 /** One pass of the single root loop; actors never own timers. */
 export interface ActorTickContext {
+  monotonicNow?: number;
   clock: Clock;
   diagnostics?: RuntimeDiagnostics;
   now: Date;

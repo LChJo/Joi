@@ -9,6 +9,7 @@ import { enqueueHistoricalMemory, SqliteHistoricalMemoryStore } from "../../src/
 import { historicalMemoryTools } from "../../src/main/infrastructure/pi/pi-historical-memory-tools";
 import { HistoricalMemoryService } from "../../src/main/application/joi/historical-memory-service";
 import { HISTORICAL_MEMORY_KIND } from "../../src/main/application/ports/historical-memory";
+import { loadGoalCheckCandidate } from "../../src/main/infrastructure/persistence/sqlite-goal-lifecycle";
 
 const NOW = "2026-08-06T10:00:00.000Z";
 
@@ -1391,6 +1392,121 @@ describe("SqliteJoiHarnessRepository", () => {
         clarification_reason_code: "question_required",
         status: "CLARIFICATION_REQUIRED",
       });
+    });
+
+    it.each([false,true])("counts only new evidence coverage as intent progress (duplicate=%s)", async duplicate => {
+      const goalInputId="goal-intent-evidence";
+      const { workbenchId }=seedGoal(fixture,{ goalInputId,status: "CONSUMED",turn: true });
+      await repository.createMap({ workbenchId,goalInputId,now: NOW });
+      seedCompletedLayer(fixture,goalInputId,1,"BLOCKED");
+      const partner=await fixture.partners.add({ capabilities: [],displayName: "Reader",kind: "local-pi",skills: [],tools: [] });
+      seedCompletedWorkWithResult(fixture,{ absorbed: true,goalInputId,partnerRevisionId: partner.partnerRevisionId,workId: "intent-evidence" });
+      const read=(turnId: string,callId: string) => fixture.database.transaction(db => db.prepare(`INSERT INTO joi_goal_evidence_reads
+        (turn_id,tool_call_id,goal_input_id,result_revision,requirements_revision,result_id,source_ref,start_offset,end_offset)
+        VALUES (?,?,?,1,0,'result-intent-evidence','body-intent-evidence',0,3)`).run(turnId,callId,goalInputId));
+      if (duplicate) read(`turn-${goalInputId}`,"previous-read");
+      const baseline=fixture.database.transaction(db => loadGoalCheckCandidate(db,goalInputId,NOW));
+      if (baseline===undefined) throw new Error("Missing goal snapshot");
+      fixture.database.transaction(db => {
+        db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+          VALUES ('evidence-intent','evidence-intent','Inspect','PENDING',?,?,?,?)`).run(workbenchId,goalInputId,NOW,NOW);
+        db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
+          VALUES ('evidence-intent','evidence-intent',?,1,'RECONCILE',?,'PENDING',?)`).run(goalInputId,baseline.businessSignature,NOW);
+      });
+      const inbox=new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      fixture.database.transaction(db => db.setAuthorizer((action,table,column) => action===sqlite.SQLITE_READ
+        && (table==='work_result_bodies' || table==='work_results' && ['summary','handoff_json'].includes(column ?? '')) ? sqlite.SQLITE_DENY : sqlite.SQLITE_OK));
+      try {
+        expect(await inbox.loadInput("evidence-intent")).not.toHaveProperty("goalContext");
+      } finally { fixture.database.transaction(db => db.setAuthorizer(null)); }
+      await inbox.createTurn({ inputId: "evidence-intent",turnId: "evidence-turn",sessionId: "evidence-session",workbenchId,createdAt: NOW });
+      read("evidence-turn","current-read");
+      const completion=inbox.completeInput("evidence-intent","evidence-turn");
+      if (duplicate) await expect(completion).rejects.toMatchObject({ code: "joi_intent_postcondition_missing" });
+      else {
+        await completion;
+        expect(await inbox.loadInput("evidence-intent")).toMatchObject({ status: "CONSUMED" });
+      }
+    });
+
+    it("shows current planning before stale historical results after an explicit continuation", async () => {
+      const goalInputId = "goal-live-planning";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, status: "ROUTED", turn: true, turnStatus: "RUNNING" });
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      seedCompletedLayer(fixture, goalInputId, 1, "BLOCKED");
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE joi_inbox_messages SET reopened_at='2026-08-06T10:01:00.000Z' WHERE input_id=?").run(goalInputId);
+        db.prepare("UPDATE joi_turns SET created_at='2026-08-06T10:01:00.000Z' WHERE input_id=?").run(goalInputId);
+      });
+
+      expect((await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date("2026-08-06T10:01:01.000Z"))).goals[0])
+        .toMatchObject({ goalId: goalInputId, status: "ARRANGING" });
+    });
+
+    it.each(["PASSED", "NOT_REQUIRED"] as const)("checks %s supplemental verification before selecting an old failure", async verification => {
+      const goalInputId = "goal-resolved-recovery";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      seedCompletedLayer(fixture, goalInputId, 1, "BLOCKED");
+      const partner = await fixture.partners.add({ capabilities: [], displayName: "Reader", kind: "local-pi", skills: [], tools: [] });
+      seedCompletedWorkWithResult(fixture, { absorbed: true, goalInputId, partnerRevisionId: partner.partnerRevisionId, workId: "verified-supplement" });
+      fixture.database.transaction(db => {
+        db.prepare(`INSERT INTO work_items
+          (work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+          VALUES ('failed-resolved',?,?,'remaining evidence','{}','READ','FAILED',?,?)`).run(workbenchId,goalInputId,NOW,NOW);
+        db.prepare(`INSERT INTO work_recovery_attempts
+          (recovery_id,source_work_id,replacement_work_id,attempt_no,strategy,status,created_at,updated_at)
+          VALUES ('resolved-chain','failed-resolved','verified-supplement',1,'SUPPLEMENT','COMPLETED',?,?)`).run(NOW,NOW);
+        db.prepare(`INSERT INTO work_result_verifications(result_id,status,created_at)
+          VALUES ('result-verified-supplement',?,?)`).run(verification,NOW);
+      });
+
+      const candidates = await repository.listWorkRecoverySeeds();
+      expect(candidates).toHaveLength(verification === "PASSED" ? 0 : 1);
+    });
+
+    it.each([undefined, "DIRECT_ANSWER"] as const)("requires a business postcondition before consuming a recovery with %s", async outcome => {
+      const goalInputId = "goal-recovery-postcondition";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      seedCompletedLayer(fixture, goalInputId, 1, "BLOCKED");
+      fixture.database.transaction(db => db.prepare(`INSERT INTO work_items
+        (work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+        VALUES ('failed-postcondition',?,?,'remaining evidence','{}','READ','FAILED',?,?)`).run(workbenchId,goalInputId,NOW,NOW));
+      const seed = (await repository.listWorkRecoverySeeds())[0];
+      if (seed === undefined) throw new Error("Missing recovery seed");
+      const inputId = await repository.enqueueWorkRecovery({ now: NOW, seed });
+      if (inputId === null) throw new Error("Missing recovery input");
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      await inbox.createTurn({ inputId, turnId: "postcondition-turn", sessionId: "postcondition-session", workbenchId, createdAt: NOW });
+
+      await expect(inbox.completeInput(inputId, "postcondition-turn", outcome === undefined ? undefined : {
+        outcome, completionSummary: "The recovery needs further work.", committedByTool: true,
+      })).rejects.toMatchObject({ code: "joi_intent_postcondition_missing" });
+      expect(await inbox.loadInput(inputId)).toMatchObject({ status: "ROUTED" });
+    });
+
+    it("exhausts an already consumed second recovery ordinal even when only one input remains", async () => {
+      const goalInputId = "goal-recovery-high-water";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      seedCompletedLayer(fixture, goalInputId, 1, "BLOCKED");
+      fixture.database.transaction(db => {
+        db.prepare(`INSERT INTO work_items
+          (work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+          VALUES ('failed-high-water',?,?,'remaining evidence','{}','READ','FAILED',?,?)`).run(workbenchId,goalInputId,NOW,NOW);
+        db.prepare(`INSERT INTO joi_inbox_messages
+          (input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+          VALUES ('recovery-high-water','work_recovery:failed-high-water:2','recover','CONSUMED',?,?,?,?)`)
+          .run(workbenchId,goalInputId,NOW,NOW);
+      });
+
+      expect(await repository.listWorkRecoverySeeds()).toEqual([]);
+      expect((await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date(NOW))).goals[0])
+        .toMatchObject({ goalId: goalInputId, status: "FAILED" });
+      expect(await repository.enqueueWorkRecovery({ now: NOW, seed: {
+        attemptNo: 2, goalInputId, sourceWorkId: "failed-high-water", workbenchId,
+      } })).toBeNull();
     });
 
     it("queues a dedicated recovery turn and clears an internal dispatch clarification", async () => {

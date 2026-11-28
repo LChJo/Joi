@@ -6,6 +6,7 @@ import type { GoalEvidenceChangesQuery } from "./goal-evidence.js";
 import type { JoiTurnRetryState } from "./joi-task.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
 import type { JoiInboxRecord } from "./joi-inbox.js";
+import type { GoalIntentKind } from "../../domain/work/goal-lifecycle.js";
 
 /** Private persisted evidence for one goal; never a display or diagnostics projection. */
 export interface JoiGoalContext {
@@ -26,6 +27,8 @@ export interface JoiGoalContext {
 }
 
 export interface JoiPendingInput {
+  goalEpoch?: number;
+  intent?: { kind: GoalIntentKind; epoch: number };
   retryState?: JoiTurnRetryState;
   /** Per-version private background; it never becomes a persisted user message. */
   synthesisContext?: {
@@ -66,11 +69,13 @@ export interface JoiInputCompletion {
 }
 
 export interface JoiCoordinatorStore {
+  finalizeInput?(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   deferObsoleteSynthesis?(inputId: string, turnId?: string): Promise<boolean>;
   validateSynthesisState?(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean): Promise<void>;
   completeResolvedAction?(input: { actionId: string; inputId: string; turnId: string }): Promise<void>;
   completeInput(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   createTurn(input: {
+    expectedGoalEpoch?: number;
     workbenchId: string;
     createdAt: string;
     inputId: string;
@@ -91,6 +96,7 @@ export interface JoiCoordinatorStore {
   }): Promise<void>;
   loadInput(inputId: string): Promise<JoiPendingInput | null>;
   recordTurnProgress?(turnId: string, progress: { formalOutputStarted: boolean; sideEffectStarted: boolean }): Promise<void>;
+  recordTurnActivity?(turnId: string, activity: { sequence: number; kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number }): Promise<void>;
   requireClarification(inputId: string, reasonCode: string, prompt?: string, action?: {
     actionId: string;
     kind: "PARTNER_QUESTION";
