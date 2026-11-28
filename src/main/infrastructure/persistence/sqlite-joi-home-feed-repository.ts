@@ -22,6 +22,8 @@ import { questionDto } from "../../application/joi/user-question-service.js";
 import { coverageSynthesisSql } from "./sqlite-goal-result-synthesis.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { goalLifecycleDto, queryActiveGoalLifecycle } from "./sqlite-goal-lifecycle.js";
+import { JOI_RUNNABLE_INPUT_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
+import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 
 interface TransactionalDatabase { transaction<T>(operation: (database: DatabaseSync) => T): T }
 type Row = Record<string, unknown>;
@@ -412,9 +414,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
               AND resume.status = 'CONSUMED' AND resume.canceled_at IS NULL AND resume.failed_at IS NULL
           ))
           ORDER BY completion.completed_at DESC, completion.input_id DESC LIMIT 1)
-        WHERE i.dismissed_at IS NULL AND i.input_id NOT LIKE 'joi_result_input:%'
-          AND i.input_id NOT LIKE 'joi_harness_review:%'
-          AND i.goal_input_id IS NULL
+        WHERE i.dismissed_at IS NULL AND ${joiUserGoalRootSql("i")}
           AND NOT (i.workbench_id IS NULL AND i.status = 'CLARIFICATION_REQUIRED')
         GROUP BY i.input_id ORDER BY COALESCE(i.last_opened_at, i.created_at) DESC, i.input_id DESC`).all() as Row[];
       const harnessByGoal = new Map(queryHarnessGoalProjections(connection).map((projection) => [projection.goalInputId, projection]));
@@ -525,35 +525,33 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
           t.status, t.created_at, t.updated_at
         FROM joi_turns t JOIN joi_inbox_messages i ON i.input_id = t.input_id
         JOIN joi_inbox_messages goal ON goal.input_id = COALESCE(i.goal_input_id, i.input_id)
-        WHERE (i.goal_input_id IS NOT NULL OR t.input_id NOT LIKE 'joi_result_input:%')
+        LEFT JOIN joi_main_turn_supervision s ON s.turn_id=t.turn_id
+        WHERE ${joiUserGoalRootSql("goal")}
           AND i.canceled_at IS NULL AND goal.canceled_at IS NULL
-          AND (t.status <> 'PENDING' OR (i.dismissed_at IS NULL AND goal.dismissed_at IS NULL))
-          AND (t.status IN ('PENDING','RUNNING','WAITING') OR t.updated_at >= ?)
+          AND (${GOAL_UNSETTLED_TURN_SQL}
+            OR (t.status='PENDING' AND ${JOI_RUNNABLE_INPUT_SQL})
+            OR (t.status IN ('COMPLETED','FAILED','ABORTED') AND t.updated_at >= ?))
         UNION ALL
          SELECT 'pending:' || i.input_id, i.input_id, COALESCE(i.goal_input_id, i.input_id), 'PENDING', i.updated_at, i.updated_at
           FROM joi_inbox_messages i
           JOIN joi_inbox_messages goal ON goal.input_id = COALESCE(i.goal_input_id, i.input_id)
-         WHERE i.status = 'PENDING'
+         WHERE ${JOI_RUNNABLE_INPUT_SQL}
+           AND ${joiUserGoalRootSql("goal")}
            AND i.canceled_at IS NULL AND goal.canceled_at IS NULL
            AND i.dismissed_at IS NULL AND goal.dismissed_at IS NULL
-           AND (i.goal_input_id IS NOT NULL OR (
-             i.input_id NOT LIKE 'joi_result_input:%'
-             AND i.input_id NOT LIKE 'joi_harness_review:%'
-             AND i.input_id NOT LIKE 'joi_signal_input:%'
-           ))
            AND NOT EXISTS (SELECT 1 FROM joi_turns t WHERE t.input_id = i.input_id
              AND t.status IN ('PENDING','RUNNING','WAITING'))
         ORDER BY 4 DESC, 1 DESC`).all(cutoff) as Row[];
       const thinking = collapseThinkingByGoal(turns.filter((row) => {
         const goal = goalsById.get(text(row, "goal_id"));
         if (goal?.lifecycle !== undefined || goal?.archivedAt !== undefined) return false;
-        return goal === undefined || !["COMPLETED", "COMPLETED_WITH_GAPS", "FAILED", "CANCELED"].includes(goal.status);
+        return goal === undefined || !["COMPLETED", "COMPLETED_WITH_GAPS", "FAILED", "CANCELED", "NEEDS_ATTENTION"].includes(goal.status);
       }).map((row) => {
         const status = text(row, "status");
         const activityInputId = text(row, "activity_input_id");
         const review = activityInputId.startsWith("joi_harness_review:goal:");
         const queued = status === "PENDING" && !review;
-        const active = review || queued || ["RUNNING", "WAITING"].includes(status);
+        const active = status === "PENDING" || ["RUNNING", "WAITING"].includes(status);
         const updatedAt = text(row, "updated_at");
         const goalId = text(row, "goal_id");
         const goal = goalsById.get(goalId);

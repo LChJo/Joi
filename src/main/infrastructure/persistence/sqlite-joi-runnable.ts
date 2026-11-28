@@ -1,3 +1,19 @@
+/** Internal one-shot input identities may own Turns, but are not recurring user goals. */
+export function joiUserGoalRootSql(alias: "i" | "g" | "goal"): string {
+  return `(${alias}.goal_input_id IS NULL
+    AND ${alias}.input_id NOT GLOB 'joi_result_input:*'
+    AND ${alias}.input_id NOT GLOB 'joi_harness_review:*'
+    AND ${alias}.input_id NOT GLOB 'joi_signal_input:*'
+    AND ${alias}.input_id NOT GLOB 'joi_goal_resume:*'
+    AND ${alias}.input_id NOT GLOB 'joi_recovery:*'
+    AND ${alias}.input_id NOT GLOB 'joi_stability:*'
+    AND ${alias}.input_id NOT GLOB 'evolution:*')`;
+}
+
+/** Only recurring autonomy requires a user-goal root; original one-shot notifications remain admissible. */
+export const JOI_AUTONOMOUS_CHILD_SQL = `(i.goal_input_id IS NOT NULL AND (i.input_id GLOB 'joi_stability:*'
+  OR i.input_id GLOB 'joi_harness_review:*' OR i.input_id GLOB 'joi_recovery:*'))`;
+
 /** SQL fragments use the inbox alias `i` in both foreground and background scheduling. */
 export const JOI_ACTIVE_INPUT_SQL = `
   i.canceled_at IS NULL AND i.dismissed_at IS NULL AND i.failed_at IS NULL
@@ -16,6 +32,7 @@ export const JOI_ACTIVE_INPUT_SQL = `
     SELECT 1 FROM joi_inbox_messages goal
      WHERE goal.input_id = COALESCE(i.goal_input_id, i.input_id)
        AND goal.canceled_at IS NULL AND goal.dismissed_at IS NULL AND goal.failed_at IS NULL
+       AND (NOT ${JOI_AUTONOMOUS_CHILD_SQL} OR ${joiUserGoalRootSql("goal")})
        AND (goal.workbench_id IS NULL OR EXISTS (
          SELECT 1 FROM workbenches goal_bench
           WHERE goal_bench.workbench_id = goal.workbench_id AND goal_bench.status = 'ACTIVE'

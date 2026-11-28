@@ -2388,11 +2388,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-harness-repository.ts"
       },
-      "hash": "dabc70a787bef735579fcdf1a0da2e32305a69bce2f463aa38988a077ad5d85d",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "6f84c849d59aae1d8f806984924295ac3f0447d116e8a2ae1a92cfa2b312aaf2",
+      "observedAt": "2026-11-28T05:40:36.151Z",
       "range": {
         "startLine": 1,
-        "endLine": 1396
+        "endLine": 1388
       }
     },
     {
@@ -2430,11 +2430,11 @@
       "location": {
         "path": "tests/integration/sqlite-joi-harness-repository.test.ts"
       },
-      "hash": "17258042a76fdba08645a79e93e4ba2d1d54028782cfafa7139f42a2ad8ebfc1",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "c6b25874d5157ec7b0d28cce8a84105e4c33ecd84999dcba1b528b5304db9136",
+      "observedAt": "2026-11-28T05:40:36.152Z",
       "range": {
         "startLine": 1,
-        "endLine": 2624
+        "endLine": 2635
       }
     },
     {
@@ -2706,15 +2706,15 @@
     {
       "id": "bb2f305f-a3a8-48f8-8374-aa0117dcad93",
       "kind": "source-code",
-      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer.",
+      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.ts"
       },
-      "hash": "6f82cfd43d1082f4730c1f9a7f945e49d21aa851f57fcd04f53cef5c2e046f64",
-      "observedAt": "2026-11-28T05:00:57.740Z",
+      "hash": "0095770420bd3adfc951abf552047b8ebfc9c5de69b0305e996f65b1a51554d1",
+      "observedAt": "2026-11-28T05:40:36.153Z",
       "range": {
         "startLine": 1,
-        "endLine": 594
+        "endLine": 592
       }
     },
     {
@@ -3284,11 +3284,11 @@
         "path": "resources/migrations/README.md"
       },
       "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations.",
-      "hash": "bf81acab9d1c26488de00cec808c512b18489688930434be99e243efdc925a8b",
-      "observedAt": "2026-11-28T05:00:57.740Z",
+      "hash": "2c1e33b41117a7017b198dd8d527c063933626f9c059dde3d409da115b82c199",
+      "observedAt": "2026-11-28T05:40:36.154Z",
       "range": {
         "startLine": 1,
-        "endLine": 132
+        "endLine": 134
       }
     },
     {
@@ -3675,12 +3675,12 @@
       "location": {
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
-      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history.",
-      "hash": "aed9ac6a988cf70e80551e2877dd24f8fcd2425e2a012dac4d5a60eab840d667",
-      "observedAt": "2026-11-28T05:00:57.740Z",
+      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues.",
+      "hash": "e5afc961ead229d7ea1a092301497b1941899e0f67be3b82cf95d53803400864",
+      "observedAt": "2026-11-28T05:40:36.154Z",
       "range": {
         "startLine": 1,
-        "endLine": 1235
+        "endLine": 1282
       }
     },
     {
@@ -4998,15 +4998,15 @@
     {
       "id": "46dbac8d-f7e7-46b3-86c0-5bc9cb129b2b",
       "kind": "source-code",
-      "claim": "Goal-scoped Agent projections keep model receipts isolated by goal and run interval across resident reuse and a later retry, exclude summaries, preserve missing metadata and do not mix identities across changed sources.",
+      "claim": "Goal-scoped Agent projections keep model receipts isolated by goal and run interval across resident reuse and a later retry, exclude summaries, preserve missing metadata and do not mix identities across changed sources. Tests legacy WAITING history without an owner and genuine live hidden user goal visibility.",
       "location": {
         "path": "tests/integration/sqlite-workbench-agent-feed.test.ts"
       },
-      "hash": "2dd3100437fed9de34264a552fc12284ff8f1b191853f99d9dcd4dcfedc4714d",
-      "observedAt": "2026-11-25T16:57:46.398Z",
+      "hash": "1369347dd0298366ac046bb7869d767218ba20d84ad1c51ea22c2efb0b0f7ce1",
+      "observedAt": "2026-11-28T05:40:36.154Z",
       "range": {
         "startLine": 1,
-        "endLine": 884
+        "endLine": 901
       }
     },
     {
@@ -5236,15 +5236,15 @@
     {
       "id": "896dc993-96d6-4597-8e24-6a4dd5784533",
       "kind": "source-code",
-      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity.",
+      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity. Checks user-goal root eligibility at enumeration and inside check transactions, preventing recurring activity for internal notifications.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-store.ts"
       },
-      "hash": "70c04a11377885aabcf440f5f5565881b3de3a7cd07b2fd06bd7a7b942b456c0",
-      "observedAt": "2026-11-28T05:00:57.741Z",
+      "hash": "f2618a9e2977f551b8255d02a4a7e61e76767c247333dd979427e86c680805c0",
+      "observedAt": "2026-11-28T05:40:36.155Z",
       "range": {
         "startLine": 1,
-        "endLine": 127
+        "endLine": 136
       }
     },
     {
@@ -5352,25 +5352,25 @@
       "location": {
         "path": "docs/joi-actor-stability-validation.md"
       },
-      "hash": "79608b38e62b84a6fe9de8d1fab52a7d2864fea2ac2218d8ac2d4bf3a461db09",
-      "observedAt": "2026-11-28T05:24:56.434Z",
+      "hash": "76d99db72b589f1c862e40a6950c77bfc1dba08d7c243c6ac6da6266baf6c15f",
+      "observedAt": "2026-11-28T05:40:36.155Z",
       "range": {
         "startLine": 1,
-        "endLine": 107
+        "endLine": 113
       }
     },
     {
       "id": "824b609e-73a3-4cf6-9e4e-6d73cdb1103f",
       "kind": "source-code",
-      "claim": "Adversarial review originally reproduced R-01 to R-05 as failures. The fixture now runs as formal integration regressions for atomic stale-input admission, positive owner fencing, coalesced inspection watermarks, scoped resource witnesses, independent budgets and terminal failure races. It includes valid resource waits, confirmed wait receipts and equal-count Work transitions. Original review history remains in the stability validation document.",
+      "claim": "Adversarial review originally reproduced R-01 to R-05 as failures. The fixture now runs as formal integration regressions for atomic stale-input admission, positive owner fencing, coalesced inspection watermarks, scoped resource witnesses, independent budgets and terminal failure races. It includes valid resource waits, confirmed wait receipts and equal-count Work transitions. Original review history remains in the stability validation document. Legacy internal result roots cannot be adopted recurrently, claimed for autonomous child execution, or projected as anonymous activity; original one-shot admission remains valid.",
       "location": {
         "path": "tests/integration/joi-state-machine-transitions.test.ts"
       },
-      "hash": "309d609705ab28fc725dab99266fcbc337109a56bbae914d3a41678ca1fd3ee0",
-      "observedAt": "2026-11-28T05:24:56.434Z",
+      "hash": "c41b6a1b2365a26951e79f85cad46687dea8e95d2f70c5849b8cb8d93ffe2ee2",
+      "observedAt": "2026-11-28T05:40:36.155Z",
       "range": {
         "startLine": 1,
-        "endLine": 327
+        "endLine": 352
       }
     },
     {
@@ -5394,11 +5394,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-turn-claim.ts"
       },
-      "hash": "6d9e644cdabc33dce9cbc359e228d73a0ad4b94a538f98f60c8a28ea00e80166",
-      "observedAt": "2026-11-28T05:00:57.741Z",
+      "hash": "e952d89103030eb3a758125e30fa125cb3aa55665869c75cc062668158745fc7",
+      "observedAt": "2026-11-28T05:40:36.155Z",
       "range": {
         "startLine": 1,
-        "endLine": 30
+        "endLine": 32
       }
     },
     {
@@ -5525,6 +5525,34 @@
       "range": {
         "startLine": 1,
         "endLine": 144
+      }
+    },
+    {
+      "id": "0fd02690-01ab-4ca4-a83a-17a69d1900aa",
+      "kind": "source-code",
+      "claim": "Distinguishes user roots from standalone internal one-shot inputs, and fences recurring child admission using the same root policy.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-joi-runnable.ts"
+      },
+      "hash": "6f2236391c0a7648987ac2931416e4ceb16fd995a6d0421baf421e2cb41a125d",
+      "observedAt": "2026-11-28T05:40:36.155Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 98
+      }
+    },
+    {
+      "id": "1e585faf-2d74-4f5f-a620-e4cb1ce07cc0",
+      "kind": "source-code",
+      "claim": "Retires invalid recursive queues and due inspections without deleting historical input, Work, result, or owner records.",
+      "location": {
+        "path": "resources/migrations/124_exclude_internal_goal_roots.sql"
+      },
+      "hash": "81881223aaad5588cd47af5a107132425a8e677e9778a8162396bcde4a4d61f4",
+      "observedAt": "2026-11-28T05:40:36.156Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 24
       }
     }
   ]

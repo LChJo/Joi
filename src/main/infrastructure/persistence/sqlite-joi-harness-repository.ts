@@ -2,6 +2,7 @@ import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.j
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
+import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { enqueueHistoricalMemory } from "./sqlite-historical-memory-store.js";
 import { canRedriveSynthesis, joiTurnRetryDelay } from "../../domain/work/joi-turn-recovery.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements-repository.js";
@@ -72,7 +73,7 @@ const REVIEW_UNSEEN_SQL = `(rs.revision > m.reviewed_revision OR (m.review_recov
 const CONTINUATION_STALLED_SQL = "m.continuation_stalled_revision IS rs.revision";
 const CONTINUATION_PAUSED_SQL = `(m.continuation_used >= m.continuation_allowance OR ${CONTINUATION_STALLED_SQL})`;
 // Outcome-driven actions wait for the current synthesis owner, including a parked clarification.
-const SYNTHESIS_IDLE_SQL = `NOT EXISTS (
+const SYNTHESIS_IDLE_SQL = `EXISTS(SELECT 1 FROM joi_inbox_messages goal WHERE goal.input_id=m.goal_input_id AND ${joiUserGoalRootSql("goal")}) AND NOT EXISTS (
                 SELECT 1 FROM joi_inbox_messages synthesis
                  WHERE synthesis.goal_input_id = m.goal_input_id
                    AND synthesis.input_id LIKE 'joi_result_input:%'
@@ -227,16 +228,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
     return (this.database.transaction((connection) => connection.prepare(`
       SELECT i.input_id, i.workbench_id
         FROM joi_inbox_messages i
-       WHERE i.workbench_id IS NOT NULL AND i.canceled_at IS NULL
-         AND i.input_id NOT LIKE 'joi_result_input:%'
-         AND i.input_id NOT LIKE 'joi_harness_review:%'
-         AND i.input_id NOT LIKE 'joi_signal_input:%'
-         -- A goal-resume/recovery row is an orchestration continuation of an existing goal:
-         -- it never owns a map of its own. Adopting one here would key the map to the
-         -- synthetic id, leaving the real goal mapless (its decisions, paths and work all
-         -- attach to the goal id) and exposing that orphan map to the trivial clear.
-         AND i.input_id NOT LIKE 'joi_goal_resume:%'
-         AND i.input_id NOT LIKE 'joi_recovery:%'
+       WHERE i.workbench_id IS NOT NULL AND i.canceled_at IS NULL AND ${joiUserGoalRootSql("i")}
          -- Explicit roadmap tools create their own map. Automatic adoption mirrors dispatched Work.
          AND EXISTS (SELECT 1 FROM work_items w WHERE w.input_id = i.input_id AND w.workbench_id = i.workbench_id)
          AND NOT EXISTS (SELECT 1 FROM joi_harness_maps m WHERE m.goal_input_id = i.input_id)

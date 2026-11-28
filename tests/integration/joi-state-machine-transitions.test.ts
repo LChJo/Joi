@@ -55,6 +55,31 @@ it('persists a 10000-event real SQLite supervision stream with at most two write
   } finally {await f.close();}
 });
 
+it('never adopts standalone legacy result notifications as recurring user goals or exposes their synthetic child queues',async()=>{
+  const f=await createRuntimeFixture();
+  try {
+    const {wb,inbox}=await seed(f,'joi_result_input:legacy-notification');
+    const now=f.clock.now().toISOString();
+    f.database.transaction(db=>{
+      db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+        VALUES ('joi_stability:ghost','ghost','Synthetic','PENDING',?,'joi_result_input:legacy-notification',?,?)`).run(wb.workbenchId,now,now);
+      db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
+        VALUES ('joi_stability:ghost','joi_stability:ghost','joi_result_input:legacy-notification',1,'RECONCILE','synthetic','PENDING',?)`).run(now);
+    });
+    f.clock.advance(180_000);
+    const store=new SqliteGoalLivenessStore(f.database);
+    expect(await store.listDue({now:f.clock.now().toISOString(),limit:25})).toEqual([]);
+    const reader=new SqliteJoiTaskReader({database:f.database,failTurn:(id,turn)=>inbox.failTurn(id,turn),park:async(id,failure)=>{await inbox.park(id,failure);}});
+    expect(await reader.listPendingInputs()).toEqual([]);
+    await expect(inbox.createTurn({inputId:'joi_stability:ghost',turnId:'ghost-turn',sessionId:'ghost-session',workbenchId:wb.workbenchId,createdAt:now})).rejects.toMatchObject({code:'joi_turn_fenced'});
+    const feed=await new SqliteJoiHomeFeedRepository(f.database).load(f.clock.now());
+    expect(feed.thinking).toEqual([]);
+    // The original internal bookkeeping input still has a normal one-shot admission path.
+    f.database.transaction(db=>db.prepare("UPDATE joi_inbox_messages SET status='PENDING' WHERE input_id='joi_result_input:legacy-notification'").run());
+    await expect(inbox.createTurn({inputId:'joi_result_input:legacy-notification',turnId:'one-shot',sessionId:'one-shot',workbenchId:wb.workbenchId,createdAt:now})).resolves.toBeUndefined();
+  } finally {await f.close();}
+});
+
 it('makes a reactivated archived goal visible and suppresses its duplicate anonymous queue row',async()=>{
   const f=await createRuntimeFixture();
   try {

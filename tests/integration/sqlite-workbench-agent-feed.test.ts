@@ -606,6 +606,23 @@ describe("Workbench Agent and joi home projections", () => {
     }
   });
 
+  it("does not show a settled legacy WAITING turn as ongoing activity", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const workbench = await fixture.workbenchRegistry.create({ name: "Synthetic", personaSummary: "Synthetic", projectLabel: "joi", scopeSummary: "Synthetic" });
+      const now = "2026-08-06T13:20:21.000Z";
+      fixture.database.transaction(connection => {
+        connection.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+          VALUES ('waiting-legacy','waiting-legacy','Synthetic','CONSUMED',?,?,?)`).run(workbench.workbenchId, now, now);
+        connection.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+          VALUES ('waiting-turn','waiting-legacy',?,'waiting-session','WAITING',?,?)`).run(workbench.workbenchId, now, now);
+        connection.prepare("DELETE FROM joi_main_turn_supervision WHERE turn_id='waiting-turn'").run();
+      });
+      const feed = await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date("2026-08-06T13:23:25.000Z"));
+      expect(feed.thinking).toEqual([]);
+    } finally { await fixture.close(); }
+  });
+
   it("keeps an active turn visible when its goal card is hidden", async () => {
     const fixture = await createRuntimeFixture();
     try {

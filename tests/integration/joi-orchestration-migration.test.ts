@@ -35,6 +35,53 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("retires recurring internal queues without deleting original inputs or unsettled owners", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-internal-roots-"));
+    const previousMigrations = path.join(root, "migrations"), databasePath = path.join(root, "runtime.sqlite");
+    const now = "2026-11-28T00:00:00.000Z";
+    try {
+      await copyMigrationsThrough(previousMigrations, 123);
+      const previous = await openRuntimeDatabase({ databasePath, migrationsDirectory: previousMigrations });
+      try {
+        previous.transaction(db => {
+          db.prepare(`INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+            VALUES ('wb','Synthetic','p','','','','m','ACTIVE',?,?)`).run(now, now);
+          const input = db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+            VALUES (?,?,'Synthetic',?,'wb',?,?,?)`);
+          const internal = 'joi_result_input:legacy';
+          input.run(internal, internal, 'CONSUMED', null, now, now);
+          input.run('user', 'user', 'CONSUMED', null, now, now);
+          input.run('joi_signal_input:one-shot', 'signal', 'PENDING', null, now, now);
+          input.run('joi_stability:ghost', 'ghost', 'PENDING', internal, now, now);
+          input.run('joi_harness_review:ghost', 'review', 'ROUTED', internal, now, now);
+          input.run('joi_stability:user', 'user-intent', 'PENDING', 'user', now, now);
+          db.prepare(`INSERT INTO joi_goal_intents(intent_id,input_id,goal_input_id,epoch,kind,fact_signature,status,created_at)
+            VALUES ('ghost','joi_stability:ghost',?,1,'RECONCILE','synthetic','PENDING',?)`).run(internal, now);
+          db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+            VALUES ('review-turn','joi_harness_review:ghost','wb','session','RUNNING',?,?)`).run(now, now);
+          db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS',epoch=1,next_check_at=? WHERE goal_input_id=?").run(now, internal);
+        });
+      } finally { previous.close(); }
+      for (let restart = 0; restart < 2; restart++) {
+        const upgraded = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve('resources/migrations') });
+        try {
+          upgraded.transaction(db => {
+            const row = (id: string) => db.prepare('SELECT status,canceled_at FROM joi_inbox_messages WHERE input_id=?').get(id);
+            expect(row('joi_stability:ghost')).toMatchObject({ status: 'CONSUMED' });
+            expect(typeof row('joi_stability:ghost')?.canceled_at).toBe('string');
+            expect(row('joi_harness_review:ghost')).toMatchObject({ status: 'ROUTED' });
+            expect(typeof row('joi_harness_review:ghost')?.canceled_at).toBe('string');
+            expect(row('joi_result_input:legacy')).toEqual({ status: 'CONSUMED', canceled_at: null });
+            expect(row('joi_signal_input:one-shot')).toEqual({ status: 'PENDING', canceled_at: null });
+            expect(row('joi_stability:user')).toEqual({ status: 'PENDING', canceled_at: null });
+            expect(db.prepare("SELECT status,receipt_kind FROM joi_goal_intents WHERE intent_id='ghost'").get()).toEqual({ status: 'FAILED', receipt_kind: 'INELIGIBLE_GOAL' });
+            expect(db.prepare("SELECT status FROM joi_turns WHERE turn_id='review-turn'").get()).toEqual({ status: 'RUNNING' });
+            expect(db.prepare("SELECT next_check_at,epoch FROM joi_goal_liveness WHERE goal_input_id='joi_result_input:legacy'").get()).toEqual({ next_check_at: null, epoch: 1 });
+          });
+        } finally { upgraded.close(); }
+      }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
   it("reveals only current queued goals hidden by the schema 122 archive regression", async () => {
     const root=await mkdtemp(path.join(os.tmpdir(),"joi-hidden-goals-"));
     const previousMigrations=path.join(root,"migrations"),databasePath=path.join(root,"runtime.sqlite");
@@ -257,7 +304,7 @@ describe("JOI-01 non-destructive migration", () => {
             "110_routine_execution_sequence.sql","111_historical_memory_settlements.sql","112_codex_subscription_model_source.sql",
             "113_goal_route_depth.sql","114_workbench_result_history.sql", "115_antigravity_subscription_model_source.sql",
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
-            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql",
+            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

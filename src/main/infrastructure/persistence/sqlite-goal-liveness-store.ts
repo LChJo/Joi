@@ -7,6 +7,7 @@ import { loadGoalCheckCandidate, queryGoalLifecycle } from "./sqlite-goal-lifecy
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { queryGoalPartnerInspection } from "./sqlite-goal-partner-inspection.js";
+import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 
 interface Database { transaction<T>(operation: (db: DatabaseSync) => T): T }
 
@@ -29,6 +30,7 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
     return this.database.transaction(db => {
       const rows = db.prepare(`SELECT l.goal_input_id,l.epoch,l.check_version FROM joi_goal_liveness l JOIN joi_inbox_messages i ON i.input_id=l.goal_input_id
         WHERE (l.next_check_at<=? OR l.next_check_at>?) AND i.dismissed_at IS NULL
+          AND ${joiUserGoalRootSql("i")}
           AND (i.workbench_id IS NULL OR EXISTS(SELECT 1 FROM workbenches wb WHERE wb.workbench_id=i.workbench_id AND wb.status='ACTIVE'))
         ORDER BY l.next_check_at,l.goal_input_id LIMIT ?`).all(input.now,new Date(Date.parse(input.now)+GOAL_CHECK_INTERVAL_MILLIS).toISOString(),Math.max(1,Math.min(100,input.limit)));
       return rows.map(row => ({ goalInputId: String(row.goal_input_id),epoch: Number(row.epoch),checkVersion: Number(row.check_version) }));
@@ -37,6 +39,7 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
 
   async loadCandidate(identity: GoalCheckIdentity, now: string): Promise<GoalCheckCandidate | undefined> {
     return this.database.transaction(db => {
+      if(!isUserGoal(db,identity.goalInputId))return undefined;
       const candidate=loadGoalCheckCandidate(db,identity.goalInputId,now,undefined,this.capacity);
       return candidate?.epoch===identity.epoch && candidate.checkVersion===identity.checkVersion ? candidate : undefined;
     });
@@ -44,6 +47,7 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
 
   async failCheck(identity: GoalCheckIdentity, failure: { now: string; reasonCode: string }): Promise<void> {
     this.database.transaction(db => {
+      if(!isUserGoal(db,identity.goalInputId))return;
       const current=loadGoalCheckCandidate(db,identity.goalInputId,failure.now,undefined,this.capacity);
       if (current?.epoch!==identity.epoch || current.checkVersion!==identity.checkVersion) return;
       const decision=transitionGoalControl(current,{kind:'CHECK_FAILED',now:failure.now});
@@ -59,6 +63,7 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
   async applyCheck(input: { candidate: GoalCheckCandidate; decision: GoalCheckDecision; now: string }): Promise<boolean> {
     return this.database.transaction(db => {
       const { candidate, decision, now } = input;
+      if(!isUserGoal(db,candidate.goalInputId))return false;
       const current = loadGoalCheckCandidate(db,candidate.goalInputId,now,undefined,this.capacity);
       if (current?.epoch!==candidate.epoch || current.checkVersion!==candidate.checkVersion
         || current.factSignature!==candidate.factSignature || current.healthyExecution!==candidate.healthyExecution) return false;
@@ -109,6 +114,10 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
       return true;
     });
   }
+}
+
+function isUserGoal(db: DatabaseSync, goalInputId: string): boolean {
+  return db.prepare(`SELECT 1 FROM joi_inbox_messages i WHERE i.input_id=? AND ${joiUserGoalRootSql("i")} AND i.dismissed_at IS NULL`).get(goalInputId)!==undefined;
 }
 
 function revealGoal(db: DatabaseSync, goalInputId: string, now: string): void {

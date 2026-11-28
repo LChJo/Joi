@@ -2363,6 +2363,17 @@ describe("SqliteJoiHarnessRepository", () => {
         .toEqual({ n: 4 });
     });
 
+    it("does not automatically review an internal result notification with a historical map", async () => {
+      const goalInputId = "joi_result_input:legacy-map";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      seedCompletedLayer(fixture, goalInputId, 1);
+      expect(await repository.listReviewDigests()).toEqual([]);
+      const feed = await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date(NOW));
+      expect(feed.goals).toEqual([]);
+      expect(feed.thinking).toEqual([]);
+    });
+
     it("projects a synthesized active map as review instead of a terminal goal", async () => {
       const { workbenchId } = seedGoal(fixture, { goalInputId: "goal-review-state", status: "CONSUMED", turn: true });
       await repository.createMap({ workbenchId, goalInputId: "goal-review-state", now: NOW });
