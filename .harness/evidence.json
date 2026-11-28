@@ -1632,11 +1632,11 @@
         "path": "tests/renderer/joi-home-single-entry.test.tsx"
       },
       "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression.",
-      "hash": "ec92c46ed67f34612ea8af03dbbe664699d69599de1cba7706ba225b879706e1",
+      "hash": "bf054d761be636ef1afa95eb86bcd90c16f6200d36d7acc657e6fb4a640b46a6",
       "observedAt": "2026-11-28T12:45:06.932Z",
       "range": {
         "startLine": 1,
-        "endLine": 2716
+        "endLine": 2718
       }
     },
     {

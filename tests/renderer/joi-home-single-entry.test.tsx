@@ -1065,7 +1065,9 @@ describe("joi home single entry", () => {
         lifecycle: { ...lifecycle, ownerTurnId: "turn" } }], thinking: [], unassignedActions: [] });
       const view = render(<JoiHome api={api} />);
       const timer = await screen.findByText("02:23 joi 巡检");
-      expect(within(timer.closest(".joi-goal-progress") as HTMLElement).getByText("1 Agent · 1 进行中")).toBeInTheDocument();
+      const progress = timer.closest(".joi-goal-progress");
+      if (!(progress instanceof HTMLElement)) throw new Error("Inspection countdown must be inside goal progress");
+      expect(within(progress).getByText("1 Agent · 1 进行中")).toBeInTheDocument();
       expect(screen.getByText("忙碌目标").closest(".joi-goal-copy")?.querySelector(".joi-goal-inspection-countdown")).toBeNull();
       clock.mockReturnValue(Date.parse(now) + 1000);
       expect(await screen.findByText("02:22 joi 巡检", {}, { timeout: 2000 })).toBeInTheDocument();
