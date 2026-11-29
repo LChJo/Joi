@@ -23,6 +23,10 @@ describe("foreground runnable facts and evolution idle", () => {
       CREATE TABLE joi_goal_result_members (event_id TEXT PRIMARY KEY);
       CREATE TABLE joi_user_action_requests (action_id TEXT, input_id TEXT, work_id TEXT, status TEXT);
       CREATE TABLE joi_turns (turn_id TEXT, input_id TEXT, status TEXT);
+      CREATE TABLE joi_goal_liveness (goal_input_id TEXT PRIMARY KEY, epoch INTEGER, paused_reason TEXT, user_paused INTEGER);
+      CREATE TABLE joi_goal_intents (input_id TEXT PRIMARY KEY, goal_input_id TEXT, epoch INTEGER);
+      CREATE TABLE joi_main_turn_supervision (goal_input_id TEXT, state TEXT);
+      CREATE TABLE joi_turn_finalizations (goal_input_id TEXT, status TEXT);
       CREATE TABLE work_items (work_id TEXT, input_id TEXT, workbench_id TEXT, status TEXT);
       INSERT INTO workbenches VALUES ('bench','ACTIVE');
       INSERT INTO joi_inbox_messages(input_id,status,workbench_id,created_at) VALUES ('goal','CONSUMED','bench','0');

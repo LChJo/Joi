@@ -41,6 +41,9 @@ async function startSession() {
     /** Accepts a goal and drives it to the terminal state archiving requires. */
     async goal(text: string, key: string): Promise<string> {
       const accepted = await inbox.accept({ idempotencyKey: key, text });
+      const workbench = await fixture.workbenchRegistry.create({ name: "Archive", personaSummary: "Careful", projectLabel: "Test", scopeSummary: "Test" });
+      await repository.createTurn({ inputId: accepted.inputId, turnId: `turn-${key}`, sessionId: `session-${key}`,
+        workbenchId: workbench.workbenchId, createdAt: fixture.clock.now().toISOString() });
       await repository.completeInput(accepted.inputId, `turn-${key}`);
       return accepted.inputId;
     },

@@ -45,7 +45,7 @@ async function seedCanceledHistory(fixture: RuntimeFixture, runStatus?: "RUNNING
 }
 
 describe("goal finalizing recovery", () => {
-  it.each(["available","temporarily-locked"] as const)("inspects a healthy partner with %s storage through real Pi tools without dispatching again", async storage => {
+  it.each(["available","temporarily-locked"] as const)("reconciles a state contradiction with a healthy partner and %s storage without dispatching again", async storage => {
     const fixture=await createRuntimeFixture();
     try {
       const { wb,inbox }=await seedCanceledHistory(fixture,"RUNNING");
@@ -60,6 +60,8 @@ describe("goal finalizing recovery", () => {
         .update({ now: fixture.clock.now(),clock: fixture.clock,tickId: 1 });
       fixture.clock.advance(180_000);
       await tick();
+      const reader=new SqliteJoiTaskReader({ database: fixture.database,failTurn: (id,turn) => inbox.failTurn(id,turn),park: async (id,failure) => { await inbox.park(id,failure); } });
+      expect(await reader.listPendingInputs()).toEqual([]);
       fixture.database.transaction(db => {
         const changedAt=fixture.clock.now().toISOString();
         db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
@@ -67,10 +69,17 @@ describe("goal finalizing recovery", () => {
       });
       fixture.clock.advance(180_000);
       await tick();
-      const reader=new SqliteJoiTaskReader({ database: fixture.database,failTurn: (id,turn) => inbox.failTurn(id,turn),park: async (id,failure) => { await inbox.park(id,failure); } });
+      expect(await reader.listPendingInputs()).toEqual([]);
+      fixture.database.transaction(db => {
+        const changedAt=fixture.clock.now().toISOString();
+        db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+          VALUES ('ownerless-work',?,'goal','Synthetic','{}','READ','RUNNING',?,?)`).run(wb.workbenchId,changedAt,changedAt);
+      });
+      fixture.clock.advance(180_000);
+      await tick();
       const pending=(await reader.listPendingInputs())[0];
-      if (pending===undefined) throw new Error("Missing inspection intent");
-      expect((await inbox.loadInput(pending.inputId))?.intent?.kind).toBe("INSPECT");
+      if (pending===undefined) throw new Error("Missing reconciliation intent");
+      expect((await inbox.loadInput(pending.inputId))?.intent?.kind).toBe("RECONCILE");
       const requirements=new SqliteGoalRequirementsRepository(fixture.database);
       await requirements.ensure({ goalInputId: "goal",workbenchId: wb.workbenchId });
       await requirements.readSource({ goalInputId: "goal",workbenchId: wb.workbenchId,sourceRevision: 1,offset: 0 });
