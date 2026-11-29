@@ -195,9 +195,13 @@ describe("synthesis failure convergence", () => {
       if (change === "cancel") fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET canceled_at=? WHERE input_id='goal'").run(fixture.clock.now().toISOString()));
       if (change === "new-revision") fixture.database.transaction(db => db.prepare("UPDATE joi_goal_result_sets SET revision=2 WHERE original_input_id='goal'").run());
       if (change === "live-work") fixture.database.transaction(db => db.prepare("UPDATE work_items SET status='RUNNING' WHERE work_id='work'").run());
-      if (change === "live-turn") await inbox.createTurn({ inputId: "goal", turnId: "live", sessionId: "live", workbenchId: wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
+      if (change === "live-turn") {
+        fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='PENDING' WHERE input_id='goal'").run());
+        await inbox.createTurn({ inputId: "goal", turnId: "live", sessionId: "live", workbenchId: wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
+      }
       if (change === "question") await inbox.requireClarification("goal", "question_required", "Choose a scope");
       if (change === "unsafe-effects") {
+        fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='PENDING' WHERE input_id=?").run(synthesisId));
         await inbox.createTurn({ inputId: synthesisId, turnId: "effect", sessionId: "effect", workbenchId: wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
         await inbox.recordTurnProgress("effect", { formalOutputStarted: false, sideEffectStarted: true });
         await inbox.failTurn(synthesisId, "effect", { reasonCode: "ETIMEDOUT" });

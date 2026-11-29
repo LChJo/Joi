@@ -25,6 +25,7 @@ function makeDatabase(): DatabaseSync {
     CREATE TABLE joi_inbox_messages (input_id TEXT PRIMARY KEY, idempotency_key TEXT, body TEXT, status TEXT,
       workbench_id TEXT, created_at TEXT, updated_at TEXT, canceled_at TEXT, dismissed_at TEXT, reopened_at TEXT,
       failed_at TEXT, clarification_prompt TEXT, clarification_reason_code TEXT, goal_input_id TEXT, result_revision INTEGER, requirements_revision INTEGER);
+    CREATE TABLE joi_turns (turn_id TEXT PRIMARY KEY, input_id TEXT, status TEXT);
     CREATE TABLE joi_goal_result_sets (original_input_id TEXT PRIMARY KEY, revision INTEGER,
       synthesized_revision INTEGER, synthetic_input_id TEXT, updated_at TEXT, synthesized_requirements_revision INTEGER);
     CREATE TABLE joi_goal_outcomes (input_id TEXT PRIMARY KEY, result_revision INTEGER, requirements_revision INTEGER,
