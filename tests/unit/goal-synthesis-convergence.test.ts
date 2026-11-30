@@ -32,3 +32,14 @@ it("does not conflate differently described unscoped gaps", () => {
   expect(hasRepeatedSynthesisGaps({ ...previous, unresolved: [{ ...previousGap, requirementIds: [] }] },
     { ...current, unresolved: [{ ...currentGap, requirementIds: [] }] }, () => true)).toBe(false);
 });
+
+it("does not reset a stalled mandatory gap when an optional preference or internal review conflict is added", () => {
+  const requirements = [
+    { id: "report", mandatory: true },
+    { id: "brevity", mandatory: false },
+  ];
+  expect(hasRepeatedSynthesisGaps(previous, { ...current,
+    unresolved: [...current.unresolved, { description: "Extra internal length target", requirementIds: ["brevity"], resultIds: [] }],
+    conflicts: [{ description: "Reviewer imposed an additional whitelist", requirementIds: [], resultIds: [] }],
+  }, () => true, requirements)).toBe(true);
+});

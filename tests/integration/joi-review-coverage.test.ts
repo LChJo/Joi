@@ -21,7 +21,7 @@ it("reuses unchanged requirement evidence alongside new evidence and reports the
       db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal',?,2,0)").run(workbenchId);
       const snapshot = db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',?,?)");
       snapshot.run(1, JSON.stringify([report, oldAudit]));
-      snapshot.run(2, JSON.stringify([report, audit, appendix]));
+      snapshot.run(2, JSON.stringify([report, audit, appendix, { ...report, id: "brevity", mandatory: false, kind: "PREFERENCE", text: "Prefer a concise report" }]));
       db.exec(`UPDATE partner_runs SET requirements_revision=1,requirement_ids_json='["report","audit"]' WHERE run_id='run-1';
         UPDATE partner_runs SET requirements_revision=2,requirement_ids_json='["audit","appendix"]' WHERE run_id='run-2';
         UPDATE partner_runs SET requirements_revision=2,requirement_ids_json='["report"]' WHERE run_id='run-3';
@@ -61,6 +61,16 @@ it("reuses unchanged requirement evidence alongside new evidence and reports the
       outcome: "RESULT_CONTINUE", completionSummary: "Only an optional review remains.",
       synthesisState: { ...synthesisState, unresolved: [advisory] },
     })).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+    const internalCriteria = { ...synthesisState,
+      unresolved: [{ description: "Internal word limit not met", requirementIds: ["brevity"], resultIds: [] }],
+      conflicts: [{ description: "Reviewer used an additional internal numeric whitelist", requirementIds: [], resultIds: ["result-2"] }],
+    };
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, internalCriteria, false, true)).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+    await expect(fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
+      outcome: "RESULT_CONTINUE", completionSummary: "Only internal criteria remain.", synthesisState: internalCriteria,
+    })).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, internalCriteria, true)).resolves.toBeUndefined();
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...internalCriteria, unresolved: [...internalCriteria.unresolved, optionalReview] }, false, true)).resolves.toBeUndefined();
     await expect(fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
       outcome: "RESULT_SYNTHESIZED", completionSummary: "Existing report and new checks delivered.",
       synthesisState: { ...synthesisState, conflicts: [{ description: "Conflicting report review",

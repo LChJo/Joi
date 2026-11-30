@@ -10,9 +10,10 @@ export function appendGoalRequirementSource(db: DatabaseSync, goalInputId: strin
 
 export function loadGoalRequirements(db: DatabaseSync, goalInputId: string, workbenchId?: string, executionKey?: string): GoalRequirements | null {
   const row = db.prepare(`SELECT g.*, COALESCE((SELECT MAX(source_revision) FROM joi_goal_requirement_sources s WHERE s.goal_input_id = g.goal_input_id), 0) AS source_revision,
+    (SELECT MAX(source_revision) FROM joi_goal_requirement_sources s WHERE s.goal_input_id = g.goal_input_id AND kind='ROUTINE' AND source_key IS NOT NULL) AS latest_routine_source_revision,
     snap.requirements_json FROM joi_goal_requirements g JOIN joi_goal_requirement_snapshots snap
     ON snap.goal_input_id = g.goal_input_id AND snap.revision = g.revision WHERE g.goal_input_id = ?`).get(goalInputId) as {
-    workbench_id: string; revision: number; processed_source_revision: number; source_revision: number; requirements_json: string;
+    workbench_id: string; revision: number; processed_source_revision: number; source_revision: number; requirements_json: string; latest_routine_source_revision: number | null;
   } | undefined;
   if (row === undefined) return null;
   if (workbenchId !== undefined && row.workbench_id !== workbenchId) throw new DomainError("goal_requirements_scope_invalid", "The requirements belong to another workbench.");
@@ -24,6 +25,7 @@ export function loadGoalRequirements(db: DatabaseSync, goalInputId: string, work
   const next = db.prepare("SELECT source_revision, read_offset, body_chars FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision > ? AND read_offset < body_chars ORDER BY source_revision LIMIT 1")
     .get(goalInputId, row.processed_source_revision);
   return { goalInputId, workbenchId: row.workbench_id, revision: row.revision, sourceRevision: row.source_revision,
+    ...(row.latest_routine_source_revision === null ? {} : { latestRoutineSourceRevision: row.latest_routine_source_revision }),
     ...(next === undefined ? {} : { nextUnreadSource: { sourceRevision: Number(next.source_revision), offset: Number(next.read_offset), totalChars: Number(next.body_chars) } }),
     ...(typeof routine?.body === "string" ? { executionPrompt: routine.body } : {}),
     processedSourceRevision: row.processed_source_revision, status: row.source_revision === row.processed_source_revision ? "READY" : "DIRTY",

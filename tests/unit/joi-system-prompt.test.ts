@@ -53,6 +53,15 @@ describe("joi system prompt", () => {
     expect(prompt).toContain("Do not merely say there are gaps or promise that another layer will resolve them");
   });
 
+  it("separates occurrence-specific corrections and internal review criteria from the durable user contract", () => {
+    const prompt = buildJoiSystemPrompt(base);
+    expect(prompt).toContain("Split enduring guidance from a correction to a named edition, date window, prior draft or numbered item");
+    expect(prompt).toContain("expiredExecutionRepairs");
+    expect(prompt).toContain("Do not invent hard word counts, numeric whitelists, mandatory review methods or other acceptance thresholds");
+    expect(prompt).toContain("A reviewer finding is blocking only when it identifies an unmet current mandatory user requirement or a material evidence conflict");
+    expect(prompt).toContain("Keep advisory observations in private synthesis state");
+  });
+
   it("encodes the wayfinder orchestration method and injects the workbench context", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt).toContain("foreman, never a worker");

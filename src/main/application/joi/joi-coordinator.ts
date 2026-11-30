@@ -680,7 +680,7 @@ export class JoiCoordinator {
             if ((committedTurnOutcome === "RESULT_SYNTHESIZED" || committedTurnOutcome === "RESULT_CONTINUE" || committedTurnOutcome === "RESULT_BLOCKED")
               && normalizeCompletionSummary(completionText) !== "") {
               try {
-                await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome === "RESULT_SYNTHESIZED");
+                await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome === "RESULT_SYNTHESIZED", committedTurnOutcome === "RESULT_CONTINUE");
                 break;
               } catch (error) {
                 if (!(error instanceof GoalSynthesisCoverageError) || error.issues.requirementsStatus !== "READY") throw error;
@@ -772,7 +772,7 @@ export class JoiCoordinator {
             continue;
           }
           if (isGoalSynthesis) {
-            await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome === "RESULT_SYNTHESIZED");
+            await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome === "RESULT_SYNTHESIZED", committedTurnOutcome === "RESULT_CONTINUE");
           }
           break;
         } catch (error) {

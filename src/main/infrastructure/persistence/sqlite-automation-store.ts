@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
 import { nextGoalReopenTime } from "./sqlite-goal-reopen-time.js";
-import { expireExecutionRequirements } from "./sqlite-goal-requirements.js";
+import { appendGoalRequirementSource, expireExecutionRequirements } from "./sqlite-goal-requirements.js";
 
 import type { AutomationGoalInspection, AutomationRecord, AutomationRunRecord, AutomationStore, AutomationTrigger } from "../../application/ports/automation.js";
 import { createRoutine, nextRoutineOccurrence, type RoutineFrequency } from "../../domain/automation/routine.js";
@@ -409,6 +409,13 @@ function queueGoalContinuation(
   );
   if (claimed.changes !== 1) return null;
   expireExecutionRequirements(connection, goal.goalId);
+  // The keyed source freezes the occurrence at claim time, before any new user supplement can arrive.
+  if (connection.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id=? LIMIT 1").get(goal.goalId) === undefined) {
+    const original = connection.prepare("SELECT body FROM joi_inbox_messages WHERE input_id=?").get(goal.goalId);
+    if (typeof original?.body !== "string") throw new DomainError("goal_requirements_goal_missing", "The goal's original input is unavailable.");
+    appendGoalRequirementSource(connection, goal.goalId, original.body, "LEGACY");
+  }
+  appendGoalRequirementSource(connection, goal.goalId, routine.prompt, "ROUTINE", occurrence.runId);
   // Each occurrence has its own two-round budget; unused user grants do not carry over.
   // The daily cap applies across occurrences even when a Routine fires very frequently.
   const windowCutoff = new Date(Date.parse(occurrence.now) - 24 * 60 * 60 * 1_000).toISOString();

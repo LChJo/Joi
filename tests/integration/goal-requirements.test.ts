@@ -10,6 +10,72 @@ import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-
 import type { JoiReasoningSessionSnapshot } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 
 describe("effective goal requirements", () => {
+  it("does not reactivate delayed extraction of a previous occurrence's temporary correction", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "Weekly", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      const store = new SqliteGoalRequirementsRepository(fixture.database);
+      const durable = "Write a weekly report.";
+      const expired = "Correct edition 11's date this time.";
+      const current = "For this edition, verify the new date.";
+      const now = fixture.clock.now().toISOString();
+      await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: `${durable} ${expired}`, status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+      await store.ensure({ goalInputId: "goal", workbenchId: wb.workbenchId });
+      expect((await store.ensure({ goalInputId: "goal", workbenchId: wb.workbenchId, executionKey: "next-occurrence", executionPrompt: current })).latestRoutineSourceRevision).toBe(2);
+      for (const sourceRevision of [1, 2]) await store.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision, offset: 0 });
+      const saved = await store.update({ goalInputId: "goal", workbenchId: wb.workbenchId, expectedRevision: 0, processedSourceRevision: 2, retirements: [], upserts: [
+        { id: "report", kind: "OBJECTIVE", text: durable, mandatory: true, scope: "GLOBAL", source: { sourceRevision: 1, start: 0, end: durable.length } },
+        { id: "old-date", kind: "CONSTRAINT", text: expired, mandatory: true, scope: "GLOBAL", lifetime: "EXECUTION", source: { sourceRevision: 1, start: durable.length + 1, end: durable.length + 1 + expired.length } },
+        { id: "new-date", kind: "CONSTRAINT", text: current, mandatory: true, scope: "GLOBAL", lifetime: "EXECUTION", source: { sourceRevision: 2, start: 0, end: current.length } },
+      ] });
+      expect(saved.status).toBe("READY");
+      expect(saved.requirements.map(requirement => requirement.id)).toEqual(["report", "new-date"]);
+      expect((await store.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision: 1, offset: 0 })).text).toContain(expired);
+    } finally { await fixture.close(); }
+  });
+
+  it("repairs an explicitly occurrence-limited historical requirement from its original source without changing durable rules", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "Weekly", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      const store = new SqliteGoalRequirementsRepository(fixture.database);
+      const durable = "Write a weekly report.";
+      const correction = "Fix edition 11 only.";
+      const now = fixture.clock.now().toISOString();
+      await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: `${durable} ${correction}`, status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+      await store.ensure({ goalInputId: "goal", workbenchId: wb.workbenchId });
+      await store.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision: 1, offset: 0 });
+      const ruleSource = { sourceRevision: 1, start: 0, end: durable.length };
+      const correctionSource = { sourceRevision: 1, start: durable.length + 1, end: durable.length + 1 + correction.length };
+      const initial = await store.update({ goalInputId: "goal", workbenchId: wb.workbenchId, expectedRevision: 0, processedSourceRevision: 1, retirements: [], upserts: [
+        { id: "report", kind: "OBJECTIVE", text: durable, mandatory: true, scope: "GLOBAL", source: ruleSource },
+        { id: "old-date", kind: "CONSTRAINT", text: correction, mandatory: true, scope: "GLOBAL", source: correctionSource },
+      ] });
+      const repair = { goalInputId: "goal", workbenchId: wb.workbenchId, expectedRevision: 1, processedSourceRevision: 1, upserts: [], retirements: [],
+        expiredExecutionRepairs: [{ id: "old-date", source: correctionSource, explicitOccurrenceScope: true as const }] };
+      await expect(store.update(repair)).rejects.toMatchObject({ code: "goal_requirements_source_invalid" });
+      await store.ensure({ goalInputId: "goal", workbenchId: wb.workbenchId, executionKey: "next-occurrence", executionPrompt: "Repeat weekly." });
+      await store.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision: 2, offset: 0 });
+      const current = { ...repair, processedSourceRevision: 2 };
+      await expect(store.update({ ...current, expiredExecutionRepairs: [{ id: "old-date", source: ruleSource, explicitOccurrenceScope: true }] })).rejects.toMatchObject({ code: "goal_requirements_source_invalid" });
+      await expect(store.update({ ...current, expiredExecutionRepairs: [{ id: "old-date", source: correctionSource, explicitOccurrenceScope: false }] })).rejects.toMatchObject({ code: "goal_requirements_source_invalid" });
+      const tool = withGoalRequirementsTools([], { requirements: store, goalInputId: "goal", workbenchId: wb.workbenchId, turnId: "test-turn",
+        work: { listForGoal: () => Promise.resolve([]), readBrief: () => Promise.resolve(null), refreshBrief: () => Promise.resolve() },
+      }).find(candidate => candidate.name === "goal_update_requirements");
+      if (tool === undefined) throw new Error("Missing requirements tool");
+      const receipt = await tool.execute("repair", { expectedRevision: 1, processedSourceRevision: 2, upserts: [], retirements: [],
+        expiredExecutionRepairs: [{ id: "old-date", source: { sourceRevision: 1, quote: correction }, explicitOccurrenceScope: true }] });
+      const content = receipt.content[0];
+      if (content?.type !== "text") throw new Error("Missing requirements receipt");
+      expect(content.text).toContain('"revision":2');
+      const saved = await store.load("goal", wb.workbenchId);
+      expect(saved?.requirements.map(requirement => requirement.id)).toEqual(["report"]);
+      expect(fixture.database.transaction(db => db.prepare("SELECT requirements_json FROM joi_goal_requirement_snapshots WHERE goal_input_id='goal' AND revision=1").get())?.requirements_json).toBe(JSON.stringify(initial.requirements));
+    } finally { await fixture.close(); }
+  });
+
   it("extracts and refreshes requirements through real Pi tool calls and keeps full contracts out of persisted tool receipts", async () => {
     const fixture = await createRuntimeFixture();
     try {

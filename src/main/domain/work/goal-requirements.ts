@@ -25,6 +25,7 @@ export interface GoalRequirements {
   processedSourceRevision: number;
   status: "DIRTY" | "READY";
   requirements: GoalRequirement[];
+  latestRoutineSourceRevision?: number;
   executionPrompt?: string;
   nextUnreadSource?: { sourceRevision: number; offset: number; totalChars: number };
 }
@@ -36,6 +37,7 @@ export interface RequirementsUpdate {
   processedSourceRevision: number;
   upserts: GoalRequirement[];
   retirements: { id: string; source: RequirementSource; explicitUserCorrection?: true }[];
+  expiredExecutionRepairs?: { id: string; source: RequirementSource; explicitOccurrenceScope: boolean }[];
 }
 
 export function sameGoalRequirement(left: GoalRequirement, right: GoalRequirement): boolean {
@@ -61,6 +63,7 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
     throw new DomainError("goal_requirements_pending", "Acknowledge only the sequentially processed user sources.");
   }
   const requirements = new Map(current.requirements.map(item => [item.id, item]));
+  const latestRoutineSourceRevision = current.latestRoutineSourceRevision ?? 0;
   const touched = new Set<string>();
   for (const change of [...update.upserts, ...update.retirements]) {
     if (!change.id.trim() || change.id.length > 120 || touched.has(change.id)) throw new DomainError("goal_requirements_invalid", "Requirement identifiers must be unique and nonblank.");
@@ -93,7 +96,18 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
       requirements.delete(change.id);
     }
   }
-  return [...requirements.values()];
+  for (const repair of update.expiredExecutionRepairs ?? []) {
+    const original = requirements.get(repair.id);
+    if (original === undefined || touched.has(repair.id) || !repair.explicitOccurrenceScope
+      || repair.source.sourceRevision >= latestRoutineSourceRevision || original.source.sourceRevision !== repair.source.sourceRevision
+      || original.source.start !== repair.source.start || original.source.end !== repair.source.end) {
+      throw new DomainError("goal_requirements_source_invalid", "Repair only a prior occurrence's explicitly limited requirement using its original source span.");
+    }
+    touched.add(repair.id);
+    requirements.delete(repair.id);
+  }
+  return [...requirements.values()].filter(requirement => requirement.lifetime !== "EXECUTION"
+    || requirement.source.sourceRevision >= latestRoutineSourceRevision);
 }
 
 /** Private rendering omits provenance bodies and replaces one transient request section. */
@@ -106,9 +120,10 @@ export function renderGoalRequirements(contract: GoalRequirements, selectedIds?:
   const header = [
     "Effective user requirements (user scope; runtime permissions remain authoritative):",
     `requirementsRevision=${String(contract.revision)} sourceRevision=${String(contract.sourceRevision)} processedSourceRevision=${String(contract.processedSourceRevision)} status=${contract.status}`,
+    ...(contract.latestRoutineSourceRevision === undefined ? [] : [`latestRoutineSourceRevision=${String(contract.latestRoutineSourceRevision)}`]),
     ...(contract.nextUnreadSource === undefined ? [] : [`nextUnreadSource=${JSON.stringify(contract.nextUnreadSource)}`]),
   ];
-  const guidance = contract.status === "DIRTY" ? ["Before dispatch, resume or a versioned completion tool: page through all unprocessed goal_read_inputs sources, merge goal_update_requirements, preserve every unmentioned requirement. Only an explicit user correction may replace or retire one. Read pages sequentially; checkpoint newly extracted requirements from each page while keeping processedSourceRevision unchanged until that entire source is read. Acknowledge even inputs that do not change requirements."] : [];
+  const guidance = contract.status === "DIRTY" ? ["Before dispatch, resume or a versioned completion tool: page through all unprocessed goal_read_inputs sources, merge goal_update_requirements, preserve every unmentioned requirement. Only an explicit user correction may replace or retire one, except a source-confirmed expired occurrence repair. Read pages sequentially; checkpoint newly extracted requirements from each page while keeping processedSourceRevision unchanged until that entire source is read. Acknowledge even inputs that do not change requirements."] : [];
   const lines = requirements.map(item => ({ priority: item.mandatory ? item.kind === "CONSTRAINT" ? 0 : 1 : 2,
     text: JSON.stringify({ id: item.id, kind: item.kind, mandatory: item.mandatory, scope: item.scope, lifetime: item.lifetime ?? "GOAL", text: item.text }) }));
   const rendered = [...header, ...lines.map(line => line.text), ...guidance].join("\n");

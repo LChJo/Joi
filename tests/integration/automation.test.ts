@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { AutomationService } from "../../src/main/application/automation/automation-service";
 import { SqliteAutomationStore } from "../../src/main/infrastructure/persistence/sqlite-automation-store";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
+import { appendGoalRequirementSource, SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository";
 import { createRuntimeFixture } from "../support/runtime-fixture";
 
 function insertGoal(fixture: Awaited<ReturnType<typeof createRuntimeFixture>>, input: {
@@ -345,7 +346,15 @@ describe("Routine persistence", () => {
       const service = new AutomationService({ clock: fixture.clock, ids: fixture.ids, store, workbenches: fixture.workbenches });
       await service.create({ frequency: { kind: "interval", hours: 1 }, name: "Cycle", prompt: "Repeat", target: { kind: "GOAL_CONTINUATION", goalId: "cycle" } });
       fixture.clock.advance(60 * 60 * 1000);
-      expect(await store.claimDue({ now: fixture.clock.now().toISOString(), timezone: "UTC" })).toHaveLength(1);
+      const [trigger] = await store.claimDue({ now: fixture.clock.now().toISOString(), timezone: "UTC" });
+      if (trigger === undefined) throw new Error("Expected scheduled occurrence");
+      expect((await new SqliteJoiInboxRepository(fixture.database, fixture.clock).loadInput("cycle"))?.automationExecutionPrompt).toBe("Repeat");
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "cycle", "Current occurrence correction"));
+      const contract = await new SqliteGoalRequirementsRepository(fixture.database).ensure({ goalInputId: "cycle", workbenchId: wb.workbenchId, executionKey: trigger.runId, executionPrompt: "Repeat" });
+      expect(contract).toMatchObject({ latestRoutineSourceRevision: 2, sourceRevision: 3 });
+      expect(fixture.database.transaction(db => db.prepare("SELECT kind,source_revision FROM joi_goal_requirement_sources WHERE goal_input_id='cycle' ORDER BY source_revision").all())).toEqual([
+        { kind: "LEGACY", source_revision: 1 }, { kind: "ROUTINE", source_revision: 2 }, { kind: "USER", source_revision: 3 },
+      ]);
       const snapshot = fixture.database.transaction(db => db.prepare(`SELECT r.revision,s.requirements_json FROM joi_goal_requirements r JOIN joi_goal_requirement_snapshots s
         ON s.goal_input_id=r.goal_input_id AND s.revision=r.revision WHERE r.goal_input_id='cycle'`).get());
       expect(snapshot).toMatchObject({ revision: 2, requirements_json: JSON.stringify([persistent]) });

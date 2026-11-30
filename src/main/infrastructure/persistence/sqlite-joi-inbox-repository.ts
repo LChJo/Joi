@@ -1205,13 +1205,14 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     }
   }
 
-  async validateSynthesisState(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean): Promise<void> {
+  async validateSynthesisState(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean, continuing?: boolean): Promise<void> {
     this.database.transaction(connection => {
       const input = connection.prepare(`SELECT goal_input_id,workbench_id,result_revision,requirements_revision
         FROM joi_inbox_messages WHERE input_id=? AND input_id LIKE 'joi_result_input:goal:%'`).get(inputId);
       if (typeof input?.goal_input_id !== "string" || typeof input.workbench_id !== "string" || typeof input.result_revision !== "number") {
         throw new DomainError("goal_synthesis_state_invalid", "Synthesis requires a versioned goal input.");
       }
+      if (continuing === true) assertMaterialContinuationDraft(draft, loadGoalRequirements(connection, input.goal_input_id)?.requirements);
       buildGoalSynthesisState(connection, { goalInputId: input.goal_input_id, workbenchId: input.workbench_id,
         resultRevision: input.result_revision, requirementsRevision: Number(input.requirements_revision ?? 0),
         requireCoverage: completing === true,
@@ -1395,7 +1396,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         const committedAt = explicitResume && reopenedAt > completionTime ? reopenedAt : completionTime;
         const disposition = completion.outcome === "RESULT_SYNTHESIZED" ? "COMPLETED"
           : completion.outcome === "RESULT_CONTINUE" ? "CONTINUE" : "BLOCKED";
-        if (disposition === "CONTINUE") assertMaterialContinuationDraft(completion.synthesisState);
+        if (disposition === "CONTINUE") assertMaterialContinuationDraft(completion.synthesisState, requirements?.requirements);
         const previousContinuation = disposition === "CONTINUE" ? connection.prepare(`
           SELECT o.synthesis_state_json FROM joi_goal_outcomes o JOIN joi_inbox_messages g ON g.input_id = o.input_id
           JOIN joi_harness_maps m ON m.goal_input_id = o.input_id AND m.reviewed_revision >= o.result_revision

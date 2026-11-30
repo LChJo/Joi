@@ -60,7 +60,7 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
   const repeatedGaps = previousContinuation !== undefined && hasRepeatedSynthesisGaps(previousContinuation, state, (id, gapScope) => {
     const result = evidence.get(id);
     return result?.eligible === true && (gapScope === undefined || [...result.requirementIds].some(id => gapScope.has(id)));
-  });
+  }, contract?.requirements);
   return { state, repeatedGaps };
 }
 

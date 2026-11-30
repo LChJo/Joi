@@ -274,8 +274,8 @@
       "location": {
         "path": "package.json"
       },
-      "hash": "7c3ac0ff0283e2b104a0d09f8f24a73c1380bd6e722c5b61d647b1e978ebe3f8",
-      "observedAt": "2026-11-25T13:10:07.418Z",
+      "hash": "0e4d89e900e4037f39b66ebc30f84ed2baaa3468783519274fb1a2ffe0b40733",
+      "observedAt": "2026-11-30T04:57:23.869Z",
       "range": {
         "startLine": 1,
         "endLine": 163
@@ -844,12 +844,12 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "c87487e1919e1c33f9be21f962f880fbea00fd168a9802a57f65e43d3626e724",
-      "observedAt": "2026-11-28T17:04:11.735Z",
+      "hash": "fab658b593e9929b9622aba00e064ffc9ae45fb62b8e678435a74bfc49022fbc",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
         "endLine": 817
@@ -1380,8 +1380,8 @@
       "location": {
         "path": "package-lock.json"
       },
-      "hash": "a1da3505751d4b36cfc4e18d6fd9598892f4bfcfbbadcd2da6f76c5da5ce4ea2",
-      "observedAt": "2026-11-25T13:10:07.418Z",
+      "hash": "2bc203c1a429c3533641a235c4ddf07f7ce0d471afb901b502cafad7bd3f2633",
+      "observedAt": "2026-11-30T04:57:23.869Z",
       "range": {
         "startLine": 1,
         "endLine": 14193
@@ -1978,15 +1978,15 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "293966ca721571ba8d9d8c10bb8356f8b53094eb1ff59fe3c355c367aa7b2848",
-      "observedAt": "2026-11-28T17:04:11.744Z",
+      "hash": "af02283793c1265c4f01479e87980accdfed4dcb85859b91141212b9efef9049",
+      "observedAt": "2026-11-30T04:36:51.284Z",
       "range": {
         "startLine": 1,
-        "endLine": 70
+        "endLine": 71
       }
     },
     {
@@ -2076,29 +2076,29 @@
     {
       "id": "0423a1b2-bacf-4268-aacc-a5b27b920a66",
       "kind": "source-code",
-      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers.",
+      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "39a490569b3dce5cd8685e9f235766d3671301e449a7933bdd7e920aadcc92d4",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "5cdf02704a5b24a2486ddaab1d4cd2cd9d41d5fcce011f894bc89a969cb98f3f",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 1162
+        "endLine": 1164
       }
     },
     {
       "id": "e972cca1-c44b-4131-9605-12f6ecc99a06",
       "kind": "source-code",
-      "claim": "Scoped cancellation returns WAITING with automaticResume for a resource wait without an explicit cancellation intent.",
+      "claim": "Scoped cancellation returns WAITING with automaticResume for a resource wait without an explicit cancellation intent. The requirements tool accepts source-confirmed expired occurrence repairs and projects the latest keyed Routine source boundary.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-requirements-tools.ts"
       },
-      "hash": "647606662be7eda1feb14f1af5eb7a81ded41a28571832861b0e192084630c04",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "19db166c63cc11893cfbc75c10003e4054432adc086c5dc9a1ec440a0e81b3be",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 126
+        "endLine": 130
       }
     },
     {
@@ -2118,15 +2118,15 @@
     {
       "id": "54924ed6-1441-4f5d-a175-47b16eae6fbc",
       "kind": "source-code",
-      "claim": "Synthetic tool regressions retain usable partner candidates and pass both valid and invalid dependency edges intact to the application. Plan errors permit one ordering-preserving correction and never request a partner selection. Tool regressions cover private structured coverage feedback and trusted exhaustion classification. Path tooling accepts deep layers and leaves the default fog destination layer to persistence.",
+      "claim": "Synthetic tool regressions retain usable partner candidates and pass both valid and invalid dependency edges intact to the application. Plan errors permit one ordering-preserving correction and never request a partner selection. Tool regressions cover private structured coverage feedback and trusted exhaustion classification. Path tooling accepts deep layers and leaves the default fog destination layer to persistence. Dispatch regression verifies scoped selections, full review selection, omission, and the synthesis disposition preflight.",
       "location": {
         "path": "tests/unit/joi-reasoning-tools.test.ts"
       },
-      "hash": "03c069cc07899b894403f972566e57ab2262e95eafb28e5d2e0ae7091cc394d9",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "03b95d06eba1d3d0505da605c07933284d5c18e7b5d6c457086ef41408881da6",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 1163
+        "endLine": 1180
       }
     },
     {
@@ -2678,12 +2678,12 @@
     {
       "id": "972b280a-98e7-48be-b81e-9086e58d83a3",
       "kind": "source-code",
-      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence.",
+      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight.",
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "53756f753778f7f805c276d0a30c3b408cdfdf660c6681ec22949ca39fcf2843",
-      "observedAt": "2026-11-28T06:15:57.413Z",
+      "hash": "f10ac4d0d129bd229dc44ed70253ad967fb65f227b7c130235c630ac3e1bf24c",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
         "endLine": 1019
@@ -2720,15 +2720,15 @@
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "05eda0724e5826f7e4ba085b0b13edbee37d1fd8073bcfcf52d3a1626dc8e1d2",
-      "observedAt": "2026-11-28T17:04:11.747Z",
+      "hash": "1e85d84c10ec02835c4f6b8e425556f7644ff7b619e53c904cfefc08c9fb397e",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 2082
+        "endLine": 2083
       }
     },
     {
@@ -2947,12 +2947,12 @@
       "location": {
         "path": "tests/unit/joi-system-prompt.test.ts"
       },
-      "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification.",
-      "hash": "0d52c313ee531281b1392b3dae00e6c48711f3559b3614e319536c0e2fad3fe4",
-      "observedAt": "2026-11-21T09:59:50.128Z",
+      "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification. Prompt regression distinguishes named-occurrence corrections from enduring rules and internal quality targets from blocking user requirements.",
+      "hash": "2907c15ff05cc438df772a0510b34732489f184896535f77557ef8f3a0be07ab",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 146
+        "endLine": 155
       }
     },
     {
@@ -3980,15 +3980,15 @@
     {
       "id": "bea80827-175f-4aaa-b665-1bfb96a0caa1",
       "kind": "document",
-      "claim": "REV-01 through REV-08 define roadmap evidence. Sections 8 and 9 record implementation stages, coverage and recovery behavior, evidence units and remaining work.",
+      "claim": "REV-01 through REV-08 define roadmap evidence. Sections 8 and 9 record implementation stages, coverage and recovery behavior, evidence units and remaining work. REV-04 and REV-05 include complete Work scope forwarding and material continuation relevance.",
       "location": {
         "path": "docs/joi-review-evidence-spec.md"
       },
-      "hash": "b5f32332d10fed541d586c62d7dc7aed5589e350cfbf51b89abca11179fb48f1",
-      "observedAt": "2026-11-19T06:56:47.075Z",
+      "hash": "20eb5a79810c570b31f777295e4432c690b676ecc58e24ea3004dffdf2b61db1",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 113
+        "endLine": 115
       }
     },
     {
@@ -4022,15 +4022,15 @@
     {
       "id": "b07645af-27aa-4934-aa33-38152d841901",
       "kind": "source-code",
-      "claim": "Disposable SQLite tests exercise coverage-only retry after restart without Work replay, optional and resolved conflicts, and real coordinator plain-text validation for current, missing and withdrawn evidence. Conflict resolution must cite a read result whose Run was scoped to the affected requirement. Cross-version tests reuse unchanged scopes, enforce reads for current support, retain valid support alongside invalid references and enqueue one review for a partial decision. Recovery may read an existing result and submit a verified full report; missing or withdrawn evidence still requires continuation or blockage. Advisory reviews cannot substitute for mandatory evidence or drive another automatic layer.",
+      "claim": "Disposable SQLite tests exercise coverage-only retry after restart without Work replay, optional and resolved conflicts, and real coordinator plain-text validation for current, missing and withdrawn evidence. Conflict resolution must cite a read result whose Run was scoped to the affected requirement. Cross-version tests reuse unchanged scopes, enforce reads for current support, retain valid support alongside invalid references and enqueue one review for a partial decision. Recovery may read an existing result and submit a verified full report; missing or withdrawn evidence still requires continuation or blockage. Advisory reviews cannot substitute for mandatory evidence or drive another automatic layer. Optional-only gaps and explicitly out-of-acceptance conflicts cannot commit continuation; material gaps and mandatory completion coverage remain enforced.",
       "location": {
         "path": "tests/integration/joi-review-coverage.test.ts"
       },
-      "hash": "d1571f489a9927bdf1db9b71c22762ba6ac354c8a970fbb497d78530c283dff4",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "aa5349bd0bcee58bc5ba8391ba6043d4f5e28891ab1b5f1d9a6d061c821e5342",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 301
+        "endLine": 311
       }
     },
     {
@@ -4050,12 +4050,12 @@
     {
       "id": "46193bc6-5f95-4df0-9533-52b4cdcd1751",
       "kind": "source-code",
-      "claim": "Mandatory coverage is derived from current verified claims and scoped read receipts. Blocking conflicts retain affected requirement IDs and require matching verified resolution evidence. Accepted authoritative results support individually unchanged historical requirements through their frozen scope and source. Bounded coverage diagnostics identify missing or unresolved requirements, conflicts and unusable citations. Continuation progress uses the same result eligibility facts and ignores failed citations. Advisory observations are not blocking gaps but all mandatory evidence and conflict gates remain.",
+      "claim": "Mandatory coverage is derived from current verified claims and scoped read receipts. Blocking conflicts retain affected requirement IDs and require matching verified resolution evidence. Accepted authoritative results support individually unchanged historical requirements through their frozen scope and source. Bounded coverage diagnostics identify missing or unresolved requirements, conflicts and unusable citations. Continuation progress uses the same result eligibility facts and ignores failed citations. Advisory observations are not blocking gaps but all mandatory evidence and conflict gates remain. The convergence comparison uses the current contract to ignore solely optional findings.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-synthesis-state.ts"
       },
-      "hash": "eb3170493b8b4892deabb322d1463c5ba6e682aec40c88555cda787b6123e9b6",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "27e640816807e55f5391d417cab9fc83076ea989099808b291ab69b057ce091c",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
         "endLine": 239
@@ -4906,12 +4906,12 @@
     {
       "id": "c5a5ee2f-03f5-4756-b947-6a9aeab8a344",
       "kind": "document",
-      "claim": "Continuation budgets, repeated proof gaps, versioned user input and partial acceptance align on one goal. Fresh scheduled budgets, stable scope comparison, advisory observations and occurrence settlement.",
+      "claim": "Continuation budgets, repeated proof gaps, versioned user input and partial acceptance align on one goal. Fresh scheduled budgets, stable scope comparison, advisory observations and occurrence settlement. Optional-only and out-of-acceptance observations neither authorize another structured continuation nor reset a repeated required gap.",
       "location": {
         "path": "docs/adr/0017-goal-result-continuation.md"
       },
-      "hash": "15a0ab45af04881a8695c72efb71d5beb810763a12cf5b866b298f7f772efdca",
-      "observedAt": "2026-11-28T17:04:11.748Z",
+      "hash": "ef56dd83fe5044c544d1868b1e425cea71d1750e4c3bd1bdbce621829718c5dc",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
         "endLine": 17
@@ -5016,85 +5016,85 @@
     {
       "id": "4b929723-d662-4dd6-8683-ed235f1fb717",
       "kind": "source-code",
-      "claim": "Scoped gaps use stable requirement identity and verified evidence progress; advisory-only continuation is invalid.",
+      "claim": "Scoped gaps use stable requirement identity and verified evidence progress; advisory-only continuation is invalid. Material continuation and repeated-gap signatures ignore optional-only findings and conflicts explicitly outside acceptance; unscoped genuine gaps remain material.",
       "location": {
         "path": "src/main/domain/work/goal-synthesis-state.ts"
       },
-      "hash": "43c370277acf375385d212f1c0ab106d1ff5ef1bb1d9a324125a2ff320c9ef5d",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "7a8efe75d61c80a7acf649862f25ae29de13937f9b5c2bf57ef8c2315da780a8",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 132
+        "endLine": 143
       }
     },
     {
       "id": "dc085bc0-a7ea-4065-963d-8a3cb11bcb89",
       "kind": "source-code",
-      "claim": "Effective requirement identity includes optional explicitly execution-scoped lifetime.",
+      "claim": "Effective requirement identity includes optional explicitly execution-scoped lifetime. Only an exact source-confirmed prior occurrence repair can remove a misclassified old rule; delayed execution-scoped extraction cannot reactivate previous occurrences.",
       "location": {
         "path": "src/main/domain/work/goal-requirements.ts"
       },
-      "hash": "f77b3ed8585d3eda0fd2664520142f32a71964f8be1e2e4d49c4fdc623cc09e0",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "9a179e0d1d232e9ac6eaea1eb937137a48e2ea3d3b1e3b24affdcb33277b1ac8",
+      "observedAt": "2026-11-30T04:36:51.284Z",
       "range": {
         "startLine": 1,
-        "endLine": 134
+        "endLine": 149
       }
     },
     {
       "id": "37d8dfbe-9271-4997-8639-37bf72137e5f",
       "kind": "source-code",
-      "claim": "Scheduled occurrences atomically refresh scope and bounded credit; planning completion does not settle the occurrence.",
+      "claim": "Scheduled occurrences atomically refresh scope and bounded credit; planning completion does not settle the occurrence. The successful continuation claim freezes the keyed Routine source in the same transaction, after preserving a missing legacy source and before accepting new occurrence supplements.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-automation-store.ts"
       },
-      "hash": "e5341523fd97b4cbe0d4de296cc9fc412bf502d6f00ba2586ff87750e741bd7c",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "b0b93089fac2141b9f5c7a980db00bf4491917955d48a04ae1c1e8f18ed3021c",
+      "observedAt": "2026-11-30T04:36:51.284Z",
       "range": {
         "startLine": 1,
-        "endLine": 576
+        "endLine": 583
       }
     },
     {
       "id": "968107bd-ef6c-49a0-810e-1113dd82279a",
       "kind": "source-code",
-      "claim": "Expiration writes a new immutable snapshot without rewriting past requirement versions.",
+      "claim": "Expiration writes a new immutable snapshot without rewriting past requirement versions. The latest keyed Routine source identifies the execution boundary without changing old snapshots.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-requirements.ts"
       },
-      "hash": "df38655e19046c1bb18c63e2667950d18c0057db7f19892943859c9ae0e0bd77",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "5d1afe3ac777852738c4a4443e6325c67fe26c6371f3601e6ecd93bbd8970e41",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 58
+        "endLine": 60
       }
     },
     {
       "id": "27831a81-a50f-4f0e-bd64-65c018f3facd",
       "kind": "source-code",
-      "claim": "Synthetic convergence tests cover paraphrased scoped gaps, legacy fallback, new evidence and unscoped distinctions.",
+      "claim": "Synthetic convergence tests cover paraphrased scoped gaps, legacy fallback, new evidence and unscoped distinctions. Optional preferences and internal review conflicts cannot reset stalled mandatory gap detection.",
       "location": {
         "path": "tests/unit/goal-synthesis-convergence.test.ts"
       },
-      "hash": "def179135fffceb186005ae1214c25cc7970da01ae195edd73a8dd098747428e",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "47d2e7b774cc12745c4ae1f5e3ded28e7921e1e2be7cee937f9555c5c6536e1d",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 34
+        "endLine": 45
       }
     },
     {
       "id": "aa2da7b8-6cc5-41fd-9200-0bdb398ae655",
       "kind": "source-code",
-      "claim": "Disposable runtime tests cover occurrence-only expiry, fresh budget and terminal settlement before the next claim.",
+      "claim": "Disposable runtime tests cover occurrence-only expiry, fresh budget and terminal settlement before the next claim. Claim-time source freezing preserves legacy provenance, keeps later supplements in the new occurrence and prevents duplicate source creation.",
       "location": {
         "path": "tests/integration/automation.test.ts"
       },
-      "hash": "538c2b17f412fdcaefb023b9f6ac3cf633a2b2af617d938d875fd2030301f652",
-      "observedAt": "2026-11-26T04:55:21.428Z",
+      "hash": "dece5fb0ec213c5e3a49f981953276bb7a91a2f7020fba2ff300a8dd70dc7d3a",
+      "observedAt": "2026-11-30T04:36:51.284Z",
       "range": {
         "startLine": 1,
-        "endLine": 439
+        "endLine": 448
       }
     },
     {
@@ -5562,15 +5562,15 @@
     {
       "id": "0f390eba-79e7-44ea-8352-cd2e5a75e9ce",
       "kind": "source-code",
-      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document.",
+      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
-      "hash": "3db900e6f374332a1258540d933c2df88c4b823503520bf63bea62e481a0265a",
-      "observedAt": "2026-11-28T17:04:11.748Z",
+      "hash": "46a96b084b81b06ace60dd00cf58b7cd5b4ea72048b883802630aba4b168b211",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 144
+        "endLine": 145
       }
     },
     {
@@ -5702,15 +5702,15 @@
     {
       "id": "9ff5d193-8fb4-46f7-b5d2-c950a4adc641",
       "kind": "source-code",
-      "claim": "Unchanged distinct brief action is idempotent with effective=0 while actual changed brief is effective=1.",
+      "claim": "Unchanged distinct brief action is idempotent with effective=0 while actual changed brief is effective=1. Scoped and full-review selections traverse actual dispatch tool, real plan and delivery, read receipt and successful final synthesis.",
       "location": {
         "path": "tests/integration/goal-requirements-delivery.test.ts"
       },
-      "hash": "152bfe00df9fc3353efcbfea58a8b96bfa1e272fef59c8992d533673b832ae9b",
-      "observedAt": "2026-11-28T13:43:01.175Z",
+      "hash": "75fdf5fb615752a2bedc4d321dba113926c86b9e48029de1075f792e26296130",
+      "observedAt": "2026-11-30T04:33:55.303Z",
       "range": {
         "startLine": 1,
-        "endLine": 296
+        "endLine": 337
       }
     },
     {
@@ -5781,6 +5781,48 @@
       "range": {
         "startLine": 1,
         "endLine": 19
+      }
+    },
+    {
+      "id": "0142efd5-605f-435b-8459-c3ecda3afeb9",
+      "kind": "document",
+      "claim": "Immutable effective requirement versions retain enduring user constraints, scope explicit occurrence corrections, permit exact source-confirmed repair of ended occurrence requirements, and preserve per-Work requirement selections. Claim-time source freezing establishes an ordered boundary before new supplements arrive.",
+      "location": {
+        "path": "docs/adr/0027-effective-goal-requirements.md"
+      },
+      "hash": "91993da8d0c4c4e54f5d756bcb97595ffea8cf85dbb17eaa84097cd937bc77db",
+      "observedAt": "2026-11-30T04:36:51.284Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 15
+      }
+    },
+    {
+      "id": "59b2f680-d978-4037-a818-fe6333ab3030",
+      "kind": "source-code",
+      "claim": "Requirement updates validate read original spans, current versions and the keyed Routine boundary before saving new immutable snapshots; existing snapshots are not rewritten.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-requirements-repository.ts"
+      },
+      "hash": "2ca41f2e89e54f9d6609658f88c86307cc018bbac1d440b2d1033bdecc0c33f6",
+      "observedAt": "2026-11-30T04:33:55.303Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 141
+      }
+    },
+    {
+      "id": "99e78ddc-efd2-48bd-b2c5-d74eda1ba320",
+      "kind": "source-code",
+      "claim": "Disposable SQLite tests prove delayed extraction cannot reactivate a previous occurrence and source-confirmed historical repair is bounded by a newer occurrence, exact source and explicit classification; the actual tool accepts the exact prior-source quote.",
+      "location": {
+        "path": "tests/integration/goal-requirements.test.ts"
+      },
+      "hash": "e968599e497603045d6e88e3198692d765d927166933a7f11ff56441f59b7ae1",
+      "observedAt": "2026-11-30T04:33:55.303Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 353
       }
     }
   ]

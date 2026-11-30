@@ -314,6 +314,8 @@ export function createJoiReasoningTools(input: {
           turnId: input.turnId,
           work: arguments_.work.map((item) => ({
             ...(item.evidenceResultIds === undefined ? {} : { evidenceResultIds: item.evidenceResultIds }),
+            ...(item.requirementIds === undefined ? {} : { requirementIds: item.requirementIds }),
+            ...(item.allRequirements === undefined ? {} : { allRequirements: item.allRequirements }),
             acceptanceChecks: item.acceptanceChecks,
             accessMode: item.accessMode,
             executionNeeds: item.executionNeeds,
@@ -855,7 +857,7 @@ export function createJoiReasoningTools(input: {
       if (input.inputId.startsWith("joi_result_input:goal:")) {
         try {
           if (arguments_.outcome === "RESULT_CONTINUE") assertMaterialContinuationDraft(synthesisState);
-          await input.clarifications.validateSynthesisState?.(input.inputId, synthesisState, arguments_.outcome === "RESULT_SYNTHESIZED");
+          await input.clarifications.validateSynthesisState?.(input.inputId, synthesisState, arguments_.outcome === "RESULT_SYNTHESIZED", arguments_.outcome === "RESULT_CONTINUE");
         } catch (error) {
           if (!(error instanceof DomainError) || !["goal_synthesis_reference_invalid", "goal_synthesis_state_invalid", "goal_synthesis_coverage_incomplete"].includes(error.code)) throw error;
           synthesisCorrections++;

@@ -1,4 +1,5 @@
 import { DomainError } from "../errors.js";
+import type { GoalRequirement } from "./goal-requirements.js";
 
 export interface GoalSynthesisClaim { statement: string; requirementIds: string[]; resultIds: string[] }
 export interface GoalSynthesisGap { description: string; requirementIds: string[]; resultIds: string[]; advisory?: true }
@@ -21,12 +22,24 @@ export interface GoalSynthesisState extends Omit<GoalSynthesisDraft, "claims"> {
   source: "MODEL" | "LEGACY";
 }
 
+type RequirementImportance = Pick<GoalRequirement, "id" | "mandatory">;
+
+function materialSynthesisGaps(draft: GoalSynthesisDraft, requirements?: readonly RequirementImportance[]) {
+  const optional = new Set(requirements?.filter(requirement => !requirement.mandatory).map(requirement => requirement.id));
+  return [
+    ...draft.unresolved.filter(gap => gap.advisory !== true
+      && (gap.requirementIds.length === 0 || gap.requirementIds.some(id => !optional.has(id))))
+      .map(gap => ({ ...gap, kind: "gap", requirementIds: gap.requirementIds.filter(id => !optional.has(id)) })),
+    ...draft.conflicts.filter(conflict => conflict.resolution === undefined
+      && (conflict.requirementIds === undefined || conflict.requirementIds.some(id => !optional.has(id))))
+      .map(conflict => ({ ...conflict, kind: "conflict", requirementIds: conflict.requirementIds?.filter(id => !optional.has(id)) })),
+  ];
+}
+
 /** Additional verification is not a reason for another automatic evidence layer. */
-export function assertMaterialContinuationDraft(draft: GoalSynthesisDraft | undefined): void {
-  if (draft !== undefined && draft.unresolved.length > 0
-    && draft.unresolved.every(gap => gap.advisory === true)
-    && draft.conflicts.every(conflict => conflict.resolution !== undefined)) {
-    throw new DomainError("goal_synthesis_state_invalid", "Only advisory observations remain. Submit RESULT_SYNTHESIZED with verified coverage, or identify a material gap.");
+export function assertMaterialContinuationDraft(draft: GoalSynthesisDraft | undefined, requirements?: readonly RequirementImportance[]): void {
+  if (draft !== undefined && draft.unresolved.length + draft.conflicts.length > 0 && materialSynthesisGaps(draft, requirements).length === 0) {
+    throw new DomainError("goal_synthesis_state_invalid", "Only advisory observations or out-of-acceptance criteria remain. Submit RESULT_SYNTHESIZED with verified coverage, or identify a material gap.");
   }
 }
 
@@ -35,12 +48,10 @@ export function hasRepeatedSynthesisGaps(
   previous: GoalSynthesisState,
   current: GoalSynthesisState,
   supportsGap: (resultId: string, requirementIds: ReadonlySet<string> | undefined) => boolean,
+  requirements?: readonly RequirementImportance[],
 ): boolean {
   if (previous.requirementsRevision !== current.requirementsRevision || previous.resultRevision >= current.resultRevision) return false;
-  const gaps = (state: GoalSynthesisState) => [
-    ...state.unresolved.filter(item => item.advisory !== true).map(item => ({ ...item, kind: "gap" })),
-    ...state.conflicts.filter(item => item.resolution === undefined).map(item => ({ ...item, kind: "conflict" })),
-  ];
+  const gaps = (state: GoalSynthesisState) => materialSynthesisGaps(state, requirements);
   // Scoped gaps have a stable requirement identity; unscoped gaps still need matching descriptions.
   const signatures = (items: ReturnType<typeof gaps>) => [...new Set(items.flatMap(({ kind, description, requirementIds }) =>
     requirementIds !== undefined && requirementIds.length > 0 ? requirementIds.map(id => JSON.stringify([kind, id]))

@@ -94,7 +94,7 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       const unread = db.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision > ? AND source_revision <= ? AND read_offset < body_chars LIMIT 1")
         .get(input.goalInputId, current.processedSourceRevision, input.processedSourceRevision);
       if (unread !== undefined) throw new DomainError("goal_requirements_sources_unread", "Read every page of all new user sources first.");
-      for (const change of [...input.upserts, ...input.retirements]) {
+      for (const change of [...input.upserts, ...input.retirements, ...input.expiredExecutionRepairs ?? []]) {
         const { sourceRevision, start, end } = change.source;
         const source = db.prepare("SELECT body, read_offset FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision = ?")
           .get(input.goalInputId, sourceRevision) as { body: string; read_offset: number } | undefined;

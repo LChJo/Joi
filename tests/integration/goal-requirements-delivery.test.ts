@@ -16,8 +16,9 @@ import { SqlitePartnerDispatchDelivery } from "../../src/main/infrastructure/a2a
 import type { PartnerRunRequest } from "../../src/main/application/ports/partner-execution.js";
 import { enqueueGoalResultSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-result-synthesis.js";
 import { AgentDispatchComponent } from "../../src/main/application/actors/components/agent-dispatch-component.js";
+import { createJoiReasoningTools } from "../../src/main/infrastructure/pi/joi-reasoning-tools.js";
 
-async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-pi") {
+async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-pi", selection?: "scoped" | "all") {
   const wb = await fixture.workbenchRegistry.create({ name: "test", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
   await fixture.workbenchWorkspaces.bindExisting(wb.workbenchId, fixture.root);
   const partner = await fixture.partners.add({ kind, displayName: "test", capabilities: [], skills: [], tools: [] });
@@ -30,21 +31,39 @@ async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-
   }
   const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
   const now = fixture.clock.now().toISOString();
-  await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "Only reply to today's conversations. Unrelated personal background.", status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+  const localRule = selection === undefined ? "Unrelated personal background." : "Read the prior report before writing.";
+  await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: `Only reply to today's conversations. ${localRule}`, status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
   const requirements = new SqliteGoalRequirementsRepository(fixture.database);
   await requirements.ensure({ goalInputId: "goal", workbenchId: wb.workbenchId });
   await requirements.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision: 1, offset: 0 });
   await requirements.update({ goalInputId: "goal", workbenchId: wb.workbenchId, expectedRevision: 0, processedSourceRevision: 1, upserts: [
     { id: "day", text: "Only reply to today's conversations.", kind: "CONSTRAINT", mandatory: true, scope: "GLOBAL", source: { sourceRevision: 1, start: 0, end: 36 } },
-    { id: "local", text: "Unrelated personal background.", kind: "PREFERENCE", mandatory: false, scope: "SCOPED", source: { sourceRevision: 1, start: 37, end: 65 } },
+    { id: "local", text: localRule, kind: selection === undefined ? "PREFERENCE" : "CONSTRAINT", mandatory: selection !== undefined, scope: "SCOPED", source: { sourceRevision: 1, start: 37, end: 37 + localRule.length } },
   ], retirements: [] });
   await inbox.createTurn({ inputId: "goal", turnId: "turn", sessionId: "session", workbenchId: wb.workbenchId, createdAt: now,requirementsRevision:1 });
   const repo = new SqliteWorkPlanRepository(fixture.database);
   const work = new WorkOrchestrationService({ clock: fixture.clock, ids: fixture.ids, requirements, repository: repo, reassignment: repo, recovery: repo, goalGate: repo,
     partners: fixture.partners, policy: { evaluate: async () => ({ allowed: true }) } });
-  const plan = await work.plan({ requirementsRevision: 1, inputId: "goal", turnId: "turn", workbenchId: wb.workbenchId, dependencies: [],
-    work: [{ key: "run", title: "reply", partnerId: partner.partnerId, accessMode: kind === "a2a" ? "NONE" : "READ", instructions: "Reply to the assigned conversation.", acceptanceChecks: [{ kind: "BODY_PRESENT" }] }] });
-  const workId = plan.waves[0]?.[0];
+  const item = { key: "run", title: "reply", partnerId: partner.partnerId, accessMode: kind === "a2a" ? "NONE" as const : "READ" as const,
+    instructions: "Reply to the assigned conversation.", acceptanceChecks: [{ kind: "BODY_PRESENT" as const }], executionNeeds: [] };
+  let waves: string[][];
+  if (selection === undefined) {
+    waves = (await work.plan({ requirementsRevision: 1, inputId: "goal", turnId: "turn", workbenchId: wb.workbenchId, dependencies: [], work: [item] })).waves;
+  } else {
+    const tool = createJoiReasoningTools({ workbenchId: wb.workbenchId, inputId: "goal", turnId: "turn", work,
+      partners: fixture.partners, instances: fixture.instances, memory: fixture.memory, workbenches: fixture.workbenches,
+      workbenchWorkspaces: fixture.workbenchWorkspaces, directoryPicker: async () => null, skills: fixture.skills,
+      models: { list: async () => [] }, results: { read: async ({ resultId }) => ({ resultId, content: "unused" }) },
+      workbenchChanges: { suggestArchive: async () => { throw new Error("unused"); }, suggestMerge: async () => { throw new Error("unused"); } }, clarifications: inbox,
+    }).find(candidate => candidate.name === "work_dispatch");
+    if (tool === undefined) throw new Error("Missing dispatch tool");
+    const result = await tool.execute("dispatch", { requirementsRevision: 1, work: [{ ...item,
+      ...(selection === "scoped" ? { requirementIds: ["local"] } : { allRequirements: true }) }] });
+    const content = result.content[0];
+    if (content?.type !== "text") throw new Error("Missing dispatch receipt");
+    waves = (JSON.parse(content.text) as { waves: string[][] }).waves;
+  }
+  const workId = waves[0]?.[0];
   if (workId === undefined) throw new Error("fixture work missing");
   const outbox = fixture.database.transaction(db => db.prepare("SELECT outbox_id, payload_json FROM outbox WHERE kind = 'partner.dispatch' ORDER BY created_at LIMIT 1").get());
   if (outbox === undefined) throw new Error("fixture outbox missing");
@@ -72,6 +91,28 @@ function delivery(fixture: RuntimeFixture, capture: (text: string, request?: Par
 }
 
 describe("requirements dispatch and start gates", () => {
+  it.each(["scoped", "all"] as const)("closes a goal using %s requirement coverage from the actual dispatch tool through partner delivery and synthesis", async selection => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture, "local-pi", selection);
+      await ctx.inbox.completeInput("goal", "turn");
+      let context = "";
+      await delivery(fixture, (text) => { context = text; }).handle(ctx.claim);
+      expect(context).toContain("Read the prior report before writing.");
+      const event = fixture.database.transaction(db => db.prepare("SELECT e.event_id, r.result_id FROM partner_result_events e JOIN work_results r ON r.run_id=e.run_id").get());
+      const resultId = String(event?.result_id);
+      const synthesis = await ctx.inbox.enqueuePartnerResult({ workbenchId: ctx.wb.workbenchId, workId: ctx.workId, eventId: String(event?.event_id), status: "COMPLETED", resultId, summary: "Done" });
+      if (synthesis === null) throw new Error("Missing synthesis input");
+      await ctx.inbox.createTurn({ inputId: synthesis, turnId: "synth", sessionId: "synth", workbenchId: ctx.wb.workbenchId, createdAt: fixture.clock.now().toISOString() });
+      await ctx.requirements.checkpointTurn("goal", "synth", 1);
+      const results = new WorkResultService(new SqliteWorkResultRepository(fixture.database), new SqliteGoalEvidenceRepository(fixture.database));
+      await results.read({ goalInputId: "goal", workbenchId: ctx.wb.workbenchId, resultId, receipt: { turnId: "synth", toolCallId: "read" } });
+      await expect(ctx.inbox.completeInput(synthesis, "synth", { outcome: "RESULT_SYNTHESIZED", completionSummary: "Both requirements satisfied.",
+        synthesisState: { version: 1, claims: [{ statement: "Completed under both requirements", requirementIds: ["day", "local"], resultIds: [resultId] }], unresolved: [], conflicts: [] },
+      })).resolves.toMatchObject({ disposition: "COMPLETED" });
+    } finally { await fixture.close(); }
+  });
+
   it("wakes the same pending dispatch when its brief is refreshed, without replaying a duplicate update", async () => {
     const fixture = await createRuntimeFixture();
     try {

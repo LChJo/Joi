@@ -676,6 +676,23 @@ describe("joi reasoning tools", () => {
     expect(harness.planCalls[0]).toMatchObject({ dependencies: [dependency] });
   });
 
+  it("preserves scoped requirement selections and all-requirements review through dispatch", async () => {
+    const harness = makeTools();
+    const common = { title: "Review", partnerId: "partner_1", accessMode: "READ", executionNeeds: [], instructions: "Review the assigned requirements.", acceptanceChecks: [{ kind: "BODY_PRESENT" }] };
+    const args = { requirementsRevision: 7, work: [
+      { ...common, key: "writer", requirementIds: ["writer-skill", "prior-body"], allRequirements: false },
+      { ...common, key: "reviewer", allRequirements: true },
+      { ...common, key: "collector" },
+    ] };
+    await expect(harness.validate("work_dispatch", args)).resolves.toEqual(args);
+    await harness.call("work_dispatch", args);
+    expect(harness.planCalls[0]).toMatchObject({ requirementsRevision: 7, work: [
+      { key: "writer", requirementIds: ["writer-skill", "prior-body"], allRequirements: false },
+      { key: "reviewer", allRequirements: true },
+      { key: "collector" },
+    ] });
+  });
+
   it("lets joi expand a local partner to all bounded built-in tools", async () => {
     const harness = makeTools();
     await expect(harness.call("partner_set_tools", { partnerId: "partner_1", tools: [] }))
@@ -1109,7 +1126,7 @@ describe("AC-43/48 evidence tools", () => {
     const completed = await tool.execute("fixed", { outcome: "RESULT_SYNTHESIZED", synthesisState: fixed });
     expect(completed).not.toHaveProperty("isError", true);
     expect(completed.details).toEqual({ synthesisState: fixed });
-    expect(validate).toHaveBeenNthCalledWith(2, inputId, fixed, true);
+    expect(validate).toHaveBeenNthCalledWith(2, inputId, fixed, true, false);
   });
 
   it("bounds repeated invalid synthesis references without asking the user", async () => {

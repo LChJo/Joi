@@ -71,7 +71,7 @@ export interface JoiInputCompletion {
 export interface JoiCoordinatorStore {
   finalizeInput?(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   deferObsoleteSynthesis?(inputId: string, turnId?: string): Promise<boolean>;
-  validateSynthesisState?(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean): Promise<void>;
+  validateSynthesisState?(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean, continuing?: boolean): Promise<void>;
   completeResolvedAction?(input: { actionId: string; inputId: string; turnId: string }): Promise<void>;
   completeInput(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   createTurn(input: {
