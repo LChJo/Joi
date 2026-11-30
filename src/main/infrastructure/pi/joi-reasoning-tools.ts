@@ -30,7 +30,7 @@ import { withGoalRequirementsTools } from "./joi-requirements-tools.js";
 import { goalInspectionTools } from "./joi-goal-inspection-tools.js";
 import type { GoalPartnerInspectionStore } from "../../application/ports/goal-liveness.js";
 import { DomainError } from "../../domain/errors.js";
-import { assertMaterialContinuationDraft, GOAL_SYNTHESIS_STATE_SCHEMA, GoalSynthesisCoverageError, parseGoalSynthesisDraft, type GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
+import { assertMaterialContinuationDraft, GOAL_SYNTHESIS_STATE_SCHEMA, GoalSynthesisCoverageError, isGoalSynthesisOutcome, parseGoalSynthesisDraft, type GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
 import { partnerClusterKey, partnerClusterName } from "../../domain/workbench/workbench-naming.js";
 import { PI_PARTNER_TOOL_NAMES } from "./pi-coding-tool-factory.js";
 
@@ -855,9 +855,10 @@ export function createJoiReasoningTools(input: {
         return result({ cleared, outcome: arguments_.outcome, status: "COMMITTED" });
       }
       if (input.inputId.startsWith("joi_result_input:goal:")) {
+        if (!isGoalSynthesisOutcome(arguments_.outcome)) throw new DomainError("goal_synthesis_outcome_not_allowed", "Submit a result disposition in a goal synthesis Turn.");
         try {
           if (arguments_.outcome === "RESULT_CONTINUE") assertMaterialContinuationDraft(synthesisState);
-          await input.clarifications.validateSynthesisState?.(input.inputId, synthesisState, arguments_.outcome === "RESULT_SYNTHESIZED", arguments_.outcome === "RESULT_CONTINUE");
+          await input.clarifications.validateSynthesisState?.(input.inputId, synthesisState, arguments_.outcome);
         } catch (error) {
           if (!(error instanceof DomainError) || !["goal_synthesis_reference_invalid", "goal_synthesis_state_invalid", "goal_synthesis_coverage_incomplete"].includes(error.code)) throw error;
           synthesisCorrections++;

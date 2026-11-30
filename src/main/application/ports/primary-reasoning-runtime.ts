@@ -1,8 +1,9 @@
 import type { GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
+import type { JoiCompletionOutcome } from "./joi-coordinator.js";
 import type { SummaryRetryState } from "./summary-state.js";
 import type { PartnerSessionState } from "./partner-instances.js";
 
-export type JoiReasoningOutcome = "DIRECT_ANSWER" | "TEAM_READY" | "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED" | "MAP_CLEARED";
+export type JoiReasoningOutcome = JoiCompletionOutcome | "MAP_CLEARED";
 export type ReasoningRepair = "requirements" | "tool-capability" | "tool-call-markup" | "missing-outcome" | "empty-completion" | "synthesis-state" | "synthesis-disposition";
 export interface ReasoningActivity { kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number }
 

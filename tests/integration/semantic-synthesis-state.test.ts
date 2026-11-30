@@ -188,7 +188,7 @@ describe("semantic incremental synthesis state", () => {
           createTurn: input => fixture.inbox.createTurn({ inputId: input.inputId, turnId: input.turnId, sessionId: input.sessionId,
             workbenchId: input.workbenchId, createdAt: input.createdAt }),
           completeInput: (id, turnId, completion) => fixture.inbox.completeInput(id, turnId, completion),
-          validateSynthesisState: (id, draft) => fixture.inbox.validateSynthesisState(id, draft),
+          validateSynthesisState: (id, draft, outcome) => fixture.inbox.validateSynthesisState(id, draft, outcome),
           requireClarification: (id, reason) => fixture.inbox.requireClarification(id, reason),
         } });
       await coordinator.handle(fixture.inputId);

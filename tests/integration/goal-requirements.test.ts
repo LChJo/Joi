@@ -43,16 +43,23 @@ describe("effective goal requirements", () => {
       const store = new SqliteGoalRequirementsRepository(fixture.database);
       const durable = "Write a weekly report.";
       const correction = "Fix edition 11 only.";
+      const prefix = `${durable} ${"x".repeat(3990 - durable.length - 2)} `;
       const now = fixture.clock.now().toISOString();
-      await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: `${durable} ${correction}`, status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+      await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: `${prefix}${correction}`, status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
       await store.ensure({ goalInputId: "goal", workbenchId: wb.workbenchId });
       await store.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision: 1, offset: 0 });
+      await store.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision: 1, offset: 4000 });
       const ruleSource = { sourceRevision: 1, start: 0, end: durable.length };
-      const correctionSource = { sourceRevision: 1, start: durable.length + 1, end: durable.length + 1 + correction.length };
+      const correctionSource = { sourceRevision: 1, start: prefix.length, end: prefix.length + correction.length };
       const initial = await store.update({ goalInputId: "goal", workbenchId: wb.workbenchId, expectedRevision: 0, processedSourceRevision: 1, retirements: [], upserts: [
         { id: "report", kind: "OBJECTIVE", text: durable, mandatory: true, scope: "GLOBAL", source: ruleSource },
         { id: "old-date", kind: "CONSTRAINT", text: correction, mandatory: true, scope: "GLOBAL", source: correctionSource },
       ] });
+      fixture.database.transaction(db => {
+        db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at) VALUES ('prior-turn','goal',?,'prior-session','RUNNING',?,?)`).run(wb.workbenchId, now, now);
+      });
+      for (const offset of [0, 4000]) await store.readSource({ goalInputId: "goal", workbenchId: wb.workbenchId, sourceRevision: 1, offset, turnId: "prior-turn" });
+      fixture.database.transaction(db => db.prepare("UPDATE joi_turns SET status='COMPLETED' WHERE turn_id='prior-turn'").run());
       const repair = { goalInputId: "goal", workbenchId: wb.workbenchId, expectedRevision: 1, processedSourceRevision: 1, upserts: [], retirements: [],
         expiredExecutionRepairs: [{ id: "old-date", source: correctionSource, explicitOccurrenceScope: true as const }] };
       await expect(store.update(repair)).rejects.toMatchObject({ code: "goal_requirements_source_invalid" });
@@ -61,18 +68,35 @@ describe("effective goal requirements", () => {
       const current = { ...repair, processedSourceRevision: 2 };
       await expect(store.update({ ...current, expiredExecutionRepairs: [{ id: "old-date", source: ruleSource, explicitOccurrenceScope: true }] })).rejects.toMatchObject({ code: "goal_requirements_source_invalid" });
       await expect(store.update({ ...current, expiredExecutionRepairs: [{ id: "old-date", source: correctionSource, explicitOccurrenceScope: false }] })).rejects.toMatchObject({ code: "goal_requirements_source_invalid" });
-      const tool = withGoalRequirementsTools([], { requirements: store, goalInputId: "goal", workbenchId: wb.workbenchId, turnId: "test-turn",
+      await inbox.createTurn({ inputId: "goal", turnId: "test-turn", sessionId: "test-session", workbenchId: wb.workbenchId, createdAt: now, requirementsRevision: 1 });
+      await expect(store.update({ ...current, turnId: "prior-turn" })).rejects.toMatchObject({ code: "goal_requirements_scope_invalid" });
+      const tools = withGoalRequirementsTools([], { requirements: store, goalInputId: "goal", workbenchId: wb.workbenchId, turnId: "test-turn",
         work: { listForGoal: () => Promise.resolve([]), readBrief: () => Promise.resolve(null), refreshBrief: () => Promise.resolve() },
-      }).find(candidate => candidate.name === "goal_update_requirements");
-      if (tool === undefined) throw new Error("Missing requirements tool");
-      const receipt = await tool.execute("repair", { expectedRevision: 1, processedSourceRevision: 2, upserts: [], retirements: [],
-        expiredExecutionRepairs: [{ id: "old-date", source: { sourceRevision: 1, quote: correction }, explicitOccurrenceScope: true }] });
+      });
+      const tool = tools.find(candidate => candidate.name === "goal_update_requirements");
+      const read = tools.find(candidate => candidate.name === "goal_read_inputs");
+      if (tool === undefined || read === undefined) throw new Error("Missing requirements tool");
+      const args = { expectedRevision: 1, processedSourceRevision: 2, upserts: [], retirements: [],
+        expiredExecutionRepairs: [{ id: "old-date", source: { sourceRevision: 1, quote: correction }, explicitOccurrenceScope: true }] };
+      const rejected = await tool.execute("repair-without-reread", args);
+      const rejection = rejected.content[0];
+      if (rejection?.type !== "text") throw new Error("Missing rejection receipt");
+      expect(rejection.text).toContain("goal_requirements_repair_source_unread");
+      expect((await store.load("goal", wb.workbenchId))?.revision).toBe(1);
+      await read.execute("read-prefix", { sourceRevision: 1, offset: 0 });
+      const partial = { ...current, turnId: "test-turn" };
+      await expect(store.update(partial)).rejects.toMatchObject({ code: "goal_requirements_repair_source_unread" });
+      await read.execute("read-suffix", { sourceRevision: 1, offset: 4000 });
+      const receipt = await tool.execute("repair", args);
       const content = receipt.content[0];
       if (content?.type !== "text") throw new Error("Missing requirements receipt");
       expect(content.text).toContain('"revision":2');
       const saved = await store.load("goal", wb.workbenchId);
       expect(saved?.requirements.map(requirement => requirement.id)).toEqual(["report"]);
       expect(fixture.database.transaction(db => db.prepare("SELECT requirements_json FROM joi_goal_requirement_snapshots WHERE goal_input_id='goal' AND revision=1").get())?.requirements_json).toBe(JSON.stringify(initial.requirements));
+      expect(fixture.database.transaction(db => db.prepare(`SELECT turn_id,requirements_revision,source_revision,start_offset,end_offset FROM joi_goal_requirement_scope_repairs WHERE goal_input_id='goal' AND requirement_id='old-date'`).get())).toEqual({
+        turn_id: "test-turn", requirements_revision: 2, source_revision: 1, start_offset: correctionSource.start, end_offset: correctionSource.end,
+      });
     } finally { await fixture.close(); }
   });
 

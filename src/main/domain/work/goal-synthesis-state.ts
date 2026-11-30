@@ -1,6 +1,12 @@
 import { DomainError } from "../errors.js";
 import type { GoalRequirement } from "./goal-requirements.js";
 
+export type GoalSynthesisOutcome = "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED";
+
+export function isGoalSynthesisOutcome(outcome: unknown): outcome is GoalSynthesisOutcome {
+  return outcome === "RESULT_SYNTHESIZED" || outcome === "RESULT_CONTINUE" || outcome === "RESULT_BLOCKED";
+}
+
 export interface GoalSynthesisClaim { statement: string; requirementIds: string[]; resultIds: string[] }
 export interface GoalSynthesisGap { description: string; requirementIds: string[]; resultIds: string[]; advisory?: true }
 export interface GoalSynthesisConflict {
@@ -38,8 +44,8 @@ function materialSynthesisGaps(draft: GoalSynthesisDraft, requirements?: readonl
 
 /** Additional verification is not a reason for another automatic evidence layer. */
 export function assertMaterialContinuationDraft(draft: GoalSynthesisDraft | undefined, requirements?: readonly RequirementImportance[]): void {
-  if (draft !== undefined && draft.unresolved.length + draft.conflicts.length > 0 && materialSynthesisGaps(draft, requirements).length === 0) {
-    throw new DomainError("goal_synthesis_state_invalid", "Only advisory observations or out-of-acceptance criteria remain. Submit RESULT_SYNTHESIZED with verified coverage, or identify a material gap.");
+  if (draft !== undefined && materialSynthesisGaps(draft, requirements).length === 0) {
+    throw new DomainError("goal_synthesis_state_invalid", "No material gap is declared. Submit RESULT_SYNTHESIZED with verified coverage, or identify a material gap.");
   }
 }
 

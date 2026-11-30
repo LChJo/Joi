@@ -11,7 +11,7 @@ import { needsWorkbenchChoice, parseWorkbenchProposal } from "../../../shared/wo
 import { DomainError } from "../../domain/errors.js";
 import { assertCurrentRequirements, hasOnlyInitialRequirementSource } from "../../domain/work/goal-requirements.js";
 import { assessGoalSynthesis, hasCurrentGoalSynthesisCoverage, buildGoalSynthesisState, readStoredSynthesisState } from "./sqlite-goal-synthesis-state.js";
-import { assertMaterialContinuationDraft, type GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
+import { assertMaterialContinuationDraft, type GoalSynthesisDraft, type GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import { normalizeCompletionSummary, sanitizeAgentConversationText } from "../../application/partners/agent-conversation-presentation.js";
 import type { JoiInputCompletion } from "../../application/ports/joi-coordinator.js";
 import { normalizeJoiFailureReasonCode } from "../../application/joi/joi-input-failure.js";
@@ -1205,17 +1205,17 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     }
   }
 
-  async validateSynthesisState(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean, continuing?: boolean): Promise<void> {
+  async validateSynthesisState(inputId: string, draft: GoalSynthesisDraft | undefined, outcome: GoalSynthesisOutcome): Promise<void> {
     this.database.transaction(connection => {
       const input = connection.prepare(`SELECT goal_input_id,workbench_id,result_revision,requirements_revision
         FROM joi_inbox_messages WHERE input_id=? AND input_id LIKE 'joi_result_input:goal:%'`).get(inputId);
       if (typeof input?.goal_input_id !== "string" || typeof input.workbench_id !== "string" || typeof input.result_revision !== "number") {
         throw new DomainError("goal_synthesis_state_invalid", "Synthesis requires a versioned goal input.");
       }
-      if (continuing === true) assertMaterialContinuationDraft(draft, loadGoalRequirements(connection, input.goal_input_id)?.requirements);
+      if (outcome === "RESULT_CONTINUE") assertMaterialContinuationDraft(draft, loadGoalRequirements(connection, input.goal_input_id)?.requirements);
       buildGoalSynthesisState(connection, { goalInputId: input.goal_input_id, workbenchId: input.workbench_id,
         resultRevision: input.result_revision, requirementsRevision: Number(input.requirements_revision ?? 0),
-        requireCoverage: completing === true,
+        requireCoverage: outcome === "RESULT_SYNTHESIZED",
         ...(draft === undefined ? {} : { draft }) });
     });
   }

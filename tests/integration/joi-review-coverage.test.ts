@@ -35,7 +35,7 @@ it("reuses unchanged requirement evidence alongside new evidence and reports the
     const claim = { statement: "PRIVATE_SYNTHESIS_TEXT", requirementIds: ["report", "audit", "appendix"],
       resultIds: ["result-1", "result-2", "result-3"] };
     const synthesisState = { version: 1 as const, claims: [claim], unresolved: [], conflicts: [] };
-    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, synthesisState, true)).rejects.toMatchObject({
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, synthesisState, "RESULT_SYNTHESIZED")).rejects.toMatchObject({
       code: "goal_synthesis_coverage_incomplete",
       issues: {
         missingRequirementIds: ["audit", "appendix"],
@@ -47,15 +47,20 @@ it("reuses unchanged requirement evidence alongside new evidence and reports the
       },
     });
     await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...synthesisState,
-      claims: [{ ...claim, requirementIds: ["audit"], resultIds: ["result-1"] }] }, true))
+      claims: [{ ...claim, requirementIds: ["audit"], resultIds: ["result-1"] }] }, "RESULT_SYNTHESIZED"))
       .rejects.toMatchObject({ issues: { missingRequirementIds: ["report", "audit", "appendix"] } });
     await read("result-2");
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, synthesisState, "RESULT_CONTINUE")).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+    await expect(fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
+      outcome: "RESULT_CONTINUE", completionSummary: "No remaining gaps.", synthesisState,
+    })).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, undefined, "RESULT_CONTINUE")).resolves.toBeUndefined();
     const optionalReview = { description: "An additional independent review could increase confidence", requirementIds: ["report"], resultIds: [] };
     const advisory = { ...optionalReview, advisory: true as const };
-    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...synthesisState, unresolved: [advisory] }, true)).resolves.toBeUndefined();
-    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...synthesisState, unresolved: [optionalReview] }, true))
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...synthesisState, unresolved: [advisory] }, "RESULT_SYNTHESIZED")).resolves.toBeUndefined();
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...synthesisState, unresolved: [optionalReview] }, "RESULT_SYNTHESIZED"))
       .rejects.toMatchObject({ code: "goal_synthesis_coverage_incomplete" });
-    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...synthesisState, claims: [], unresolved: [advisory] }, true))
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...synthesisState, claims: [], unresolved: [advisory] }, "RESULT_SYNTHESIZED"))
       .rejects.toMatchObject({ code: "goal_synthesis_coverage_incomplete" });
     await expect(fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
       outcome: "RESULT_CONTINUE", completionSummary: "Only an optional review remains.",
@@ -65,12 +70,12 @@ it("reuses unchanged requirement evidence alongside new evidence and reports the
       unresolved: [{ description: "Internal word limit not met", requirementIds: ["brevity"], resultIds: [] }],
       conflicts: [{ description: "Reviewer used an additional internal numeric whitelist", requirementIds: [], resultIds: ["result-2"] }],
     };
-    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, internalCriteria, false, true)).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, internalCriteria, "RESULT_CONTINUE")).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
     await expect(fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
       outcome: "RESULT_CONTINUE", completionSummary: "Only internal criteria remain.", synthesisState: internalCriteria,
     })).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
-    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, internalCriteria, true)).resolves.toBeUndefined();
-    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...internalCriteria, unresolved: [...internalCriteria.unresolved, optionalReview] }, false, true)).resolves.toBeUndefined();
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, internalCriteria, "RESULT_SYNTHESIZED")).resolves.toBeUndefined();
+    await expect(fixture.inbox.validateSynthesisState(fixture.inputId, { ...internalCriteria, unresolved: [...internalCriteria.unresolved, optionalReview] }, "RESULT_CONTINUE")).resolves.toBeUndefined();
     await expect(fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
       outcome: "RESULT_SYNTHESIZED", completionSummary: "Existing report and new checks delivered.",
       synthesisState: { ...synthesisState, conflicts: [{ description: "Conflicting report review",
@@ -191,7 +196,7 @@ it.each(["valid","missing","withdrawn","recovered"])("applies the real coverage 
         createTurn: ({ inputId,turnId,workbenchId,sessionId,createdAt,requirementsRevision }) =>
           fixture.inbox.createTurn({ inputId,turnId,workbenchId,sessionId,createdAt,
             ...(requirementsRevision === undefined ? {} : { requirementsRevision }) }),
-        validateSynthesisState: (id,state,completing) => fixture.inbox.validateSynthesisState(id,state,completing),
+        validateSynthesisState: (id,state,outcome) => fixture.inbox.validateSynthesisState(id,state,outcome),
         completeInput: (id,turnId,completion) => fixture.inbox.completeInput(id,turnId,completion),
         failTurn: (id,turnId,failure) => fixture.inbox.failTurn(id,turnId,failure),
         requireClarification: (id,reason) => fixture.inbox.requireClarification(id,reason),

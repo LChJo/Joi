@@ -62,14 +62,23 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
   if (!Number.isInteger(update.processedSourceRevision) || update.processedSourceRevision < current.processedSourceRevision || update.processedSourceRevision > current.sourceRevision) {
     throw new DomainError("goal_requirements_pending", "Acknowledge only the sequentially processed user sources.");
   }
-  const requirements = new Map(current.requirements.map(item => [item.id, item]));
   const latestRoutineSourceRevision = current.latestRoutineSourceRevision ?? 0;
+  const expired = (item: GoalRequirement) => item.lifetime === "EXECUTION" && item.source.sourceRevision < latestRoutineSourceRevision;
+  const requirements = new Map(current.requirements.filter(item => !expired(item)).map(item => [item.id, item]));
   const touched = new Set<string>();
   for (const change of [...update.upserts, ...update.retirements]) {
     if (!change.id.trim() || change.id.length > 120 || touched.has(change.id)) throw new DomainError("goal_requirements_invalid", "Requirement identifiers must be unique and nonblank.");
     touched.add(change.id);
-    const previous = requirements.get(change.id);
     const candidate = "text" in change ? change as GoalRequirement : undefined;
+    if (candidate !== undefined) {
+      if (!candidate.text.trim() || !["OBJECTIVE", "DELIVERABLE", "CONSTRAINT", "PREFERENCE"].includes(candidate.kind)
+        || !["GLOBAL", "SCOPED"].includes(candidate.scope) || typeof candidate.mandatory !== "boolean"
+        || (candidate.lifetime !== undefined && !["EXECUTION"].includes(candidate.lifetime))) {
+        throw new DomainError("goal_requirements_invalid", "A requirement must have text, kind and scope.");
+      }
+      if (expired(candidate)) continue;
+    }
+    const previous = requirements.get(change.id);
     const unchanged = previous !== undefined && candidate !== undefined && sameGoalRequirement(previous, candidate);
     const laterUnprocessedSpan = change.source.sourceRevision === previous?.source.sourceRevision
       && change.source.start >= previous.source.end && change.source.sourceRevision > current.processedSourceRevision;
@@ -80,16 +89,10 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
     if (!unchanged && previous !== undefined && change.explicitUserCorrection !== true) {
       throw new DomainError("goal_requirements_user_correction_required", "Explicitly identify the user's correction before replacing or retiring a requirement.");
     }
-    if ("text" in change) {
-      const item = change as GoalRequirement;
-      if (!item.text.trim() || !["OBJECTIVE", "DELIVERABLE", "CONSTRAINT", "PREFERENCE"].includes(item.kind)
-        || !["GLOBAL", "SCOPED"].includes(item.scope) || typeof item.mandatory !== "boolean"
-        || (item.lifetime !== undefined && !["EXECUTION"].includes(item.lifetime))) {
-        throw new DomainError("goal_requirements_invalid", "A requirement must have text, kind and scope.");
-      }
+    if (candidate !== undefined) {
       // Existing identifiers retain their own correction and provenance even when their texts converge.
-      if (previous !== undefined || ![...requirements.values()].some(existing => sameGoalRequirement(existing, item))) {
-        requirements.set(item.id, unchanged ? previous : item);
+      if (previous !== undefined || ![...requirements.values()].some(existing => sameGoalRequirement(existing, candidate))) {
+        requirements.set(candidate.id, unchanged ? previous : candidate);
       }
     } else {
       if (previous === undefined) throw new DomainError("goal_requirements_invalid", "Cannot retire an unknown requirement.");
@@ -106,8 +109,7 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
     touched.add(repair.id);
     requirements.delete(repair.id);
   }
-  return [...requirements.values()].filter(requirement => requirement.lifetime !== "EXECUTION"
-    || requirement.source.sourceRevision >= latestRoutineSourceRevision);
+  return [...requirements.values()];
 }
 
 /** Private rendering omits provenance bodies and replaces one transient request section. */

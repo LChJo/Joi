@@ -1,6 +1,6 @@
 import { DomainError } from "../../domain/errors.js";
 import { isSynthesisStateCorrection } from "../../domain/work/joi-turn-recovery.js";
-import { GoalSynthesisCoverageError } from "../../domain/work/goal-synthesis-state.js";
+import { GoalSynthesisCoverageError, isGoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import type { EvolutionService } from "../evolution/evolution-service.js";
 import type { WorkbenchCatalog } from "../ports/workbench-context.js";
 import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
@@ -677,10 +677,10 @@ export class JoiCoordinator {
           }
           if (repair === "synthesis-disposition") {
             if (sideEffectStarted()) throw new DomainError(synthesisRecovery?.code ?? "goal_synthesis_correction_exhausted", "Synthesis recovery requires read-only tools.");
-            if ((committedTurnOutcome === "RESULT_SYNTHESIZED" || committedTurnOutcome === "RESULT_CONTINUE" || committedTurnOutcome === "RESULT_BLOCKED")
+            if (isGoalSynthesisOutcome(committedTurnOutcome)
               && normalizeCompletionSummary(completionText) !== "") {
               try {
-                await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome === "RESULT_SYNTHESIZED", committedTurnOutcome === "RESULT_CONTINUE");
+                await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome);
                 break;
               } catch (error) {
                 if (!(error instanceof GoalSynthesisCoverageError) || error.issues.requirementsStatus !== "READY") throw error;
@@ -734,7 +734,7 @@ export class JoiCoordinator {
             turnImages = undefined;
             continue;
           }
-          const synthesisOutcomeCommitted = committedTurnOutcome === "RESULT_SYNTHESIZED" || committedTurnOutcome === "RESULT_CONTINUE" || committedTurnOutcome === "RESULT_BLOCKED";
+          const synthesisOutcomeCommitted = isGoalSynthesisOutcome(committedTurnOutcome);
           if (observedToolCalls.size > 0 && committedOutcomeTools.size === 0 || isGoalSynthesis && !synthesisOutcomeCommitted) {
             if (completionRepairAttempted) {
               throw new DomainError("joi_turn_outcome_uncommitted", "The reasoning Turn ended without a committed outcome.");
@@ -771,8 +771,8 @@ export class JoiCoordinator {
             turnImages = undefined;
             continue;
           }
-          if (isGoalSynthesis) {
-            await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome === "RESULT_SYNTHESIZED", committedTurnOutcome === "RESULT_CONTINUE");
+          if (isGoalSynthesis && isGoalSynthesisOutcome(committedTurnOutcome)) {
+            await this.dependencies.store.validateSynthesisState?.(inputId, committedSynthesisState, committedTurnOutcome);
           }
           break;
         } catch (error) {
@@ -827,7 +827,7 @@ export class JoiCoordinator {
           }) ?? null;
           if (fallback === null || attemptedSources.has(fallback.sourceId)) {
             if (!recoveryFailed || !rejection.coverageReady) throw error;
-            await this.dependencies.store.validateSynthesisState?.(inputId, undefined, false);
+            await this.dependencies.store.validateSynthesisState?.(inputId, undefined, "RESULT_BLOCKED");
             committedTurnOutcome = "RESULT_BLOCKED";
             committedSynthesisState = undefined;
             completionText = SYNTHESIS_BLOCKED_SUMMARY;

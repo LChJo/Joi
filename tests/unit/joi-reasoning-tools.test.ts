@@ -1099,7 +1099,8 @@ describe("AC-43/48 evidence tools", () => {
   });
 
   it("keeps synthesis state private in tool details and rejects it on ordinary inputs",async () => {
-    const state = { version: 1,claims: [{ statement: "PRIVATE_SYNTHESIS_STATE",requirementIds: ["requirement"],resultIds: ["result"] }],unresolved: [],conflicts: [] };
+    const state = { version: 1,claims: [{ statement: "PRIVATE_SYNTHESIS_STATE",requirementIds: ["requirement"],resultIds: ["result"] }],
+      unresolved: [{ description: "Remaining required evidence", requirementIds: ["requirement"], resultIds: [] }],conflicts: [] };
     const synthesis = makeTools({ inputId: "joi_result_input:goal:original:r7:q2",goalInputId: "original" });
     const tool = synthesis.tools.find(value => value.name === "turn_complete");
     if (tool === undefined) throw new Error("Missing completion tool.");
@@ -1108,6 +1109,17 @@ describe("AC-43/48 evidence tools", () => {
     expect(JSON.stringify(output.content)).not.toContain("PRIVATE_SYNTHESIS_STATE");
     expect(JSON.stringify(output.content)).toContain("VALIDATED");
     await expect(makeTools().call("turn_complete",{ outcome: "DIRECT_ANSWER",synthesisState: state })).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+  });
+
+  it("rejects an explicitly empty continuation draft but preserves a legacy continuation without a draft", async () => {
+    const synthesis = makeTools({ inputId: "joi_result_input:goal:original:r7:q2", goalInputId: "original" });
+    const tool = synthesis.tools.find(value => value.name === "turn_complete");
+    if (tool === undefined) throw new Error("Missing completion tool.");
+    const empty = { version: 1, claims: [], unresolved: [], conflicts: [] };
+    expect(await tool.execute("empty", { outcome: "RESULT_CONTINUE", synthesisState: empty })).toMatchObject({ isError: true, details: { reasonCode: "goal_synthesis_state_invalid" } });
+    const legacy = await tool.execute("legacy", { outcome: "RESULT_CONTINUE" });
+    expect(legacy.isError).not.toBe(true);
+    expect(JSON.stringify(legacy.content)).toContain("VALIDATED");
   });
 
   it("returns invalid evidence to the model before declaring a synthesis complete", async () => {
@@ -1126,7 +1138,7 @@ describe("AC-43/48 evidence tools", () => {
     const completed = await tool.execute("fixed", { outcome: "RESULT_SYNTHESIZED", synthesisState: fixed });
     expect(completed).not.toHaveProperty("isError", true);
     expect(completed.details).toEqual({ synthesisState: fixed });
-    expect(validate).toHaveBeenNthCalledWith(2, inputId, fixed, true, false);
+    expect(validate).toHaveBeenNthCalledWith(2, inputId, fixed, "RESULT_SYNTHESIZED");
   });
 
   it("bounds repeated invalid synthesis references without asking the user", async () => {

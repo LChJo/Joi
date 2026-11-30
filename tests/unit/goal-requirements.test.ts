@@ -50,6 +50,21 @@ describe("effective requirement merge invariants", () => {
     expect(renderGoalRequirements({ ...contract, requirements: [temporary] })).toContain('"lifetime":"EXECUTION"');
   });
 
+  it.each([false, true])("preserves an identical current occurrence instruction when delayed old input is merged (reversed=%s)", reversed => {
+    const expired: GoalRequirement = { ...rule, id: "expired", lifetime: "EXECUTION", text: "Check the date this occurrence", source: correction };
+    const latest: GoalRequirement = { ...expired, id: "current", source: { ...correction, sourceRevision: 3 } };
+    const current = { ...contract, sourceRevision: 3, latestRoutineSourceRevision: 3 };
+    const upserts = reversed ? [latest, expired] : [expired, latest];
+    expect(mergeGoalRequirements(current, update({ processedSourceRevision: 3, upserts }))).toEqual([rule, latest]);
+  });
+
+  it("does not let a delayed expired correction replace a durable rule using its stable id", () => {
+    const expired = { ...rule, lifetime: "EXECUTION" as const, text: "Correct the previous date this occurrence", source: correction };
+    const current = { ...contract, sourceRevision: 3, latestRoutineSourceRevision: 3 };
+    expect(mergeGoalRequirements(current, update({ processedSourceRevision: 3, upserts: [{ ...expired, explicitUserCorrection: true }] }))).toEqual([rule]);
+    expect(mergeGoalRequirements(current, update({ processedSourceRevision: 3, upserts: [expired] }))).toEqual([rule]);
+  });
+
   it.each([
     { id: "" }, { id: "x".repeat(121) }, { text: " " }, { kind: "UNKNOWN" }, { scope: "UNKNOWN" }, { mandatory: "yes" },
   ])("rejects malformed requirements %j", patch => {

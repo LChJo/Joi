@@ -32,7 +32,7 @@ describe("AC-48/53/67 synthesis claim requirement provenance", () => {
     try {
       connection.exec(`CREATE TABLE joi_goal_requirements(goal_input_id TEXT,workbench_id TEXT,revision INTEGER,processed_source_revision INTEGER);
         CREATE TABLE joi_goal_requirement_snapshots(goal_input_id TEXT,revision INTEGER,requirements_json TEXT);
-        CREATE TABLE joi_goal_requirement_sources(goal_input_id TEXT,source_revision INTEGER);
+        CREATE TABLE joi_goal_requirement_sources(goal_input_id TEXT,source_revision INTEGER,kind TEXT,source_key TEXT);
         CREATE TABLE joi_goal_outcomes(input_id TEXT,synthesis_state_json TEXT);
         CREATE TABLE work_items(work_id TEXT,input_id TEXT,workbench_id TEXT,status TEXT);
         CREATE TABLE work_results(result_id TEXT,work_id TEXT,run_id TEXT,workbench_id TEXT,status TEXT,action_id TEXT,is_late INTEGER,is_authoritative INTEGER);

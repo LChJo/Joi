@@ -1,7 +1,7 @@
 import type { WorkbenchSummary } from "./workbench-context.js";
 import type { WorkbenchProposalDto } from "../../../shared/joi.js";
 import type { SourceFailureKind } from "../../domain/model-sources/model-source.js";
-import type { GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
+import type { GoalSynthesisDraft, GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import type { GoalEvidenceChangesQuery } from "./goal-evidence.js";
 import type { JoiTurnRetryState } from "./joi-task.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
@@ -58,7 +58,7 @@ export interface JoiPendingInput {
   status: "CLARIFICATION_REQUIRED" | "CONSUMED" | "PENDING" | "ROUTED";
 }
 
-export type JoiCompletionOutcome = "DIRECT_ANSWER" | "TEAM_READY" | "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED";
+export type JoiCompletionOutcome = "DIRECT_ANSWER" | "TEAM_READY" | GoalSynthesisOutcome;
 
 export interface JoiInputCompletion {
   synthesisState?: GoalSynthesisDraft;
@@ -71,7 +71,7 @@ export interface JoiInputCompletion {
 export interface JoiCoordinatorStore {
   finalizeInput?(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   deferObsoleteSynthesis?(inputId: string, turnId?: string): Promise<boolean>;
-  validateSynthesisState?(inputId: string, draft?: GoalSynthesisDraft, completing?: boolean, continuing?: boolean): Promise<void>;
+  validateSynthesisState?(inputId: string, draft: GoalSynthesisDraft | undefined, outcome: GoalSynthesisOutcome): Promise<void>;
   completeResolvedAction?(input: { actionId: string; inputId: string; turnId: string }): Promise<void>;
   completeInput(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   createTurn(input: {

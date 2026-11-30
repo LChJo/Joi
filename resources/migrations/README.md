@@ -1,5 +1,9 @@
 # SQLite migrations
 
+Migration 128 adds an opaque `statistics_facts` read-projection revision. Triggers invalidate it when any statistics snapshot fact changes, including replacement of an existing token observation, goal requirement currency and workbench labels. Existing numeric ledger rows are unchanged.
+
+Migration 127 adds private goal requirement source-read receipts scoped to one Turn and immutable occurrence-scope repair audit references. A repair requires complete coverage of its original source span in the running Turn. Upgrade does not infer historical reads or change any existing requirement snapshot.
+
 Migration 120 保存每个派发执行的安全监督事实：活动与进度时间、工具生命周期、输出字节、停止请求和停止未确认状态。仅补充运行投影，不修改 Work 状态、重放权限或写租约。执行进入终态时清除活动监督行；升级不扫描历史私有输出。
 
 Migration 114 indexes original goal inputs by Workbench for browsing published conclusions. It uses the existing immutable result journal and preserves stored results and their identifiers. See [Workbench history](../../docs/historical-context-policy-spec.md#23-工作台近期依据索引与按需查询).
