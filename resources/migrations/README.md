@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 129 stores a display-only `name：prompt` title on each automation-created goal. Existing roots are backfilled from the creating run's matching idempotency key, including soft-deleted Routines; the original execution prompt is preferred when frozen, otherwise the current Routine prompt is used. Ordinary continuation targets and original execution bodies remain unchanged.
+
 Migration 128 adds an opaque `statistics_facts` read-projection revision. Triggers invalidate it when any statistics snapshot fact changes, including replacement of an existing token observation, goal requirement currency and workbench labels. Existing numeric ledger rows are unchanged.
 
 Migration 127 adds private goal requirement source-read receipts scoped to one Turn and immutable occurrence-scope repair audit references. A repair requires complete coverage of its original source span in the running Turn. Upgrade does not infer historical reads or change any existing requirement snapshot.

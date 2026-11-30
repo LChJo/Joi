@@ -18,6 +18,7 @@ const text = (row: Row, key: string): string => {
   return value;
 };
 const optionalText = (row: Row, key: string): string | undefined => typeof row[key] === "string" ? row[key] : undefined;
+const routineGoalTitle = (routine: Pick<AutomationRecord, "name" | "prompt">): string => `${routine.name}：${routine.prompt}`;
 
 export class SqliteAutomationStore implements AutomationStore {
   constructor(private readonly database: TransactionalDatabase) {}
@@ -196,9 +197,9 @@ export class SqliteAutomationStore implements AutomationStore {
         });
       }
       connection.prepare(`INSERT INTO joi_inbox_messages
-        (input_id, idempotency_key, body, status, workbench_id, automation_routine_id, created_at, updated_at)
-        VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?)`).run(
-        input.inputId, key, `Execute Routine once. routineId=${input.routineId}`, text(routine, "workbench_id"), input.routineId, input.now, input.now,
+        (input_id, idempotency_key, body, status, workbench_id, automation_routine_id, automation_goal_title, created_at, updated_at)
+        VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?)`).run(
+        input.inputId, key, `Execute Routine once. routineId=${input.routineId}`, record.workbenchId, input.routineId, routineGoalTitle(record), input.now, input.now,
       );
       connection.prepare(`INSERT INTO joi_automation_runs
         (run_id, routine_id, occurrence_at, input_id, idempotency_key, triggered_at, queued_at, merge_count, status, result)
@@ -299,8 +300,8 @@ export class SqliteAutomationStore implements AutomationStore {
             const inputId = `joi_automation_input:${routine.routineId}:${occurrenceKey}`;
             const idempotencyKey = `automation:${routine.routineId}:${occurrenceKey}`;
             connection.prepare(`INSERT OR IGNORE INTO joi_inbox_messages
-              (input_id, idempotency_key, body, status, workbench_id, automation_routine_id, created_at, updated_at)
-              VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?)`).run(inputId, idempotencyKey, `Execute Routine once. routineId=${routine.routineId}`, routine.workbenchId, routine.routineId, input.now, input.now);
+              (input_id, idempotency_key, body, status, workbench_id, automation_routine_id, automation_goal_title, created_at, updated_at)
+              VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?)`).run(inputId, idempotencyKey, `Execute Routine once. routineId=${routine.routineId}`, routine.workbenchId, routine.routineId, routineGoalTitle(routine), input.now, input.now);
             connection.prepare(`UPDATE joi_automation_runs SET occurrence_at = ?, input_id = ?, idempotency_key = ?, triggered_at = ?, queued_at = ?, merge_count = merge_count + ?, status = 'PENDING', result = 'PENDING', reason_code = NULL WHERE run_id = ?`).run(latest.toISOString(), inputId, idempotencyKey, input.now, input.now, Math.max(0, count - 1), text(pending, "run_id"));
             connection.prepare("UPDATE joi_automations SET pending_trigger_at = ?, next_run_at = ?, last_run_at = ?, updated_at = ? WHERE routine_id = ?").run(latest.toISOString(), nextAt, latest.toISOString(), input.now, routine.routineId);
             triggers.push({ inputId, routineId: routine.routineId, runId: text(pending, "run_id") });
@@ -321,9 +322,9 @@ export class SqliteAutomationStore implements AutomationStore {
         const inputId = `joi_automation_input:${routine.routineId}:${occurrenceKey}`;
         const idempotencyKey = `automation:${routine.routineId}:${occurrenceKey}`;
         connection.prepare(`INSERT OR IGNORE INTO joi_inbox_messages
-          (input_id, idempotency_key, body, status, workbench_id, automation_routine_id, created_at, updated_at)
-          VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?)`).run(
-          inputId, idempotencyKey, `Execute Routine once. routineId=${routine.routineId}`, routine.workbenchId, routine.routineId, input.now, input.now,
+          (input_id, idempotency_key, body, status, workbench_id, automation_routine_id, automation_goal_title, created_at, updated_at)
+          VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?)`).run(
+          inputId, idempotencyKey, `Execute Routine once. routineId=${routine.routineId}`, routine.workbenchId, routine.routineId, routineGoalTitle(routine), input.now, input.now,
         );
         connection.prepare(`INSERT OR IGNORE INTO joi_automation_runs
           (run_id, routine_id, occurrence_at, input_id, idempotency_key, triggered_at, queued_at, merge_count, status, result)

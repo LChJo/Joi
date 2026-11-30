@@ -10,11 +10,11 @@ const display = (value: string | number | null | undefined): string => sanitizeA
 
 /** The caller holds one read snapshot; every relation is scoped to the same original goal. */
 export function queryJoiGoalDetail(db: DatabaseSync, goalId: string, page: ReturnType<typeof goalDetailPage>): JoiGoalDetailDto | null {
-  const goal = db.prepare(`SELECT body, workbench_id FROM joi_inbox_messages
+  const goal = db.prepare(`SELECT COALESCE(automation_goal_title, body) AS display_title, workbench_id FROM joi_inbox_messages
     WHERE input_id=? AND goal_input_id IS NULL AND dismissed_at IS NULL
       AND input_id NOT LIKE 'joi_result_input:%' AND input_id NOT LIKE 'joi_harness_review:%'`).get(goalId) as Row | undefined;
   if (goal === undefined) return null;
-  const result: JoiGoalDetailDto = { goalId, fullTitle: display(goal.body) || "未命名目标" };
+  const result: JoiGoalDetailDto = { goalId, fullTitle: display(goal.display_title) || "未命名目标" };
   const map = db.prepare(`SELECT m.destination, m.status, m.revision, m.detail_revision, m.path_order_revision, m.desktop_retired_through_layer,
     (SELECT COALESCE(MAX(layer),0) FROM joi_harness_paths WHERE goal_input_id=m.goal_input_id AND layer>m.desktop_retired_through_layer) AS current_layer,
     (SELECT COUNT(*) FROM joi_harness_paths p WHERE p.goal_input_id=m.goal_input_id

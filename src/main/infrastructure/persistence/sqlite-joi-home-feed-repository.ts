@@ -311,7 +311,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
 
   async load(now: Date): Promise<JoiHomeFeedDto> {
     return this.database.transaction((connection) => {
-      const rows = connection.prepare(`SELECT i.input_id, i.body, i.status AS inbox_status, i.archived_at, i.clarification_reason_code, i.clarification_prompt,
+      const rows = connection.prepare(`SELECT i.input_id, COALESCE(i.automation_goal_title, i.body) AS display_title, i.status AS inbox_status, i.archived_at, i.clarification_reason_code, i.clarification_prompt,
         gate.status AS gate_status, gate.question_id, gate.question_version,
         (SELECT a.created_at FROM joi_user_action_requests a WHERE a.input_id=i.input_id
           AND a.kind='GOAL_CONTINUATION' AND a.status='OPEN' AND ${AUTO_CONTINUATION_GATE_SQL}
@@ -433,7 +433,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         const total = number(row, "work_total");
         const active = number(row, "work_active");
         const activeRuns = number(row, "active_runs");
-        const rawTitle = maskSecretText(text(row, "body")).replace(/\s+/gu, " ").trim();
+        const rawTitle = maskSecretText(text(row, "display_title")).replace(/\s+/gu, " ").trim();
         const title = rawTitle.length > 120 ? `${rawTitle.slice(0, 120)}…` : rawTitle;
         const blockedRecoveryExhausted = status === "FAILED" && row.outcome_disposition === "BLOCKED";
         const continuationDecision = status === "NEEDS_ATTENTION"
@@ -575,7 +575,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         };
       }).filter((item) => item.phase === "queued" || item.phase === "progressing" || Date.parse(item.expiresAt ?? "") > now.getTime()));
       const unassignedActions = (connection.prepare(`SELECT i.input_id, i.workbench_id, i.status, i.clarification_reason_code,
-        i.clarification_prompt, i.workbench_proposal_json, i.body, i.created_at, i.canceled_at, gate.question_id, gate.question_version
+        i.clarification_prompt, i.workbench_proposal_json, COALESCE(i.automation_goal_title, i.body) AS display_title, i.created_at, i.canceled_at, gate.question_id, gate.question_version
         FROM joi_inbox_messages i LEFT JOIN joi_goal_execution_gates gate ON gate.goal_input_id = i.input_id
         WHERE i.dismissed_at IS NULL AND i.workbench_id IS NULL AND i.status = 'CLARIFICATION_REQUIRED'
         ORDER BY i.created_at DESC, i.input_id DESC`).all() as Row[]).map((row) => {
@@ -591,7 +591,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         questionId: typeof row.question_id === "string" ? row.question_id : `legacy_question:${text(row, "input_id")}`,
         questionVersion: typeof row.question_version === "number" ? row.question_version : 1,
         status: "CLARIFICATION_REQUIRED" as const,
-        textPreview: maskSecretText(text(row, "body")).replace(/\s+/gu, " ").trim().slice(0, 81),
+        textPreview: maskSecretText(text(row, "display_title")).replace(/\s+/gu, " ").trim().slice(0, 81),
       }; });
       return { goals, thinking, unassignedActions };
     });

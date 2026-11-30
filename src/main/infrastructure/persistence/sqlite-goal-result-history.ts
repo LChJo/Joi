@@ -48,7 +48,7 @@ export function queryPublishedWorkbenchResults(db: DatabaseSync, workbenchId: st
   if (cursor !== undefined && anchor === undefined) return null;
   const keyset = anchor === undefined ? "" : "AND (h.completed_at,h.result_id)<(?,?)";
   const args = anchor === undefined ? [workbenchId,limit + 1] : [workbenchId,anchor.completed_at ?? null,cursor ?? null,limit + 1];
-  const rows = db.prepare(`SELECT page.result_id,page.completed_at,page.status,substr(g.body,1,160) AS title
+  const rows = db.prepare(`SELECT page.result_id,page.completed_at,page.status,substr(COALESCE(g.automation_goal_title,g.body),1,160) AS title
     FROM (SELECT h.result_id,h.completed_at,h.status,h.goal_input_id ${workbenchResults} ${keyset}
       ORDER BY h.completed_at DESC,h.result_id DESC LIMIT ?) page
     JOIN joi_inbox_messages g ON g.input_id=page.goal_input_id

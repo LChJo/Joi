@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
 
 import { AutomationService } from "../../src/main/application/automation/automation-service";
 import { SqliteAutomationStore } from "../../src/main/infrastructure/persistence/sqlite-automation-store";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
+import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository";
+import { queryPublishedWorkbenchResults } from "../../src/main/infrastructure/persistence/sqlite-goal-result-history";
 import { appendGoalRequirementSource, SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository";
 import { createRuntimeFixture } from "../support/runtime-fixture";
 
@@ -23,6 +26,85 @@ function insertGoal(fixture: Awaited<ReturnType<typeof createRuntimeFixture>>, i
 }
 
 describe("Routine persistence", () => {
+  it.each(["manual", "scheduled", "recovered"] as const)("AC-63 preserves the original Routine title for a %s new goal", async (mode) => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const workbench = await fixture.workbenchRegistry.create({ name: "Routine WB", personaSummary: "summary", projectLabel: "project", scopeSummary: "scope" });
+      const store = new SqliteAutomationStore(fixture.database);
+      const service = new AutomationService({ clock: fixture.clock, ids: fixture.ids, store, workbenches: fixture.workbenches });
+      const name = "每日消息待办整理";
+      const prompt = "提取消息中的待办事项";
+      const title = `${name}：${prompt}`;
+      const routine = await service.create({ frequency: { kind: "interval", hours: 1 }, name, prompt, workbenchId: workbench.workbenchId });
+      const ready = () => fixture.database.transaction(db => db.prepare("UPDATE workbench_workspace_bindings SET status='READY' WHERE workbench_id=?").run(workbench.workbenchId));
+      const claim = () => store.claimDue({ now: fixture.clock.now().toISOString(), timezone: "UTC" });
+      if (mode !== "recovered") ready();
+      const trigger = mode === "manual" ? await store.runNow({ routineId: routine.routineId, inputId: "manual-goal", idempotencyKey: "manual", now: fixture.clock.now().toISOString() }) : await (async () => {
+        fixture.clock.advance(60 * 60 * 1_000);
+        if (mode === "recovered") { expect(await claim()).toEqual([]); ready(); }
+        return (await claim())[0];
+      })();
+      const goalId = trigger?.inputId;
+      if (goalId === undefined) throw new Error("Missing scheduled goal");
+      const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      const assertTitle = async () => {
+        expect((await feed.load(fixture.clock.now())).goals.find(goal => goal.goalId === goalId)?.title).toBe(title);
+        expect(await feed.loadGoalDetail(goalId, {})).toMatchObject({ fullTitle: title });
+      };
+      await assertTitle();
+      await service.update(routine.routineId, { name: "Renamed Routine", prompt: "Updated instruction" });
+      fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET body=body || ?, automation_routine_id=NULL WHERE input_id=?")
+        .run("\n[超时自动推荐，非人工回答或授权] source=TIMEOUT_DEFAULT", goalId));
+      await assertTitle();
+      await service.delete(routine.routineId);
+      await assertTitle();
+      fixture.database.transaction(db => {
+        db.prepare(`INSERT INTO joi_goal_result_history (result_id,goal_input_id,source_key,completed_at,status,body)
+          VALUES ('published-result',?,'synthetic-result',?,'COMPLETED','Synthetic conclusion')`).run(goalId, fixture.clock.now().toISOString());
+        expect(queryPublishedWorkbenchResults(db, workbench.workbenchId, 10)?.items[0]?.title).toBe(title);
+      });
+    } finally { await fixture.close(); }
+  });
+
+  it("AC-63 repairs legacy Routine goal titles without changing ordinary goals or their input bodies", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const workbench = await fixture.workbenchRegistry.create({ name: "Legacy Routine WB", personaSummary: "summary", projectLabel: "project", scopeSummary: "scope" });
+      const store = new SqliteAutomationStore(fixture.database);
+      const service = new AutomationService({ clock: fixture.clock, ids: fixture.ids, store, workbenches: fixture.workbenches });
+      const routine = await service.create({ frequency: { kind: "interval", hours: 1 }, name: "Original Routine", prompt: "Check synthetic work", workbenchId: workbench.workbenchId });
+      const now = fixture.clock.now().toISOString();
+      const run = await store.runNow({ routineId: routine.routineId, inputId: "legacy-automation", idempotencyKey: "legacy-run", now });
+      if (run === null) throw new Error("Missing legacy run");
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "legacy-automation", "Check synthetic work", "ROUTINE", run.runId));
+      await store.runNow({ routineId: routine.routineId, inputId: "legacy-unstarted", idempotencyKey: "legacy-unstarted", now });
+      await service.update(routine.routineId, { prompt: "Updated instruction" });
+      insertGoal(fixture, { inputId: "ordinary-goal", failed: true, status: "CONSUMED", workbenchId: workbench.workbenchId });
+      fixture.database.transaction(db => db.prepare("UPDATE workbench_workspace_bindings SET status='READY' WHERE workbench_id=?").run(workbench.workbenchId));
+      const continuation = await service.create({ frequency: { kind: "interval", hours: 1 }, name: "Continuation Routine", prompt: "Continue", target: { kind: "GOAL_CONTINUATION", goalId: "ordinary-goal" } });
+      expect(await store.runNow({ routineId: continuation.routineId, inputId: "unused", idempotencyKey: "continue", now })).toMatchObject({ inputId: "ordinary-goal" });
+      await service.delete(routine.routineId);
+      const migration = await readFile("resources/migrations/129_automation_goal_titles.sql", "utf8");
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE joi_inbox_messages SET body=body || ?, automation_routine_id=NULL WHERE input_id='legacy-automation'")
+          .run("\n[超时自动推荐，非人工回答或授权] source=TIMEOUT_DEFAULT");
+        const bodies = () => db.prepare("SELECT input_id,body FROM joi_inbox_messages ORDER BY input_id").all();
+        const before = bodies();
+        db.exec("ALTER TABLE joi_inbox_messages DROP COLUMN automation_goal_title");
+        db.exec(migration);
+        expect(bodies()).toEqual(before);
+        expect(db.prepare("SELECT input_id,automation_goal_title FROM joi_inbox_messages WHERE input_id IN ('legacy-automation','legacy-unstarted','ordinary-goal') ORDER BY input_id").all()).toEqual([
+          { input_id: "legacy-automation", automation_goal_title: "Original Routine：Check synthetic work" },
+          { input_id: "legacy-unstarted", automation_goal_title: "Original Routine：Updated instruction" },
+          { input_id: "ordinary-goal", automation_goal_title: null },
+        ]);
+      });
+      const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      expect(await feed.loadGoalDetail("legacy-automation", {})).toMatchObject({ fullTitle: "Original Routine：Check synthetic work" });
+      expect(await feed.loadGoalDetail("ordinary-goal", {})).toMatchObject({ fullTitle: "Goal ordinary-goal" });
+    } finally { await fixture.close(); }
+  });
+
   it("KN-04 projects the 200 newest Routine run records", async () => {
     const fixture = await createRuntimeFixture();
     try {

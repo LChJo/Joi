@@ -251,6 +251,8 @@ AC-67 搭档证据传递补充（2026-09-07）：`sqlite-partner-dispatch-instan
 5. 执行 24 小时长稳、多 Life/Alarm 峰值、磁盘不足和真实网络故障报告。
 ## AC-63 Routine
 
+AC-63 goal titles: a new goal created by a manual, scheduled or recovered Routine occurrence snapshots its name and prompt as `name：prompt`. Clarification, retries, renaming/editing/deleting the Routine and later continuation claims do not replace that title; a continuation of an ordinary user goal keeps its user-derived title. Migration 129 recovers legacy titles from the creating execution's immutable input/key association, using the frozen execution prompt when available and the current Routine prompt otherwise, without rewriting the execution body. Home, goal detail and published workbench result titles use the same saved title with their existing sanitization and length limits. `tests/integration/automation.test.ts` covers these cases.
+
 AC-63 locked-target editing (2026-11-14): while a continuation run is pending, running, or blocked, its task type and linked goal stay locked. Saving edits to its name, supplemental instruction, or frequency retains the selected goal id even though disabled controls are omitted from native form data. `tests/renderer/automation-panel.test.tsx` verifies all three states, the submitted target and edited values, and successful editor closure.
 
 AC-63 entry placement (2026-09-17): home goal cards do not show a scheduling action. The goal detail header places a `定时` action below `关闭`; it opens the existing continuation editor with the current goal selected. The Automation page remains an independent creation entry.

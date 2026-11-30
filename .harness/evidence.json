@@ -2412,12 +2412,12 @@
     {
       "id": "321ffa43-c02f-4ddb-aa43-6bd5a3b0546a",
       "kind": "source-code",
-      "claim": "Detail pagination and totals use canonical Work-path visibility before LIMIT/OFFSET while preserving safe Work and decision projections. The summary mode reads safe progress and versions only. Map pages omit progress and carry a separate path ordering revision. The desktop map projects at most the newest 100 populated layers. Its retired layer boundary never decreases. Joi can still navigate the stored history. Path totals, pages and fog links honor that boundary.",
+      "claim": "Detail pagination and totals use canonical Work-path visibility before LIMIT/OFFSET while preserving safe Work and decision projections. The summary mode reads safe progress and versions only. Map pages omit progress and carry a separate path ordering revision. The desktop map projects at most the newest 100 populated layers. Its retired layer boundary never decreases. Joi can still navigate the stored history. Path totals, pages and fog links honor that boundary. Routine-created goal detail uses the saved display title without exposing internal execution instructions.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-goal-detail.ts"
       },
-      "hash": "75aa72fe4b720b087caa19713f11b1711aece00e5ad288bfdad5305e73898121",
-      "observedAt": "2026-11-21T15:17:05.660Z",
+      "hash": "565fbaf35a1d8c2ea396c2199098c28b374f3848ac1142b5122e904a3a2152b6",
+      "observedAt": "2026-11-30T11:24:52.802Z",
       "range": {
         "startLine": 1,
         "endLine": 63
@@ -2440,15 +2440,15 @@
     {
       "id": "0139295d-c933-4f90-8dbe-e817016f1e65",
       "kind": "document",
-      "claim": "AC-07/14/44/48/53 map Worker CLI detection, current-source dispatch admission, path identity and recovery projection to bounded regressions. AC-10 covers serial ordinary turns, same-goal exclusion and bounded synthesis concurrency. AC-55 maps model network selection and legacy model cleanup to renderer, application and HTTP checks.",
+      "claim": "AC-07/14/44/48/53 map Worker CLI detection, current-source dispatch admission, path identity and recovery projection to bounded regressions. AC-10 covers serial ordinary turns, same-goal exclusion and bounded synthesis concurrency. AC-55 maps model network selection and legacy model cleanup to renderer, application and HTTP checks. AC-63 specifies stable combined Routine name and prompt titles, legacy recovery and unchanged ordinary continuation titles.",
       "location": {
         "path": "docs/10-requirements-traceability.md"
       },
-      "hash": "38339b32aad7aadb2ce2b6e30c7f96b7f65a7b9ae5e0046f33b61f7afa0cde8d",
-      "observedAt": "2026-11-24T09:33:37.447Z",
+      "hash": "d472780fe6544f4834e565ca403888cd174b443701630afd0c483d68aa74c5e9",
+      "observedAt": "2026-11-30T11:39:36.275Z",
       "range": {
         "startLine": 1,
-        "endLine": 286
+        "endLine": 288
       }
     },
     {
@@ -2706,12 +2706,12 @@
     {
       "id": "bb2f305f-a3a8-48f8-8374-aa0117dcad93",
       "kind": "source-code",
-      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections. Home goal clarification projects the ordinary persisted action deadline; exhausted recovery and user pause hide it.",
+      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections. Home goal clarification projects the ordinary persisted action deadline; exhausted recovery and user pause hide it. Routine-created goals use their independent saved display title; ordinary goals retain their body-derived title.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.ts"
       },
-      "hash": "ff6722fb0aad56fe86aed3803f9ebc594d6e9ef8804cafd63d9b864b5b3888a4",
-      "observedAt": "2026-11-28T17:04:11.746Z",
+      "hash": "fba5239d11d8b96f0e3bd1447d8beca9a52e4237223f02492df2c82907c49e28",
+      "observedAt": "2026-11-30T11:24:52.802Z",
       "range": {
         "startLine": 1,
         "endLine": 599
@@ -3283,12 +3283,12 @@
       "location": {
         "path": "resources/migrations/README.md"
       },
-      "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations. Migration 127 stores current-Turn private source-read receipts and immutable scope-repair audit references.",
-      "hash": "cc397ac1fcb257531d8ad678a034f50c3fdf211a593adacf052af1d25ba3ecff",
-      "observedAt": "2026-11-30T06:41:14.602Z",
+      "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations. Migration 127 stores current-Turn private source-read receipts and immutable scope-repair audit references. Migration 129 recovers combined Routine name and prompt titles, preferring frozen execution prompts, without replacing execution bodies.",
+      "hash": "557c52071ccf963e06e9a230bd19dd1b004eed641a5035839bf02dbebbcaf27e",
+      "observedAt": "2026-11-30T11:39:36.275Z",
       "range": {
         "startLine": 1,
-        "endLine": 136
+        "endLine": 140
       }
     },
     {
@@ -3675,9 +3675,9 @@
       "location": {
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
-      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity.",
-      "hash": "04e06aa83efff0a5fcb353c9e2b6864d483d81406042561ac35b49c9b89b1624",
-      "observedAt": "2026-11-30T06:41:14.602Z",
+      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity. Migration 129 is included in the ordered legacy upgrade sequence.",
+      "hash": "d6faed101ab9429888bd97614e83f83bb1692ee7dfde8f6e9f40ee51da18cf1c",
+      "observedAt": "2026-11-30T11:26:11.722Z",
       "range": {
         "startLine": 1,
         "endLine": 1318
@@ -5044,15 +5044,15 @@
     {
       "id": "37d8dfbe-9271-4997-8639-37bf72137e5f",
       "kind": "source-code",
-      "claim": "Scheduled occurrences atomically refresh scope and bounded credit; planning completion does not settle the occurrence. The successful continuation claim freezes the keyed Routine source in the same transaction, after preserving a missing legacy source and before accepting new occurrence supplements.",
+      "claim": "Scheduled occurrences atomically refresh scope and bounded credit; planning completion does not settle the occurrence. The successful continuation claim freezes the keyed Routine source in the same transaction, after preserving a missing legacy source and before accepting new occurrence supplements. New-goal admissions snapshot the Routine name and prompt with the inbox insert for manual, due and recovered occurrences.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-automation-store.ts"
       },
-      "hash": "b0b93089fac2141b9f5c7a980db00bf4491917955d48a04ae1c1e8f18ed3021c",
-      "observedAt": "2026-11-30T04:36:51.284Z",
+      "hash": "a21098889a87531142cc6bdbb2f9917f9f3cd208f51ea04bbffbba47572f7320",
+      "observedAt": "2026-11-30T11:39:36.275Z",
       "range": {
         "startLine": 1,
-        "endLine": 583
+        "endLine": 584
       }
     },
     {
@@ -5086,15 +5086,15 @@
     {
       "id": "aa2da7b8-6cc5-41fd-9200-0bdb398ae655",
       "kind": "source-code",
-      "claim": "Disposable runtime tests cover occurrence-only expiry, fresh budget and terminal settlement before the next claim. Claim-time source freezing preserves legacy provenance, keeps later supplements in the new occurrence and prevents duplicate source creation.",
+      "claim": "Disposable runtime tests cover occurrence-only expiry, fresh budget and terminal settlement before the next claim. Claim-time source freezing preserves legacy provenance, keeps later supplements in the new occurrence and prevents duplicate source creation. Routine title regressions cover combined name and prompt across manual, scheduled and recovered creation, name/prompt edits, timeout-answer body changes, soft deletion, historical publication and legacy migration isolation including frozen prompt recovery.",
       "location": {
         "path": "tests/integration/automation.test.ts"
       },
-      "hash": "dece5fb0ec213c5e3a49f981953276bb7a91a2f7020fba2ff300a8dd70dc7d3a",
-      "observedAt": "2026-11-30T04:36:51.284Z",
+      "hash": "78fa9b79841d9a7c11e8e3443d3cc5f1e569477f9631d4103a5d20a07870e013",
+      "observedAt": "2026-11-30T11:39:36.275Z",
       "range": {
         "startLine": 1,
-        "endLine": 448
+        "endLine": 530
       }
     },
     {
