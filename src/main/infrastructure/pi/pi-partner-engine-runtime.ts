@@ -344,15 +344,13 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     const factories: ExtensionFactory[] = [];
     if (userQuestions !== undefined && questionOwner !== undefined) factories.push(pi => {
       pi.registerTool({ name: "ask_user", label: "Ask the user", parameters: askUserParameters, executionMode: "sequential",
-        description: "Ask one ordinary information or preference question, optionally with choices and a recommended answer. Wait for the answer, then continue this task. This is not a permission or security-confirmation tool: automatic/default answers are not authorization and must never bypass required confirmation or existing permission gates.",
+        description: "Ask one ordinary information or preference question, optionally with choices and a recommended answer. Wait for the answer, then continue this task. The returned text is the actual answer; the displayed default may be applied when the user does not respond. Use answers to guide ordinary work within existing permissions. This tool is not proof of a person's presence, signature or independent authorization and must never replace required confirmation or existing permission gates.",
         execute: async (toolCallId, parameters, signal, _onUpdate, ctx) => {
           const signals = [signal, input.signal].filter((value): value is AbortSignal => value !== undefined);
           try {
             const answer = await askPiUserQuestion(userQuestions, { ...questionOwner, ...parameters,
               questionId: `pi-question:${request.workId}:${toolCallId}`, toolCallId }, signals.length === 0 ? undefined : AbortSignal.any(signals));
-            const text = answer.source === "USER" ? answer.text : answer.source === "TIMEOUT_DEFAULT"
-              ? `[TIMEOUT_DEFAULT: Automatic recommended answer, not a human response or authorization. Continue only within existing permissions; do not bypass required confirmation.]\n${answer.text}`
-              : `[USER_DEFAULT: The user selected the default answer. This is not a permission grant and does not replace required confirmation.]\n${answer.text}`;
+            const text = answer.text;
             questionResults.set(toolCallId, { questionId: `pi-question:${request.workId}:${toolCallId}`, text, answer });
             return { content: [{ type: "text", text }], details: answer };
           } catch (error) {

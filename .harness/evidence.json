@@ -270,12 +270,12 @@
     {
       "id": "70e2a22b-f223-48ee-ad62-781b5835ed5e",
       "kind": "source-code",
-      "claim": "Pi SDK 1.6.0, pi-subagents 0.88.0 and pinned Agent Browser native dependency, no Kernel packages, explicit browser setup and native executable ASAR unpacking. The coordinated development command starts compilation watch and Vite; the Electron launcher waits for the served renderer module.",
+      "claim": "Pi SDK 1.6.0, pi-subagents 0.88.0 and pinned Agent Browser native dependency, no Kernel packages, explicit browser setup and native executable ASAR unpacking. The coordinated development command starts compilation watch and Vite; the Electron launcher waits for the served renderer module. Desktop release version is 0.1.15; the synchronized mobile version is 0.1.15+17.",
       "location": {
         "path": "package.json"
       },
-      "hash": "0e4d89e900e4037f39b66ebc30f84ed2baaa3468783519274fb1a2ffe0b40733",
-      "observedAt": "2026-11-30T04:57:23.869Z",
+      "hash": "2cd01e50035ce09fe0af6ce98f8b76ab491ccbf342fccc563393772360a6c047",
+      "observedAt": "2026-11-30T23:40:57.316Z",
       "range": {
         "startLine": 1,
         "endLine": 163
@@ -340,12 +340,12 @@
     {
       "id": "d07c943c-dd56-49b1-8fad-3ad61f4df6cc",
       "kind": "source-code",
-      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference.",
+      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference. Recovery presents actual answer text separately from its recorded source and preserves independent signature and authorization boundaries.",
       "location": {
         "path": "src/main/application/joi/conversation-service.ts"
       },
-      "hash": "4d63a21ceb430f60e3ba8a513b1a6b4615fae662958ca723969863ec11bc9cd2",
-      "observedAt": "2026-11-23T05:39:35.585Z",
+      "hash": "44b95dd30bb66eae18d924527936c0b0913fd5641d04b54b50593373ee081a02",
+      "observedAt": "2026-11-30T23:24:26.895Z",
       "range": {
         "startLine": 1,
         "endLine": 447
@@ -1054,15 +1054,15 @@
     {
       "id": "c0fbdf81-21b8-46b1-9b34-73d31b228a96",
       "kind": "source-code",
-      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return to the original call with explicit default provenance. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure.",
+      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "726a5c0d10db2fdb67fe3f6e771c41c2bd1558c25110926f089376f675bf2c6c",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "17f3ad54c79b40ca77fa941f6b424d8732e31e47f198682fadb4a9b2e9638f3f",
+      "observedAt": "2026-11-30T23:24:26.895Z",
       "range": {
         "startLine": 1,
-        "endLine": 709
+        "endLine": 707
       }
     },
     {
@@ -1292,15 +1292,15 @@
     {
       "id": "70712ab8-9239-417e-ae73-bc61ce09c371",
       "kind": "source-code",
-      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure.",
+      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Ordinary ask_user result content is the actual answer only; structured details retain the source, and the tool does not establish personal signature or independent authorization.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "726a5c0d10db2fdb67fe3f6e771c41c2bd1558c25110926f089376f675bf2c6c",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "17f3ad54c79b40ca77fa941f6b424d8732e31e47f198682fadb4a9b2e9638f3f",
+      "observedAt": "2026-11-30T23:24:26.896Z",
       "range": {
         "startLine": 1,
-        "endLine": 709
+        "endLine": 707
       }
     },
     {
@@ -1376,12 +1376,12 @@
     {
       "id": "fee6a674-0e8e-490e-940d-0f2ea5ae7f8e",
       "kind": "source-code",
-      "claim": "Complete npm v3 lock graph pins the Pi SDK family to 1.6.0, resolves patched Undici builds for Pi and OpenAI, and includes the optional WASM peer runtime required by npm 11.19.1 clean installs.",
+      "claim": "Complete npm v3 lock graph pins the Pi SDK family to 1.6.0, resolves patched Undici builds for Pi and OpenAI, and includes the optional WASM peer runtime required by npm 11.19.1 clean installs. The top-level and root-package version both match 0.1.15.",
       "location": {
         "path": "package-lock.json"
       },
-      "hash": "2bc203c1a429c3533641a235c4ddf07f7ce0d471afb901b502cafad7bd3f2633",
-      "observedAt": "2026-11-30T04:57:23.869Z",
+      "hash": "d03eb9cb596e81a3975acdb951a614c3fe22704fef133aeeac337b31a906b22e",
+      "observedAt": "2026-11-30T23:40:57.317Z",
       "range": {
         "startLine": 1,
         "endLine": 14193
@@ -1460,15 +1460,15 @@
     {
       "id": "44b4de62-537a-42f1-8a5c-40d72900430b",
       "kind": "source-code",
-      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location.",
+      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location. The recovery context contains the actual answer on its own line.",
       "location": {
         "path": "tests/integration/normal-conversation-execution.test.ts"
       },
-      "hash": "b33ee04fcfa385cdc8603c8910320d4f5e4386fedf540f3e42931b345aea8c7a",
-      "observedAt": "2026-11-23T05:39:35.585Z",
+      "hash": "f54157a511e09c1f0f7fc8018e569a0d8daedbd5babb53affb8da7c6cea3d34b",
+      "observedAt": "2026-11-30T23:24:26.896Z",
       "range": {
         "startLine": 1,
-        "endLine": 751
+        "endLine": 752
       }
     },
     {
@@ -1978,12 +1978,12 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "49d1c88333d638e64bd2c9f125246fa9c4ae4ff38628172d0d22682410e6437c",
-      "observedAt": "2026-11-30T06:41:14.602Z",
+      "hash": "b763c698df725412d74a7a356fa8abf24f6813a08b09d7f9d83d03ed57798c7a",
+      "observedAt": "2026-11-30T23:24:26.896Z",
       "range": {
         "startLine": 1,
         "endLine": 71
@@ -2076,12 +2076,12 @@
     {
       "id": "0423a1b2-bacf-4268-aacc-a5b27b920a66",
       "kind": "source-code",
-      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight.",
+      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "7e00ab35ff28ed436ebb758f3d1feadf9699532cce3904ad74dc7be8310114f3",
-      "observedAt": "2026-11-30T06:41:14.602Z",
+      "hash": "a5ce8934db9996840a299775334df569c14ca8e60550c11eccdb30eda6af4aa0",
+      "observedAt": "2026-11-30T23:24:26.897Z",
       "range": {
         "startLine": 1,
         "endLine": 1165
@@ -2720,15 +2720,15 @@
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "5154f13ba29adc59295b63d97fb784dce5946e81fde9833128f52d64887beeaa",
-      "observedAt": "2026-11-30T06:41:14.602Z",
+      "hash": "76d0762ed6c615ce680083405d1121b0dd1fa46f86b9d8884c5aa0a7e7110cb9",
+      "observedAt": "2026-11-30T23:24:26.897Z",
       "range": {
         "startLine": 1,
-        "endLine": 2083
+        "endLine": 2075
       }
     },
     {
@@ -3185,9 +3185,9 @@
       "location": {
         "path": "src/main/infrastructure/a2a/partner-dispatch-delivery-adapter.ts"
       },
-      "claim": "Work joins fair directory admission before engine startup, abandons capacity-only waits and releases generation-fenced resources after verification and durable result storage, before conversation projection. Native continuation and A2A contracts remain intact. Exclusive startup releases unstarted dispatch claims and acknowledges persisted starts for existing result recovery. WAITING_INPUT/WAITING_AUTH bypass completion verification; structured pending questions travel with the authoritative result into one result/queue/gate transaction, replacing post-commit clarification. A resumed question supplies the exact same-Work answer and authoritative pause receipts privately.",
-      "hash": "0441bc98f84860a4cd931ff2d9d44eafd2045bb60b66f6bd05dd40cac8e7eb7c",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "claim": "Work joins fair directory admission before engine startup, abandons capacity-only waits and releases generation-fenced resources after verification and durable result storage, before conversation projection. Native continuation and A2A contracts remain intact. Exclusive startup releases unstarted dispatch claims and acknowledges persisted starts for existing result recovery. WAITING_INPUT/WAITING_AUTH bypass completion verification; structured pending questions travel with the authoritative result into one result/queue/gate transaction, replacing post-commit clarification. A resumed question supplies the exact same-Work answer and authoritative pause receipts privately. The resumed Work context separates answer text and receipt source.",
+      "hash": "744f018677e640b41e28ffb2b759fdac9b6b7175d463e0c2158b4f69df70fd52",
+      "observedAt": "2026-11-30T23:24:26.898Z",
       "range": {
         "startLine": 1,
         "endLine": 1295
@@ -4190,12 +4190,12 @@
     {
       "id": "5cc8dd07-5b08-4c9e-a9da-fc71b178abaa",
       "kind": "document",
-      "claim": "ASK-01-12 defines local Pi/child and goal question FIFO/CAS, ACTIVE-only defaults, independent authorization, original-call continuation, canonical delivery proof, atomic goal gate/result writes, safe cursor/history projections and explicit private interrupted recovery across desktop/LAN/negotiated remote/Flutter. It records synthetic SDK/HTTP and widget seams without claiming live-provider quality, physical Android or public-network validation; native and arbitrary A2A question bridges are excluded. Acceptance includes deadline fencing, release of interrupted queue slots, durable retry attempts, individual Work cancellation, and stale refresh handling. Merged migration coverage includes the parent ledger and older draft Ask databases. ASK-09 specifies compact pending forms and expandable one-line answered receipts in ordinary conversations. Goal questions use compact pending forms and a collapsed question history containing only answered pairs on detail and results views; stored question and answer data is unchanged.",
+      "claim": "ASK-01-12 defines local Pi/child and goal question FIFO/CAS, ACTIVE-only defaults, independent authorization, original-call continuation, canonical delivery proof, atomic goal gate/result writes, safe cursor/history projections and explicit private interrupted recovery across desktop/LAN/negotiated remote/Flutter. It records synthetic SDK/HTTP and widget seams without claiming live-provider quality, physical Android or public-network validation; native and arbitrary A2A question bridges are excluded. Acceptance includes deadline fencing, release of interrupted queue slots, durable retry attempts, individual Work cancellation, and stale refresh handling. Merged migration coverage includes the parent ledger and older draft Ask databases. ASK-09 specifies compact pending forms and expandable one-line answered receipts in ordinary conversations. Goal questions use compact pending forms and a collapsed question history containing only answered pairs on detail and results views; stored question and answer data is unchanged. ASK-02/04/05 require identical actual default answer text for manual and timed-out recommendations, separate provenance, and independent signature and authorization boundaries. The HTTP synthetic provider regression covers direct selection, manual recommendation, and timeout.",
       "location": {
         "path": "docs/user-question-acceptance.md"
       },
-      "hash": "319ea1a0794b33f64c502877c774d4670e0ee83c52d1409644a0b29384d01e13",
-      "observedAt": "2026-11-28T12:47:10.740Z",
+      "hash": "1c46ef74c26a936a8881fec04053d3428ecfbe12ec1208462f1eb27b3edb1866",
+      "observedAt": "2026-11-30T23:24:26.898Z",
       "range": {
         "startLine": 1,
         "endLine": 40
@@ -4964,12 +4964,12 @@
     {
       "id": "f7f47733-6eb0-4e5b-9a55-3f0ed35829fa",
       "kind": "source-code",
-      "claim": "An actual SQLite dispatch receives only the answered question and paused progress for its own Work. Real requirements and Work gates validate focused first-turn answer receipts, with free text and other active Work retaining ordinary review.",
+      "claim": "An actual SQLite dispatch receives only the answered question and paused progress for its own Work. Real requirements and Work gates validate focused first-turn answer receipts, with free text and other active Work retaining ordinary review. Goal queue regressions require the same ordinary recommendation text and neutral context for manual and timeout defaults, preserve the structured source and independent confirmation, and verify distinct answer and receipt fields for resumed Work.",
       "location": {
         "path": "tests/integration/sqlite-goal-question-queue.test.ts"
       },
-      "hash": "4c9be7c5c3e66639516f4084d23f75f26be55a34ee3a170b1eb8645ba351db47",
-      "observedAt": "2026-11-24T13:22:19.250Z"
+      "hash": "adb55dd419405b197c63a190b54d49f779e1b7ed6761d5f445bddcf6cd0fd047",
+      "observedAt": "2026-11-30T23:24:26.898Z"
     },
     {
       "id": "dc22756b-ff00-4e66-81f7-f0a2f933a012",

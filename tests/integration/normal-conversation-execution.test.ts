@@ -86,6 +86,7 @@ describe("normal conversation execution", () => {
       expect(duplicate.turns.map(item => item.turnId)).toEqual(first.turns.map(item => item.turnId));
       const queued = first.turns.at(-1);
       expect(queued?.status).toBe("QUEUED");
+      expect((await store.turn(queued?.turnId ?? "missing"))?.recoveryContext).toContain("问题：Pick\n回答：Choice A");
       expect(await questionStore.get("saved")).toMatchObject({ status:"ANSWERED",delivery:"INTERRUPTED",answer:{ text:"Choice A",source:"USER_DEFAULT" } });
       await restarted.deliver(queued?.turnId ?? "missing");
       expect((await restarted.get("chat")).turns.at(-1)?.status).toBe("FAILED");

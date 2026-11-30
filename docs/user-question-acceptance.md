@@ -7,10 +7,10 @@
 | ID | 验收 |
 | --- | --- |
 | ASK-01 | 每个目标／普通会话独立 FIFO，最多一张可回答的 ACTIVE 卡。其余 QUEUED 只预览、不计时。中断卡保留在原回合，退出活动队列和超时扫描；子搭档按持久 parentTurnId 归入父会话。 |
-| ASK-02 | 当前卡激活后 30 分钟采用明确展示的推荐答案，缺推荐的普通问题使用现有权限内的继续指令。TIMEOUT_DEFAULT 与人工答案区分，未提交草稿不作为默认答案。 |
+| ASK-02 | 当前卡激活后 30 分钟采用明确展示的推荐答案，缺推荐的普通问题使用现有权限内的继续指令。手动采用推荐与超时采用推荐在普通任务决策中等效，直接使用真实答案文本，不把来源说明拼入答案。持久回执、工具 details 和恢复记录保留真实来源，未提交草稿不作为默认答案。 |
 | ASK-03 | 回答携带 scope、questionId、version。人工回答须在截止前提交，超时默认须在截止时或之后提交，事务按持久状态、版本和宿主时间裁定。排队卡、中断卡、旧版本及其他会话的卡不接受这一入口的回答。 |
-| ASK-04 | 取消、替代不自动恢复；授权／凭据／付费／发布等独立确认优先，后续普通问题冻结排队。官方 confirm 超时默认否定，不把推荐答案当额外授权。 |
-| ASK-05 | Pi 普通对话使用公开 extension tool、sequential ask 与 UI binding，答案返回原 toolCallId，由 SDK 自己继续同一轮；不另发用户轮次，不覆写底层 Agent 回调。 |
+| ASK-04 | 取消、替代不自动恢复；授权／凭据／付费／发布等独立确认优先，后续普通问题冻结排队。官方 confirm 超时默认否定，普通问答不替代独立授权或本人签署。目标需求来源中的默认选择使用统一的非授权上下文标记，真实来源仍存于问答回执。 |
+| ASK-05 | Pi 普通对话使用公开 extension tool、sequential ask 与 UI binding，答案原文返回原 toolCallId，来源留在结构化 details，由 SDK 自己继续同一轮；不另发用户轮次，不覆写底层 Agent 回调。 |
 | ASK-06 | ask_user 以 canonical 成功工具结果确认交付。基本 UI 在持久执行结果后确认。显式恢复将请求、原回合和已选默认一起落库，只有恢复回合成功持久化时才确认源答案；失败仍可重试。 |
 | ASK-07 | 模型提交提问时先校验选项和推荐。目标暂停结果、问题、门禁同事务提交。单 Work 取消时撤销其未交付问题，推进下一张卡或版本化恢复评审；撤销不生成用户回答。多个 Work 分别关联 action/run，goal_resume 重验门禁版本。 |
 | ASK-08 | 提问保留原正文和工具历史。普通对话用 waitingForUser 独立投影等待并保持 RUNNING。SSE 和持久游标覆盖状态变化；恢复完成更新原回合的回执；回答后的旧 GET 不覆盖更新的 SSE 或轮询结果。 |
@@ -34,7 +34,7 @@
 - `question-event-recovery.test.ts`：子问题归属、游标、分页、私有无截断恢复上下文。
 - `joi-orchestration-migration.test.ts`：正式 Ask 迁移使用 107–108。旧开发库按原文件名识别 104–105 的 Ask 迁移记录，保留历史卡和恢复关联，并正常应用父分支的历史数据迁移。
 - `pi-user-question-runtime.test.ts` / `pi-user-question-ui.test.ts`：真实 SDK＋合成 provider，原 call 答复、默认来源、单卡取消、canonical ACK。
-- `pi-question-http.test.ts`：真实 HTTP/Auth/SQLite/ConversationService/SDK，人工回答和 Clock 推进 30 分钟的同轮继续。
+- `pi-question-http.test.ts`：真实 HTTP/Auth/SQLite/ConversationService/SDK，人工选择、主动采用推荐、Clock 推进 30 分钟的同轮继续；相同答案文本与真实来源分别验证。
 - React／Flutter 卡片和远程协议测试覆盖显示、操作、错误与能力协商。
 
 真实供应商回答质量、Android 实体设备、公网连接与安装包发布不是上述合成验证的结论。

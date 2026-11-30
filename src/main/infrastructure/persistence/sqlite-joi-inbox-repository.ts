@@ -37,7 +37,7 @@ import { enqueueUserQuestionInTransaction, answerUserQuestionInTransaction, list
 import { normalizeUserQuestion } from "../../application/joi/user-question-service.js";
 import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL } from "./sqlite-joi-runnable.js";
 import type { UserQuestionRecord } from "../../application/ports/user-questions.js";
-import type { UserQuestionAnswer, UserQuestionPrompt } from "../../../shared/user-questions.js";
+import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
 
 interface TransactionalDatabase {
   transaction<T>(operation: (database: DatabaseSync) => T): T;
@@ -1778,13 +1778,6 @@ function admitAutomationRun(connection: DatabaseSync, inputId: string, workbench
   return runId;
 }
 
-function defaultGoalAnswerNotice(source: UserQuestionAnswer["source"]): string | undefined {
-  if (source === "USER") return undefined;
-  const label = source === "TIMEOUT_DEFAULT" ? "超时自动推荐，非人工回答或授权"
-    : "用户主动采用推荐答案，不构成额外权限授予或独立操作授权";
-  return `[${label}] source=${source}。仅在现有权限与约束内继续；授权、凭据、破坏性操作、付费或发布仍需独立确认。`;
-}
-
 /** Reconcile committed queue answers, including callbacks replayed after a host crash. */
 function applyAnsweredGoalQuestionInTransaction(connection: DatabaseSync, questionId: string, now: string): JoiInboxRecord | null {
   const source = connection.prepare("SELECT scope_id FROM user_questions WHERE question_id = ? AND scope_kind = 'GOAL' AND status = 'ANSWERED'").get(questionId);
@@ -1802,11 +1795,10 @@ function applyAnsweredGoalQuestionInTransaction(connection: DatabaseSync, questi
   for (const item of unapplied) {
     const answer = item.answer;
     if (answer === undefined) throw new Error("goal_question_answer_missing");
-    const notice = defaultGoalAnswerNotice(answer.source);
-    const sourcedAnswer = notice === undefined ? answer.text : `${notice}\n${answer.text}`;
-    body += `\n\n${notice === undefined ? `[用户补充] ${answer.text}` : sourcedAnswer}`;
-    // The existing source schema has no automatic-answer kind. Carry provenance in
-    // the source body too, so requirements extraction never sees an unqualified grant.
+    // Default choices share a neutral context label; the question receipt retains the actual source.
+    // Requirement extraction must not mistake a default choice for a signed or independent authorization.
+    const sourcedAnswer = answer.source === "USER" ? answer.text : `[问答补充，不构成独立授权或本人签署]\n${answer.text}`;
+    body += `\n\n${answer.source === "USER" ? `[用户补充] ${answer.text}` : sourcedAnswer}`;
     appendGoalRequirementSource(connection, goalId, sourcedAnswer);
     if (item.actionId !== undefined) connection.prepare(`INSERT INTO joi_user_action_requests
       (action_id,input_id,work_id,run_id,kind,status,reason_code,prompt,decision,resolved_at,created_at,updated_at)
@@ -2030,9 +2022,9 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
     `questionId=${questionId}`,
     `questionVersion=${String(questionVersion)}`,
     `answer=${withdrawal ? "The question was withdrawn because its Work was canceled. No user answer was supplied for this question." : answer}`,
+    "问答内容用于现有权限与约束内的任务决策，不替代本人签署；授权、凭据、破坏性操作、付费或发布仍需独立确认。",
     ...goalQuestions(connection, goalInputId).filter(item => item.status === "ANSWERED").map(item =>
       `answeredQuestion=${JSON.stringify({ questionId: item.questionId, version: item.version, question: item.question, answer: item.answer,
-        answerSourceNotice: item.answer === undefined ? undefined : defaultGoalAnswerNotice(item.answer.source),
         actionId: item.actionId, workId: item.workId, runId: item.runId })}`),
     // Always embed the goal body: a resumed Turn may run in a session with
     // no persisted reasoning history (e.g. the goal only got as far as a

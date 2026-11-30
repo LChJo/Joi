@@ -805,7 +805,7 @@ export function createJoiReasoningTools(input: {
     parameters: Type.Object({}),
   };
   const userAskTool: AgentTool<typeof userAskParameters> = {
-    description: "Persist one concrete blocking question for the user. Call this only when their judgement or missing information is required, then stop planning until they answer the card.",
+    description: "Persist one concrete blocking information or preference question for the user, then stop planning until the card is answered. The displayed default may be applied after timeout. Use the answer within existing permissions; this tool is not proof of a person's presence or signature and never replaces independent confirmation or authorization.",
     execute: async (_toolCallId, arguments_) => {
       const question = arguments_.question.trim();
       if (question.length === 0 || question.length > 1_000) {

@@ -257,7 +257,8 @@ describe("goal question queue", () => {
         expect(dispatch).toHaveBeenCalledOnce();
         const continuation = dispatch.mock.calls[0]?.[0].request.questionContinuation;
         expect(continuation?.origin).toEqual({ actionId: `dispatch-${id}` });
-        expect(continuation?.context).toContain(answer);
+        expect(continuation?.context).toContain(`Recorded answer:\n${answer}`);
+        expect(continuation?.context).toContain("Answer receipt source: USER");
         expect(continuation?.context).toContain(`Prior progress for Work ${id}`);
         expect(continuation?.context).toContain(`partial-${id}.txt`);
         expect(continuation?.context).not.toContain(id === "a" ? "答案 B" : "答案 A");
@@ -292,16 +293,13 @@ describe("goal question queue", () => {
     } finally { s.questions.close(); await s.fixture.close(); }
   });
 
-  it.each([
-    ["TIMEOUT_DEFAULT", "超时自动推荐，非人工回答或授权"],
-    ["USER_DEFAULT", "用户主动采用推荐答案，不构成额外权限授予或独立操作授权"],
-  ] as const)("preserves %s provenance in the goal, requirements and recovery prompt", async (source, notice) => {
+  it.each(["TIMEOUT_DEFAULT", "USER_DEFAULT"] as const)("uses the same recommendation text without claiming human authorization (%s)", async source => {
     const s = await setup();
     try {
       // The recovery's saved-goal preview is capped; source warnings must survive that cap.
       s.fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET body=? WHERE input_id=?").run("原始目标".repeat(1100),s.goal.inputId));
       await s.repository.requireClarification(s.goal.inputId,"question_required","如何继续？",undefined,undefined,
-        { question: "如何继续？",defaultAnswer: "按推荐方案继续" });
+        { question: "如何继续？",options: [{ id: "a",label: "使用测试环境",recommended: true }] });
       const question = (await s.list())[0];
       if (question === undefined) throw new Error("question missing");
       if (source === "TIMEOUT_DEFAULT") {
@@ -312,17 +310,19 @@ describe("goal question queue", () => {
       }
       await s.repository.applyAnsweredGoalQuestion(question.questionId);
       const goal = await s.repository.loadInput(s.goal.inputId);
-      expect(goal?.body).toContain(`[${notice}]`);
-      expect(goal?.body).not.toContain("[用户补充] 按推荐方案继续");
+      const supplement = "[问答补充，不构成独立授权或本人签署]\n使用测试环境";
+      expect(goal?.body).toContain(supplement);
+      expect(goal?.body).not.toContain(source);
+      expect(goal?.body).not.toContain("[用户补充] 使用测试环境");
       const requirementSources = s.fixture.database.transaction(db => db.prepare(
         "SELECT body FROM joi_goal_requirement_sources WHERE goal_input_id=? ORDER BY source_revision DESC LIMIT 1").all(s.goal.inputId));
-      expect(requirementSources[0]?.body).toContain(`[${notice}]`);
-      expect(requirementSources[0]?.body).toContain(source);
-      expect(requirementSources[0]?.body).toContain("按推荐方案继续");
+      expect(requirementSources[0]?.body).toBe(supplement);
       expect(s.resumes()).toHaveLength(1);
-      expect(s.resumes()[0]?.body).toContain(notice);
+      expect(s.resumes()[0]?.body).toContain('"text":"使用测试环境"');
+      expect(s.resumes()[0]?.body).toContain(`"source":"${source}"`);
       expect(s.resumes()[0]?.body).toContain("授权、凭据、破坏性操作、付费或发布仍需独立确认");
-      expect((await s.list())[0]?.answer).toMatchObject({ source,text: "按推荐方案继续" });
+      expect(s.resumes()[0]?.body).not.toContain("answerSourceNotice");
+      expect((await s.list())[0]?.answer).toMatchObject({ source,text: "使用测试环境",selectedOptionIds: ["a"] });
     } finally { s.questions.close(); await s.fixture.close(); }
   });
 

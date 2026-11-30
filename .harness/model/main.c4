@@ -681,7 +681,7 @@ metadata {
 app.infrastructure.conversationStorage.piSessions.officialRuntime -[calls]-> app.application.questions "Awaits original Pi question calls and acknowledges consumption" {
 metadata {
  harness_id "5c3e65a3-dfdf-4c5c-be57-9ab00afb307a"
- brief "Public sequential ask_user and RPC basic UI enqueue scoped questions. Successful canonical tool results or durable basic-UI execution results acknowledge delivery; user abort revokes pending cards without substituting defaults, while explicit host shutdown preserves interruption for recovery."
+ brief "Public sequential ask_user and RPC basic UI enqueue scoped questions. Tool content carries actual answer text without source-specific prefixes; structured details preserve answer provenance. Ordinary defaults guide task choices but cannot establish a personal signature or independent authorization. Successful canonical tool results or durable basic-UI execution results acknowledge delivery; user abort revokes pending cards without substituting defaults, while explicit host shutdown preserves interruption for recovery."
  source "fact"
  status "verified"
  evidence "c0fbdf81-21b8-46b1-9b34-73d31b228a96 629887d6-ca08-4e3b-9116-9def218c167e 8a33efd3-2a5b-4155-a3ed-c814e0683844"
@@ -691,7 +691,7 @@ metadata {
 app.application.conversations -[calls]-> app.application.questions "Answers, cancels and explicitly recovers owned questions" {
 metadata {
  harness_id "b01e8a27-455b-43ea-ae24-b107bfddc914"
- brief "Conversation scope checks, child cancellation and private recovery records reuse the application question service; committed observations refresh safe turn projections."
+ brief "Conversation scope checks, child cancellation and private recovery records reuse the application question service; committed observations refresh safe turn projections. Recovery separates actual answer text from the saved receipt source."
  source "fact"
  status "verified"
  evidence "d07c943c-dd56-49b1-8fad-3ad61f4df6cc e7eee0d5-5c5b-4a2f-90fa-82412fcd041c"
@@ -731,7 +731,7 @@ metadata {
 app.application -[calls]-> app.infrastructure.questionStorage "Delegates atomic goal pause and recovery through business ports" {
 metadata {
  harness_id "845dcb9d-9d47-46e2-b061-60f6bafcbddd"
- brief "Primary clarification and Work-result ports commit queue/gate state with authoritative pauses. Saved answers resolve exact Work actions; only an empty queue admits the aggregate versioned goal recovery review. An answered goal can request safe yield from its active synthesis and retains same-goal exclusion until the driver settles. Synthesis checks current result and requirement versions before reasoning. A single bound structured answer can preload the current Work brief and complete source page for the existing versioned review tools."
+ brief "Primary clarification and Work-result ports commit queue/gate state with authoritative pauses. Saved answers resolve exact Work actions; only an empty queue admits the aggregate versioned goal recovery review. Default choices share one non-authorization context label in requirement sources while durable and recovery receipts preserve actual provenance. An answered goal can request safe yield from its active synthesis and retains same-goal exclusion until the driver settles. Synthesis checks current result and requirement versions before reasoning. A single bound structured answer can preload the current Work brief and complete source page for the existing versioned review tools."
  source "fact"
  status "verified"
  evidence "0423a1b2-bacf-4268-aacc-a5b27b920a66 ad855662-5582-4472-b20f-134424607787 15cb1f9c-3615-409d-aafe-698cb987748b d3dd9f2d-2af5-4055-87b2-351646746121"

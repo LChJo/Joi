@@ -63,7 +63,7 @@ async function setup() {
 }
 
 describe("Pi question HTTP continuation", () => {
-  it.each(["USER", "TIMEOUT_DEFAULT"] as const)("continues the original turn after %s via the durable question queue", async source => {
+  it.each(["USER", "USER_DEFAULT", "TIMEOUT_DEFAULT"] as const)("continues the original turn after %s via the durable question queue", async source => {
     const { fixture, faux, questions, conversations, store, baseUrl, headers, get, listeners, input } = await setup();
     let delivery: Promise<void> | undefined;
     let observed: unknown;
@@ -98,6 +98,10 @@ describe("Pi question HTTP continuation", () => {
         const answered = await fetch(answerUrl, { method: "POST", headers, body: JSON.stringify({ version: question.version, selectedOptionIds: ["b"] }) });
         expect(answered.status).toBe(200);
         expect(await answered.json()).toMatchObject({ questionId: question.questionId, status: "ANSWERED", answer: { text: answerText, selectedOptionIds: [selected], source } });
+      } else if (source === "USER_DEFAULT") {
+        const answered = await fetch(answerUrl, { method: "POST", headers, body: JSON.stringify({ version: question.version, useDefault: true }) });
+        expect(answered.status).toBe(200);
+        expect(await answered.json()).toMatchObject({ status: "ANSWERED", answer: { text: answerText, selectedOptionIds: [selected], source } });
       } else {
         fixture.clock.advance(30 * 60_000 - 1); expect(await questions.expire()).toEqual([]);
         expect((await get()).turns[0]?.waitingForUser).toBe(true); expect(faux.state.callCount).toBe(1);
@@ -105,7 +109,7 @@ describe("Pi question HTTP continuation", () => {
       }
       await delivery;
       expect(observed).toMatchObject({ role: "toolResult", toolCallId: "original-question-call", toolName: "ask_user", isError: false,
-        content: [{ type: "text", text: source === "USER" ? answerText : `[TIMEOUT_DEFAULT: Automatic recommended answer, not a human response or authorization. Continue only within existing permissions; do not bypass required confirmation.]\n${answerText}` }],
+        content: [{ type: "text", text: answerText }],
         details: { text: answerText, selectedOptionIds: [selected], source } satisfies Partial<UserQuestionAnswer> });
       expect(faux.state.callCount).toBe(2);
       const completed = await get();

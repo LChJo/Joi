@@ -152,10 +152,10 @@ export class ConversationService {
     if (question.delivery !== "INTERRUPTED" || question.status === "CANCELED" || question.status === "SUPERSEDED") throw new DomainError("question_stale", "The question is not interrupted.");
     const record = await this.dependencies.store.turn(parentTurnId);
     if (record?.conversation.conversationId !== id || !["INTERRUPTED","FAILED","STOPPED"].includes(record.turn.status)) throw new DomainError("question_stale", "The original turn cannot be resumed.");
-    const recoveryContext = ["用户明确要求从已保存的回答继续此前中断的任务。先核验已有执行事实和未知副作用；不要重放历史工具，不要把默认回答视为权限授权。",`原请求：${record.text}`,
+    const recoveryContext = ["用户明确要求从已保存的回答继续此前中断的任务。先核验已有执行事实和未知副作用；不要重放历史工具。问答仅用于现有权限内的任务决策，不替代本人签署或独立授权。",`原请求：${record.text}`,
       ...questions.map(item => item.answer !== undefined
-        ? `问题：${item.question}\n已保存回答（${item.answer.source}，默认来源不代表人工授权）：${item.answer.text}`
-        : item.questionId === questionId ? `问题：${item.question}\n用户主动采用此卡已展示的默认方案，非额外授权：${item.defaultAnswer}`
+        ? `问题：${item.question}\n回答：${item.answer.text}\n回执来源：${item.answer.source}`
+        : item.questionId === questionId ? `问题：${item.question}\n回答：${item.defaultAnswer}\n回执来源：USER_DEFAULT`
           : `尚未回答的问题：${item.question}\n此问题没有用户回答或默认选择；必要时重新提问，不得推定同意。`)].join("\n\n");
     const requestId = prior === null ? `question_resume_${parentTurnId}` : `question_retry_${prior.turnId}`;
     return this.send({conversationId:id,workbenchId:conversation.workbenchId,requestId,

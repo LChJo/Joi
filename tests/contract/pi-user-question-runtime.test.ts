@@ -193,7 +193,7 @@ describe("Pi durable questions", () => {
     const ask = vi.spyOn(service, "ask");
     faux.setResponses([fauxAssistantMessage([fauxToolCall("ask_user", prompt, { id: "first" }), fauxToolCall("ask_user", prompt, { id: "second" })], { stopReason: "toolUse" }), context => {
       expect(context.messages.filter(message => message.role === "toolResult").map(message => ({ id: message.toolCallId, content: message.content }))).toEqual([
-        { id: "first", content: [{ type: "text", text: "Route B" }] }, { id: "second", content: [{ type: "text", text: "[TIMEOUT_DEFAULT: Automatic recommended answer, not a human response or authorization. Continue only within existing permissions; do not bypass required confirmation.]\nRoute A" }] },
+        { id: "first", content: [{ type: "text", text: "Route B" }] }, { id: "second", content: [{ type: "text", text: "Route A" }] },
       ]);
       return fauxAssistantMessage([fauxText("Both answers received")]);
     }]);
