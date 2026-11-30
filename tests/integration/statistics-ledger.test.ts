@@ -73,6 +73,76 @@ describe("numeric usage ledger", () => {
     expect(new SqliteUsageStore(fixture.database, () => "2027-01-01T00:00:00Z").snapshot(now, "2026-09-23T00:00:00Z").collectedSince).toBe(now);
     expect(JSON.stringify(service.query(query))).not.toContain("tokens_json");
   });
+  it("scopes snapshot rows by observation time and keeps observation-less invocations on start time", () => {
+    const tokens = { input: 5, output: 1, cacheRead: null, cacheWrite: null, reasoning: null };
+    store.begin("obs-late", { engine: "pi", purpose: "partner" }, "2026-09-20T00:00:00.000Z");
+    store.observe("obs-late", { key: "u", tokens }, "2026-09-22T01:00:00.000Z");
+    store.finish("obs-late", "completed");
+    store.begin("obs-early", { engine: "pi", purpose: "partner" }, "2026-09-22T00:00:00.000Z");
+    store.observe("obs-early", { key: "u", tokens: { ...tokens, input: 7 } }, "2026-09-20T01:00:00.000Z");
+    store.finish("obs-early", "completed");
+    store.begin("no-obs", { engine: "pi", purpose: "partner" }, "2026-09-22T02:00:00.000Z");
+    expect(service.query(query).overview).toMatchObject({ records: 2, total: 6, unknownRecords: 1 });
+    const ids = store.snapshot("2026-09-22T00:00:00.000Z", "2026-09-23T00:00:00.000Z").records.map((r) => r.invocationId).sort();
+    expect(ids).toEqual(["no-obs", "obs-late"]);
+  });
+  it("reuses the aggregated snapshot while the ledger watermark is unchanged", () => {
+    const session = service.begin({ engine: "pi", purpose: "partner" });
+    session.record({ key: "u", tokens: { input: 10, output: 2, cacheRead: null, cacheWrite: null, reasoning: null } });
+    session.finish("completed");
+    const snapshotSpy = vi.spyOn(store, "snapshot");
+    const first = service.query(query);
+    const second = service.query(query);
+    expect(snapshotSpy).toHaveBeenCalledTimes(1);
+    expect(second.overview).toEqual(first.overview);
+    const running = service.begin({ engine: "pi", purpose: "partner" });
+    expect(service.query(query).overview.records).toBe(2);
+    expect(snapshotSpy).toHaveBeenCalledTimes(2);
+    running.finish("failed");
+    expect(service.query(query).overview).toMatchObject({ records: 2, failedRecords: 1 });
+    expect(snapshotSpy).toHaveBeenCalledTimes(3);
+    const late = service.begin({ engine: "pi", purpose: "partner" });
+    late.record({ key: "u", tokens: { input: 1, output: 0, cacheRead: null, cacheWrite: null, reasoning: null } });
+    late.finish("completed");
+    expect(service.query(query).overview).toMatchObject({ records: 3, total: 13 });
+    expect(snapshotSpy).toHaveBeenCalledTimes(4);
+  });
+  it("invalidates the cached projection when a stable observation is replaced or interrupted status is resolved", () => {
+    const session = service.begin({ engine: "pi", purpose: "partner" });
+    const tokens = { input: 10, output: 2, cacheRead: null, cacheWrite: null, reasoning: null };
+    session.record({ key: "u", tokens });
+    expect(service.query(query).overview.total).toBe(12);
+    session.record({ key: "u", tokens: { ...tokens, input: 20 } });
+    expect(service.query(query).overview).toMatchObject({ total: 22, records: 1 });
+    service.recover();
+    expect(service.query(query).overview.failedRecords).toBe(0);
+    session.finish("failed");
+    expect(service.query(query).overview).toMatchObject({ total: 22, records: 1, failedRecords: 1 });
+  });
+  it("invalidates only related goal projection facts and follows requirement currency", () => {
+    fixture.database.transaction(db => {
+      db.prepare(`INSERT INTO workbenches (workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+        VALUES ('wb','Old name','p','','','','m','ACTIVE',?,?)`).run(now, now);
+      db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+        VALUES ('goal','goal','private input','CONSUMED','wb',?,?)`).run(now, now);
+      db.prepare(`INSERT INTO joi_goal_outcomes(input_id,result_revision,disposition,completion_summary,completed_at,updated_at,requirements_revision)
+        VALUES ('goal',1,'COMPLETED','private summary',?,?,0)`).run(now, now);
+      db.prepare(`INSERT INTO joi_goal_result_sets(original_input_id,revision,synthesized_revision,updated_at) VALUES ('goal',1,1,?)`).run(now);
+      db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal','wb',0,0)").run();
+      db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',0,'[]')").run();
+    });
+    service.begin({ engine: "pi", purpose: "partner", workbenchId: "wb", goalId: "goal" }).finish("completed");
+    expect(service.query(query).overview.completedGoals).toBe(1);
+    const initial = store.watermark();
+    fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET body='unrelated private input' WHERE input_id='goal'").run());
+    expect(store.watermark()).toBe(initial);
+    fixture.database.transaction(db => db.prepare("UPDATE workbenches SET name='New name' WHERE workbench_id='wb'").run());
+    expect(service.query(query).workbenches.find(row => row.workbenchId === "wb")?.name).toBe("New name");
+    fixture.database.transaction(db => db.prepare(`INSERT INTO joi_goal_requirement_sources(goal_input_id,source_revision,kind,body,body_chars) VALUES ('goal',1,'USER','new rule',8)`).run());
+    expect(service.query(query).overview.completedGoals).toBe(0);
+    fixture.database.transaction(db => db.prepare("UPDATE joi_goal_requirements SET processed_source_revision=1 WHERE goal_input_id='goal'").run());
+    expect(service.query(query).overview.completedGoals).toBe(1);
+  });
   it("isolates storage faults from execution but exposes degradation", () => {
     vi.spyOn(store, "begin").mockImplementationOnce(() => { throw new Error("private path"); });
     const session = service.begin({ engine: "pi", purpose: "orchestration" });

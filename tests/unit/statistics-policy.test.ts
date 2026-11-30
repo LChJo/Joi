@@ -32,6 +32,13 @@ describe("statistics numeric rules", () => {
     expect(result.hourly.find((r) => r.weekday === 6 && r.hour === 1)?.total).toBe(260);
     expect(result.overview.completedGoals).toBe(0);
   });
+  it("buckets offset-form instants in the correct repeated hour and retains the latest filter label", () => {
+    const facts = snapshot([record("1", { at: "2026-11-01T01:30:00-04:00", sourceName: "Old label" }),
+      record("2", { at: "2026-11-01T01:30:00-05:00", sourceName: "New label" })]);
+    const result = aggregateStatistics(facts, { from: "2026-11-01", to: "2026-11-01", timeZone: "America/New_York" }, "now", false);
+    expect(result.hourly.find(row => row.weekday === 6 && row.hour === 1)?.total).toBe(260);
+    expect(result.filters.models[0]?.sourceName).toBe("New label");
+  });
   it.each([{ from: "2026-02-30" }, { to: "2026-09-20" }, { from: "2020-01-01" }, { timeZone: "not-a-zone" }, { from: "garbage" }, { purpose: "invalid" }])("rejects invalid or unbounded queries: %j", (overrides) => {
     expect(() => validateStatisticsQuery({ ...query, ...overrides })).toThrow();
   });
@@ -50,6 +57,33 @@ describe("statistics numeric rules", () => {
     expect(result.overview.completedGoals).toBe(0);
     expect(result.overview.cacheKnownRecords).toBe(0);
     expect(result.overview.reasoningKnownRecords).toBe(0);
+  });
+  it("buckets fractional offsets and mid-hour DST transitions exactly like per-record conversion", () => {
+    const ats = ["2026-09-21T18:10:00Z", "2026-09-21T18:20:00Z", "2026-10-03T15:20:00Z", "2026-10-03T15:40:00Z", "2026-03-08T06:30:00Z", "2026-03-08T07:30:00Z", "2026-11-01T05:30:00Z", "2026-11-01T06:30:00Z"];
+    const records = ats.map((at, index) => record(String(index), { at, tokens: { input: 1, output: 0, cacheRead: null, cacheWrite: null, reasoning: null } }));
+    for (const timeZone of ["Asia/Kathmandu", "Australia/Lord_Howe", "America/New_York", "Asia/Shanghai"]) {
+      const range = { from: "2026-01-01", to: "2026-12-31", timeZone };
+      const result = aggregateStatistics(snapshot(records), range, "now", false);
+      const expected = new Map<string, number>();
+      const formatter = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+      for (const at of ats) {
+        const parts = Object.fromEntries(formatter.formatToParts(new Date(at)).map((p) => [p.type, p.value]));
+        const date = `${parts.year ?? ""}-${parts.month ?? ""}-${parts.day ?? ""}`;
+        const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+        const slot = `${String(weekday)}:${String(Number(parts.hour))}`;
+        expected.set(slot, (expected.get(slot) ?? 0) + 1);
+      }
+      for (const row of result.hourly) expect(row.total, `${timeZone} ${String(row.weekday)}:${String(row.hour)}`).toBe(expected.get(`${String(row.weekday)}:${String(row.hour)}`) ?? 0);
+      expect(result.overview.total, timeZone).toBe(ats.length);
+    }
+  });
+  it("converts each UTC hour once instead of converting every record", () => {
+    const records = Array.from({ length: 240 }, (_, i) => record(String(i), { at: `2026-09-21T${String(10 + Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}:30.500Z`, tokens: { input: 1, output: 0, cacheRead: null, cacheWrite: null, reasoning: null } }));
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, "formatToParts");
+    try {
+      aggregateStatistics(snapshot(records), { from: "2026-09-21", to: "2026-09-22", timeZone: "Asia/Shanghai" }, "now", false);
+      expect(spy.mock.calls.length).toBeLessThan(40);
+    } finally { spy.mockRestore(); }
   });
   it.each([{ workbenchId: "" }, { modelKey: 1 }, { timeZone: 1 }, { workbenchId: "x".repeat(1001) }])("rejects malformed selectors: %j", (extra) => {
     expect(() => validateStatisticsQuery({ ...query, ...extra })).toThrow();

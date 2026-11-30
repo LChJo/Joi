@@ -40,25 +40,45 @@ export class SqliteUsageStore implements UsageStore {
     this.database.transaction((db) => db.prepare("UPDATE usage_invocations SET status = ? WHERE invocation_id = ? AND status IN ('running','interrupted')").run(status, id));
   }
   recover(): void { this.database.transaction((db) => db.prepare("UPDATE usage_invocations SET status = 'interrupted' WHERE status = 'running'").run()); }
+  watermark(): string {
+    return this.database.transaction((db) => {
+      const row = db.prepare("SELECT revision FROM read_projection_versions WHERE projection_id = 'statistics_facts'").get();
+      if (typeof row?.revision !== "string") throw new Error("statistics_revision_unavailable");
+      return row.revision;
+    });
+  }
   snapshot(fromUtc: string, toUtc: string): StatisticsSnapshot {
     return this.database.transaction((db) => {
       const metadata = db.prepare("SELECT collected_since,collection_degraded FROM statistics_metadata WHERE singleton = 1").get() as Row;
-      const rows = db.prepare(`SELECT i.*, o.observation_key, COALESCE(o.observed_at,i.started_at) AS at,
-        COALESCE(o.model_id,i.model_id) AS effective_model,COALESCE(o.source_id,i.source_id) AS effective_source,
-        CASE WHEN o.source_id IS NULL OR o.source_id = i.source_id THEN COALESCE(i.source_name,o.source_name)
-          ELSE COALESCE(o.source_name,i.source_name) END AS effective_name,o.tokens_json
-        FROM usage_invocations i LEFT JOIN usage_observations o ON o.invocation_id = i.invocation_id
-        WHERE COALESCE(o.observed_at,i.started_at) >= ? AND COALESCE(o.observed_at,i.started_at) < ?
-        ORDER BY at,i.invocation_id,o.observation_key`).all(fromUtc, toUtc) as Row[];
+      // Two index-driven branches replace COALESCE(observed_at,started_at) in the range predicate,
+      // which no index can serve: observed rows bucket by observation time, observation-less
+      // invocations by start time. An invocation whose observations all fall outside the range
+      // belongs to neither branch, exactly as the LEFT JOIN + COALESCE filter excluded it.
+      const rows = db.prepare(`SELECT * FROM (
+        SELECT i.*, o.observation_key, o.observed_at AS at,
+          COALESCE(o.model_id,i.model_id) AS effective_model,COALESCE(o.source_id,i.source_id) AS effective_source,
+          CASE WHEN o.source_id IS NULL OR o.source_id = i.source_id THEN COALESCE(i.source_name,o.source_name)
+            ELSE COALESCE(o.source_name,i.source_name) END AS effective_name,o.tokens_json
+        FROM usage_observations o JOIN usage_invocations i ON i.invocation_id = o.invocation_id
+        WHERE o.observed_at >= ? AND o.observed_at < ?
+        UNION ALL
+        SELECT i.*, NULL AS observation_key, i.started_at AS at, i.model_id AS effective_model,
+          i.source_id AS effective_source, i.source_name AS effective_name, NULL AS tokens_json
+        FROM usage_invocations i
+        WHERE i.started_at >= ? AND i.started_at < ?
+          AND NOT EXISTS (SELECT 1 FROM usage_observations o WHERE o.invocation_id = i.invocation_id)
+      ) ORDER BY at,invocation_id,observation_key`).all(fromUtc, toUtc, fromUtc, toUtc) as Row[];
+      const labels = new Map<string, string>();
+      const labelOnce = (value: string) => { let text = labels.get(value); if (text === undefined) { text = label(value); labels.set(value, text); } return text; };
       const records: UsageRecord[] = rows.map((r) => ({ id: `${String(r.invocation_id)}:${string(r.observation_key) ?? "pending"}`, invocationId: String(r.invocation_id), at: String(r.at),
         engine: r.engine as UsageRecord["engine"], purpose: r.purpose as UsageRecord["purpose"], status: r.status as UsageStatus,
         ...(typeof r.workbench_id === "string" ? { workbenchId: r.workbench_id } : {}), ...(typeof r.goal_id === "string" ? { goalId: r.goal_id } : {}),
         ...(typeof r.effective_model === "string" ? { modelId: r.effective_model } : {}), ...(typeof r.effective_source === "string" ? { sourceId: r.effective_source } : {}),
-        ...(typeof r.effective_name === "string" ? { sourceName: label(r.effective_name) } : {}), tokens: typeof r.tokens_json === "string" ? JSON.parse(r.tokens_json) as TokenUsage : null,
+        ...(typeof r.effective_name === "string" ? { sourceName: labelOnce(r.effective_name) } : {}), tokens: typeof r.tokens_json === "string" ? JSON.parse(r.tokens_json) as TokenUsage : null,
       }));
       const current = db.prepare("SELECT workbench_id,name,status FROM workbenches").all() as Row[];
-      const workbenches = new Map(current.map((r) => [String(r.workbench_id), { workbenchId: String(r.workbench_id), name: label(String(r.name)), archived: r.status !== "ACTIVE" }]));
-      for (const r of rows) if (typeof r.workbench_id === "string" && !workbenches.has(r.workbench_id)) workbenches.set(r.workbench_id, { workbenchId: r.workbench_id, name: label(string(r.workbench_name) ?? "已归档工作台"), archived: true });
+      const workbenches = new Map(current.map((r) => [String(r.workbench_id), { workbenchId: String(r.workbench_id), name: labelOnce(String(r.name)), archived: r.status !== "ACTIVE" }]));
+      for (const r of rows) if (typeof r.workbench_id === "string" && !workbenches.has(r.workbench_id)) workbenches.set(r.workbench_id, { workbenchId: r.workbench_id, name: labelOnce(string(r.workbench_name) ?? "已归档工作台"), archived: true });
       const facts = db.prepare(`SELECT i.input_id,i.workbench_id,i.canceled_at,i.failed_at,i.status AS inbox_status,
         gate.status AS gate_status,m.destination,m.status AS map_status,o.disposition,tc.outcome_kind,
         CASE WHEN o.result_revision = rs.revision AND rs.revision > 0 THEN 1 ELSE 0 END AS outcome_current,

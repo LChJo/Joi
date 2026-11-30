@@ -29,5 +29,7 @@ export interface UsageStore {
   observe(id: string, observation: UsageObservation, at: string): void;
   finish(id: string, status: Exclude<UsageStatus, "running">): void;
   recover(): void;
+  /** Cheap change token over the ledger; equal watermarks guarantee equal snapshots. */
+  watermark?(): string;
   snapshot(fromUtc: string, toUtc: string): StatisticsSnapshot;
 }

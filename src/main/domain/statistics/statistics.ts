@@ -27,10 +27,9 @@ export function validateTokenUsage(value: unknown): TokenUsage | null {
   return { input: v.input, output: v.output, cacheRead: v.cacheRead as number | null, cacheWrite: v.cacheWrite as number | null, reasoning: v.reasoning as number | null };
 }
 export const emptyUsageTotals = (): UsageTotals => ({ input: 0, output: 0, total: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, cacheKnownRecords: 0, reasoningKnownRecords: 0, records: 0, knownRecords: 0, unknownRecords: 0, failedRecords: 0 });
-function add(total: UsageTotals, record: UsageRecord): void {
+function add(total: UsageTotals, status: UsageRecord["status"], tokens: TokenUsage | null): void {
   total.records++;
-  if (record.status === "failed") total.failedRecords++;
-  const tokens = validateTokenUsage(record.tokens);
+  if (status === "failed") total.failedRecords++;
   if (tokens === null) { total.unknownRecords++; return; }
   total.knownRecords++;
   total.input += tokens.input; total.output += tokens.output; total.total += tokens.input + tokens.output;
@@ -42,16 +41,53 @@ export function usageModelKey(record: UsageRecord): string {
   return [record.engine, record.sourceId ?? record.engine, record.modelId ?? "unknown"].map(encodeURIComponent).join("|");
 }
 export function aggregateStatistics(snapshot: StatisticsSnapshot, query: StatisticsQuery, now: string, collectionDegraded: boolean): StatisticsDto {
-  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: query.timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+  const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: query.timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  const partsAt = (ms: number) => Object.fromEntries(formatter.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
   const local = (at: string) => {
-    const parts = Object.fromEntries(formatter.formatToParts(new Date(at)).map((p) => [p.type, p.value]));
+    const parts = partsAt(Date.parse(at));
     return { date: `${parts.year ?? ""}-${parts.month ?? ""}-${parts.day ?? ""}`, hour: Number(parts.hour) };
   };
+  const offsetAt = (ms: number) => {
+    // formatToParts reports whole seconds; probe at second-aligned instants so the
+    // millisecond remainder of an instant never masquerades as an offset change.
+    const base = Math.floor(ms / 1000) * 1000;
+    const p = partsAt(base);
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute), Number(p.second)) - base;
+  };
   const inRange = (date: string) => date >= query.from && date <= query.to;
-  const scoped = snapshot.records.filter((r) => inRange(local(r.at).date));
-  const records = scoped.filter((r) => (query.workbenchId === undefined || (r.workbenchId ?? "unassigned") === query.workbenchId)
-    && (query.modelKey === undefined || usageModelKey(r) === query.modelKey) && (query.purpose === undefined || r.purpose === query.purpose));
-  const options = new Map(scoped.map((r) => [usageModelKey(r), { modelKey: usageModelKey(r), modelId: r.modelId ?? "未报告模型", sourceName: r.sourceName ?? r.engine, engine: r.engine }]));
+  // One timezone probe per UTC hour instead of per record: while the offset is constant across
+  // the hour, local date/hour follow by integer arithmetic. DST transition hours (and any hour
+  // whose offset differs at its ends) fall back to exact per-record conversion, so fractional
+  // offsets and repeated/skipped hours bucket identically to formatToParts on every record.
+  const hourOffsets = new Map<number, number | null>();
+  const dayStrings = new Map<number, string>();
+  const dayString = (index: number) => { let date = dayStrings.get(index); if (date === undefined) { date = new Date(index * DAY).toISOString().slice(0, 10); dayStrings.set(index, date); } return date; };
+  const bucket = (at: string) => {
+    const instant = Date.parse(at);
+    const key = Math.floor(instant / 3_600_000);
+    let offset = hourOffsets.get(key);
+    if (offset === undefined) {
+      const start = key * 3_600_000;
+      const first = offsetAt(start);
+      offset = first === offsetAt(start + 3_599_999) ? first : null;
+      hourOffsets.set(key, offset);
+    }
+    const ms = offset === null ? -1 : instant + offset;
+    if (ms < 0) { const l = local(at); return { date: l.date, hour: l.hour, weekday: (new Date(`${l.date}T00:00:00Z`).getUTCDay() + 6) % 7 }; }
+    const dayIndex = Math.floor(ms / DAY);
+    return { date: dayString(dayIndex), hour: Math.floor((ms % DAY) / 3_600_000), weekday: (dayIndex + 3) % 7 };
+  };
+  const options = new Map<string, StatisticsDto["filters"]["models"][number]>();
+  const scoped: { record: UsageRecord; date: string; hour: number; weekday: number; modelKey: string }[] = [];
+  for (const record of snapshot.records) {
+    const at = bucket(record.at);
+    if (!inRange(at.date)) continue;
+    const modelKey = usageModelKey(record);
+    options.set(modelKey, { modelKey, modelId: record.modelId ?? "未报告模型", sourceName: record.sourceName ?? record.engine, engine: record.engine });
+    scoped.push({ record, date: at.date, hour: at.hour, weekday: at.weekday, modelKey });
+  }
+  const records = scoped.filter((s) => (query.workbenchId === undefined || (s.record.workbenchId ?? "unassigned") === query.workbenchId)
+    && (query.modelKey === undefined || s.modelKey === query.modelKey) && (query.purpose === undefined || s.record.purpose === query.purpose));
   const workbenchNames = new Map(snapshot.workbenches.map((w) => [w.workbenchId, w]));
   const workbench = (id: string) => workbenchNames.get(id) ?? { workbenchId: id, name: id === "unassigned" ? "全局 / 未归属" : "已归档工作台", archived: id !== "unassigned" };
   const overview = { ...emptyUsageTotals(), completedGoals: 0 };
@@ -68,26 +104,25 @@ export function aggregateStatistics(snapshot: StatisticsSnapshot, query: Statist
     if (row === undefined) { row = { ...emptyUsageTotals(), ...workbench(id), completedGoals: 0, failedGoals: 0, waitingGoals: 0 }; workbenches.set(id, row); }
     return row;
   };
-  for (const record of records) {
-    const at = local(record.at);
-    const day = daily.get(at.date);
-    const hour = hourly[((new Date(at.date).getUTCDay() + 6) % 7) * 24 + at.hour];
-    add(overview, record);
-    if (day !== undefined) add(day, record);
-    if (hour !== undefined) add(hour, record);
-    const modelKey = usageModelKey(record);
+  for (const { record, date, hour, weekday, modelKey } of records) {
+    const tokens = validateTokenUsage(record.tokens);
+    const day = daily.get(date);
+    const slot = hourly[weekday * 24 + hour];
+    add(overview, record.status, tokens);
+    if (day !== undefined) add(day, record.status, tokens);
+    if (slot !== undefined) add(slot, record.status, tokens);
     let model = models.get(modelKey);
     if (model === undefined) { model = { ...emptyUsageTotals(), modelKey, modelId: record.modelId ?? "未报告模型", sourceName: record.sourceName ?? record.engine, engine: record.engine }; models.set(modelKey, model); }
-    add(model, record);
-    add(getWorkbench(record.workbenchId ?? "unassigned"), record);
+    add(model, record.status, tokens);
+    add(getWorkbench(record.workbenchId ?? "unassigned"), record.status, tokens);
     let purpose = purposes.get(record.purpose);
     if (purpose === undefined) { purpose = { ...emptyUsageTotals(), purpose: record.purpose }; purposes.set(record.purpose, purpose); }
-    add(purpose, record);
+    add(purpose, record.status, tokens);
     if (record.goalId !== undefined) {
       let goal = goals.get(record.goalId);
       const fact = facts.get(record.goalId);
       if (goal === undefined) { goal = { ...emptyUsageTotals(), goalId: record.goalId, title: fact?.title ?? "已归档目标", status: fact?.status ?? "running", workbenchId: record.workbenchId ?? "unassigned", workbenchName: workbench(record.workbenchId ?? "unassigned").name }; goals.set(record.goalId, goal); }
-      add(goal, record);
+      add(goal, record.status, tokens);
     }
   }
   const seen = new Set<string>();
@@ -102,5 +137,5 @@ export function aggregateStatistics(snapshot: StatisticsSnapshot, query: Statist
   const byTotal = <T extends UsageTotals>(rows: Iterable<T>): T[] => [...rows].sort((a, b) => b.total - a.total);
   return { query, collectedSince: snapshot.collectedSince, updatedAt: now, collectionDegraded, overview,
     daily: [...daily.values()], hourly, models: byTotal(models.values()), workbenches: byTotal(workbenches.values()), purposes: byTotal(purposes.values()), goals: byTotal(goals.values()).slice(0, 10),
-    filters: { models: [...options.values()], workbenches: [...new Map([...snapshot.workbenches, ...scoped.map((r) => workbench(r.workbenchId ?? "unassigned"))].map((w) => [w.workbenchId, w])).values()] } };
+    filters: { models: [...options.values()], workbenches: [...new Map([...snapshot.workbenches, ...scoped.map((s) => workbench(s.record.workbenchId ?? "unassigned"))].map((w) => [w.workbenchId, w])).values()] } };
 }

@@ -5,6 +5,7 @@ import type { StatisticsDto, StatisticsQuery } from "../../../shared/statistics.
 
 export class StatisticsService implements UsageRecorder {
   #degraded = false;
+  #cache: { key: string; watermark: string; dto: StatisticsDto } | null = null;
   constructor(private readonly dependencies: { store: UsageStore; now: () => string; id: () => string }) {}
   #record(operation: () => void): boolean {
     let recorded = true;
@@ -32,10 +33,16 @@ export class StatisticsService implements UsageRecorder {
   }
   query(input: StatisticsQuery): StatisticsDto {
     const query = validateStatisticsQuery({ ...input });
+    const key = JSON.stringify(query);
+    const watermark = this.dependencies.store.watermark?.();
+    const token = watermark === undefined ? undefined : `${watermark}|${String(this.#degraded)}`;
+    if (token !== undefined && this.#cache !== null && this.#cache.key === key && this.#cache.watermark === token) return { ...this.#cache.dto, updatedAt: this.dependencies.now() };
     // Bound the SQLite scan before timezone bucketing. All IANA offsets fit within this margin.
     const fromUtc = new Date(Date.parse(query.from) - 86_400_000).toISOString();
     const toUtc = new Date(Date.parse(query.to) + 2 * 86_400_000).toISOString();
     const snapshot = this.dependencies.store.snapshot(fromUtc, toUtc);
-    return aggregateStatistics(snapshot, query, this.dependencies.now(), this.#degraded || snapshot.collectionDegraded === true);
+    const dto = aggregateStatistics(snapshot, query, this.dependencies.now(), this.#degraded || snapshot.collectionDegraded === true);
+    if (token !== undefined) this.#cache = { key, watermark: token, dto };
+    return dto;
   }
 }
