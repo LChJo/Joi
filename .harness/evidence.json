@@ -844,12 +844,12 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "fab658b593e9929b9622aba00e064ffc9ae45fb62b8e678435a74bfc49022fbc",
-      "observedAt": "2026-11-30T04:33:55.303Z",
+      "hash": "657adb029c54b9d4f5562ebd9624480acb9d68d5d2519e2d567f9b0013b3ace5",
+      "observedAt": "2026-11-30T12:07:42.767Z",
       "range": {
         "startLine": 1,
         "endLine": 817
@@ -2230,15 +2230,15 @@
     {
       "id": "7aee14ac-686a-4775-8339-6bb7a0b492de",
       "kind": "source-code",
-      "claim": "Parsed-YAML contracts require planning outputs to gate packaging/upload/publication, unconditional quality commands, platform artifact mapping, retained manual triggers and serialized contents-write publication.",
+      "claim": "Parsed-YAML contracts require planning outputs to gate packaging/upload/publication, unconditional quality commands, platform artifact mapping, retained manual triggers and serialized contents-write publication. The loaded Vitest configuration contract requires the runtime performance project to run separately after functional test files.",
       "location": {
         "path": "tests/contract/ci-packaging-contract.test.ts"
       },
-      "hash": "148bcb73e16961159fc56e565f2ac59acd9452f47a2e97cdf1dcd0467a825034",
-      "observedAt": "2026-11-16T06:30:05.702Z",
+      "hash": "98efaca5bb807b8ac8a3f5cc922afb0303376119ea41a8279c36b05b12606aee",
+      "observedAt": "2026-11-30T12:07:42.767Z",
       "range": {
         "startLine": 1,
-        "endLine": 111
+        "endLine": 131
       }
     },
     {
@@ -2790,15 +2790,15 @@
     {
       "id": "8207ea08-5d5a-4a15-89c4-edcd36a8182a",
       "kind": "source-code",
-      "claim": "Windows CI gives fixture-inclusive cases a bounded 30-second deadline while other CI platforms retain 15 seconds, local cases retain 5 seconds, worker count stays two and all coverage thresholds remain 90 percent.",
+      "claim": "Windows CI gives fixture-inclusive cases a bounded 30-second deadline while other CI platforms retain 15 seconds, local cases retain 5 seconds, worker count stays two and all coverage thresholds remain 90 percent. Runtime Worker performance tests run in their own non-parallel project after the functional group, with unchanged coverage scope and thresholds.",
       "location": {
         "path": "vitest.config.ts"
       },
-      "hash": "6868f38cc8c87bf723fd8118d8c0575689ee3d484c25c4b30d9080f73a38b00c",
-      "observedAt": "2026-11-16T05:38:53.928Z",
+      "hash": "eeae35b4d23252591e52f4d5c8e56612dfe5db196d9b4ab76c75e510cfdc3d5b",
+      "observedAt": "2026-11-30T12:07:42.767Z",
       "range": {
         "startLine": 1,
-        "endLine": 35
+        "endLine": 54
       }
     },
     {

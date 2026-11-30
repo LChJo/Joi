@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "yaml";
+import { loadConfigFromFile } from "vite";
+import type { ViteUserConfig } from "vitest/config";
 
 interface WorkflowStep {
   env?: Record<string, string>;
@@ -44,6 +46,24 @@ interface QualityWorkflow {
 const loadWorkflow = async () => parse(await readFile(path.resolve(".github/workflows/ci.yml"), "utf8")) as QualityWorkflow;
 
 describe("CI desktop installer contract", () => {
+  it("keeps the concurrent HTTP performance gate isolated from unrelated test files", async () => {
+    const loaded = await loadConfigFromFile({ command: "serve", mode: "test" }, path.resolve("vitest.config.ts"));
+    const config: ViteUserConfig | undefined = loaded?.config;
+    expect(config?.test?.projects).toMatchObject([
+      { extends: true, test: {
+        name: "functional",
+        exclude: ["tests/e2e/**", "tests/integration/runtime-workers.test.ts"],
+        sequence: { groupOrder: 0 },
+      } },
+      { extends: true, test: {
+        name: "runtime-performance",
+        include: ["tests/integration/runtime-workers.test.ts"],
+        sequence: { groupOrder: 1 },
+        fileParallelism: false,
+      } },
+    ]);
+  });
+
   it("publishes both installers only after the main-branch quality matrix succeeds", async () => {
     const workflow = await loadWorkflow();
     const release = workflow.jobs.release;
