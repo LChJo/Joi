@@ -63,6 +63,11 @@ export interface ConversationTurnDto {
   errorCode?: string;
   failure?: ConversationFailureDto;
 }
+/** Keep durable receipts as separate rows only when their inline delivery is not loaded. */
+export function visibleConversationTurns(turns: ConversationTurnDto[]): ConversationTurnDto[] {
+  const inline = new Set(turns.flatMap(turn => turn.entries.flatMap(entry => entry.role === "USER" && entry.steeringTurnId !== undefined ? [entry.steeringTurnId] : [])));
+  return turns.filter(turn => !inline.has(turn.turnId));
+}
 export interface ConversationSummaryDto {
   conversationId: string;
   workbenchId: string;

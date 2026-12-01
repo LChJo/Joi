@@ -11,7 +11,7 @@ import { DeleteConversationDialog, RenameConversationDialog } from "./Conversati
 import { submitComposerOnEnter } from "./composer-keyboard";
 import { useConversationLists } from "./useConversationLists";
 import { applyHistoryOrder, useConversationHistoryOrder } from "./useConversationHistoryOrder";
-import { CONVERSATION_PI_EXTENSIONS,currentConversationPiExtensions,type ConversationDto,type ConversationInheritanceDto,type ConversationPiExtension,type ConversationSummaryDto,type ConversationTurnStatus,type SendConversationInput } from "../shared/conversations";
+import { CONVERSATION_PI_EXTENSIONS,currentConversationPiExtensions,visibleConversationTurns,type ConversationDto,type ConversationInheritanceDto,type ConversationPiExtension,type ConversationSummaryDto,type ConversationTurnStatus,type SendConversationInput } from "../shared/conversations";
 import type { JoiAttachmentDto, ModelSourceDto, PartnerDto } from "../shared/joi";
 import "./conversations.css";
 
@@ -484,7 +484,7 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
           ? <><div className="chat-welcome-mark"><SparkleIcon weight="duotone" /></div><h2>{t("chat.emptyTitle")}</h2><p>{t("chat.emptyHint")}</p></>
           : <p role="alert">{restoreError} <button onClick={() => { setRestoring(true);setRestoreError(null);void restoreConversation(); }} type="button">{t("common.retry")}</button></p>}</div> : <div className="chat-transcript">
           {conversation.historyCursor === undefined ? null : <button disabled={loadingHistory} onClick={() => void loadEarlier()} type="button">{t("chat.loadEarlier")}</button>}
-          {conversation.turns.map(turn => <article className="chat-turn" key={turn.turnId}>
+          {visibleConversationTurns(conversation.turns).map(turn => <article className="chat-turn" key={turn.turnId}>
           <div className="chat-user"><SafeMarkdown>{turn.text}</SafeMarkdown>{turn.config.attachmentIds.length === 0 ? null : <small><PaperclipIcon />{turn.config.attachmentIds.length}</small>}</div>
           {turn.status === "QUEUED" || turn.steeringParentTurnId !== undefined ? null : <><div className="chat-agent-heading"><span className="chat-agent-mark">j</span><strong>{turn.config.partnerName}</strong><small>{turn.config.modelName}</small></div>
           <div className="chat-output"><ConversationOutput entries={turn.entries} status={turn.status} {...(turn.questions === undefined ? {} : { questions: turn.questions })} {...(busy ? {} : { onResumeQuestion: async (questionId: string) => {

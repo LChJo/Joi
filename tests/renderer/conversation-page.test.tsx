@@ -36,6 +36,19 @@ it("allows sending a supplement while a conversation is running and retains a se
   expect(await screen.findByText("Update direction")).toBeInTheDocument();
   expect(screen.getByText("已引导当前对话")).toBeInTheDocument();
   expect(screen.getByRole("button",{ name: "停止生成" })).toBeEnabled();
+  act(() => onUpdate?.({ conversationId: "chat",turn: { ...original,entries: [
+    { entryId: "before",sequence: 1,createdAt: token,kind: "MARKDOWN",role: "AGENT",text: "Before guidance" },
+    { entryId: "steering:supplement",sequence: 2,createdAt: token,kind: "MARKDOWN",role: "USER",steeringTurnId: "supplement",text: "Update direction" },
+    { entryId: "after",sequence: 3,createdAt: token,kind: "MARKDOWN",role: "AGENT",text: "After guidance" },
+  ] } }));
+  act(() => onUpdate?.({ conversationId: "chat",turn: { ...supplement,turnId: "queued",text: "Still queued" } }));
+  const before = await screen.findByText("Before guidance"),after = await screen.findByText("After guidance");
+  const guidance = screen.getByText("Update direction");
+  expect(guidance.closest(".chat-user")).not.toBeNull();
+  expect(before.compareDocumentPosition(guidance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(guidance.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(after.compareDocumentPosition(screen.getByText("Still queued")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
 });
 
 

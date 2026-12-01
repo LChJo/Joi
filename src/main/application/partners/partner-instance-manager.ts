@@ -384,7 +384,7 @@ export class PartnerInstanceManager {
         ...(turn.output.handoff === undefined ? {} : { handoff: turn.output.handoff }),
         ...(turn.output.handoffStatus === undefined ? {} : { handoffStatus: turn.output.handoffStatus }),
         ...(turn.conversation === undefined ? {} : { conversation: turn.conversation }),
-        ...(liveProjector?.snapshot().length ? { conversation: liveProjector.snapshot() } : {}),
+        ...(liveProjector?.snapshot().length && !turn.conversation?.some(entry => entry.steeringTurnId !== undefined) ? { conversation: liveProjector.snapshot() } : {}),
         externalRunId: turn.externalRunId,
         instanceId: record.instanceId,
         ...(turn.output.pendingQuestion === undefined ? {} : { pendingQuestion: turn.output.pendingQuestion }),

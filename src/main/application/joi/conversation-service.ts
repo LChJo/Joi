@@ -13,7 +13,7 @@ import { workspaceArtifactRelativePath } from "../../domain/work/workspace-artif
 import type { ConversationContextDto,ConversationTurnDto,ConversationUpdateDto } from "../../../shared/conversations.js";
 import type { ConversationSubagentPort } from "../ports/conversation-subagents.js";
 import { ConversationActivity } from "./conversation-activity.js";
-import { partnerRunFailureFromError,partnerRunArtifactsFromError,wrapPartnerRunFailure } from "../partners/partner-run-failure.js";
+import { partnerRunFailureFromError,partnerRunArtifactsFromError,partnerRunConversationFromError,wrapPartnerRunFailure } from "../partners/partner-run-failure.js";
 import type { PartnerRunOutput } from "../ports/partner-execution.js";
 import type { ConversationSteeringHandler } from "../ports/partner-instances.js";
 
@@ -49,7 +49,7 @@ function identity(value: string): void {
 
 function projectDrafts(conversationId: string,turn: ConversationTurnDto,drafts: AgentConversationDraft[]): ConversationTurnDto["entries"] {
   return normalizeAgentConversationEntries({ agentId: conversationId,runId: turn.turnId,startedAt: turn.createdAt },drafts)
-    .filter(e => e.role !== "USER").map(({ order,runId: _runId,artifact,...entry }) => ({ ...entry,sequence: order,
+    .filter(e => e.role !== "USER" || e.steeringTurnId !== undefined).map(({ order,runId: _runId,artifact,...entry }) => ({ ...entry,sequence: order,
       ...(artifact === undefined ? {} : { artifact: { name: artifact.name,size: artifact.size,mimeType: artifact.mimeType,kind: "FILE" as const } }) }));
 }
 
@@ -395,8 +395,11 @@ export class ConversationService {
       await writes;
     };
     const progress = async (drafts: AgentConversationDraft[],force = false) => {
-      baseEntries = projectDrafts(record.conversation.conversationId,record.turn,drafts);
-      await flush(force);
+      if (!acceptingActivity) return;
+      const next = projectDrafts(record.conversation.conversationId,record.turn,drafts);
+      const delivered = next.some(entry => entry.steeringTurnId !== undefined && !baseEntries.some(prior => prior.steeringTurnId === entry.steeringTurnId));
+      baseEntries = next;
+      await flush(force || delivered);
     };
     const settle = async (patch: Parameters<ConversationStore["update"]>[1]) => {
       active.steering = undefined;
@@ -486,9 +489,17 @@ export class ConversationService {
         result = await run("WRITE_RUNNING",result.instanceId);
         suspendedInstanceId = undefined;
       }
+      if (controller.signal.aborted && result.conversation?.some(entry => entry.steeringTurnId !== undefined)) baseEntries = projectDrafts(conversationId,record.turn,result.conversation);
       controller.signal.throwIfAborted();
       if (result.conversation !== undefined) await progress(result.conversation);
-      if (!entries.some(e => e.kind === "MARKDOWN" && e.role === "AGENT") && result.body !== "") await progress([{ kind: "MARKDOWN",role: "AGENT",text: result.body }]);
+      if (!entries.some(e => e.kind === "MARKDOWN" && e.role === "AGENT") && result.body !== "") {
+        if (!baseEntries.some(entry => entry.steeringTurnId !== undefined)) await progress([{ kind: "MARKDOWN",role: "AGENT",text: result.body }]);
+        else {
+          const answer = projectDrafts(record.conversation.conversationId,record.turn,[{ kind: "MARKDOWN",role: "AGENT",text: result.body }]);
+          baseEntries = [...baseEntries,...answer.map(entry => ({ ...entry,entryId: `answer:${entry.entryId}` }))];
+          await flush(true);
+        }
+      }
       if (result.pendingQuestion !== undefined) {
         const questionEntries = projectDrafts(record.conversation.conversationId,record.turn,[{ kind: "MARKDOWN",role: "AGENT",text: result.pendingQuestion }]);
         baseEntries = [...baseEntries,...questionEntries.map(entry => ({ ...entry,entryId: `question:${entry.entryId}`,sequence: baseEntries.length + entry.sequence }))];
@@ -499,6 +510,8 @@ export class ConversationService {
       await settle({ entries,artifacts,status: result.status === "COMPLETED" || result.status === "WAITING_INPUT" ? "COMPLETED" : "FAILED",
         ...(result.status === "COMPLETED" || result.status === "WAITING_INPUT" ? {} : { errorCode: "conversation_execution_failed" }) });
     } catch (error) {
+      const partialConversation = partnerRunConversationFromError(error);
+      if (partialConversation !== undefined) baseEntries = projectDrafts(conversationId,record.turn,partialConversation);
       acceptingActivity = false;activity.interrupt();entries = activity.project(baseEntries);await writes.catch(() => undefined);
       const failure = conversationFailure(error);
       const retainFailure = !controller.signal.aborted || failure.reasonCode === "conversation_cleanup_timed_out" || failure.reasonCode === "conversation_persistence_failed";

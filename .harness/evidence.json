@@ -172,15 +172,15 @@
     {
       "id": "67786627-f77c-4800-9ac6-386b484e5f5d",
       "kind": "source-code",
-      "claim": "Shared Joi contracts include optional tool lifecycle state separate from private result bodies. A shared message page contains the entries and optional cursor; the existing full page extends it with the agent card. Goal cards and unassigned actions optionally carry safe durable question queues. Goal map details carry separate freshness and path order revisions. The shared goal Agent card limit governs both the server projection and renderer request. Codex states and optional desktop account facts use token-free shared DTOs. Agent cards optionally carry a safe queued or historical question continuation state. Goal-scoped Agent cards optionally expose the recorded model network name and model ID. Optional clarification.autoContinueAt is a shared DTO field, backward compatible.",
+      "claim": "Shared Joi contracts include optional tool lifecycle state separate from private result bodies. A shared message page contains the entries and optional cursor; the existing full page extends it with the agent card. Goal cards and unassigned actions optionally carry safe durable question queues. Goal map details carry separate freshness and path order revisions. The shared goal Agent card limit governs both the server projection and renderer request. Codex states and optional desktop account facts use token-free shared DTOs. Agent cards optionally carry a safe queued or historical question continuation state. Goal-scoped Agent cards optionally expose the recorded model network name and model ID. Optional clarification.autoContinueAt is a shared DTO field, backward compatible. Optional steeringTurnId links the USER timeline entry to its durable supplemental turn.",
       "location": {
         "path": "src/shared/joi.ts"
       },
-      "hash": "291471b04c3f73134c88bd9c1e327195a5786d17588e91299411e4c8420380e8",
-      "observedAt": "2026-11-28T17:04:11.733Z",
+      "hash": "6237c690f2d1e249100b420a06efc80def4ef57d631cc2c2216df2d10c1b73ed",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 923
+        "endLine": 925
       }
     },
     {
@@ -312,12 +312,12 @@
     {
       "id": "e5ed42e2-c606-4dd6-8d01-a16986fe9ba0",
       "kind": "source-code",
-      "claim": "Conversation UI retains selectors, title editing, history pages and drafts. Scoped progress reads back off and cancel; reads and accepted SSE snapshots clear only their connection notice. Selection epochs and stream revisions reject stale success and failure callbacks. Safe execution failures remain distinct. LAN browsers reuse shared conversation controls without mounting desktop workspace/Git. Entering a narrow viewport closes history; phone history selection and new drafts close the drawer. Optional Settings and attachment transport capabilities keep unavailable controls out of the paired fallback. Enter and the send button share availability checks. Running turns display active feedback, and completed turn footers show the status and reply copy action. The selected transcript restores independently of configuration and history lists. Skills are read when opened, and send availability waits for applicable configuration. A completed reply can open a separate conversation with its initial configuration and an empty composer. Failed fork requests reuse the same identity. Sidebar groups and rows use local ordering while the composer still uses the workbench catalog. Question cards retain history and separate waitingForUser from execution status; arrival anchors the active card heading. Scoped answers refresh the relevant conversation, and explicit interrupted recovery uses the application endpoint. Answer receipts apply independently of refresh, and a shared SSE and polling revision rejects stale post-answer snapshots. Linked recovery completion updates the historical source card. Running conversations accept queued supplements with independent Send and Stop; delivered steering receipts identify their parent, and concurrent SSE updates survive a stale send response. Clipboard file and item data reuse the composer attachment upload path; plain text and unsupported transport preserve native paste, and successful upload invalidates a stale send identity.",
+      "claim": "Conversation UI retains selectors, title editing, history pages and drafts. Scoped progress reads back off and cancel; reads and accepted SSE snapshots clear only their connection notice. Selection epochs and stream revisions reject stale success and failure callbacks. Safe execution failures remain distinct. LAN browsers reuse shared conversation controls without mounting desktop workspace/Git. Entering a narrow viewport closes history; phone history selection and new drafts close the drawer. Optional Settings and attachment transport capabilities keep unavailable controls out of the paired fallback. Enter and the send button share availability checks. Running turns display active feedback, and completed turn footers show the status and reply copy action. The selected transcript restores independently of configuration and history lists. Skills are read when opened, and send availability waits for applicable configuration. A completed reply can open a separate conversation with its initial configuration and an empty composer. Failed fork requests reuse the same identity. Sidebar groups and rows use local ordering while the composer still uses the workbench catalog. Question cards retain history and separate waitingForUser from execution status; arrival anchors the active card heading. Scoped answers refresh the relevant conversation, and explicit interrupted recovery uses the application endpoint. Answer receipts apply independently of refresh, and a shared SSE and polling revision rejects stale post-answer snapshots. Linked recovery completion updates the historical source card. Running conversations accept queued supplements with independent Send and Stop; delivered steering receipts identify their parent, and concurrent SSE updates survive a stale send response. Clipboard file and item data reuse the composer attachment upload path; plain text and unsupported transport preserve native paste, and successful upload invalidates a stale send identity. Loaded inline markers suppress duplicate receipt rows while queue-only and legacy turns remain visible.",
       "location": {
         "path": "src/renderer/ConversationPage.tsx"
       },
-      "hash": "5c4cf764cfb6b697f6f566239734967b56deb79a5ac7ec674ae3ce464b81a07c",
-      "observedAt": "2026-12-01T04:38:49.171Z",
+      "hash": "51cf60163233279093dd7291c7e2da461dcd7028771b629a23096ac1bfe5db24",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
         "endLine": 569
@@ -340,15 +340,15 @@
     {
       "id": "d07c943c-dd56-49b1-8fad-3ad61f4df6cc",
       "kind": "source-code",
-      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference. Recovery presents actual answer text separately from its recorded source and preserves independent signature and authorization boundaries. Accepted follow-ups use durable FIFO identity and one running owner; compatible Pi heads reserve and acknowledge steering through the engine port. Stop gates new submissions and cancels unstarted queued messages.",
+      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference. Recovery presents actual answer text separately from its recorded source and preserves independent signature and authorization boundaries. Accepted follow-ups use durable FIFO identity and one running owner; compatible Pi heads reserve and acknowledge steering through the engine port. Stop gates new submissions and cancels unstarted queued messages. Confirmed steering entries survive projection, are immediately flushed, and are preserved in authoritative settled or partial output.",
       "location": {
         "path": "src/main/application/joi/conversation-service.ts"
       },
-      "hash": "b72380da18d8afdcf808a09dae1803ae0d2caed4f0adb1244106963ea4faddee",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "9d8e6374faf35e388ae52bda025d43ef6cdb7ad7678956939831fc915e682e0b",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 516
+        "endLine": 529
       }
     },
     {
@@ -410,15 +410,15 @@
     {
       "id": "24499f6b-3dfd-4a50-836f-0a7b169c1ee2",
       "kind": "source-code",
-      "claim": "Shared conversation DTOs expose safe committed turn updates, scoped history, timing and explicitly public provider summaries. An empty fork exposes only its initial configuration, with the private seed kept server-side. Turns optionally carry sanitized questions and waitingForUser without changing terminal state enums. A conversation update can carry the related original turn whose recovery receipts changed. Reported workspace artifacts can carry a relative path and unsupported text previews include a reason. An optional steeringParentTurnId correlates a supplemental receipt with the active execution without widening the turn status enum.",
+      "claim": "Shared conversation DTOs expose safe committed turn updates, scoped history, timing and explicitly public provider summaries. An empty fork exposes only its initial configuration, with the private seed kept server-side. Turns optionally carry sanitized questions and waitingForUser without changing terminal state enums. A conversation update can carry the related original turn whose recovery receipts changed. Reported workspace artifacts can carry a relative path and unsupported text previews include a reason. An optional steeringParentTurnId correlates a supplemental receipt with the active execution without widening the turn status enum. The shared visibility helper suppresses a receipt only when its delivery entry is loaded in the current history.",
       "location": {
         "path": "src/shared/conversations.ts"
       },
-      "hash": "e16910974ef649cbeeb832f925cc94e01f70b6f7fa962535f4fff8329af2f9d4",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "2d30d5a402673ce78b1e5174138f69cd5934d79a3820d8a53bf7aa6bc691db27",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 132
+        "endLine": 137
       }
     },
     {
@@ -438,12 +438,12 @@
     {
       "id": "ee49fdc6-1c1c-48a7-a1ee-afa121d0b174",
       "kind": "document",
-      "claim": "CHAT acceptance now distinguishes business turns and engine segments, official compaction, scoped canonical history and preserved native/remote UI contracts. Acceptance includes keyboard and IME behavior, accessible running indicators and the simplified completed footer. CHAT-47 covers partner transcript presentation, authorized local details, mobile lazy rows and scrollable tables. CHAT-48 specifies compact copy and fork controls, selected-turn cutoffs, independent execution and durable handoff. CHAT-49 specifies local sidebar group and row ordering, keyboard interaction and ownership invariants. CHAT-20 documents the provider capacity guard and preservation of canonical history. The ASK-01-12 link defines inline FIFO questions, ACTIVE-only defaults, original Pi call replies, delivery acknowledgement and explicit interrupted recovery; waitingForUser preserves RUNNING and question changes enter durable cursors without replacing output. CHAT-21 pins Pi 1.6.0 and requires canonical error results for skipped calls after a mid-batch abort. CHAT-48 includes Android with negotiated fork support and the same stable destination identity after a lost receipt. CHAT-08 and CHAT-09 define direct system open and reveal from reported changes and unavailable previews. CHAT-20 specifies fitting the output allowance, SDK overflow recovery from existing tool results and canonical settlement of capacity failures. CHAT-50 and CHAT-51 define live supplement delivery, native FIFO fallback, root sharing, historical artifact retention, and bounded composer layout. CHAT-03 also accepts clipboard attachments while retaining native plain-text paste and waiting for upload completion.",
+      "claim": "CHAT acceptance now distinguishes business turns and engine segments, official compaction, scoped canonical history and preserved native/remote UI contracts. Acceptance includes keyboard and IME behavior, accessible running indicators and the simplified completed footer. CHAT-47 covers partner transcript presentation, authorized local details, mobile lazy rows and scrollable tables. CHAT-48 specifies compact copy and fork controls, selected-turn cutoffs, independent execution and durable handoff. CHAT-49 specifies local sidebar group and row ordering, keyboard interaction and ownership invariants. CHAT-20 documents the provider capacity guard and preservation of canonical history. The ASK-01-12 link defines inline FIFO questions, ACTIVE-only defaults, original Pi call replies, delivery acknowledgement and explicit interrupted recovery; waitingForUser preserves RUNNING and question changes enter durable cursors without replacing output. CHAT-21 pins Pi 1.6.0 and requires canonical error results for skipped calls after a mid-batch abort. CHAT-48 includes Android with negotiated fork support and the same stable destination identity after a lost receipt. CHAT-08 and CHAT-09 define direct system open and reveal from reported changes and unavailable previews. CHAT-20 specifies fitting the output allowance, SDK overflow recovery from existing tool results and canonical settlement of capacity failures. CHAT-50 and CHAT-51 define live supplement delivery, native FIFO fallback, root sharing, historical artifact retention, and bounded composer layout. CHAT-03 also accepts clipboard attachments while retaining native plain-text paste and waiting for upload completion. CHAT-50 requires confirmed steering delivery to appear once at its canonical position in live and restored timelines.",
       "location": {
         "path": "docs/21-normal-conversations.md"
       },
-      "hash": "3c68646121828f1524fbfadca70a2b232ad4d351c7303274f2bbcfb2f3d9de0e",
-      "observedAt": "2026-12-01T04:38:49.171Z",
+      "hash": "c3c020d5ceab4de00419941f1077a97334ee4e20f50a823e0c3eb462aa946a84",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
         "endLine": 55
@@ -466,15 +466,15 @@
     {
       "id": "08e91490-c42a-42e1-a0c5-4a40c1e2fe0e",
       "kind": "source-code",
-      "claim": "Responsive tool disclosures and theme-colored extension switches fit the composer popover. Switch tracks are 32x18 with centered 12px thumbs. User bubbles fit content within responsive limits. Reply copy and fork actions center 14px glyphs within adjacent 24px buttons. Responsive conversation layouts retain a zero-minimum center, dismissible phone history overlay, bounded composer/popovers and safe-area padding. The legacy paired browser gains conversation/archive layouts without desktop workspace controls. Running tool icons and stop rings rotate, and the turn status dot pulses. Reduced motion presents the same states statically. Shared compact tool disclosures constrain long names and parameter summaries at narrow widths. Ordinary and partner transcript prose share a 13px base, and dispatched task bubbles use 12px. Sidebar reorder feedback uses grab cursors, dimmed sources and an insertion line. Reported file rows reserve space for a menu, and preview actions wrap on narrow panels. Conversation grid rows have a zero minimum; long history and transcript scroll independently and cannot displace the composer. Independent send and stop controls share the trailing toolbar without displacing the composer.",
+      "claim": "Responsive tool disclosures and theme-colored extension switches fit the composer popover. Switch tracks are 32x18 with centered 12px thumbs. User bubbles fit content within responsive limits. Reply copy and fork actions center 14px glyphs within adjacent 24px buttons. Responsive conversation layouts retain a zero-minimum center, dismissible phone history overlay, bounded composer/popovers and safe-area padding. The legacy paired browser gains conversation/archive layouts without desktop workspace controls. Running tool icons and stop rings rotate, and the turn status dot pulses. Reduced motion presents the same states statically. Shared compact tool disclosures constrain long names and parameter summaries at narrow widths. Ordinary and partner transcript prose share a 13px base, and dispatched task bubbles use 12px. Sidebar reorder feedback uses grab cursors, dimmed sources and an insertion line. Reported file rows reserve space for a menu, and preview actions wrap on narrow panels. Conversation grid rows have a zero minimum; long history and transcript scroll independently and cannot displace the composer. Independent send and stop controls share the trailing toolbar without displacing the composer. Inline delivered steering bubbles have explicit vertical timeline spacing.",
       "location": {
         "path": "src/renderer/conversations.css"
       },
-      "hash": "142c1df5225f28eaadb46531d5b01c4fd97186a9f02e4d7fcbe4be114ac8be6b",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "dd4d56b6a6f3d7c68680aca42423cf8c4069b907c2249f0041e51c7b1664aa9f",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 344
+        "endLine": 346
       }
     },
     {
@@ -494,15 +494,15 @@
     {
       "id": "e5438320-e3e9-41e2-abf9-b409867822e0",
       "kind": "source-code",
-      "claim": "Archived conversation prose and recorded safe activity render without exposing tool results or replaying execution. Archived conversations are reusable independently of task archives so the paired browser can read, restore and delete safe conversation snapshots through its restricted adapter.",
+      "claim": "Archived conversation prose and recorded safe activity render without exposing tool results or replaying execution. Archived conversations are reusable independently of task archives so the paired browser can read, restore and delete safe conversation snapshots through its restricted adapter. Archived transcripts render delivered steering inline without a duplicate receipt.",
       "location": {
         "path": "src/renderer/ArchivePage.tsx"
       },
-      "hash": "cc1836ab1e50241a080dd450311340bd8fefdbbcaea173631e68e232d047bb74",
-      "observedAt": "2026-11-14T11:23:51.964Z",
+      "hash": "de3922cdf2aae6c7199994b677b228953576c424696abae4e4ddd444680c914b",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 84
+        "endLine": 83
       }
     },
     {
@@ -550,12 +550,12 @@
     {
       "id": "f1700bac-e723-4de3-b839-f99c567e6d08",
       "kind": "source-code",
-      "claim": "Each turn displays only its latest thinking phase in stable tool disclosures, with expandable public summaries capped at 1200 Unicode code points; full history and tool pairing remain intact. Completed turns show context metadata inside existing activity disclosures and omit standalone context rows. Partner records share the tool grouping and states; authorized callers can render additional per-call details without widening ordinary chat. Timestamp-ordered inline cards replace duplicate ask_user display rows without mutating persisted entries; interrupted recovery is offered only on terminal interrupted/failed/stopped turns. Ordinary conversation cards opt into compact question and receipt layouts. A settled tool entry may expose its existing authorized trace detail action without a duplicate timeline result; missing receipt without trace remains unknown.",
+      "claim": "Each turn displays only its latest thinking phase in stable tool disclosures, with expandable public summaries capped at 1200 Unicode code points; full history and tool pairing remain intact. Completed turns show context metadata inside existing activity disclosures and omit standalone context rows. Partner records share the tool grouping and states; authorized callers can render additional per-call details without widening ordinary chat. Timestamp-ordered inline cards replace duplicate ask_user display rows without mutating persisted entries; interrupted recovery is offered only on terminal interrupted/failed/stopped turns. Ordinary conversation cards opt into compact question and receipt layouts. A settled tool entry may expose its existing authorized trace detail action without a duplicate timeline result; missing receipt without trace remains unknown. The verified steering entry splits surrounding tool groups and renders a separate user bubble with delivery label.",
       "location": {
         "path": "src/renderer/ConversationOutput.tsx"
       },
-      "hash": "74fe246f3ff65ab4fd052cdb93fc90c3e334e6ec52838e461026525b07b5e817",
-      "observedAt": "2026-11-28T06:21:02.273Z",
+      "hash": "acb642b30908a8a80b5dd797db31cabf0d3b4b441adb0f918d6ebd21db6a8f23",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
         "endLine": 125
@@ -567,12 +567,12 @@
       "location": {
         "path": "src/main/application/partners/agent-conversation-presentation.ts"
       },
-      "claim": "Conversation normalization preserves explicit tool lifecycle facts alongside bounded secret-masked presentation text. Complete final goal answers retain Markdown and public sanitization without fixed character truncation.",
-      "hash": "2780d3252f24cf14cd03501a6bef0f698b7394f6f664e296711990312b0172d2",
-      "observedAt": "2026-11-16T04:37:28.758Z",
+      "claim": "Conversation normalization preserves explicit tool lifecycle facts alongside bounded secret-masked presentation text. Complete final goal answers retain Markdown and public sanitization without fixed character truncation. Verified steering drafts retain a stable supplemental turn identity and one sanitized display entry.",
+      "hash": "fac86d37010490c3aea06cb57d5066fb666cc2122005448b79b12ed408f177b5",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 194
+        "endLine": 196
       }
     },
     {
@@ -581,12 +581,12 @@
       "location": {
         "path": "src/main/application/partners/native-agent-event-projector.ts"
       },
-      "claim": "Native tool lifecycle events project safe parameter summaries and typed started/completed/failed states for conversation persistence.",
-      "hash": "9b7b76f56cbffb85e4e2b1f94cc1a1a8a2002dfa1bc1d82543e031010b20e725",
-      "observedAt": "2026-11-11T12:10:46.322092Z",
+      "claim": "Native tool lifecycle events project safe parameter summaries and typed started/completed/failed states for conversation persistence. Canonical steering delivery creates a distinct USER entry between surrounding agent and tool entries.",
+      "hash": "ef26bbe7523dab02056883b74bb15c8e233ec975b9cbf36660d406c72804f80a",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 61
+        "endLine": 65
       }
     },
     {
@@ -704,15 +704,15 @@
     {
       "id": "b2a4acb0-0d03-490d-8118-9f905e528312",
       "kind": "source-code",
-      "claim": "Conversation activity preserves first-observed ordering and projects sanitized, bounded public summaries independently of base output snapshots.",
+      "claim": "Conversation activity preserves first-observed ordering and projects sanitized, bounded public summaries independently of base output snapshots. Authoritative base entry order is retained even if a newly observed marker belongs between previously observed entries; activity positions remain stable.",
       "location": {
         "path": "src/main/application/joi/conversation-activity.ts"
       },
-      "hash": "c2029663d5335cf73a4f4733c3c37779c350f0bb100ab6ffec90ded27dc08ecb",
-      "observedAt": "2026-11-11T17:37:10.784738Z",
+      "hash": "4821251fe9d1d5e6c1d429a79140957b9973663738a052003528188a4ab8360c",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 39
+        "endLine": 49
       }
     },
     {
@@ -1054,15 +1054,15 @@
     {
       "id": "c0fbdf81-21b8-46b1-9b34-73d31b228a96",
       "kind": "source-code",
-      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement.",
+      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "bdee1bfd3c275460582bf37b555ceea7e5c32f9b9e939113e1543820e5012083",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "bc98426cf6bdd1fa9a41af0afad18f475ec53290a2c226edbf90593511b1829f",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 721
+        "endLine": 734
       }
     },
     {
@@ -1236,15 +1236,15 @@
     {
       "id": "d3ce4801-6708-4041-a84e-7a5fa383272a",
       "kind": "source-code",
-      "claim": "The synthetic Pi SDK exposes lifecycle and timing for readable, empty, whitespace, long and redacted thinking without publishing private text or signatures. WRITE resume tests cover preserved current instructions and attachment references in a fitting model window and explicit pre-provider overflow with retained session history. A controlled faux model and blocking tool prove that a running Pi session receives and acknowledges a supplemental prompt.",
+      "claim": "The synthetic Pi SDK exposes lifecycle and timing for readable, empty, whitespace, long and redacted thinking without publishing private text or signatures. WRITE resume tests cover preserved current instructions and attachment references in a fitting model window and explicit pre-provider overflow with retained session history. A controlled faux model and blocking tool prove that a running Pi session receives and acknowledges a supplemental prompt. Faux Pi tool-boundary cases assert exact delivery placement in streamed, settled, stopped and recovered transcripts.",
       "location": {
         "path": "tests/contract/conversation-pi-session.test.ts"
       },
-      "hash": "2f10f7fb20c07d9619c7f00b1c469965a991bb4ef0df3c572967f8ffcd1e8cfd",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "51116c5a851f2b9f071a910ed599afb7f79788ea7b802280515ea9f076f3632f",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 301
+        "endLine": 327
       }
     },
     {
@@ -1292,15 +1292,15 @@
     {
       "id": "70712ab8-9239-417e-ae73-bc61ce09c371",
       "kind": "source-code",
-      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Ordinary ask_user result content is the actual answer only; structured details retain the source, and the tool does not establish personal signature or independent authorization. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement.",
+      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Ordinary ask_user result content is the actual answer only; structured details retain the source, and the tool does not establish personal signature or independent authorization. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "bdee1bfd3c275460582bf37b555ceea7e5c32f9b9e939113e1543820e5012083",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "bc98426cf6bdd1fa9a41af0afad18f475ec53290a2c226edbf90593511b1829f",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 721
+        "endLine": 734
       }
     },
     {
@@ -1460,15 +1460,15 @@
     {
       "id": "44b4de62-537a-42f1-8a5c-40d72900430b",
       "kind": "source-code",
-      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location. The recovery context contains the actual answer on its own line. Regression covers ordered durable outbox follow-ups, Pi receipts, native fallback, and canceling the whole unstarted queue without duplicate requests.",
+      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location. The recovery context contains the actual answer on its own line. Regression covers ordered durable outbox follow-ups, Pi receipts, native fallback, and canceling the whole unstarted queue without duplicate requests. SQLite service regression verifies canonical marker retention and ordered reconciliation despite a partial snapshot, on success and failure.",
       "location": {
         "path": "tests/integration/normal-conversation-execution.test.ts"
       },
-      "hash": "82b85d4be8b4bde8976bd9841412dac58ef454a25e95c85e14249d3451a332ea",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "ddcbe8a847e56651afd748c1f47f10b2ea57a49b905eb1e6643783df1e054952",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 816
+        "endLine": 828
       }
     },
     {
@@ -1880,29 +1880,29 @@
     {
       "id": "5b5e2d23-0e65-499d-999d-976a1fbe3691",
       "kind": "source-code",
-      "claim": "Capability-gated native conversation UI provides shared history and lifecycle, workbench/network/partner/Skill selection, stable unacknowledged send identities, progressive cursor reads, bounded backoff and foreground cancellation. Epoch and identity guards reject stale reads. Safe Markdown suppresses remote images. The send button, hardware Enter and soft keyboard Send share the same send conditions. Ordinary replies render shared compact tool groups, safe text and horizontally scrollable tables. Question cards retain active/queued/answered history and waitingForUser; versioned answers and explicit terminal-turn recovery require negotiated support and selection-safe refreshes. The conversation timeline opts into compact cards. A completed reply can fork with a stable retry identity and open an empty conversation with the selected configuration. Running conversations retain independent Send and Stop, display linked supplemental receipts, and do not expose Fork for a receipt without a reply.",
+      "claim": "Capability-gated native conversation UI provides shared history and lifecycle, workbench/network/partner/Skill selection, stable unacknowledged send identities, progressive cursor reads, bounded backoff and foreground cancellation. Epoch and identity guards reject stale reads. Safe Markdown suppresses remote images. The send button, hardware Enter and soft keyboard Send share the same send conditions. Ordinary replies render shared compact tool groups, safe text and horizontally scrollable tables. Question cards retain active/queued/answered history and waitingForUser; versioned answers and explicit terminal-turn recovery require negotiated support and selection-safe refreshes. The conversation timeline opts into compact cards. A completed reply can fork with a stable retry identity and open an empty conversation with the selected configuration. Running conversations retain independent Send and Stop, display linked supplemental receipts, and do not expose Fork for a receipt without a reply. A loaded inline steering marker suppresses its separate receipt; unconsumed and legacy receipts remain visible.",
       "location": {
         "path": "apps/joi_mobile/lib/conversation_screen.dart"
       },
-      "hash": "b96a0414e7ae75c27c1613832dfff8c52d2fc09c6110ac924ec4ccdfa92f3a88",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "de91adc284e3ea4630b928f0bf182bca7147269ff95159f52a26878fa87105ff",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 1072
+        "endLine": 1083
       }
     },
     {
       "id": "00eddc89-bcf1-43bd-ab95-2532ceb7d32a",
       "kind": "source-code",
-      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration. Persisted tool receipt overrides started state without a timeline result; truly missing result remains unknown. Phone tests submit a running follow-up while Stop remains available and retain the existing keyboard and failed-draft checks.",
+      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration. Persisted tool receipt overrides started state without a timeline result; truly missing result remains unknown. Phone tests submit a running follow-up while Stop remains available and retain the existing keyboard and failed-draft checks. A restored timeline test verifies exact-once guidance between the preceding and following assistant paragraphs.",
       "location": {
         "path": "apps/joi_mobile/test/conversation_screen_test.dart"
       },
-      "hash": "7cb490ba352cae22a3d5c9db17050f92a571027d110c09898cdd762697a17f70",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "68b72f2a42de8e07b512e94d4628c496cccf4a790535ad6b881d2269d7b4a107",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 690
+        "endLine": 761
       }
     },
     {
@@ -3073,12 +3073,12 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-observation-queue.ts"
       },
-      "claim": "Bounded asynchronous queues isolate SDK event production from failed or hung display/statistics consumers.",
-      "hash": "95e7f89caff759343057c065d973d63e097f4e89b28a36684efec9ece85c832c",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "claim": "Bounded asynchronous queues isolate SDK event production from failed or hung display/statistics consumers. Essential steering observations survive ordinary display-backlog eviction without widening queue capacity.",
+      "hash": "a6707f2aa4781b0ceed8ff1cc2a26c82872461dfb619f73ab3f821743286add9",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 30
+        "endLine": 33
       }
     },
     {
@@ -3199,9 +3199,9 @@
       "location": {
         "path": "src/main/application/partners/partner-instance-manager.ts"
       },
-      "claim": "Instance dispatch propagates selected official skill paths, scoped private history and stable source pins. Recovery reads immutable engine results without claiming or executing another instance. Both dispatch result paths preserve structured pendingQuestionSpec alongside existing pause text for atomic goal persistence. Managed Pi questions keep the checkpointed ephemeral instance reserved until continuation or idle cleanup. Conversation dispatch can connect the optional steering port to its resident engine execution.",
-      "hash": "7f526f828f79d2a621e36a8e51b22c1609a3b99910447fb0f25dcdf0de8d7938",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "claim": "Instance dispatch propagates selected official skill paths, scoped private history and stable source pins. Recovery reads immutable engine results without claiming or executing another instance. Both dispatch result paths preserve structured pendingQuestionSpec alongside existing pause text for atomic goal persistence. Managed Pi questions keep the checkpointed ephemeral instance reserved until continuation or idle cleanup. Conversation dispatch can connect the optional steering port to its resident engine execution. A canonical marker-bearing Pi result takes precedence over the best-effort live projection at settlement.",
+      "hash": "192a88c2e5cde2f406af01088c1ffc6a0b5dc1c39b9d8c276148723a657731a6",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
         "endLine": 497
@@ -3700,15 +3700,15 @@
     {
       "id": "a0a831e5-a22b-4ab2-8275-4719a02a488a",
       "kind": "source-code",
-      "claim": "The ordinary and partner transcripts render shared Markdown, compact tool groups with safe parameters and states, and scrollable wide tables in Flutter. Tool results settle paired calls from durable toolState even without timeline result receipts, independent of Work outcome.",
+      "claim": "The ordinary and partner transcripts render shared Markdown, compact tool groups with safe parameters and states, and scrollable wide tables in Flutter. Tool results settle paired calls from durable toolState even without timeline result receipts, independent of Work outcome. Confirmed steering rows render the localized delivery label in the shared right-aligned user bubble.",
       "location": {
         "path": "apps/joi_mobile/lib/conversation_output.dart"
       },
-      "hash": "daed9e58b14b3e43b9d3a56cfc52286f00938521e15f0d80dcc6ee757a23d604",
-      "observedAt": "2026-11-28T08:43:38.233Z",
+      "hash": "26ae4dd5a064876f7a33a5fba4ee18dfef37981f48c7364bd1b64cb60db4b64d",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 215
+        "endLine": 227
       }
     },
     {
@@ -5940,15 +5940,15 @@
     {
       "id": "11884f3b-b448-46d8-b83a-0bca8ee78f9c",
       "kind": "source-code",
-      "claim": "Pi steering offers an SDK-queued supplemental user message, confirms exact canonical persistence, and distinguishes definite non-delivery from unknown effects.",
+      "claim": "Pi steering offers an SDK-queued supplemental user message, confirms exact canonical persistence, and distinguishes definite non-delivery from unknown effects. A delivery callback publishes the original supplemental text and identity only after the exact canonical user entry is observed.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-conversation-steering.ts"
       },
-      "hash": "9c791a8a81ba2ceadca9d273f6915622b775e8cb95cd7e78be267ec69e72d8dc",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "298c9e4ee74e5c3a73d07388aac7a1b3911d2f68cc35dddc3b892509cf7ea745",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 50
+        "endLine": 55
       }
     },
     {
@@ -6066,15 +6066,15 @@
     {
       "id": "f598ea79-74d0-4bab-8d15-0e209c59d326",
       "kind": "source-code",
-      "claim": "Component regression covers concurrent send and stop, canonical steering receipt presentation and stale accepted-send response protection.",
+      "claim": "Component regression covers concurrent send and stop, canonical steering receipt presentation and stale accepted-send response protection. Live regression verifies that after canonical delivery the guidance appears once between assistant paragraphs while still-queued messages remain below.",
       "location": {
         "path": "tests/renderer/conversation-page.test.tsx"
       },
-      "hash": "ce40ff3fc9749cc1a093f32375e56d8fce82513166f74320980809a229c44785",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "6829ff18b7871c050d42cca7380dd78b0a9fcfc253c79620edf1319ac8b0823b",
+      "observedAt": "2026-12-01T06:46:57.087Z",
       "range": {
         "startLine": 1,
-        "endLine": 153
+        "endLine": 166
       }
     },
     {
@@ -6103,6 +6103,62 @@
       "range": {
         "startLine": 1,
         "endLine": 104
+      }
+    },
+    {
+      "id": "8622f434-2a58-4d40-b186-b36caa094c9f",
+      "kind": "source-code",
+      "location": {
+        "path": "src/main/application/partners/partner-run-failure.ts"
+      },
+      "claim": "Private in-process failure metadata retains ordered partial display drafts without adding message text to diagnostic error fields.",
+      "hash": "018997468a426d14a7eb36cc234aa344f8de8f140778e390db1d4a74b45127cc",
+      "observedAt": "2026-12-01T06:46:57.087Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 216
+      }
+    },
+    {
+      "id": "9210f7da-022e-4e13-b7e9-3802117a080a",
+      "kind": "source-code",
+      "location": {
+        "path": "src/main/application/ports/native-agent-events.ts"
+      },
+      "claim": "The optional steering event carries the verified supplemental turn identity and original user text for display projection.",
+      "hash": "a465416a27515dec5b9cf3e08c32eac04d8a67a43ef45ffa932c0d4a3e044c54",
+      "observedAt": "2026-12-01T06:46:57.087Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 31
+      }
+    },
+    {
+      "id": "ff7ede12-1983-494e-acb7-b7bb500743b4",
+      "kind": "source-code",
+      "location": {
+        "path": "tests/renderer/conversation-archive.test.tsx"
+      },
+      "claim": "Archived history regression checks that delivered guidance appears exactly once in a user bubble before the later reply.",
+      "hash": "342aab22d875f5027b74c113f2ac4918c722a566e8f6b37b11f5919359991a4e",
+      "observedAt": "2026-12-01T06:46:57.087Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 267
+      }
+    },
+    {
+      "id": "07098d67-4601-43b5-86ec-46920fc8005e",
+      "kind": "source-code",
+      "location": {
+        "path": "tests/unit/pi-observation-queue.test.ts"
+      },
+      "claim": "A blocked display consumer with an overflowing bounded queue preserves the essential steering receipt before later output.",
+      "hash": "d12da00f57e6df5cbb0d583b4def56e96581579f4998baf4f6d5681cd589e7f9",
+      "observedAt": "2026-12-01T06:46:57.087Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 14
       }
     }
   ]

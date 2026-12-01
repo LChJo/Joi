@@ -13,7 +13,7 @@ import { DomainError } from "../../src/main/domain/errors";
 import { UserQuestionService } from "../../src/main/application/joi/user-question-service";
 import { SqliteUserQuestionStore } from "../../src/main/infrastructure/persistence/sqlite-user-question-store";
 import type { ConversationUpdateDto } from "../../src/shared/conversations";
-import { wrapPartnerRunFailure } from "../../src/main/application/partners/partner-run-failure";
+import { retainPartnerRunConversation,wrapPartnerRunFailure } from "../../src/main/application/partners/partner-run-failure";
 import { ConversationHandoff } from "../../src/main/infrastructure/pi/conversation-handoff";
 import { OutboxDispatcher } from "../../src/main/application/operations/outbox-dispatcher";
 
@@ -39,12 +39,20 @@ async function setup(run: PartnerInstanceManager["dispatch"], native = false) {
 }
 
 describe("normal conversation execution", () => {
-  it("records Pi steering delivery without dispatching the supplemental turn again", async () => {
+  it.each([false,true])("records Pi steering delivery in authoritative history without dispatching the supplemental turn again (failed=%s)", async failed => {
     const connected = Promise.withResolvers<undefined>(), received = Promise.withResolvers<undefined>(), finish = Promise.withResolvers<undefined>();
     const offer = vi.fn(async (_message: { turnId: string; text: string }) => { received.resolve(undefined);return "DELIVERED" as const; });
     const run = vi.fn<PartnerInstanceManager["dispatch"]>(async input => {
       const disconnect = input.steering?.connect(offer);connected.resolve(undefined);await finish.promise;await disconnect?.();
-      return { actionId: input.request.actionId,workId: input.request.workId,externalRunId: input.request.workId,status: "COMPLETED",body: "Updated answer",artifacts: [] };
+      const supplementId = offer.mock.calls[0]?.[0].turnId;
+      const conversation = [{ kind: "MARKDOWN",role: "AGENT",text: "Before guidance" },{ kind: "MARKDOWN",role: "USER",steeringTurnId: supplementId ?? "",text: "Supplement" },{ kind: "MARKDOWN",role: "AGENT",text: "Updated answer" }] as const;
+      await input.onConversation?.({ instanceId: "fixture",conversation: () => [conversation[0],{ kind: "MARKDOWN",role: "USER",text: "Supplement" },conversation[2]] });
+      if (failed) {
+        const error = new Error("synthetic_failure");
+        retainPartnerRunConversation(error,[...conversation]);
+        throw error;
+      }
+      return { actionId: input.request.actionId,workId: input.request.workId,externalRunId: input.request.workId,status: "COMPLETED",body: "Updated answer",artifacts: [],conversation: [...conversation] };
     });
     const { f,service,input } = await setup(run);
     const dispatcher = new OutboxDispatcher({ clock: f.clock,store: f.database.store,owner: "conversation-fixture",includeKinds: ["conversation.turn"],concurrent: true,
@@ -58,7 +66,11 @@ describe("normal conversation execution", () => {
       expect(offer).toHaveBeenCalledExactlyOnceWith({ turnId,text: "Supplement" });
       finish.resolve(undefined);await dispatcher.drain();await dispatcher.dispatchOnce(20);
       expect(run).toHaveBeenCalledTimes(1);
-      expect((await service.get("chat")).turns.map(turn => turn.status)).toEqual(["COMPLETED","COMPLETED"]);
+      const settled = await service.get("chat");
+      expect(settled.turns.map(turn => turn.status)).toEqual([failed ? "FAILED" : "COMPLETED","COMPLETED"]);
+      expect(settled.turns[0]?.entries.filter(entry => entry.kind === "MARKDOWN")).toMatchObject([
+        { role: "AGENT",text: "Before guidance" },{ role: "USER",steeringTurnId: turnId,text: "Supplement" },{ role: "AGENT",text: "Updated answer" },
+      ]);
     } finally { finish.resolve(undefined);await dispatcher.close();service.close();await f.close(); }
   });
   it.each([false,true])("accepts durable follow-ups while running and dispatches them in acceptance order (native=%s)", async native => {

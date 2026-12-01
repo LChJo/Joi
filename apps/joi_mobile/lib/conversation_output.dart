@@ -131,7 +131,19 @@ class ConversationOutputRow extends StatelessWidget {
           color: colors.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: message,
+        child: entry['steeringTurnId'] == null
+            ? message
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  message,
+                  Text(
+                    tr(Msg.chatSteered),
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ),
       ),
     );
   }

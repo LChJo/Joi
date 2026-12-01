@@ -17,10 +17,11 @@ import type { NativeAgentEvent } from "../../application/ports/native-agent-even
 import type { UsageRecorder } from "../../application/ports/usage.js";
 import { emitRuntimeDiagnostic, type RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";
 import type { ConversationSubagentPort } from "../../application/ports/conversation-subagents.js";
+import { NativeAgentEventProjector } from "../../application/partners/native-agent-event-projector.js";
 import { draftAgentConversation } from "../../application/partners/agent-conversation-presentation.js";
 import { normalizeUserQuestionPrompt } from "../../application/joi/user-question-service.js";
 import { toolCallCommand, toolCallResultBody, toolCallSummary, type ToolTraceDraft } from "../../application/partners/tool-trace-presentation.js";
-import { wrapPartnerRunFailure, safePartnerRunFailureBody, type PartnerRunSideEffectState } from "../../application/partners/partner-run-failure.js";
+import { wrapPartnerRunFailure, safePartnerRunFailureBody, retainPartnerRunConversation, type PartnerRunSideEffectState } from "../../application/partners/partner-run-failure.js";
 import { workAccessPrompt } from "../../application/partners/local-write-gate.js";
 import { classifyLocalToolEffect } from "../../domain/work/workspace-write-scheduling.js";
 import { PI_EXTENSION_TOOL_NAMES, PI_AGENT_BROWSER_TOOLS } from "../../domain/partners/pi-extension-tools.js";
@@ -104,10 +105,15 @@ class LiveConversationPublisher {
     await this.#safePublish({ type: "message", role: "agent", parts: [{ type: "text", text: body }] });
   }
 
+  async steering(turnId: string,text: string): Promise<void> {
+    await this.#safePublish({ type: "steering",turnId,text });
+  }
+
   async handle(event: AgentSessionEvent): Promise<void> {
-    if (event.type === "message_start" || event.type === "message_update" || event.type === "message_end") await this.#thinking.pi(event);
     if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
       await this.#safePublish({ type: "message", role: "agent", parts: [{ type: "text", text: event.assistantMessageEvent.delta }] });
+    } else if (event.type === "message_start" || event.type === "message_update" || event.type === "message_end") {
+      await this.#thinking.pi(event);
     } else if (event.type === "tool_execution_start" && !this.#toolIds.has(`start:${event.toolCallId}`)) {
       this.#toolIds.add(`start:${event.toolCallId}`);
       this.#rememberArgs(event.toolCallId, event.args);
@@ -366,8 +372,9 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       pi.on("tool_call", event => extensions.beforeTool?.({ id: event.toolCallId, type: "toolCall", name: event.toolName, arguments: event.input as ToolCall["arguments"] }));
     });
     const queue = new PiObservationQueue(() => emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.pi.projection_degraded", { workId: request.workId }));
-    const notify = (callback: (() => Promise<void>) | undefined) => { if (callback !== undefined) queue.enqueue(() => isCurrent() ? latency.callback("live_event", "projection", callback) : Promise.resolve()); };
-    const live = new LiveConversationPublisher(request.taskProjection, event => { notify(() => input.onEvent?.(event) ?? Promise.resolve()); return Promise.resolve(); },
+    const notify = (callback: (() => Promise<void>) | undefined,essential = false) => { if (callback !== undefined) queue.enqueue(() => isCurrent() ? latency.callback("live_event", "projection", callback) : Promise.resolve(),essential); };
+    const ordered = input.steering === undefined ? undefined : new NativeAgentEventProjector({ now: () => new Date() });
+    const live = new LiveConversationPublisher(request.taskProjection, event => { ordered?.apply(event);notify(() => input.onEvent?.(event) ?? Promise.resolve(),event.type === "steering"); return Promise.resolve(); },
       trace => { notify(() => input.onToolTrace?.(trace) ?? Promise.resolve()); return Promise.resolve(); },
       value => { notify(() => input.onThinking?.(value) ?? Promise.resolve()); return Promise.resolve(); }, request.actionId);
     const usageContext = { engine: "pi" as const, purpose: "partner" as const, workbenchId: request.workbenchId, workId: request.workId, partnerId: revision.partnerId, sourceId: pin.sourceId, modelId: pin.modelId,
@@ -404,7 +411,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     this.#active.set(input.instanceId, session);
     const active = session;
     const firstEntry = active.sessionManager.getEntryCount();
-    const steering = input.steering === undefined ? undefined : new PiConversationSteering(active,firstEntry,input.signal);
+    const steering = input.steering === undefined ? undefined : new PiConversationSteering(active,firstEntry,(turnId,text) => { void live.steering(turnId,text); },input.signal);
     let disconnectSteering: (() => Promise<void>) | undefined;
     const finishSteering = async (success: boolean) => {
       const disconnect = disconnectSteering;disconnectSteering = undefined;
@@ -475,7 +482,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     };
     const unsubscribe = active.subscribe(event => {
       if (event.type === "agent_start" && steering !== undefined && disconnectSteering === undefined) disconnectSteering = input.steering?.connect(steering.offer);
-      if (event.type === "message_start" || event.type === "turn_end" || event.type === "agent_settled") steering?.reconcile();
+      if (event.type === "entry_appended" || event.type === "message_start" || event.type === "turn_end" || event.type === "agent_settled") steering?.reconcile();
       if (event.type === "turn_end" || event.type === "agent_settled") reconcileQuestionResults();
       if (event.type === "tool_execution_start" || event.type === "tool_execution_end") latency.event(event);
       if (isCurrent()) {
@@ -551,7 +558,8 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       await finishSteering(true);
       const artifacts = tracker.state === "NONE" ? [] : await collectChangedWorkspaceArtifacts(execution.workspacePath, before);
       if (body === "" && artifacts.length === 0 && tracker.question === undefined) throw new DomainError("partner_empty_delivery", "The partner settled without a deliverable.");
-      const result: ResidentTurnResult = { conversation: draftAgentConversation(request.taskProjection, body, messages), externalRunId: `local_pi:${request.actionId}`,
+      const orderedEntries = ordered?.snapshot();
+      const result: ResidentTurnResult = { conversation: orderedEntries?.some(entry => entry.steeringTurnId !== undefined) ? orderedEntries : draftAgentConversation(request.taskProjection, body, messages), externalRunId: `local_pi:${request.actionId}`,
         externalSessionRef: `partner_instance_messages:${input.instanceId}`, messages: [...active.messages],
         output: { artifacts, body, handoffStatus: tracker.handoff?.status ?? "MISSING",...(tracker.handoff?.status === "PROVIDED" ? { handoff: tracker.handoff.handoff } : {}), ...(tracker.question === undefined ? {} : { pendingQuestion: tracker.question, pendingQuestionSpec: tracker.questionSpec }) }, status: tracker.question === undefined ? "COMPLETED" : "WAITING_INPUT" };
       await closeResources(false);
@@ -564,15 +572,20 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       notify(() => input.onEvent?.({ type: "status", state: tracker.question === undefined ? "completed" : "input-required" }) ?? Promise.resolve());
       return result;
     } catch (error) {
+      await finishSteering(false);
       reconcileQuestionResults();
       await questionAcks;
       if (!isPiQuestionShutdown(input.signal)) await userQuestions?.cancelOwner(request.workId).catch(() => undefined);
       await userQuestions?.interruptOwner(request.workId).catch(() => undefined);
       if (resourceFailure === undefined) await this.dependencies.sources.reportRunFailure?.(pin.sourceId, error).catch(() => undefined);
       const failure = wrapPartnerRunFailure(resourceFailure ?? error, { phase: resourceFailure === undefined ? "MODEL" : "EXECUTION", sideEffectState: tracker.state });
+      const partial = ordered?.snapshot();
+      const conversation = partial?.some(entry => entry.steeringTurnId !== undefined) ? partial : undefined;
+      if (conversation !== undefined) retainPartnerRunConversation(failure,conversation);
       const partialArtifacts = tracker.state === "NONE" ? [] : await collectChangedWorkspaceArtifacts(execution.workspacePath, before);
       if (settled !== undefined) {
         active.sessionManager.appendCustomEntry("joi.work_result", { actionId: request.actionId, result: {
+          ...(conversation === undefined ? {} : { conversation }),
           externalRunId: `local_pi:${request.actionId}`, status: failure.partnerRunFailure.sideEffectState === "NONE" ? "FAILED" : "UNKNOWN",
           output: { artifacts: partialArtifacts, body: safePartnerRunFailureBody(failure.partnerRunFailure), failure: failure.partnerRunFailure },
         } });

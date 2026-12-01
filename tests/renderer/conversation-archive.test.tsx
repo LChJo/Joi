@@ -211,14 +211,19 @@ it("CHAT-14 retries unavailable archives, opens a formatted transcript with an u
     { entryId: "answer",sequence: 1,createdAt: chat.updatedAt,kind: "MARKDOWN",role: "AGENT",text: "## Saved answer" },
     { entryId: "tool",sequence: 2,createdAt: chat.updatedAt,kind: "TOOL_CALL",role: "TOOL",toolName: "read" },
     { entryId: "thinking",sequence: 3,createdAt: chat.updatedAt,kind: "ACTIVITY",role: "SYSTEM",activity: { type: "THINKING",thinking: { phaseId: "phase",state: "COMPLETED",summary: "Saved public summary" } } },
-    { entryId: "error",sequence: 3,createdAt: chat.updatedAt,kind: "ERROR",role: "SYSTEM" },
-  ] }] });
+    { entryId: "error",sequence: 4,createdAt: chat.updatedAt,kind: "ERROR",role: "SYSTEM" },
+    { entryId: "steering:supplement",sequence: 5,createdAt: chat.updatedAt,kind: "MARKDOWN",role: "USER",steeringTurnId: "supplement",text: "Saved guidance" },
+    { entryId: "later",sequence: 6,createdAt: chat.updatedAt,kind: "MARKDOWN",role: "AGENT",text: "Later reply" },
+  ] },{ turnId: "supplement",steeringParentTurnId: "turn",text: "Saved guidance",createdAt: chat.updatedAt,status: "COMPLETED",config: { partnerId: "joi-chat",partnerName: "joi",networkId: "net",networkName: "Network",modelName: "Model",skills: [],attachmentIds: [] },artifacts: [],entries: [] }] });
   vi.spyOn(api,"joiHomeFeed").mockReturnValue(new Promise(() => undefined));vi.spyOn(api,"joiSnapshot").mockReturnValue(new Promise(() => undefined));
   render(<ArchivePage api={api} />);
   const tabs = screen.getByRole("tablist");fireEvent.keyDown(tabs,{ key: "End" });expect(screen.getByRole("tab",{ name: "对话" })).toHaveFocus();
   await screen.findByRole("alert");fireEvent.click(screen.getByRole("button",{ name: "重试" }));
   fireEvent.click(await screen.findByRole("button",{ name: "讨论设计" }));
   const dialog = await screen.findByRole("dialog");expect(within(dialog).getByRole("heading",{ name: "Saved answer" })).toBeInTheDocument();expect(within(dialog).getByText("wb")).toBeInTheDocument();expect(within(dialog).queryByText("read")).not.toBeInTheDocument();
+  const guidance = within(dialog).getByText("Saved guidance");
+  expect(guidance.closest(".chat-user")).not.toBeNull();
+  expect(guidance.compareDocumentPosition(within(dialog).getByText("Later reply")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.click(within(dialog).getByText("思考完成",{ selector: ".chat-activity-brief" }));expect(within(dialog).getByText("Saved public summary")).toBeVisible();
   fireEvent.keyDown(document,{ key: "Escape" });expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   restore.mockRejectedValueOnce(new Error("Unavailable"));fireEvent.click(screen.getByRole("button",{ name: "恢复" }));await screen.findByRole("alert");expect(screen.getByRole("button",{ name: "讨论设计" })).toBeInTheDocument();

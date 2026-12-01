@@ -698,6 +698,8 @@ export interface AgentConversationEntryDto {
   role: "USER" | "AGENT" | "TOOL" | "SYSTEM";
   sequence: number;
   text?: string;
+  /** Identity of a supplemental user turn delivered within this execution. */
+  steeringTurnId?: string;
   /** Opaque link to the private tool body; never a payload, so it stays safe on this surface. */
   toolCallId?: string;
   toolName?: string;

@@ -13,6 +13,7 @@ export interface AgentConversationDraft {
   kind: AgentConversationEntryDto["kind"];
   role: AgentConversationEntryDto["role"];
   text?: string;
+  steeringTurnId?: string;
   /** Opaque engine call id; links the entry to its private tool body. Never a payload. */
   toolCallId?: string;
   toolName?: string;
@@ -168,7 +169,7 @@ export function normalizeAgentConversationEntries(
 ): NormalizedAgentConversationEntry[] {
   const entries: NormalizedAgentConversationEntry[] = [];
   drafts.forEach((draft, draftIndex) => {
-    const textChunks = draft.text === undefined ? [undefined] : chunks(sanitizeAgentConversationText(draft.text));
+    const textChunks = draft.text === undefined ? [undefined] : draft.steeringTurnId === undefined ? chunks(sanitizeAgentConversationText(draft.text)) : [sanitizeAgentConversationText(draft.text)];
     textChunks.forEach((text, chunkIndex) => {
       entries.push({
         ...(draft.artifact === undefined ? {} : { artifact: {
@@ -178,7 +179,8 @@ export function normalizeAgentConversationEntries(
           size: draft.artifact.size,
         } }),
         createdAt: draft.createdAt ?? context.startedAt,
-        entryId: `agent_entry:${context.agentId}:${context.runId}:${String(draftIndex)}:${String(chunkIndex)}`,
+        entryId: draft.steeringTurnId === undefined ? `agent_entry:${context.agentId}:${context.runId}:${String(draftIndex)}:${String(chunkIndex)}` : `steering:${draft.steeringTurnId}`,
+        ...(draft.steeringTurnId === undefined ? {} : { steeringTurnId: draft.steeringTurnId }),
         kind: draft.kind,
         order: entries.length,
         role: draft.role,

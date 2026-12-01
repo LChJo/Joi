@@ -271,6 +271,77 @@ class PartnerHistoryPeer extends PlaceholderRemoteController {
 
 void main() {
   traceBackedToolRegression();
+  testWidgets('delivered steering appears once inside the parent timeline', (
+    tester,
+  ) async {
+    final peer = ChatPeer();
+    addTearDown(peer.dispose);
+    peer.chat = {
+      'conversationId': 'steered',
+      'workbenchId': 'wb',
+      'title': 'Steering timeline',
+      'turns': [
+        {
+          'turnId': 'parent',
+          'text': 'Original',
+          'status': 'COMPLETED',
+          'config': peer.config,
+          'entries': [
+            {
+              'entryId': 'before',
+              'kind': 'MARKDOWN',
+              'role': 'AGENT',
+              'text': 'Before guidance',
+            },
+            {
+              'entryId': 'steering:supplement',
+              'kind': 'MARKDOWN',
+              'role': 'USER',
+              'steeringTurnId': 'supplement',
+              'text': 'Update direction',
+            },
+            {
+              'entryId': 'after',
+              'kind': 'MARKDOWN',
+              'role': 'AGENT',
+              'text': 'After guidance',
+            },
+          ],
+        },
+        {
+          'turnId': 'supplement',
+          'text': 'Update direction',
+          'status': 'COMPLETED',
+          'steeringParentTurnId': 'parent',
+          'config': peer.config,
+          'entries': <Object>[],
+        },
+      ],
+    };
+    await tester.pumpWidget(
+      MaterialApp(home: ConversationScreen(controller: peer)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Steering timeline'));
+    await tester.pumpAndSettle();
+    final before = find.text('Before guidance', findRichText: true);
+    final guidance = find.text('Update direction', findRichText: true);
+    final after = find.text('After guidance', findRichText: true);
+    expect(guidance, findsOneWidget);
+    expect(
+      tester.getTopLeft(before).dy,
+      lessThan(tester.getTopLeft(guidance).dy),
+    );
+    expect(
+      tester.getTopLeft(guidance).dy,
+      lessThan(tester.getTopLeft(after).dy),
+    );
+    expect(find.text(tr(Msg.chatSteered)), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'completed reply forks with a stable retry identity and selected configuration',
     (tester) async {

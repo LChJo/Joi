@@ -17,32 +17,58 @@ import { WORKSPACE_WRITE_CONTINUATION } from "../../src/main/application/partner
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { partnerRunConversationFromError } from "../../src/main/application/partners/partner-run-failure.js";
+import { PiNativeSessionStore } from "../../src/main/infrastructure/pi/pi-native-session-store.js";
+import { NativeAgentEventProjector } from "../../src/main/application/partners/native-agent-event-projector.js";
 import type { ConversationSteeringHandler } from "../../src/main/application/ports/partner-instances.js";
 
-it("delivers a running conversation supplement at the Pi tool boundary and acknowledges canonical history", async () => {
+it.each([false,true])("delivers a running conversation supplement at the Pi tool boundary and retains canonical history (stop=%s)", async stop => {
   const root = await mkdtemp(path.join(tmpdir(),"joi-steering-"));
   const started = Promise.withResolvers<undefined>(), finish = Promise.withResolvers<undefined>(), ready = Promise.withResolvers<ConversationSteeringHandler>();
-  const faux = fauxProvider({ provider: "conversation-steer" }), models = createModels();models.setProvider(faux.provider);
+  const controller = new AbortController();
+  const faux = fauxProvider({ provider: "conversation-steer",...(stop ? { tokenSize: { min: 1,max: 1 },tokensPerSecond: 100 } : {}) }), models = createModels();models.setProvider(faux.provider);
   const observed = vi.fn((context: Context) => fauxAssistantMessage([fauxText(JSON.stringify(context.messages).includes("Use the updated direction") ? "Steered" : "Missing supplement")]));
-  faux.setResponses([fauxAssistantMessage([fauxToolCall("read",{ path: "fixture" })],{ stopReason: "toolUse" }),observed]);
-  const runtime = new PiPartnerEngineRuntime({ contexts: { loadForExecution: async () => ({ promptSection: "",sanitized: {},workspacePath: root }) },prompts: { read: async () => null },
+  faux.setResponses([fauxAssistantMessage([fauxText("Before guidance"),fauxToolCall("read",{ path: "fixture" })],{ stopReason: "toolUse" }),observed]);
+  const runtime = new PiPartnerEngineRuntime({ nativeSessions: new PiNativeSessionStore(path.join(root,"sessions")),contexts: { loadForExecution: async () => ({ promptSection: "",sanitized: {},workspacePath: root }) },prompts: { read: async () => null },
     resolver: { resolve: async () => ({ model: faux.getModel(),models,thinkingLevel: "off" }) },sources: { selectInitial: async turnId => ({ turnId,modelId: "m",modelRevisionId: "mr",sourceId: "s",sourceRevisionId: "sr" }) },
     tools: { names: ["read"],create: () => [{ name: "read",label: "Read",description: "Fixture read",parameters: Type.Object({ path: Type.String() }),execute: async () => {
       started.resolve(undefined);await finish.promise;return { content: [{ type: "text",text: "Fixture result" }],details: {} };
     } }] } });
   const revision = createPartnerRevision({ capabilities: [],createdAt: "2026-11-17T00:00:00Z",displayName: "Helper",kind: "local-pi",partnerId: "p",partnerRevisionId: "r",registryRevision: 1,skills: [],tools: ["read"],toolPolicyMode: "CUSTOM" });
+  const request = { actionId: "parent",workId: "parent",workbenchId: "wb",contextSnapshotId: "snapshot",taskProjection: "Original question",conversationId: "chat",subagentsEnabled: false };
+  const projection = new NativeAgentEventProjector();
   let run: ReturnType<typeof runtime.runResidentTurn> | undefined;
   try {
     run = runtime.runResidentTurn({ instanceId: "steer-fixture",knowledgeSection: "",skillSection: "",skillEnvironmentKeys: [],revision,restoredMessages: null,
+      onEvent: async event => { projection.apply(event); },
       steering: { connect: handler => { ready.resolve(handler);return async () => undefined; } },
-      request: { actionId: "parent",workId: "parent",workbenchId: "wb",contextSnapshotId: "snapshot",taskProjection: "Original question",conversationId: "chat",subagentsEnabled: false } });
+      request,signal: controller.signal });
     await started.promise;
     const handler = await Promise.race([ready.promise,new Promise<never>((_resolve,reject) => setTimeout(() => reject(new Error("Steering was not connected")),500))]);
     const receipt = handler({ turnId: "supplement",text: "Use the updated direction" });
     finish.resolve(undefined);
     await expect(receipt).resolves.toBe("DELIVERED");
-    await expect(run).resolves.toMatchObject({ output: { body: "Steered" } });
-    expect(observed).toHaveBeenCalledOnce();
+    const ordered = [
+      { role: "USER",text: "Original question" },
+      { role: "AGENT",text: "Before guidance" },
+      { kind: "TOOL_CALL" },{ kind: "TOOL_RESULT" },
+      { role: "USER",steeringTurnId: "supplement",text: "Use the updated direction" },
+    ];
+    if (stop) {
+      controller.abort();
+      const failure: unknown = await run.catch((error: unknown) => error);
+      expect(partnerRunConversationFromError(failure)?.slice(0,ordered.length)).toMatchObject(ordered);
+      const recovered = await runtime.readSettledResult({ request,revision });
+      expect(recovered?.conversation?.slice(0,ordered.length)).toMatchObject(ordered);
+    } else {
+      const result = await run;
+      expect(result.output.body).toBe("Steered");
+      const expected = [...ordered,{ role: "AGENT",text: "Steered" }];
+      await vi.waitFor(() => expect(projection.snapshot()).toMatchObject(expected));
+      expect(result.conversation).toMatchObject(expected);
+      expect((await runtime.readSettledResult({ request,revision }))?.conversation).toMatchObject(expected);
+      expect(observed).toHaveBeenCalledOnce();
+    }
   } finally { finish.resolve(undefined);await run?.catch(() => undefined);runtime.evictFromMemory("steer-fixture");await rm(root,{ recursive: true,force: true }); }
 });
 

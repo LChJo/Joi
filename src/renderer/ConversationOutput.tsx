@@ -116,7 +116,7 @@ export function ConversationOutput({ entries,status,context,children,onCancel,re
     if (entry.kind === "TOOL_CALL" || entry.kind === "TOOL_RESULT" || entry.kind === "ACTIVITY") { tools.push(entry);continue; }
     flush();
     groupKey = `activity-after-${entry.entryId}`;
-    output.push(renderEntry?.(entry) ?? (entry.kind === "MARKDOWN" ? <div className="markdown-body" key={entry.entryId}><SafeMarkdown>{entry.text ?? ""}</SafeMarkdown></div>
+    output.push(entry.role === "USER" && entry.steeringTurnId !== undefined ? <div className="chat-user chat-steering" key={entry.entryId}><SafeMarkdown>{entry.text ?? ""}</SafeMarkdown><small>{t("chat.steered")}</small></div> : renderEntry?.(entry) ?? (entry.kind === "MARKDOWN" ? <div className="markdown-body" key={entry.entryId}><SafeMarkdown>{entry.text ?? ""}</SafeMarkdown></div>
       : entry.kind === "ARTIFACT" ? <div className="chat-artifact" key={entry.entryId}><FolderIcon />{entry.artifact?.name}</div> : <p key={entry.entryId}>{entry.text}</p>));
   }
   flush();

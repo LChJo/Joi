@@ -11,6 +11,10 @@ export class NativeAgentEventProjector {
   }
 
   apply(event: NativeAgentEvent): void {
+    if (event.type === "steering") {
+      this.#drafts.push({ ...this.#stamp(),kind: "MARKDOWN",role: "USER",steeringTurnId: event.turnId,text: event.text });
+      return;
+    }
     if (event.type === "message") {
       for (const part of event.parts) {
         if (part.type === "text" && part.text !== "") {
@@ -52,7 +56,7 @@ export class NativeAgentEventProjector {
 
   #appendText(role: "AGENT" | "USER", text: string): void {
     const last = this.#drafts.at(-1);
-    if (last?.kind === "MARKDOWN" && last.role === role) {
+    if (last?.kind === "MARKDOWN" && last.role === role && last.steeringTurnId === undefined) {
       last.text = `${last.text ?? ""}${text}`;
     } else {
       this.#drafts.push({ ...this.#stamp(), kind: "MARKDOWN", role, text });

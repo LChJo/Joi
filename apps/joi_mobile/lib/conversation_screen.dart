@@ -900,6 +900,12 @@ class _ConversationScreenState extends State<ConversationScreen>
   @override
   Widget build(BuildContext context) {
     dependOnUiLocale(context);
+    final inlineSteering = {
+      for (final turn in _turns)
+        for (final entry in _items(turn['entries']))
+          if (entry['role'] == 'USER' && entry['steeringTurnId'] != null)
+            entry['steeringTurnId'],
+    };
     return Scaffold(
       key: _scaffold,
       appBar: AppBar(
@@ -955,7 +961,12 @@ class _ConversationScreenState extends State<ConversationScreen>
                             onPressed: _historyLoading ? null : _earlier,
                             child: Text(tr(Msg.chatLoadEarlier)),
                           ),
-                        ..._turns.map(_turn),
+                        ..._turns
+                            .where(
+                              (turn) =>
+                                  !inlineSteering.contains(turn['turnId']),
+                            )
+                            .map(_turn),
                       ],
                     ),
             ),

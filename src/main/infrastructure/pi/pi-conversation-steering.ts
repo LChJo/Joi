@@ -2,6 +2,8 @@ import type { AgentSession } from "@earendil-works/pi-coding-agent";
 import type { ConversationSteeringHandler, ConversationSteeringOutcome } from "../../application/ports/partner-instances.js";
 
 interface PendingSteering {
+  turnId: string;
+  originalText: string;
   text: string;
   resolve: (outcome: ConversationSteeringOutcome) => void;
   enqueue: Promise<void>;
@@ -12,12 +14,12 @@ export class PiConversationSteering {
   #pending: PendingSteering | undefined;
   #closed = false;
 
-  constructor(private readonly session: AgentSession, private readonly firstEntry: number, private readonly signal?: AbortSignal) {}
+  constructor(private readonly session: AgentSession, private readonly firstEntry: number, private readonly onDelivered: (turnId: string,text: string) => void, private readonly signal?: AbortSignal) {}
 
   readonly offer: ConversationSteeringHandler = async ({ turnId, text }) => {
     if (this.#closed || this.signal?.aborted === true || !this.session.isStreaming || this.#pending !== undefined) return "DEFERRED";
     const receipt = Promise.withResolvers<ConversationSteeringOutcome>();
-    const pending: PendingSteering = { text: `[Supplemental user message ${turnId}]\n${text}`, resolve: receipt.resolve, enqueue: Promise.resolve() };
+    const pending: PendingSteering = { turnId,originalText: text,text: `[Supplemental user message ${turnId}]\n${text}`, resolve: receipt.resolve, enqueue: Promise.resolve() };
     this.#pending = pending;
     pending.enqueue = this.session.steer(pending.text).then(disposition => {
       if (disposition !== "queued") this.#settle(pending,"UNKNOWN");
@@ -31,7 +33,10 @@ export class PiConversationSteering {
     const seen = this.session.sessionManager.getEntries().slice(this.firstEntry).some(entry => entry.type === "message" && entry.message.role === "user"
       && (typeof entry.message.content === "string" ? entry.message.content === pending.text
         : entry.message.content.some(block => block.type === "text" && block.text === pending.text)));
-    if (seen) this.#settle(pending,"DELIVERED");
+    if (seen) {
+      this.onDelivered(pending.turnId,pending.originalText);
+      this.#settle(pending,"DELIVERED");
+    }
   }
 
   async finish(successfullySettled: boolean): Promise<void> {

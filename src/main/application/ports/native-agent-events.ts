@@ -19,6 +19,7 @@ export type NativeAgentPart =
  */
 export type NativeAgentEvent =
   | { type: "message"; role: "agent" | "user"; parts: NativeAgentPart[] }
+  | { type: "steering"; turnId: string; text: string }
   | { type: "status"; state: NativeAgentStatus }
   | { type: "artifact"; artifact: { artifactRef?: string; mimeType: string; name: string; size: number } }
   /**

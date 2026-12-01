@@ -1,3 +1,4 @@
+import type { AgentConversationDraft } from "./agent-conversation-presentation.js";
 import type { PartnerRunOutput } from "../ports/partner-execution.js";
 
 export type PartnerRunFailurePhase = "CONFIGURATION" | "ENGINE" | "EXECUTION" | "MODEL" | "RECOVERY";
@@ -19,6 +20,15 @@ export interface PartnerRunFailure {
 interface PartnerRunFailureCarrier {
   partialArtifacts?: unknown;
   partnerRunFailure?: unknown;
+}
+
+// Partial display projections stay off the error object and its diagnostic fields.
+const partialConversations = new WeakMap<object,AgentConversationDraft[]>();
+export function retainPartnerRunConversation(error: Error,conversation: AgentConversationDraft[]): void {
+  partialConversations.set(error,conversation);
+}
+export function partnerRunConversationFromError(error: unknown): AgentConversationDraft[] | undefined {
+  return error !== null && typeof error === "object" ? partialConversations.get(error) : undefined;
 }
 
 const TRANSIENT_CODES = new Set([
@@ -59,11 +69,14 @@ export function wrapPartnerRunFailure(
 ): Error & { code: string; partnerRunFailure: PartnerRunFailure } {
   const partnerRunFailure = partnerRunFailureFromError(error, context);
   const partialArtifacts = partnerRunArtifactsFromError(error);
-  return Object.assign(new Error("partner_run_failed"), {
+  const wrapped = Object.assign(new Error("partner_run_failed"), {
     code: partnerRunFailure.reasonCode,
     ...(partialArtifacts.length === 0 ? {} : { partialArtifacts }),
     partnerRunFailure,
   });
+  const conversation = partnerRunConversationFromError(error);
+  if (conversation !== undefined) retainPartnerRunConversation(wrapped,conversation);
+  return wrapped;
 }
 
 /** Extracts only bounded artifact metadata from a failed run; raw model/provider output is never retained. */

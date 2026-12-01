@@ -25,7 +25,17 @@ export class ConversationActivity {
   }
   project(base: readonly ConversationEntryDto[]): ConversationEntryDto[] {
     for (const entry of base) this.#position(entry.entryId);
-    return [...base,...this.#activities.values()].sort((a,b) => this.#position(a.entryId) - this.#position(b.entryId)).map((entry,index) => ({ ...entry,sequence: index + 1 }));
+    const activities = [...this.#activities.values()].sort((a,b) => this.#position(a.entryId) - this.#position(b.entryId));
+    const ordered: ConversationEntryDto[] = [];
+    let next = 0;
+    for (const entry of base) {
+      let activity = activities[next];
+      while (activity !== undefined && this.#position(activity.entryId) < this.#position(entry.entryId)) {
+        ordered.push(activity);activity = activities[++next];
+      }
+      ordered.push(entry);
+    }
+    return [...ordered,...activities.slice(next)].map((entry,index) => ({ ...entry,sequence: index + 1 }));
   }
   #position(id: string): number {
     const prior = this.#positions.get(id);if (prior !== undefined) return prior;
