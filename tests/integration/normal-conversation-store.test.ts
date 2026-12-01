@@ -176,12 +176,20 @@ describe("normal conversation persistence", () => {
       expect(await store.begin("turn-fixture")).toBe(false);
       expect(await store.begin("parallel")).toBe(true);
       await store.update("parallel",{ status: "COMPLETED",entries: [],artifacts: [] });
-      for (let index = 0; index < 501;index++) {
-        const turnId = `later-${String(index)}`;
-        await store.submit({ ...request,turnId,requestId: turnId,text: `Message ${String(index)}` });
-        await store.begin(turnId);await store.update(turnId,{ status: "COMPLETED",entries: [],artifacts: [] });
-      }
+      // Seed completed history atomically; exercise the real turn lifecycle at the large-history boundary.
+      f.database.transaction(db => {
+        const insert = db.prepare(`INSERT INTO conversation_turns
+          (turn_id,conversation_id,request_id,body,config_json,status,created_at) VALUES (?,?,?,?,?,'COMPLETED',?)`);
+        for (let index = 0; index < 500;index++) {
+          const turnId = `later-${String(index)}`;
+          insert.run(turnId,request.conversationId,turnId,`Message ${String(index)}`,JSON.stringify(request.config),request.at);
+        }
+      });
+      const turnId = "later-500";
+      await store.submit({ ...request,turnId,requestId: turnId,text: "Message 500" });
+      expect(await store.begin(turnId)).toBe(true);
+      await store.update(turnId,{ status: "COMPLETED",entries: [],artifacts: [] });
       expect((await store.get("chat-fixture"))?.turns.at(-1)?.text).toBe("Message 500");
     } finally { await f.close(); }
-  }, process.env.CI ? 60_000 : 20_000);
+  });
 });

@@ -1408,11 +1408,11 @@
       "location": {
         "path": "tests/integration/normal-conversation-store.test.ts"
       },
-      "hash": "4ab715fc21eef791073dad02658bfb46da1e0d1dfe5e4654b455f40d3343115a",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "deb11db59a6ef0c149d9ef08e5b1a55691252f176d632158fd375a3034283ef9",
+      "observedAt": "2026-12-01T15:43:23.899Z",
       "range": {
         "startLine": 1,
-        "endLine": 187
+        "endLine": 195
       }
     },
     {

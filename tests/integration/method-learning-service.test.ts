@@ -214,15 +214,18 @@ describe("production method learning", () => {
         parentRevisionId: null, module: "completion", benefit, baselineSuccesses: 5, candidateSuccesses: 10, evaluatedRuns: 30,
         candidateGoals: [], controlGoals: [], reason: "canary", datasetIds: [], defect: "false_completion",
       } });
-    for (let i = 0; i < 60; i += 1) {
-      const goalId = `exposure-${String(i)}`;
-      fixture.database.transaction(db => db.prepare(`INSERT INTO joi_inbox_messages
-        (input_id,idempotency_key,body,status,workbench_id,created_at,updated_at) VALUES (?,?,'private','CONSUMED','a',?,?)`).run(goalId, goalId, now, now));
+    const goals = Array.from({ length: 60 }, (_, i) => `exposure-${String(i)}`);
+    fixture.database.transaction(db => {
+      const insert = db.prepare(`INSERT INTO joi_inbox_messages
+        (input_id,idempotency_key,body,status,workbench_id,created_at,updated_at) VALUES (?,?,'private','CONSUMED','a',?,?)`);
+      for (const goalId of goals) insert.run(goalId, goalId, now, now);
+    });
+    for (const goalId of goals) {
       subject.strategyForGoal("a", goalId, pin, { requirementsReady: true, requirementCount: 2 });
-      store.upsertCases(buildLearningCases({ goalId, workbenchId: "a", requirementsRevision: 1, resultRevision: 1, observedAt: now,
-        completed: true, canceled: false, verified: 2, failed: 0, unverified: 0, requirementCount: 2, coveredRequirementCount: 2,
-        foreignEvidenceCount: 0, dependencyViolationCount: 0, redundantReads: 0, environmentFailed: false, executionFailed: false }));
     }
+    store.upsertCases(goals.flatMap(goalId => buildLearningCases({ goalId, workbenchId: "a", requirementsRevision: 1, resultRevision: 1, observedAt: now,
+        completed: true, canceled: false, verified: 2, failed: 0, unverified: 0, requirementCount: 2, coveredRequirementCount: 2,
+        foreignEvidenceCount: 0, dependencyViolationCount: 0, redundantReads: 0, environmentFailed: false, executionFailed: false })));
     vi.spyOn(store, "goalMetrics").mockReturnValue({ calls: 10, tokens: 1000 });
     vi.spyOn(store, "goalEvaluationEligible").mockReturnValue(true);
     vi.spyOn(store, "goalCaseMatchesCurrent").mockReturnValue(true);
