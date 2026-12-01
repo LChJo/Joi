@@ -741,6 +741,50 @@ describe("joi home single entry", () => {
     expect(await screen.findByText(/无法访问所选接口/u)).toBeInTheDocument();
   });
 
+  it("separates enabled and disabled networks while preserving configured priority", async () => {
+    const api = new DigitalLifeApi("");
+    const disabled: ModelSourceDto = { ...readySource, displayName: "Disabled A", sourceId: "disabled-a", status: "DISABLED", order: 1, primary: false };
+    const backup: ModelSourceDto = { ...readySource, displayName: "Degraded backup", sourceId: "backup", status: "DEGRADED", order: 2, primary: false };
+    const disabledBackup: ModelSourceDto = { ...disabled, displayName: "Disabled B", sourceId: "disabled-b", order: 3 };
+    const list = vi.spyOn(api, "listModelSources").mockResolvedValue({ items: [readySource, disabled, backup, disabledBackup] });
+    vi.spyOn(api, "listPartners").mockResolvedValue({ items: [] });
+    const reordered = [{ ...backup, order: 0, primary: true }, disabled, { ...readySource, order: 2, primary: false }, disabledBackup] as const;
+    const order = vi.spyOn(api, "orderModelSources").mockResolvedValue({ items: [...reordered] });
+    const validate = vi.spyOn(api, "validateModelSource").mockResolvedValue({ ...disabled, status: "READY" });
+    const update = vi.spyOn(api, "updateModelSource").mockResolvedValue({ ...backup, status: "DISABLED" });
+    render(<ModelSourceManager api={api} />);
+    const enabledGroup = () => screen.getByRole("region", { name: "已启用的网络" });
+    const disabledGroup = () => screen.getByRole("region", { name: "已停用的网络" });
+    const names = (group: HTMLElement) => within(group).getAllByRole("article").map(card => card.querySelector(".model-source-heading strong")?.textContent);
+    await screen.findByText("DeepSeek");
+    expect(names(enabledGroup())).toEqual(["DeepSeek", "Degraded backup"]);
+    expect(names(disabledGroup())).toEqual(["Disabled A", "Disabled B"]);
+    expect(enabledGroup().compareDocumentPosition(disabledGroup()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(order).not.toHaveBeenCalled();
+    const actions = (name: string) => within(screen.getByRole("group", { name: `${name} 操作` }));
+    expect(actions("DeepSeek").getByRole("button", { name: "上移" })).toBeDisabled();
+    expect(actions("Degraded backup").getByRole("button", { name: "下移" })).toBeDisabled();
+    expect(actions("Disabled A").getByRole("button", { name: "上移" })).toBeDisabled();
+    fireEvent.click(actions("Degraded backup").getByRole("button", { name: "上移" }));
+    await waitFor(() => expect(order).toHaveBeenCalledWith(["backup", "disabled-a", readySource.sourceId, "disabled-b"]));
+    await waitFor(() => expect(names(enabledGroup())).toEqual(["Degraded backup", "DeepSeek"]));
+    expect(names(disabledGroup())).toEqual(["Disabled A", "Disabled B"]);
+
+    const enabled = { ...disabled, status: "READY" as const };
+    list.mockResolvedValue({ items: [reordered[0], enabled, reordered[2], disabledBackup] });
+    fireEvent.click(actions("Disabled A").getByRole("button", { name: "启用" }));
+    await waitFor(() => expect(names(enabledGroup())).toEqual(["Degraded backup", "Disabled A", "DeepSeek"]));
+    expect(validate).toHaveBeenCalledWith("disabled-a");
+
+    list.mockResolvedValue({ items: [{ ...reordered[0], status: "DISABLED" }, enabled, reordered[2], disabledBackup] });
+    fireEvent.click(actions("Degraded backup").getByRole("button", { name: "Degraded backup 更多操作" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "停用" }));
+    await waitFor(() => expect(names(disabledGroup())).toEqual(["Degraded backup", "Disabled B"]));
+    expect(names(enabledGroup())).toEqual(["Disabled A", "DeepSeek"]);
+    expect(update).toHaveBeenCalledWith("backup", { disabled: true });
+    expect(order).toHaveBeenCalledTimes(1);
+  });
+
   it("manages redacted source ordering, validation, disable and deletion", async () => {
     const api = new DigitalLifeApi("");
     const backup = { ...readySource, accessMode: "coding-plan" as const, activeModel: { ...readySource.activeModel, id: "kimi-for-coding" }, displayName: "Kimi Code", kind: "kimi" as const, order: 1, primary: false, protocol: "anthropic" as const, sourceId: "source-2" };

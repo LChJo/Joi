@@ -871,6 +871,8 @@ export interface MessageParameters {
   "home.andOthers": undefined;
   "home.modelConnectionChangesCouldNotBeSaved": undefined;
   "home.modelConnections": undefined;
+  "home.disabledConnections": undefined;
+  "home.enabledConnections": undefined;
   "home.primaryAndBackupConnectionsAreUsedInThisOrder": undefined;
   "home.collapse": undefined;
   "home.addConnection": undefined;
@@ -2884,6 +2886,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.andOthers": "and others",
     "home.modelConnectionChangesCouldNotBeSaved": "Model connection changes could not be saved.",
     "home.modelConnections": "Model connections",
+    "home.disabledConnections": "Disabled networks",
+    "home.enabledConnections": "Enabled networks",
     "home.primaryAndBackupConnectionsAreUsedInThisOrder": "Primary and backup connections are used in this order. Saved credentials are never displayed.",
     "home.collapse": "Collapse",
     "home.addConnection": "Add connection",
@@ -4895,6 +4899,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.andOthers": " 等",
     "home.modelConnectionChangesCouldNotBeSaved": "模型网络修改未保存。",
     "home.modelConnections": "大模型网络",
+    "home.disabledConnections": "已停用的网络",
+    "home.enabledConnections": "已启用的网络",
     "home.primaryAndBackupConnectionsAreUsedInThisOrder": "主源和备用源按这里的顺序使用。页面不会显示已保存的密钥。",
     "home.collapse": "收起",
     "home.addConnection": "添加网络",
@@ -7623,6 +7629,10 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Model connection changes could not be saved.": "home.modelConnectionChangesCouldNotBeSaved",
   "模型网络修改未保存。": "home.modelConnectionChangesCouldNotBeSaved",
   "Model connections": "settings.modelConnections",
+  "Disabled networks": "home.disabledConnections",
+  "已停用的网络": "home.disabledConnections",
+  "Enabled networks": "home.enabledConnections",
+  "已启用的网络": "home.enabledConnections",
   "Primary and backup connections are used in this order. Saved credentials are never displayed.": "home.primaryAndBackupConnectionsAreUsedInThisOrder",
   "主源和备用源按这里的顺序使用。页面不会显示已保存的密钥。": "home.primaryAndBackupConnectionsAreUsedInThisOrder",
   "Collapse": "home.collapse",

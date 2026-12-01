@@ -858,6 +858,8 @@
   "homeAndOthers": " 等",
   "homeModelConnectionChangesCouldNotBeSaved": "模型网络修改未保存。",
   "homeModelConnections": "大模型网络",
+  "homeDisabledConnections": "已停用的网络",
+  "homeEnabledConnections": "已启用的网络",
   "homePrimaryAndBackupConnectionsAreUsedInThisOrder": "主源和备用源按这里的顺序使用。页面不会显示已保存的密钥。",
   "homeCollapse": "收起",
   "homeAddConnection": "添加网络",

@@ -4677,6 +4677,16 @@
     "description": "home: Model connections",
     "placeholders": {}
   },
+  "homeDisabledConnections": "Disabled networks",
+  "@homeDisabledConnections": {
+    "description": "home: Disabled networks",
+    "placeholders": {}
+  },
+  "homeEnabledConnections": "Enabled networks",
+  "@homeEnabledConnections": {
+    "description": "home: Enabled networks",
+    "placeholders": {}
+  },
   "homePrimaryAndBackupConnectionsAreUsedInThisOrder": "Primary and backup connections are used in this order. Saved credentials are never displayed.",
   "@homePrimaryAndBackupConnectionsAreUsedInThisOrder": {
     "description": "home: Primary and backup connections are used in this order. Saved credentials are never displayed.",

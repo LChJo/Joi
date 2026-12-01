@@ -336,8 +336,7 @@ export function ModelSourceManager({ api }: { api: DigitalLifeApi }) {
     catch { /* the warning is best-effort; the sources themselves are not */ }
   }, [api, tell]);
   useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
-  const reorder = async (index: number, direction: -1 | 1) => {
-    const target = index + direction;
+  const reorder = async (index: number, target: number) => {
     if (target < 0 || target >= sources.length) return;
     const ids = sources.map((source) => source.sourceId);
     const current = ids[index]; const replacement = ids[target];
@@ -441,12 +440,21 @@ export function ModelSourceManager({ api }: { api: DigitalLifeApi }) {
       true);
     });
   };
+  const orderedSources = sources.map((source, index) => ({ source, index }));
+  const groups = [
+    { key: "enabled", label: t("home.enabledConnections"), items: orderedSources.filter(({ source }) => source.status !== "DISABLED") },
+    { key: "disabled", label: t("home.disabledConnections"), items: orderedSources.filter(({ source }) => source.status === "DISABLED") },
+  ];
   return <section className="model-source-manager">
     <header><div><h2>{t("home.modelConnections")}</h2><p>{t("home.primaryAndBackupConnectionsAreUsedInThisOrder")}</p></div><button className="button quiet" onClick={() => setAdding((value) => !value)} type="button">{adding ? t("home.collapse") : t("home.addConnection")}</button></header>
     {adding ? <ModelSourceSetup api={api} changed={async () => { await load(); setAdding(false); }} /> : null}
     {notice === null ? null : <p className={noticeWarns ? "inline-notice warning" : "inline-notice info"} role={noticeWarns ? "alert" : "status"}>{notice}</p>}
     <datalist id={recommendationsId}>{ANTIGRAVITY_RECOMMENDED_MODELS.map(id => <option key={id} value={id} />)}</datalist>
-    <div className="model-source-list">{sources.map((source, index) => {
+    <div className="model-source-groups">{groups.filter(group => group.items.length > 0).map(group => <section aria-label={group.label} className="model-source-list" key={group.key}>
+      <h3 className="model-source-group-heading">{group.label}</h3>
+      {group.items.map(({ source, index }, groupIndex) => {
+      const previous = group.items[groupIndex - 1]?.index;
+      const next = group.items[groupIndex + 1]?.index;
       const busy = busySources.has(source.sourceId);
       const sourceNotice = sourceNotices.get(source.sourceId);
       return <article className="model-source-item" key={source.sourceId}>
@@ -470,8 +478,8 @@ export function ModelSourceManager({ api }: { api: DigitalLifeApi }) {
         </> : null}
       </div>
       <div aria-label={t("home.valueActions", { p0: source.displayName })} className="row-actions model-source-actions" role="group">
-        <button className="button ghost" disabled={busy || index === 0} onClick={() => void reorder(index, -1)} type="button">{t("home.moveUp")}</button>
-        <button className="button ghost" disabled={busy || index === sources.length - 1} onClick={() => void reorder(index, 1)} type="button">{t("home.moveDown")}</button>
+        <button className="button ghost" disabled={busy || previous === undefined} onClick={() => { if (previous !== undefined) void reorder(index, previous); }} type="button">{t("home.moveUp")}</button>
+        <button className="button ghost" disabled={busy || next === undefined} onClick={() => { if (next !== undefined) void reorder(index, next); }} type="button">{t("home.moveDown")}</button>
         <button className="button quiet" disabled={busy} onClick={() => void validateSource(source.sourceId)} type="button">{t(source.status === "DISABLED" ? "home.enable" : "home.validate")}</button>
         <ModelSourceMenu label={source.displayName} disabled={busy} items={[
           { label: t("common.edit"), run: () => { clearSourceNotice(source.sourceId); setReconnecting(null); setEditing(source.sourceId); } },
@@ -518,7 +526,7 @@ export function ModelSourceManager({ api }: { api: DigitalLifeApi }) {
       {sourceNotice === undefined ? null : <p className={`inline-notice model-source-notice ${sourceNotice.warn ? "warning" : "info"}`}
         role={sourceNotice.warn ? "alert" : "status"}>{localizeProductText(sourceNotice.text)}</p>}
       </article>;
-    })}</div>
+    })}</section>)}</div>
   </section>;
 }
 

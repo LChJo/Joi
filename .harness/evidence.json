@@ -844,12 +844,12 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained. AC-24/55/65 group enabled networks above disabled networks while retaining each group's configured order and toggling membership on status changes.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "f2cef036f89283e6f32c4f1526b7646f766ce1d4c95269bec8f38b9228a27870",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "73453375044c18066af3b37b55c4d3f8ebdc7d6732104207eefb8d2e03ff5a63",
+      "observedAt": "2026-12-01T07:57:42.062Z",
       "range": {
         "startLine": 1,
         "endLine": 819
@@ -942,15 +942,15 @@
     {
       "id": "9b9178f5-d29c-46e3-be65-8f7760ea0055",
       "kind": "source-code",
-      "claim": "Tool permission cards wrap names and the binary browser switch uses a 32 by 18 track with keyboard focus, theme colors and responsive layout. Partner transcript Markdown follows the shared conversation presentation while keeping independent history and local overflow. Model connection cards group account facts and align the overflow actions within narrow settings views. The platform picker uses 44-pixel minimum button height and responsive grid columns. Continuation inputs take a full row and action buttons reflow on narrow surfaces. Diagnostics and learning use compact, responsive sections and native disclosures. Both drawer types use a 22-pixel full-height resize hit area and a 120-280-pixel visible grip. Goal Agent subtitle labels wrap long model identities. Operation notices span the corresponding model card. Idle inspection countdown follows Agent/Work progress directly without automatic right alignment.",
+      "claim": "Tool permission cards wrap names and the binary browser switch uses a 32 by 18 track with keyboard focus, theme colors and responsive layout. Partner transcript Markdown follows the shared conversation presentation while keeping independent history and local overflow. Model connection cards group account facts and align the overflow actions within narrow settings views. The platform picker uses 44-pixel minimum button height and responsive grid columns. Continuation inputs take a full row and action buttons reflow on narrow surfaces. Diagnostics and learning use compact, responsive sections and native disclosures. Both drawer types use a 22-pixel full-height resize hit area and a 120-280-pixel visible grip. Goal Agent subtitle labels wrap long model identities. Operation notices span the corresponding model card. Idle inspection countdown follows Agent/Work progress directly without automatic right alignment. Model network sections use localized headings, spacing and a divider between enabled and disabled groups.",
       "location": {
         "path": "src/renderer/styles.css"
       },
-      "hash": "eaef3a2cc14d882adad6c1fdb0f7d3257a6aa79ab8b91d11c088cd1a082dce50",
-      "observedAt": "2026-11-28T13:43:01.156Z",
+      "hash": "89c1730e26dc62b1d7c3eb316b4c41025341a2786152bdb0151b81846e23ce43",
+      "observedAt": "2026-12-01T07:57:42.062Z",
       "range": {
         "startLine": 1,
-        "endLine": 1688
+        "endLine": 1691
       }
     },
     {
@@ -1617,12 +1617,12 @@
       "location": {
         "path": "src/renderer/JoiHome.tsx"
       },
-      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation.",
-      "hash": "2d40ced502ebe294961ff1fadcf62f2419c140d9b70afe5a675612bb1331aa81",
-      "observedAt": "2026-11-28T17:04:11.737Z",
+      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation. Model network settings partition the configured list by DISABLED status, keep original priority labels, and reorder only the neighboring visible source within the same partition while retaining all other slots.",
+      "hash": "0ef478d3ed3d00f197af8c3712e35e5ebc8333e1f4c1a6b3697b3b188d1a3676",
+      "observedAt": "2026-12-01T07:57:42.062Z",
       "range": {
         "startLine": 1,
-        "endLine": 2111
+        "endLine": 2119
       }
     },
     {
@@ -1631,12 +1631,12 @@
       "location": {
         "path": "tests/renderer/joi-home-single-entry.test.tsx"
       },
-      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable question-and-answer pairs without delivery receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression. Regresses terminal agent projection when stale active phase remains. Desktop renders an expired host deadline without client mutation and hides timer on older data.",
-      "hash": "19c48674a8ee508955264808a83108dc32576027e0edc68cd37722e92ed48697",
-      "observedAt": "2026-11-28T17:04:11.737Z",
+      "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable question-and-answer pairs without delivery receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression. Regresses terminal agent projection when stale active phase remains. Desktop renders an expired host deadline without client mutation and hides timer on older data. Model network regression verifies enabled-above-disabled grouping including degraded sources, in-group reorder payload and boundary controls, and membership changes on enable/disable without hidden order writes.",
+      "hash": "79661967d51abd36300f009a36afae1eac3d0006b178cedde924fde4ecb51a5a",
+      "observedAt": "2026-12-01T07:57:42.062Z",
       "range": {
         "startLine": 1,
-        "endLine": 2725
+        "endLine": 2769
       }
     },
     {
@@ -1656,15 +1656,15 @@
     {
       "id": "c0f84140-afb3-44b8-8bb5-fde0e3339745",
       "kind": "source-code",
-      "claim": "Localization retains Flutter-compatible ICU escaping and adds question states, recommendations, deadlines, answer provenance, delivery, recovery and unsupported-host messages. The generated Flutter catalog includes the question history label. The generated ARB escapes the English desktop update text for Flutter while displaying its original apostrophe. Includes the missing model metadata label.",
+      "claim": "Localization retains Flutter-compatible ICU escaping and adds question states, recommendations, deadlines, answer provenance, delivery, recovery and unsupported-host messages. The generated Flutter catalog includes the question history label. The generated ARB escapes the English desktop update text for Flutter while displaying its original apostrophe. Includes the missing model metadata label. Generated English labels include enabled and disabled network groups.",
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "21d4876560bdfd0c25d1c847e64f0125d8efeef8f0040edf2490f84819e6903c",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "568d6a6757fd8593ce030d31a35d164535068094de8e44182ce367331ac786cd",
+      "observedAt": "2026-12-01T07:57:42.062Z",
       "range": {
         "startLine": 1,
-        "endLine": 11035
+        "endLine": 11045
       }
     },
     {
@@ -1684,15 +1684,15 @@
     {
       "id": "479d96c5-ec0c-4509-9963-e0f00febdfff",
       "kind": "source-code",
-      "claim": "Localization retains Flutter-compatible ICU escaping and adds question states, recommendations, deadlines, answer provenance, delivery, recovery and unsupported-host messages. Shared message dispatch includes the question history label. Agent question continuation labels share the desktop language catalog. Includes the shared missing model metadata label.",
+      "claim": "Localization retains Flutter-compatible ICU escaping and adds question states, recommendations, deadlines, answer provenance, delivery, recovery and unsupported-host messages. Shared message dispatch includes the question history label. Agent question continuation labels share the desktop language catalog. Includes the shared missing model metadata label. Generated shared message adapters include enabled and disabled network group labels.",
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "036f4c7c02757ce640b764757e76b7a54ca4bf72e243956dc4defd47c6cea17d",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "7d68aa7febfbd5ae06908ce60c2b7d01b8e67cf98a2848a4d69573eeb37c2fd2",
+      "observedAt": "2026-12-01T07:57:42.062Z",
       "range": {
         "startLine": 1,
-        "endLine": 7689
+        "endLine": 7697
       }
     },
     {
@@ -1838,15 +1838,15 @@
     {
       "id": "c56ffabe-fe5f-41d2-8e22-c0ed8e10d06f",
       "kind": "source-code",
-      "claim": "Generated desktop catalogs include automatic-compaction configuration and cache-warming messages; question states, defaults, deadlines, answer/delivery receipts and recovery messages preserve safe shared localization contracts. The generated catalog exposes the shared question history label. Includes a localized missing model metadata label.",
+      "claim": "Generated desktop catalogs include automatic-compaction configuration and cache-warming messages; question states, defaults, deadlines, answer/delivery receipts and recovery messages preserve safe shared localization contracts. The generated catalog exposes the shared question history label. Includes a localized missing model metadata label. Generated shared labels cover enabled and disabled model network section headings.",
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "3ab3879290b3f3888f72e09db9892f8cc3745cbbcb8729ebbe876f1c1a81101b",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "68e09e05cc075ec334c78fa5189cff27614b3b5d5ace619caea905c2ac22b63e",
+      "observedAt": "2026-12-01T07:57:42.062Z",
       "range": {
         "startLine": 1,
-        "endLine": 9711
+        "endLine": 9721
       }
     },
     {
@@ -6159,6 +6159,62 @@
       "range": {
         "startLine": 1,
         "endLine": 14
+      }
+    },
+    {
+      "id": "0254bc74-78ee-436e-89c7-e10888b5f2fc",
+      "kind": "source-code",
+      "location": {
+        "path": "apps/joi_mobile/l10n/app_zh.arb"
+      },
+      "claim": "Generated Chinese labels include enabled and disabled network groups.",
+      "hash": "725024a88b99211c910968bd8607a94fd8c5c08887fd99586f75731eb5b81d47",
+      "observedAt": "2026-12-01T07:57:42.062Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 2014
+      }
+    },
+    {
+      "id": "3c864034-f540-4d29-a398-eb476494eac4",
+      "kind": "source-code",
+      "location": {
+        "path": "apps/joi_mobile/l10n/app_zh_CN.arb"
+      },
+      "claim": "Generated Chinese regional labels include enabled and disabled network groups.",
+      "hash": "dbf80cec9ffaee3c694217e75a6406ba474825038c5fa596f6803f0b1d60d169",
+      "observedAt": "2026-12-01T07:57:42.062Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 2014
+      }
+    },
+    {
+      "id": "574b6a0b-bb81-45f1-9625-bd7af68b1ec8",
+      "kind": "source-code",
+      "location": {
+        "path": "resources/locales/en/home.json"
+      },
+      "claim": "Source English catalog defines the enabled and disabled model network section headings.",
+      "hash": "089949240608e7d8797f31ac75a57ef5da4a038f25ebe8a9c949256cf17e4bac",
+      "observedAt": "2026-12-01T07:57:42.062Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 2674
+      }
+    },
+    {
+      "id": "50eb43b9-bf78-43f6-a977-351fde40cada",
+      "kind": "source-code",
+      "location": {
+        "path": "resources/locales/zh-CN/home.json"
+      },
+      "claim": "Source Chinese catalog defines the enabled and disabled model network section headings.",
+      "hash": "f2555ab290583fa69baf2f5486d2ae35e5426594e842111a3f258f5daa3746b7",
+      "observedAt": "2026-12-01T07:57:42.062Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 572
       }
     }
   ]

@@ -724,7 +724,10 @@ html:has(.joi-drawer-backdrop) { min-width: 0; }
 .model-source-manager { display: grid; gap: 16px; }
 .model-source-manager > header { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
 .model-source-manager h2 { margin: 0; }
+.model-source-groups { display: grid; gap: 24px; }
 .model-source-list { display: grid; gap: 8px; width: 100%; }
+.model-source-group-heading { margin: 0 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.model-source-list + .model-source-list { border-top: 1px solid var(--line); padding-top: 16px; }
 .model-source-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 18px; align-items: start; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
 .model-source-summary { display: grid; min-width: 0; gap: 5px; }
 .model-source-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

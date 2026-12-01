@@ -384,6 +384,16 @@
     "description": "home: Model connections",
     "sourceText": "大模型网络"
   },
+  "disabledConnections": {
+    "message": "Disabled networks",
+    "description": "home: Disabled networks",
+    "sourceText": "已停用的网络"
+  },
+  "enabledConnections": {
+    "message": "Enabled networks",
+    "description": "home: Enabled networks",
+    "sourceText": "已启用的网络"
+  },
   "primaryAndBackupConnectionsAreUsedInThisOrder": {
     "message": "Primary and backup connections are used in this order. Saved credentials are never displayed.",
     "description": "home: Primary and backup connections are used in this order. Saved credentials are never displayed.",

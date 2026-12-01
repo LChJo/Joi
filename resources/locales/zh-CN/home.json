@@ -125,6 +125,8 @@
   "andOthers": " 等",
   "modelConnectionChangesCouldNotBeSaved": "模型网络修改未保存。",
   "modelConnections": "大模型网络",
+  "enabledConnections": "已启用的网络",
+  "disabledConnections": "已停用的网络",
   "primaryAndBackupConnectionsAreUsedInThisOrder": "主源和备用源按这里的顺序使用。页面不会显示已保存的密钥。",
   "collapse": "收起",
   "addConnection": "添加网络",
