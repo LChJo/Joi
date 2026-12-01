@@ -5,6 +5,7 @@ import path from "node:path";
 import { WorkbenchWorkspaceProvisioner } from "../../src/main/infrastructure/persistence/workbench-workspace-provisioner.js";
 import { WorkbenchRegistryService } from "../../src/main/application/joi/workbench-registry-service.js";
 import { LegacyLifeStoreAdapter } from "../../src/main/infrastructure/persistence/legacy-life-store-adapter.js";
+import { SqliteWorkbenchWorkspaceRepository } from "../../src/main/infrastructure/persistence/sqlite-workbench-workspace-repository.js";
 import { openRuntimeDatabaseFixture } from "../support/runtime-database-fixture.js";
 
 const outboxRecord = {
@@ -12,7 +13,7 @@ const outboxRecord = {
   availableAt: "2026-08-02T00:00:00.000Z",
   createdAt: "2026-08-02T00:00:00.000Z",
   kind: "workbench.workspace.provision",
-  outboxId: "provision-test",
+  outboxId: "workbench_workspace_provision:workbench-workspace",
   payload: { workbenchId: "workbench-workspace", workspaceRef: "workbench_workspace:workbench-workspace" },
   status: "PENDING" as const,
 };
@@ -64,6 +65,8 @@ describe("WorkbenchWorkspaceProvisioner", () => {
       ).get())).toEqual({ root_path: first.root_path });
 
       await writeFile(path.join(first.root_path, "old-generation.txt"), "old", "utf8");
+      const repository = new SqliteWorkbenchWorkspaceRepository(database);
+      await repository.requestManagedRebuild({ workbenchId: "workbench-workspace",outboxId: "provision-rebuild",updatedAt: outboxRecord.availableAt });
       await provisioner.handle({ ...outboxRecord, outboxId: "provision-rebuild" });
       const rebuilt = database.transaction((connection) => connection.prepare(
         "SELECT root_path FROM workbench_workspace_roots WHERE workspace_ref = 'workbench_workspace:workbench-workspace'",
@@ -71,26 +74,31 @@ describe("WorkbenchWorkspaceProvisioner", () => {
       expect(rebuilt.root_path).not.toBe(first.root_path);
       await expect(stat(path.join(rebuilt.root_path, "old-generation.txt"))).rejects.toMatchObject({ code: "ENOENT" });
 
+      await provisioner.handle(outboxRecord);
+      expect(database.transaction(db => db.prepare("SELECT root_path FROM workbench_workspace_roots WHERE workspace_ref='workbench_workspace:workbench-workspace'").get())).toEqual(rebuilt);
       const blockedRoot = path.join(root, "not-a-directory");
       await writeFile(blockedRoot, "blocked", "utf8");
-      await expect(new WorkbenchWorkspaceProvisioner({ database, userDataDirectory: blockedRoot }).handle(outboxRecord))
+      await repository.requestManagedRebuild({ workbenchId: "workbench-workspace",outboxId: "provision-retry",updatedAt: outboxRecord.availableAt });
+      const retry = { ...outboxRecord,outboxId: "provision-retry" };
+      await expect(new WorkbenchWorkspaceProvisioner({ database, userDataDirectory: blockedRoot }).handle(retry))
         .rejects.toThrow("workbench_workspace_provision_failed");
       expect(database.transaction((connection) => connection.prepare(
         "SELECT failure_reason_code, status FROM workbench_workspace_bindings WHERE workbench_id = 'workbench-workspace'",
       ).get())).toEqual({ failure_reason_code: "workbench_workspace_provision_failed", status: "FAILED" });
 
-      await provisioner.handle(outboxRecord);
+      await provisioner.handle(retry);
       expect(database.transaction((connection) => connection.prepare(
         "SELECT failure_reason_code, status FROM workbench_workspace_bindings WHERE workbench_id = 'workbench-workspace'",
       ).get())).toEqual({ failure_reason_code: null, status: "READY" });
 
+      const retried = database.transaction(db => db.prepare("SELECT root_path FROM workbench_workspace_roots WHERE workspace_ref='workbench_workspace:workbench-workspace'").get());
       database.transaction((connection) => connection.prepare(
         "UPDATE workbench_workspace_bindings SET kind = 'BOUND', status = 'READY' WHERE workbench_id = 'workbench-workspace'",
       ).run());
       await provisioner.handle({ ...outboxRecord, outboxId: "stale-managed-provision" });
       expect(database.transaction((connection) => connection.prepare(
         "SELECT root_path FROM workbench_workspace_roots WHERE workspace_ref = 'workbench_workspace:workbench-workspace'",
-      ).get())).toEqual({ root_path: first.root_path });
+      ).get())).toEqual(retried);
     } finally {
       database.close();
       await rm(root, { force: true, recursive: true });

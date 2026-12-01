@@ -14,6 +14,37 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ConversationThinkingDto } from "../../src/shared/conversations.js";
 import { ConversationThinking } from "../../src/main/infrastructure/pi/conversation-thinking.js";
 import { WORKSPACE_WRITE_CONTINUATION } from "../../src/main/application/partners/local-write-gate.js";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import type { ConversationSteeringHandler } from "../../src/main/application/ports/partner-instances.js";
+
+it("delivers a running conversation supplement at the Pi tool boundary and acknowledges canonical history", async () => {
+  const root = await mkdtemp(path.join(tmpdir(),"joi-steering-"));
+  const started = Promise.withResolvers<undefined>(), finish = Promise.withResolvers<undefined>(), ready = Promise.withResolvers<ConversationSteeringHandler>();
+  const faux = fauxProvider({ provider: "conversation-steer" }), models = createModels();models.setProvider(faux.provider);
+  const observed = vi.fn((context: Context) => fauxAssistantMessage([fauxText(JSON.stringify(context.messages).includes("Use the updated direction") ? "Steered" : "Missing supplement")]));
+  faux.setResponses([fauxAssistantMessage([fauxToolCall("read",{ path: "fixture" })],{ stopReason: "toolUse" }),observed]);
+  const runtime = new PiPartnerEngineRuntime({ contexts: { loadForExecution: async () => ({ promptSection: "",sanitized: {},workspacePath: root }) },prompts: { read: async () => null },
+    resolver: { resolve: async () => ({ model: faux.getModel(),models,thinkingLevel: "off" }) },sources: { selectInitial: async turnId => ({ turnId,modelId: "m",modelRevisionId: "mr",sourceId: "s",sourceRevisionId: "sr" }) },
+    tools: { names: ["read"],create: () => [{ name: "read",label: "Read",description: "Fixture read",parameters: Type.Object({ path: Type.String() }),execute: async () => {
+      started.resolve(undefined);await finish.promise;return { content: [{ type: "text",text: "Fixture result" }],details: {} };
+    } }] } });
+  const revision = createPartnerRevision({ capabilities: [],createdAt: "2026-11-17T00:00:00Z",displayName: "Helper",kind: "local-pi",partnerId: "p",partnerRevisionId: "r",registryRevision: 1,skills: [],tools: ["read"],toolPolicyMode: "CUSTOM" });
+  let run: ReturnType<typeof runtime.runResidentTurn> | undefined;
+  try {
+    run = runtime.runResidentTurn({ instanceId: "steer-fixture",knowledgeSection: "",skillSection: "",skillEnvironmentKeys: [],revision,restoredMessages: null,
+      steering: { connect: handler => { ready.resolve(handler);return async () => undefined; } },
+      request: { actionId: "parent",workId: "parent",workbenchId: "wb",contextSnapshotId: "snapshot",taskProjection: "Original question",conversationId: "chat",subagentsEnabled: false } });
+    await started.promise;
+    const handler = await Promise.race([ready.promise,new Promise<never>((_resolve,reject) => setTimeout(() => reject(new Error("Steering was not connected")),500))]);
+    const receipt = handler({ turnId: "supplement",text: "Use the updated direction" });
+    finish.resolve(undefined);
+    await expect(receipt).resolves.toBe("DELIVERED");
+    await expect(run).resolves.toMatchObject({ output: { body: "Steered" } });
+    expect(observed).toHaveBeenCalledOnce();
+  } finally { finish.resolve(undefined);await run?.catch(() => undefined);runtime.evictFromMemory("steer-fixture");await rm(root,{ recursive: true,force: true }); }
+});
 
 it.each([
   { summaryState: "FAILED",contextWindow: 96_000,oversized: false },

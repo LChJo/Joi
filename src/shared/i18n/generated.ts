@@ -320,6 +320,7 @@ export interface MessageParameters {
   "chat.history": undefined;
   "chat.clean": undefined;
   "chat.queued": undefined;
+  "chat.steered": undefined;
   "chat.running": undefined;
   "chat.completed": undefined;
   "chat.failed": undefined;
@@ -351,6 +352,7 @@ export interface MessageParameters {
   "chat.noNetwork": undefined;
   "chat.actions": { "title": string };
   "chat.stopBeforeArchive": undefined;
+  "chat.queueFull": undefined;
   "chat.restoreFirst": undefined;
   "chat.deleteTitle": undefined;
   "chat.deleteHint": { "title": string };
@@ -2331,6 +2333,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.history": "Recent commits",
     "chat.clean": "Working tree is clean",
     "chat.queued": "Queued",
+    "chat.steered": "Delivered to running turn",
     "chat.running": "Working…",
     "chat.completed": "Completed",
     "chat.failed": "Could not complete",
@@ -2362,6 +2365,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.noNetwork": "Configure a model network in Settings to begin",
     "chat.actions": "Conversation actions {title}",
     "chat.stopBeforeArchive": "Stop generation before archiving or deleting this conversation.",
+    "chat.queueFull": "The conversation queue is full. Wait for a queued message to be processed.",
     "chat.restoreFirst": "Restore this conversation before sending another message.",
     "chat.deleteTitle": "Delete conversation",
     "chat.deleteHint": "Delete “{title}”? This cannot be undone. Workspace files will be kept.",
@@ -4340,6 +4344,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.history": "最近提交",
     "chat.clean": "工作区干净",
     "chat.queued": "等待执行",
+    "chat.steered": "已引导当前对话",
     "chat.running": "正在处理…",
     "chat.completed": "已完成",
     "chat.failed": "未能完成",
@@ -4371,6 +4376,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.noNetwork": "请先在设置中配置大模型网络",
     "chat.actions": "对话操作 {title}",
     "chat.stopBeforeArchive": "请先停止生成",
+    "chat.queueFull": "补充消息队列已满，请等待排队消息处理后再发送。",
     "chat.restoreFirst": "请先恢复此对话，再发送消息。",
     "chat.deleteTitle": "删除对话",
     "chat.deleteHint": "确定删除“{title}”？删除后无法恢复，对应的工作区文件会保留。",
@@ -6638,6 +6644,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "工作区干净": "chat.clean",
   "Queued": "home.joiProgressQueued",
   "等待执行": "chat.queued",
+  "Delivered to running turn": "chat.steered",
+  "已引导当前对话": "chat.steered",
   "Working…": "chat.running",
   "正在处理…": "export.processing",
   "Could not complete": "chat.failed",
@@ -6696,6 +6704,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "请先在设置中配置大模型网络": "chat.noNetwork",
   "Stop generation before archiving or deleting this conversation.": "chat.stopBeforeArchive",
   "请先停止生成": "chat.stopBeforeArchive",
+  "The conversation queue is full. Wait for a queued message to be processed.": "chat.queueFull",
+  "补充消息队列已满，请等待排队消息处理后再发送。": "chat.queueFull",
   "Restore this conversation before sending another message.": "chat.restoreFirst",
   "请先恢复此对话，再发送消息。": "chat.restoreFirst",
   "Delete conversation": "chat.deleteTitle",
@@ -9653,6 +9663,7 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
 };
 export const errorKeys: Readonly<Record<string, MessageKey>> = {
   "conversation_busy": "chat.stopBeforeArchive",
+  "conversation_queue_full": "chat.queueFull",
   "conversation_archived": "chat.restoreFirst",
   "workspace_file_not_found": "errors.workspaceFileNotFound",
   "workbench_artifact_open_failed": "errors.workspaceFileOpenFailed",

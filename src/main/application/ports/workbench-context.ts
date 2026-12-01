@@ -97,6 +97,7 @@ export interface WorkbenchExecutionContextReader {
     promptSection: string;
     sanitized: Record<string, unknown>;
     workspacePath?: string;
+    workspaceArtifactExclusions?: readonly string[];
   } | null>;
 }
 

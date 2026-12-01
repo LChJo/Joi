@@ -27,7 +27,7 @@ describe("joi system prompt", () => {
 
   it("uses dispatch-time preparation for a cold managed workspace", () => {
     const prompt = buildJoiSystemPrompt({ ...base, workspace: { displayName: "Managed", kind: "MANAGED", status: "PROVISIONING" } });
-    expect(prompt).toContain("Managed Workbench bindings use independent per-Work directories prepared and verified at dispatch");
+    expect(prompt).toContain("Managed Workbench bindings use one shared root with independent per-Work run subdirectories prepared and verified at dispatch");
     expect(prompt).toContain("Do not ask the user to select a directory merely because a MANAGED binding is PROVISIONING or FAILED");
     expect(prompt).not.toContain("Workbench workspace line below is not READY, call workbench_bind_workspace");
   });

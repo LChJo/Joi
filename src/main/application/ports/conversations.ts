@@ -1,6 +1,6 @@
 import type { ConversationConfigDto, ConversationDto, ConversationSummaryDto, ConversationTurnDto, ConversationState,ConversationHistoryPageDto,ConversationEventsDto,ConversationContextDto } from "../../../shared/conversations.js";
 import type { PartnerRevision } from "../../domain/partners/partner.js";
-import type { PartnerSessionState } from "./partner-instances.js";
+import type { ConversationSteeringOutcome, PartnerSessionState } from "./partner-instances.js";
 import type { PartnerRunRequest } from "./partner-execution.js";
 
 export interface ConversationSegment {
@@ -49,6 +49,8 @@ export interface ConversationStore {
   turn(id: string): Promise<{ conversation: ConversationDto; turn: ConversationTurnDto; text: string; revision: PartnerRevision | null;
     recoveryContext?: string; questionRecoverySourceTurnId?: string } | null>;
   begin(turnId: string): Promise<boolean>;
+  reserveSteering(parentTurnId: string): Promise<{ turnId: string; text: string } | null>;
+  settleSteering(parentTurnId: string,turnId: string,outcome: ConversationSteeringOutcome): Promise<ConversationTurnDto | null>;
   runningPiTurns(): Promise<string[]>;
   update(turnId: string, patch: Pick<ConversationTurnDto, "entries" | "artifacts" | "status"> & Pick<ConversationTurnDto,"errorCode" | "failure">): Promise<void>;
   stop(conversationId: string): Promise<void>;

@@ -15,6 +15,7 @@ import { SqliteUserQuestionStore } from "../../src/main/infrastructure/persisten
 import type { ConversationUpdateDto } from "../../src/shared/conversations";
 import { wrapPartnerRunFailure } from "../../src/main/application/partners/partner-run-failure";
 import { ConversationHandoff } from "../../src/main/infrastructure/pi/conversation-handoff";
+import { OutboxDispatcher } from "../../src/main/application/operations/outbox-dispatcher";
 
 async function setup(run: PartnerInstanceManager["dispatch"], native = false) {
   const f = await createRuntimeFixture();
@@ -38,6 +39,69 @@ async function setup(run: PartnerInstanceManager["dispatch"], native = false) {
 }
 
 describe("normal conversation execution", () => {
+  it("records Pi steering delivery without dispatching the supplemental turn again", async () => {
+    const connected = Promise.withResolvers<undefined>(), received = Promise.withResolvers<undefined>(), finish = Promise.withResolvers<undefined>();
+    const offer = vi.fn(async (_message: { turnId: string; text: string }) => { received.resolve(undefined);return "DELIVERED" as const; });
+    const run = vi.fn<PartnerInstanceManager["dispatch"]>(async input => {
+      const disconnect = input.steering?.connect(offer);connected.resolve(undefined);await finish.promise;await disconnect?.();
+      return { actionId: input.request.actionId,workId: input.request.workId,externalRunId: input.request.workId,status: "COMPLETED",body: "Updated answer",artifacts: [] };
+    });
+    const { f,service,input } = await setup(run);
+    const dispatcher = new OutboxDispatcher({ clock: f.clock,store: f.database.store,owner: "conversation-fixture",includeKinds: ["conversation.turn"],concurrent: true,
+      handlers: { "conversation.turn": record => service.deliver(String(record.payload.turnId)) } });
+    try {
+      const original = await service.send(input);dispatcher.startOnce(20);await connected.promise;
+      const accepted = await service.send({ ...input,requestId: "steering",text: "Supplement" });
+      const turnId = accepted.turns.at(-1)?.turnId;
+      await Promise.race([received.promise,new Promise<never>((_resolve,reject) => setTimeout(() => reject(new Error("No steering offered")),500))]);
+      await vi.waitFor(async () => expect((await service.get("chat")).turns.at(-1)).toMatchObject({ status: "COMPLETED",steeringParentTurnId: original.turns[0]?.turnId }));
+      expect(offer).toHaveBeenCalledExactlyOnceWith({ turnId,text: "Supplement" });
+      finish.resolve(undefined);await dispatcher.drain();await dispatcher.dispatchOnce(20);
+      expect(run).toHaveBeenCalledTimes(1);
+      expect((await service.get("chat")).turns.map(turn => turn.status)).toEqual(["COMPLETED","COMPLETED"]);
+    } finally { finish.resolve(undefined);await dispatcher.close();service.close();await f.close(); }
+  });
+  it.each([false,true])("accepts durable follow-ups while running and dispatches them in acceptance order (native=%s)", async native => {
+    const started = Promise.withResolvers<undefined>(), finish = Promise.withResolvers<undefined>();
+    const seen: string[] = [];
+    const { f,service,input } = await setup(async ({ request }) => {
+      seen.push(request.taskProjection);
+      if (seen.length === 1) { started.resolve(undefined);await finish.promise; }
+      return { actionId: request.actionId,workId: request.workId,externalRunId: request.workId,status: "COMPLETED",body: "Done",artifacts: [] };
+    },native);
+    const dispatcher = new OutboxDispatcher({ clock: f.clock,store: f.database.store,owner: "conversation-fixture",includeKinds: ["conversation.turn"],concurrent: true,
+      handlers: { "conversation.turn": record => service.deliver(String(record.payload.turnId)) } });
+    try {
+      await service.send(input);dispatcher.startOnce(20);await started.promise;
+      for (const text of ["Second", "Third"]) await service.send({ ...input,requestId: text,text });
+      const snapshot = await service.send({ ...input,requestId: "Second",text: "Second" });
+      expect(snapshot.turns.map(turn => turn.status)).toEqual(["RUNNING","QUEUED","QUEUED"]);
+      expect(await dispatcher.dispatchOnce(20)).toBe(0);expect(seen).toEqual(["Hello"]);
+      finish.resolve(undefined);await dispatcher.drain();
+      await dispatcher.dispatchOnce(20);await dispatcher.dispatchOnce(20);
+      expect(seen).toEqual(["Hello","Second","Third"]);
+      expect((await service.get("chat")).turns.map(turn => turn.status)).toEqual(["COMPLETED","COMPLETED","COMPLETED"]);
+    } finally { finish.resolve(undefined);await dispatcher.close();service.close();await f.close(); }
+  });
+  it("stopping a running conversation cancels every unstarted follow-up and preserves request identities", async () => {
+    const started = Promise.withResolvers<undefined>();
+    const run = vi.fn<PartnerInstanceManager["dispatch"]>(async input => {
+      started.resolve(undefined);
+      await new Promise<void>(resolve => input.signal?.addEventListener("abort",() => resolve(),{ once: true }));
+      throw new Error("Canceled fixture");
+    });
+    const { f,service,input } = await setup(run);
+    const dispatcher = new OutboxDispatcher({ clock: f.clock,store: f.database.store,owner: "conversation-stop-fixture",includeKinds: ["conversation.turn"],concurrent: true,
+      handlers: { "conversation.turn": record => service.deliver(String(record.payload.turnId)) } });
+    try {
+      await service.send(input);dispatcher.startOnce();await started.promise;
+      const followup = { ...input,requestId: "next",text: "Next" };
+      await service.send(followup);await service.send({ ...input,requestId: "later",text: "Later" });
+      await Promise.all([service.stop("chat"),service.stop("chat")]);await dispatcher.drain();await dispatcher.dispatchOnce(20);
+      expect((await service.send(followup)).turns.map(turn => turn.status)).toEqual(["STOPPED","STOPPED","STOPPED"]);
+      expect(run).toHaveBeenCalledTimes(1);
+    } finally { service.close();await dispatcher.close();await f.close(); }
+  });
   it("保留旧式提问之前的正文与工具记录", async () => {
     const { f,service,accept } = await setup(async call => ({actionId:call.request.actionId,workId:call.request.workId,externalRunId:"question",status:"WAITING_INPUT",body:"已有分析",pendingQuestion:"选择哪一个？",artifacts:[],conversation:[
       {kind:"MARKDOWN",role:"AGENT",text:"已有分析"},{kind:"TOOL_CALL",role:"TOOL",toolName:"read",toolCallId:"read-1",text:"fixture.ts"},
@@ -561,7 +625,7 @@ describe("normal conversation execution", () => {
   it("CHAT-15 preserves accepted queued messages on close, while explicit emergency stop cancels them", async () => {
     const { f,service,accept,input } = await setup(vi.fn<PartnerInstanceManager["dispatch"]>());
     try {
-      const turn = await accept();service.close();await service.deliver(turn.turnId);
+      const turn = await accept();service.close();await expect(service.deliver(turn.turnId)).rejects.toMatchObject({ code: "conversation_busy" });
       expect((await service.get("chat")).turns[0]?.status).toBe("QUEUED");
       await expect(service.send({ ...input,requestId: "after-close" })).rejects.toMatchObject({ code: "conversation_stopped" });
       await service.emergencyStop();expect((await service.get("chat")).turns[0]?.status).toBe("STOPPED");

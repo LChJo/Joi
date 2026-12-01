@@ -117,7 +117,9 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
   const [connectionNotice,setConnectionNotice] = useState<{ id: string;message: string } | null>(null);
   const [readEpoch,setReadEpoch] = useState(0);
   const [submitting,setSubmitting] = useState(false);
+  const [stopping,setStopping] = useState(false);
   const [uploading,setUploading] = useState(false);
+  const uploadInFlight = useRef(false);
   const [loadingHistory,setLoadingHistory] = useState(false);
   const [workspaceOpen,setWorkspaceOpen] = useState(false);
   const [historyOpen,setHistoryOpen] = useState(() => window.innerWidth > 720);
@@ -143,6 +145,8 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
   const selectedNetwork = networks.find(n => n.sourceId === draft.networkId);
   const skillOptions = skillCatalog?.engine === engine ? skillCatalog.items : undefined;
   const busy = conversation?.turns.some(turn => turn.status === "QUEUED" || turn.status === "RUNNING") === true;
+  const executionTurnId = conversation?.turns.find(turn => turn.status === "RUNNING")?.turnId
+    ?? conversation?.turns.filter(turn => turn.status !== "QUEUED" && turn.steeringParentTurnId === undefined).at(-1)?.turnId;
   const workspaceVisible = api.desktop && workspaceOpen && conversation !== null;
   const conversationId = conversation?.conversationId;
   const showError = useCallback((error: unknown) => setNotice(error instanceof ApiError ? error.displayMessage : t("chat.error")),[]);
@@ -308,7 +312,6 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
           turns: exists ? turns : [...turns,update.turn] };
       });
       if (update.turn.status !== "QUEUED" && update.turn.status !== "RUNNING") {
-        pollingStopped = true;clearTimeout(timer);
         void loadHistory();
       }
     },() => { pollDelay = 100;if (accepted() && !pollingStopped && failures === 0 && timer !== undefined) { clearTimeout(timer);timer = setTimeout(poll,pollDelay); } });
@@ -373,6 +376,8 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
     if (window.innerWidth <= 720) setHistoryOpen(false);
   };
   const stop = async () => {
+    if (stopping) return;
+    setStopping(true);
     const id = draft.id,epoch = selection.current;
     const controller = new AbortController();selectedRead.current?.controller.abort();selectedRead.current = { id,controller };
     const accepted = () => !controller.signal.aborted && activeId.current === id && selection.current === epoch;
@@ -380,8 +385,8 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
       await api.stopConversation(id);
       if (!accepted()) return;
       const next = await api.getConversation(id,{ signal: controller.signal });
-      if (accepted()) setConversation(next);
-    } catch (error) { if (accepted()) showError(error); }
+      if (accepted()) { updateRevision.current++;setConversation(previous => previous?.conversationId === next.conversationId ? mergeConversationSnapshot(previous,next) : next); }
+    } catch (error) { if (accepted()) showError(error); } finally { setStopping(false); }
   };
   const changeConversation = async (item: ConversationSummaryDto,remove: boolean) => {
     if (changing) return;
@@ -411,21 +416,32 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
     try { const wb = await api.quickConversationWorkbench();addWorkbench(wb);patchDraft({ workbenchId: wb.workbenchId });setPicker(null); }
     catch (error) { if (!(error instanceof ApiError && error.code === "workbench_workspace_selection_canceled")) showError(error); }
   };
-  const upload = async (files: FileList | null) => {
-    if (files === null) return;
-    const id = draft.id; setUploading(true);
+  const upload = async (files: FileList | readonly File[] | null) => {
+    if (!api.conversationAttachments || files === null || files.length === 0 || uploadInFlight.current || submitting || draft.attachments.length >= 16) return;
+    const id = draft.id;uploadInFlight.current = true;setUploading(true);
     try { const next: JoiAttachmentDto[] = [];for (const file of Array.from(files).slice(0,16 - draft.attachments.length)) next.push(await api.uploadJoiAttachment(file));
-      if (activeId.current === id) setDraft(d => ({ ...d,attachments: [...d.attachments,...next] }));
-    } catch (error) { showError(error); } finally { setUploading(false);if (fileInput.current !== null) fileInput.current.value = ""; }
+      if (activeId.current === id) { pendingRequest.current = null;setDraft(d => ({ ...d,attachments: [...d.attachments,...next] })); }
+    } catch (error) { showError(error); } finally { uploadInFlight.current = false;setUploading(false);if (fileInput.current !== null) fileInput.current.value = ""; }
   };
-  const canSend = !busy && !submitting && !uploading && !restoring && (!draft.started || conversation !== null) && draft.text.trim() !== "" &&
+  const canSend = !stopping && !submitting && !uploading && !restoring && (!draft.started || conversation !== null) && draft.text.trim() !== "" &&
     workbenchId !== "" && partnerReady && (native || networkReady);
   const send = async () => {
     if (!canSend) return;
     setSubmitting(true);setNotice(null);setPicker(null);
     pendingRequest.current ??= { conversationId: draft.id,workbenchId,text: draft.text,partnerId: draft.partnerId,networkId: native ? "native" : draft.networkId,
       subagentsEnabled: draft.subagentsEnabled ?? true,piExtensions: native ? [] : draft.piExtensions ?? [],skills: draft.skills,attachmentIds: draft.attachments.map(a => a.attachmentId),requestId: randomUuid() };
-    try { const next = await api.sendConversation(pendingRequest.current);if (activeId.current === next.conversationId) { setConversation(next);setDraft(d => ({ ...d,workbenchId: next.workbenchId,text: "",attachments: [],started: true }));nearBottom.current = true; } pendingRequest.current = null;await loadHistory(); }
+    const revision = updateRevision.current;
+    try { const next = await api.sendConversation(pendingRequest.current);if (activeId.current === next.conversationId) {
+      const concurrentUpdate = revision !== updateRevision.current;updateRevision.current++;
+      setConversation(previous => {
+        if (previous?.conversationId !== next.conversationId) return next;
+        const merged = mergeConversationSnapshot(previous,next);
+        if (!concurrentUpdate) return merged;
+        const currentTurns = new Map(previous.turns.map(turn => [turn.turnId,turn]));
+        return { ...merged,...(previous.context === undefined ? {} : { context: previous.context }),turns: merged.turns.map(turn => currentTurns.get(turn.turnId) ?? turn) };
+      });
+      setDraft(d => ({ ...d,workbenchId: next.workbenchId,text: "",attachments: [],started: true }));nearBottom.current = true;
+    } pendingRequest.current = null;await loadHistory(); }
     catch (error) { showError(error); } finally { setSubmitting(false); }
   };
   const loadEarlier = async () => {
@@ -470,7 +486,7 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
           {conversation.historyCursor === undefined ? null : <button disabled={loadingHistory} onClick={() => void loadEarlier()} type="button">{t("chat.loadEarlier")}</button>}
           {conversation.turns.map(turn => <article className="chat-turn" key={turn.turnId}>
           <div className="chat-user"><SafeMarkdown>{turn.text}</SafeMarkdown>{turn.config.attachmentIds.length === 0 ? null : <small><PaperclipIcon />{turn.config.attachmentIds.length}</small>}</div>
-          <div className="chat-agent-heading"><span className="chat-agent-mark">j</span><strong>{turn.config.partnerName}</strong><small>{turn.config.modelName}</small></div>
+          {turn.status === "QUEUED" || turn.steeringParentTurnId !== undefined ? null : <><div className="chat-agent-heading"><span className="chat-agent-mark">j</span><strong>{turn.config.partnerName}</strong><small>{turn.config.modelName}</small></div>
           <div className="chat-output"><ConversationOutput entries={turn.entries} status={turn.status} {...(turn.questions === undefined ? {} : { questions: turn.questions })} {...(busy ? {} : { onResumeQuestion: async (questionId: string) => {
             const epoch = selection.current;
             const resumed = await api.resumeConversationQuestion(conversation.conversationId,questionId);
@@ -500,15 +516,15 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
               setConversation(previous => previous?.conversationId === id ? mergeConversationSnapshot(previous,latest) : previous);
             }).catch(() => undefined);
             return answer;
-          }} {...(turn.turnId !== conversation.turns.at(-1)?.turnId ? {} : {
+          }} {...(turn.turnId !== executionTurnId ? {} : {
             ...(conversation.context === undefined || turn.entries.some(entry => entry.kind === "ACTIVITY" && entry.activity.type === "CONTEXT") ? {} : { context: conversation.context }),
             ...(conversation.children === undefined ? {} : { children: conversation.children }),
             onCancel: childId => void api.cancelConversationChild(conversation.conversationId,childId).catch(showError),
-          })} /></div>
+          })} /></div></>}
           {turn.failure === undefined ? null : <div className="chat-turn-failure" role="alert"><p>{failureText(turn.failure.reasonCode)}</p>{turn.failure.sideEffectState === "NONE" ? null : <p>{t("chat.verifyEffects")}</p>}</div>}
-          <footer className={`chat-turn-footer status-${turn.status.toLowerCase()}`}><span className="chat-turn-status">{turn.status === "RUNNING" || turn.status === "QUEUED" ? <span aria-hidden="true" className="chat-turn-activity" /> : null}{turn.waitingForUser ? t("chat.questionActive") : statusText(turn.status)}</span>{turn.status !== "COMPLETED" && turn.config.skills.length > 0 ? <small>Skills · {turn.config.skills.length}</small> : null}
+          <footer className={`chat-turn-footer status-${turn.status.toLowerCase()}`}><span className="chat-turn-status">{turn.status === "RUNNING" || turn.status === "QUEUED" ? <span aria-hidden="true" className="chat-turn-activity" /> : null}{turn.waitingForUser ? t("chat.questionActive") : turn.status === "COMPLETED" && turn.steeringParentTurnId !== undefined ? t("chat.steered") : statusText(turn.status)}</span>{turn.status !== "COMPLETED" && turn.config.skills.length > 0 ? <small>Skills · {turn.config.skills.length}</small> : null}
             <div className="chat-turn-actions">
-              {api.conversationForks && turn.status === "COMPLETED" ? <button aria-label={t("chat.forkConversation")} className="icon-button" disabled={forking} title={t("chat.forkConversation")} onClick={() => void forkConversation(conversation.conversationId,turn.turnId)} type="button"><GitForkIcon aria-hidden /></button> : null}
+              {api.conversationForks && turn.status === "COMPLETED" && turn.steeringParentTurnId === undefined ? <button aria-label={t("chat.forkConversation")} className="icon-button" disabled={forking} title={t("chat.forkConversation")} onClick={() => void forkConversation(conversation.conversationId,turn.turnId)} type="button"><GitForkIcon aria-hidden /></button> : null}
               <button aria-label={t("chat.copy")} className="icon-button" title={t("chat.copy")} onClick={() => { void navigator.clipboard.writeText(turn.entries.filter(e => e.role === "AGENT" && e.kind === "MARKDOWN").map(e => e.text ?? "").join("\n\n")).then(() => setCopied(turn.turnId)).catch(showError); }} type="button">{copied === turn.turnId ? <CheckIcon /> : <CopyIcon />}</button>
             </div></footer>
         </article>)}</div>}
@@ -522,7 +538,13 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
         </div> : null}
         <form className="chat-composer" onSubmit={e => { e.preventDefault();void send(); }}>
           {draft.attachments.length === 0 ? null : <div className="chat-attachment-chips">{draft.attachments.map(a => <span key={a.attachmentId}><PaperclipIcon />{a.filename}<button aria-label={`${t("chat.remove")} ${a.filename}`} onClick={() => patchDraft({ attachments: draft.attachments.filter(f => f.attachmentId !== a.attachmentId) })} type="button"><XIcon /></button></span>)}</div>}
-          <textarea aria-label={t("chat.message")} disabled={submitting} maxLength={64000} onChange={e => patchDraft({ text: e.target.value })} onKeyDown={submitComposerOnEnter} placeholder={t("chat.placeholder")} rows={3} value={draft.text} />
+          <textarea aria-label={t("chat.message")} disabled={submitting} maxLength={64000} onChange={e => patchDraft({ text: e.target.value })} onKeyDown={submitComposerOnEnter} onPaste={e => {
+            if (!api.conversationAttachments) return;
+            const files = Array.from(e.clipboardData.files);
+            const pasted = files.length > 0 ? files : Array.from(e.clipboardData.items).filter(item => item.kind === "file").map(item => item.getAsFile()).filter((file): file is File => file !== null);
+            if (pasted.length === 0) return;
+            e.preventDefault();void upload(pasted);
+          }} placeholder={t("chat.placeholder")} rows={3} value={draft.text} />
           <div className="chat-composer-toolbar">{api.conversationAttachments ? <PickerButton name={t("chat.attachments")} label="" icon={<PlusIcon />} open={picker === "attachments"} onToggle={() => toggle("attachments")}><button disabled={uploading || draft.attachments.length >= 16} onClick={() => fileInput.current?.click()} type="button"><PaperclipIcon />{t("chat.addFiles")}</button>{draft.attachments.map(a => <small key={a.attachmentId}>{a.filename}</small>)}</PickerButton> : null}
             <PickerButton name={t("chat.network")} label={native ? engine : selectedNetwork?.displayName ?? t("chat.chooseNetwork")} icon={<NetworkIcon />} disabled={native} open={picker === "network"} onToggle={() => toggle("network")}><div role="listbox" aria-label={t("chat.network")}>{networks.map(n => <button aria-selected={draft.networkId === n.sourceId} disabled={n.status !== "READY"} key={n.sourceId} onClick={() => { patchDraft({ networkId: n.sourceId });setPicker(null); }} role="option" type="button"><span>{n.displayName}<small>{n.activeModel.id} · {n.status}</small></span></button>)}</div><p>{t("chat.networkHint")}</p>{onSettings === undefined ? null : <button onClick={onSettings} type="button"><GearSixIcon />{t("chat.settings")}</button>}</PickerButton>
             <PickerButton name={t("chat.partner")} label={selectedPartner?.displayName ?? (partnerReady ? "joi" : t("chat.partner"))} icon={<RobotIcon />} open={picker === "partner"} onToggle={() => toggle("partner")}><div role="listbox" aria-label={t("chat.partner")}><button aria-selected={draft.partnerId === "joi-chat"} onClick={() => { patchDraft({ partnerId: "joi-chat",skills: [] });setPicker(null); }} role="option" type="button">joi<small>Pi</small></button>{partners.map(p => <button aria-selected={draft.partnerId === p.partnerId} key={p.partnerId} onClick={() => { patchDraft({ partnerId: p.partnerId,skills: p.skills });setPicker(null); }} role="option" type="button">{p.displayName}<small>{p.engine}</small></button>)}</div></PickerButton>
@@ -535,8 +557,8 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
               </div>
             </PickerButton>}
             {onSettings === undefined ? null : <button aria-label={t("chat.settings")} className="chat-settings-button" onClick={onSettings} title="Ctrl / ⌘ + ," type="button"><GearSixIcon /></button>}
-            {busy ? <button aria-label={t("chat.stop")} className="chat-send is-stop" onClick={() => void stop()} type="button"><span aria-hidden="true" className="chat-stop-ring" /><StopIcon aria-hidden="true" weight="fill" /></button>
-              : <button aria-label={t("chat.send")} className="chat-send" disabled={!canSend} type="submit"><ArrowUpIcon weight="bold" /></button>}
+            {busy ? <button aria-label={t("chat.stop")} className="chat-send is-stop" disabled={stopping || submitting} onClick={() => void stop()} type="button"><span aria-hidden="true" className="chat-stop-ring" /><StopIcon aria-hidden="true" weight="fill" /></button> : null}
+            <button aria-label={t("chat.send")} className="chat-send" disabled={!canSend} type="submit"><ArrowUpIcon weight="bold" /></button>
           </div></form><input hidden multiple onChange={e => void upload(e.target.files)} ref={fileInput} type="file" />
         <div className="chat-composer-footnote"><span>{t("chat.shortcut")}</span>{native || networks.length === 0 ? <span>{native ? t("chat.nativeNetwork") : t("chat.noNetwork")}</span> : null}</div>
       </div>

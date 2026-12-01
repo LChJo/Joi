@@ -139,6 +139,7 @@
   "history": "Recent commits",
   "clean": "Working tree is clean",
   "queued": "Queued",
+  "steered": "Delivered to running turn",
   "running": "Working…",
   "completed": "Completed",
   "failed": "Could not complete",
@@ -177,6 +178,10 @@
   "stopBeforeArchive": {
     "message": "Stop generation before archiving or deleting this conversation.",
     "errorCode": "conversation_busy"
+  },
+  "queueFull": {
+    "message": "The conversation queue is full. Wait for a queued message to be processed.",
+    "errorCode": "conversation_queue_full"
   },
   "restoreFirst": {
     "message": "Restore this conversation before sending another message.",

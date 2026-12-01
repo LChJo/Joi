@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 130 permits one RUNNING turn and a bounded FIFO of QUEUED turns per conversation. A nullable parent reference reserves live steering delivery and records its receipt; existing turns and outbox identities are preserved, with no new execution or historical replay during upgrade.
+
 Migration 129 stores a display-only `name：prompt` title on each automation-created goal. Existing roots are backfilled from the creating run's matching idempotency key, including soft-deleted Routines; the original execution prompt is preferred when frozen, otherwise the current Routine prompt is used. Ordinary continuation targets and original execution bodies remain unchanged.
 
 Migration 128 adds an opaque `statistics_facts` read-projection revision. Triggers invalidate it when any statistics snapshot fact changes, including replacement of an existing token observation, goal requirement currency and workbench labels. Existing numeric ledger rows are unchanged.

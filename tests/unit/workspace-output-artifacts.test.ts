@@ -5,6 +5,16 @@ import path from "node:path";
 import { captureWorkspaceSnapshot, collectChangedWorkspaceArtifacts } from "../../src/main/infrastructure/workspace/workspace-output-artifacts.js";
 
 describe("workspace output artifacts", () => {
+  it("keeps autonomous managed run files out of a shared conversation's artifact attribution", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(),"joi-workspace-artifacts-"));
+    try {
+      const before = await captureWorkspaceSnapshot(root,["runs"]);
+      await mkdir(path.join(root,"runs","autonomous"),{ recursive: true });
+      await writeFile(path.join(root,"runs","autonomous","report.txt"),"Other work");
+      await writeFile(path.join(root,"summary.txt"),"Chat output");
+      expect((await collectChangedWorkspaceArtifacts(root,before)).map(item => item.name)).toEqual(["summary.txt"]);
+    } finally { await rm(root,{ force: true,recursive: true }); }
+  });
   it("returns only files created or modified during a partner run", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-workspace-artifacts-"));
     try {

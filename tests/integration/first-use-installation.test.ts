@@ -99,7 +99,7 @@ describe("first-use installation and managed dispatch", () => {
       let executions = 0;
       const delivery = new SqlitePartnerDispatchDelivery({ clock: fixture.clock, database: fixture.database, contexts,
         contextAssembler: new WorkbenchContextAssembler({ workbenches: fixture.workbenches, clock: fixture.clock, ids: fixture.ids, projections: contexts, snapshots: contexts }),
-        runDirectories: new WorkRunDirectoryProvisioner({ clock: fixture.clock, database: fixture.database, baseDirectory }),
+        runDirectories: new WorkRunDirectoryProvisioner({ clock: fixture.clock,database: fixture.database,userDataDirectory: baseDirectory }),
         partners: new SqlitePartnerRegistryRepository(fixture.database), leases: new SqliteWorkspaceLeaseManager({ clock: fixture.clock, database: fixture.database }),
         results: new SqliteWorkResultRepository(fixture.database),
         verifier: new WorkspaceWorkVerifier({ contexts }),

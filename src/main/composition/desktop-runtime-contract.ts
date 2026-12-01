@@ -11,7 +11,6 @@ export interface DesktopRuntimeConfiguration {
   userDataDirectory: string;
   migrationsDirectory: string;
   rendererDirectory: string;
-  runDirectory: string;
   remoteSidecarPath: string;
   appVersion: string;
   isTest: boolean;

@@ -71,7 +71,6 @@ async function startRuntime(desktopUpdate: DesktopUpdater): Promise<void> {
     userDataDirectory,
     migrationsDirectory: app.isPackaged ? path.join(process.resourcesPath, "resources", "migrations") : path.resolve("resources/migrations"),
     rendererDirectory: path.resolve(currentDirectory, "../../renderer"),
-    runDirectory: path.join(isTest ? userDataDirectory : app.getPath("home"), "joi", "runs"),
     remoteSidecarPath: app.isPackaged
       ? path.join(process.resourcesPath, "resources", "native", process.platform, `joi-remote-sidecar${process.platform === "win32" ? ".exe" : ""}`)
       : path.resolve("native", "joi-remote", "target", "release", `joi-remote-sidecar${process.platform === "win32" ? ".exe" : ""}`),

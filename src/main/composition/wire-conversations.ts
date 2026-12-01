@@ -60,6 +60,7 @@ export function wireConversations(input: {
   const conversations = new ConversationService({ clock,ids,store: persistence.conversations,workbenches: persistence.workbenches,subagents,questions: input.questions,
     handoffs: new ConversationHandoff(partnerStack.nativeSessions),
     workspaces: persistence.workbenchWorkspaceRepository,contexts: persistence.workbenchContextRepository,
+    ensureManagedWorkspace: workbenchId => persistence.workbenchWorkspaceProvisioner.ensureManaged(workbenchId),
     revisions: { getActive: async id => {
       if (id !== "joi-chat") return persistence.partnerRegistryRepository.getActive(id);
       const active = await persistence.partnerRegistryRepository.getActive(id);

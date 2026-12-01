@@ -7,7 +7,8 @@ export async function streamConversation(ctx: RouteContext,id: string): Promise<
   if (service?.subscribe === undefined) throw new HttpError("conversation_unavailable","Conversation streaming is unavailable.",503);
   const { response } = ctx;
   let closed = false,ready = false,blocked = false;
-  let pending: ConversationUpdateDto | undefined;
+  const pending = new Map<string,ConversationUpdateDto>();
+  const active = new Set<string>();
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let unsubscribe: () => void = () => undefined;
   const cleanup = () => {
@@ -16,25 +17,42 @@ export async function streamConversation(ctx: RouteContext,id: string): Promise<
     response.off("drain",drain);
   };
   const end = () => { cleanup();response.end(); };
+  const canWrite = () => !blocked && !closed;
+  const remember = (update: ConversationUpdateDto) => {
+    if (update.turn.status === "QUEUED" || update.turn.status === "RUNNING") active.add(update.turn.turnId);
+    else active.delete(update.turn.turnId);
+  };
+  const write = (update: ConversationUpdateDto) => {
+    blocked = !response.write(`event: conversation\ndata: ${JSON.stringify(update)}\n\n`);
+    if (active.size === 0 && pending.size === 0) end();
+  };
   const send = (update: ConversationUpdateDto) => {
     if (closed) return;
-    if (!ready || blocked) { pending = update;return; }
-    blocked = !response.write(`event: conversation\ndata: ${JSON.stringify(update)}\n\n`);
-    if (update.turn.status !== "QUEUED" && update.turn.status !== "RUNNING") end();
+    if (ready) remember(update);
+    if (!ready || blocked) {
+      pending.set(update.turn.turnId,update);
+      if (pending.size > 50) {
+        const oldestTerminal = [...pending].find(([,item]) => item.turn.status !== "QUEUED" && item.turn.status !== "RUNNING");
+        if (oldestTerminal !== undefined) pending.delete(oldestTerminal[0]);
+      }
+      return;
+    }
+    write(update);
   };
   function drain() {
     blocked = false;
-    const next = pending;pending = undefined;if (next !== undefined) send(next);
+    for (const [turnId,next] of pending) { pending.delete(turnId);write(next);if (!canWrite()) break; }
   }
   response.once("close",cleanup);response.on("drain",drain);
   try {
     unsubscribe = service.subscribe(id,send);
-    const initial = await service.get(id),turn = initial.turns.at(-1);
+    const initial = await service.get(id),turn = initial.turns.find(item => item.status === "RUNNING") ?? initial.turns.at(-1);
+    for (const item of initial.turns) if (item.status === "QUEUED" || item.status === "RUNNING") active.add(item.turnId);
     if (response.destroyed) return;
     response.writeHead(200,{ "cache-control": "no-store","content-type": "text/event-stream; charset=utf-8",connection: "keep-alive","x-accel-buffering": "no" });
     response.flushHeaders();response.socket?.setNoDelay(true);ready = true;
-    const latest = pending;pending = undefined;
-    if (latest !== undefined) send(latest);
+    for (const update of pending.values()) remember(update);
+    if (pending.size > 0) drain();
     else if (turn !== undefined) send({ conversationId: id,turn,...(initial.context === undefined ? {} : { context: initial.context }) });
     else { end();return; }
     if (response.writableEnded) return;

@@ -78,7 +78,7 @@ class ChatPeer extends ChangeNotifier implements ConversationRemoteController {
       ...chat!,
       'turns': [
         {
-          ...turns.single,
+          ...turns.first,
           'status': status,
           'entries': [
             {
@@ -89,6 +89,11 @@ class ChatPeer extends ChangeNotifier implements ConversationRemoteController {
             },
           ],
         },
+        for (final turn in turns.skip(1))
+          if (status == 'STOPPED' && turn['status'] == 'QUEUED')
+            {...turn, 'status': 'STOPPED'}
+          else
+            turn,
       ],
     };
   }
@@ -130,6 +135,25 @@ class ChatPeer extends ChangeNotifier implements ConversationRemoteController {
         if (refuseSend) {
           refuseSend = false;
           throw StateError('receipt_lost');
+        }
+        if (chat?['conversationId'] == input['conversationId'] &&
+            (chat!['turns'] as List).any(
+              (turn) => turn['status'] == 'RUNNING',
+            )) {
+          chat = {
+            ...chat!,
+            'turns': [
+              ...(chat!['turns'] as List),
+              {
+                'turnId': input['requestId'],
+                'text': input['text'],
+                'status': 'QUEUED',
+                'config': config,
+                'entries': <Object>[],
+              },
+            ],
+          };
+          return chat!;
         }
         chat = {
           'conversationId': input['conversationId'],
@@ -606,6 +630,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pump();
       expect(find.text('持续增加的片段'), findsOneWidget);
+      await tester.enterText(composer, '手机补充提示');
+      await tester.pump();
+      await tester.tap(find.byTooltip(tr(Msg.chatSend)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(peer.inputs, hasLength(3));
+      expect(peer.inputs.last['text'], '手机补充提示');
+      expect(find.text('手机补充提示'), findsOneWidget);
       await tester.tap(find.byTooltip(tr(Msg.chatStop)));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));

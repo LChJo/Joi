@@ -36,6 +36,12 @@ it("CHAT-04/45 streams prefixes and releases subscriptions on completion, discon
     const next = { ...turn,entries: turn.entries.map(entry => ({ ...entry,text: "First words" })) };
     publish({ conversationId: "chat",turn: next });
     expect(decode.decode((await reader.read()).value)).toContain('"text":"First words"');
+    const supplement = { ...next,turnId: "supplement",status: "QUEUED" as const,text: "New direction",entries: [] };
+    publish({ conversationId: "chat",turn: supplement });
+    expect(decode.decode((await reader.read()).value)).toContain('"status":"QUEUED"');
+    publish({ conversationId: "chat",turn: { ...supplement,status: "COMPLETED",steeringParentTurnId: "turn" } });
+    expect(decode.decode((await reader.read()).value)).toContain('"steeringParentTurnId":"turn"');
+    expect(unsubscribe).not.toHaveBeenCalled();
     publish({ conversationId: "chat",turn: { ...next,status: "COMPLETED" } });
     expect(decode.decode((await reader.read()).value)).toContain('"status":"COMPLETED"');
     expect((await reader.read()).done).toBe(true);expect(unsubscribe).toHaveBeenCalledTimes(1);

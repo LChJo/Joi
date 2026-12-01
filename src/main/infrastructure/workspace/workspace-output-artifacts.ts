@@ -12,7 +12,7 @@ interface WorkspaceFileState {
 }
 
 export type WorkspaceSnapshot = ReadonlyMap<string, WorkspaceFileState>;
-const snapshotCoverage = new WeakMap<WorkspaceSnapshot, { root: string | undefined; unreadable: Set<string> }>();
+const snapshotCoverage = new WeakMap<WorkspaceSnapshot, { root: string | undefined; unreadable: Set<string>; excludedRootDirectories: ReadonlySet<string> }>();
 
 /**
  * Tooling and dependency trees are outside the deliverable set at every depth.
@@ -73,7 +73,7 @@ class WalkLimiter {
   }
 }
 
-async function walk(root: string, directory: string, files: Map<string, WorkspaceFileState>, limiter: WalkLimiter, unreadable: Set<string>): Promise<void> {
+async function walk(root: string, directory: string, files: Map<string, WorkspaceFileState>, limiter: WalkLimiter, unreadable: Set<string>,excludedRootDirectories: ReadonlySet<string>): Promise<void> {
   let entries;
   try {
     entries = await limiter.run(() => readdir(directory, { withFileTypes: true }));
@@ -85,7 +85,7 @@ async function walk(root: string, directory: string, files: Map<string, Workspac
   for (const entry of entries) {
     const candidate = path.join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (isIgnoredDirectory(entry.name)) continue;
+      if (isIgnoredDirectory(entry.name) || (directory === root && excludedRootDirectories.has(entry.name))) continue;
       pending.push((async () => {
         try {
           const facts = await limiter.run(() => lstat(candidate));
@@ -95,7 +95,7 @@ async function walk(root: string, directory: string, files: Map<string, Workspac
           unreadable.add(path.relative(root, candidate).replaceAll(path.sep, "/"));
           return;
         }
-        await walk(root, candidate, files, limiter, unreadable);
+        await walk(root, candidate, files, limiter, unreadable,excludedRootDirectories);
       })());
       continue;
     }
@@ -116,9 +116,9 @@ async function walk(root: string, directory: string, files: Map<string, Workspac
   await Promise.all(pending);
 }
 
-export async function captureWorkspaceSnapshot(workspacePath: string | undefined): Promise<WorkspaceSnapshot> {
+export async function captureWorkspaceSnapshot(workspacePath: string | undefined,excludedRootDirectories: readonly string[] = []): Promise<WorkspaceSnapshot> {
   const files = new Map<string, WorkspaceFileState>();
-  const coverage = { root: undefined as string | undefined, unreadable: new Set<string>() };
+  const coverage = { root: undefined as string | undefined, unreadable: new Set<string>(),excludedRootDirectories: new Set(excludedRootDirectories) };
   snapshotCoverage.set(files, coverage);
   if (workspacePath === undefined) return files;
   let root: string;
@@ -130,7 +130,7 @@ export async function captureWorkspaceSnapshot(workspacePath: string | undefined
     return files;
   }
   coverage.root = root;
-  await walk(root, root, files, new WalkLimiter(WALK_CONCURRENCY), coverage.unreadable);
+  await walk(root, root, files, new WalkLimiter(WALK_CONCURRENCY), coverage.unreadable,coverage.excludedRootDirectories);
   return files;
 }
 
@@ -150,7 +150,7 @@ export async function collectChangedWorkspaceArtifacts(
   const coverage = snapshotCoverage.get(before);
   if (coverage !== undefined && coverage.root !== root) return [];
   const after = new Map<string, WorkspaceFileState>();
-  await walk(root, root, after, new WalkLimiter(WALK_CONCURRENCY), new Set());
+  await walk(root, root, after, new WalkLimiter(WALK_CONCURRENCY), new Set(),coverage?.excludedRootDirectories ?? new Set());
   return [...after.entries()]
     .filter(([relativePath, state]) => {
       if (state.kind !== "FILE") return false;

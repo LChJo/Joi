@@ -3,7 +3,6 @@ import { SqliteConversationStore } from "../infrastructure/persistence/sqlite-co
 import { SqliteGitCommandStore } from "../infrastructure/persistence/sqlite-git-command-store.js";
 import { SqliteUsageStore } from "../infrastructure/persistence/sqlite-usage-store.js";
 import { SqliteUserQuestionStore } from "../infrastructure/persistence/sqlite-user-question-store.js";
-import path from "node:path";
 import { WorkRunDirectoryProvisioner } from "../infrastructure/persistence/work-run-directory-provisioner.js";
 import { LegacyLifeStoreAdapter } from "../infrastructure/persistence/legacy-life-store-adapter.js";
 import { SqliteDispatchPolicyGate } from "../infrastructure/persistence/sqlite-dispatch-policy-gate.js";
@@ -51,7 +50,6 @@ export function wirePersistence(input: {
   database: RuntimeDatabase;
   pid: string;
   userDataDirectory: string;
-  runDirectory?: string;
   homeFeedRepository?: JoiHomeFeedRepository;
 }) {
   const { clock, database, pid, userDataDirectory } = input;
@@ -61,7 +59,7 @@ export function wirePersistence(input: {
     gitCommands: new SqliteGitCommandStore(database),
     usageStore: new SqliteUsageStore(database, () => clock.now().toISOString()),
     userQuestionStore: new SqliteUserQuestionStore(database),
-    runDirectories: new WorkRunDirectoryProvisioner({ database, clock, baseDirectory: input.runDirectory ?? path.join(userDataDirectory, "runs") }),
+    runDirectories: new WorkRunDirectoryProvisioner({ database,clock,userDataDirectory }),
     automationStore: new SqliteAutomationStore(database),
     dispatchClaims: new SqlitePartnerDispatchClaims(database),
     goalLiveness: new SqliteGoalLivenessStore(database,input.capacity),

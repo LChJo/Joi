@@ -31,6 +31,57 @@ function setup() {
 }
 async function ready() { await waitFor(() => expect(screen.getByRole("button",{ name: "大模型网络" })).toHaveTextContent("Network")); }
 
+it.each(["files","items"] as const)("CHAT-03/10 uploads a clipboard image from %s without intercepting pasted text",async source => {
+  const { api,upload,send } = setup();
+  const file = new File(["pixels"],"clipboard.png",{ type: "image/png" });
+  const receipt = Promise.withResolvers<Awaited<ReturnType<DigitalLifeApi["uploadJoiAttachment"]>>>();
+  upload.mockReturnValue(receipt.promise);
+  render(<ConversationPage api={api} />);await ready();
+  const composer = screen.getByRole("textbox",{ name: "消息" });
+  expect(fireEvent.paste(composer,{ clipboardData: { files: [],items: [],getData: () => "plain text" } })).toBe(true);
+  expect(upload).not.toHaveBeenCalled();
+  fireEvent.change(composer,{ target: { value: "Describe this image" } });
+  const clipboardData = source === "files" ? { files: [file],items: [] } : { files: [],items: [{ kind: "file",getAsFile: () => file }] };
+  expect(fireEvent.paste(composer,{ clipboardData })).toBe(false);
+  expect(upload).toHaveBeenCalledExactlyOnceWith(file);
+  expect(screen.getByRole("button",{ name: "发送消息" })).toBeDisabled();
+  await act(async () => { receipt.resolve({ attachmentId: "clipboard-image",filename: file.name,mimeType: file.type,size: file.size,createdAt: "2026-12-01" });await receipt.promise; });
+  expect(await screen.findByRole("button",{ name: "移除 clipboard.png" })).toBeInTheDocument();
+  expect(composer).toHaveValue("Describe this image");
+  fireEvent.click(screen.getByRole("button",{ name: "发送消息" }));
+  await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ text: "Describe this image",attachmentIds: ["clipboard-image"] })));
+});
+
+it("CHAT-03 retains the draft on a failed clipboard upload and sends the newly attached image after retry",async () => {
+  const { api,upload,send } = setup();
+  const file = new File(["pixels"],"clipboard.png",{ type: "image/png" });
+  upload.mockRejectedValueOnce(new Error("fixture upload failed")).mockResolvedValue({ attachmentId: "clipboard-image",filename: file.name,mimeType: file.type,size: file.size,createdAt: "2026-12-01" });
+  send.mockRejectedValueOnce(new ApiError("fixture_failed","Retry this request",503));
+  render(<ConversationPage api={api} />);await ready();
+  const composer = screen.getByRole("textbox",{ name: "消息" });
+  fireEvent.change(composer,{ target: { value: "Describe this image" } });
+  fireEvent.click(screen.getByRole("button",{ name: "发送消息" }));
+  await screen.findByRole("alert");
+  fireEvent.paste(composer,{ clipboardData: { files: [file] } });
+  await waitFor(() => expect(screen.getByRole("button",{ name: "发送消息" })).toBeEnabled());
+  expect(composer).toHaveValue("Describe this image");
+  expect(screen.queryByRole("button",{ name: "移除 clipboard.png" })).not.toBeInTheDocument();
+  fireEvent.paste(composer,{ clipboardData: { files: [file] } });
+  await screen.findByRole("button",{ name: "移除 clipboard.png" });
+  fireEvent.click(screen.getByRole("button",{ name: "发送消息" }));
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls[1]?.[0]).toMatchObject({ attachmentIds: ["clipboard-image"] });
+  expect(send.mock.calls[1]?.[0].requestId).not.toBe(send.mock.calls[0]?.[0].requestId);
+});
+
+it("CHAT-03 leaves paste native when attachment transport is unavailable",async () => {
+  const { api,upload } = setup();Object.defineProperty(api,"conversationAttachments",{ value: false });
+  render(<ConversationPage api={api} />);await ready();
+  const composer = screen.getByRole("textbox",{ name: "消息" });
+  expect(fireEvent.paste(composer,{ clipboardData: { files: [new File(["pixels"],"clipboard.png",{ type: "image/png" })] } })).toBe(true);
+  expect(upload).not.toHaveBeenCalled();
+});
+
 it("CHAT-PERF-01 shows history before configuration and reuses it on return", async () => {
   const { api,history,partners,request } = setup();
   const catalog = Promise.withResolvers<Awaited<ReturnType<DigitalLifeApi["listPartners"]>>>();
@@ -236,11 +287,11 @@ it("CHAT-11 shows distinct running indicators and removes them when the turn sto
 
   const composer = screen.getByRole("textbox",{ name: "消息" });
   fireEvent.change(composer,{ target: { value: "A follow-up" } });
-  fireEvent.keyDown(composer,{ key: "Enter" });
+  expect(screen.getByRole("button",{ name: "发送消息" })).toBeEnabled();
   expect(send).not.toHaveBeenCalled();
   get.mockResolvedValue({ ...active,turns: [{ ...turn,status: "STOPPED" }] });
   fireEvent.click(stop);
-  expect(await screen.findByRole("button",{ name: "发送消息" })).toBeEnabled();
+  await waitFor(() => expect(screen.getByRole("button",{ name: "发送消息" })).toBeEnabled());
   expect(composer).toHaveValue("A follow-up");
   expect(container.querySelector(".chat-tool-running, .chat-turn-activity, .chat-stop-ring")).toBeNull();
 });

@@ -117,6 +117,7 @@ export class PartnerInstanceManager {
     session?: { state?: PartnerSessionState; save: (state: PartnerSessionState) => Promise<void>;readHistory?: () => Promise<unknown[]> };
     onContext?: PartnerExecutionContext["onContext"];
     onThinking?: PartnerExecutionContext["onThinking"];
+    steering?: PartnerExecutionContext["steering"];
     expectedSource?: Pick<ModelSourceTurnPin,"sourceId" | "sourceRevisionId" | "modelRevisionId">;
     dispatchAttemptId?: string;
     instanceId?: string;
@@ -333,6 +334,7 @@ export class PartnerInstanceManager {
         throw new DomainError("workspace_checkpoint_missing", "The suspended execution checkpoint is unavailable.");
       }
       const turn = await engine.runResidentTurn({
+        ...(input.steering === undefined ? {} : { steering: input.steering }),
         ...(input.session?.readHistory === undefined ? {} : { readHistory: input.session.readHistory }),
         ...(externalSessionRef === undefined ? {} : { externalSessionRef }),
         ...(input.session?.state === undefined ? {} : { sessionState: input.session.state }),

@@ -39,6 +39,7 @@ import { createContextHistoryTool } from "./pi-history-tools.js";
 import { conversationSeedMessages, conversationPrompt } from "./conversation-session.js";
 import { createConversationPiExtensions } from "./pi-conversation-extensions.js";
 import { PiObservationQueue } from "./pi-observation-queue.js";
+import { PiConversationSteering } from "./pi-conversation-steering.js";
 import { PiSessionUsage } from "./pi-session-usage.js";
 import type { PiNativeSessionStore } from "./pi-native-session-store.js";
 import { PI_WEB_ACCESS_TOOL_NAMES } from "./pi-web-access-tools.js";
@@ -403,6 +404,14 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     this.#active.set(input.instanceId, session);
     const active = session;
     const firstEntry = active.sessionManager.getEntryCount();
+    const steering = input.steering === undefined ? undefined : new PiConversationSteering(active,firstEntry,input.signal);
+    let disconnectSteering: (() => Promise<void>) | undefined;
+    const finishSteering = async (success: boolean) => {
+      const disconnect = disconnectSteering;disconnectSteering = undefined;
+      const disconnected = disconnect?.();
+      await steering?.finish(success);
+      await disconnected;
+    };
     let questionAcks = Promise.resolve();
     const acknowledged = new Set<string>();
     const acknowledge = (questionId: string) => {
@@ -465,6 +474,8 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       });
     };
     const unsubscribe = active.subscribe(event => {
+      if (event.type === "agent_start" && steering !== undefined && disconnectSteering === undefined) disconnectSteering = input.steering?.connect(steering.offer);
+      if (event.type === "message_start" || event.type === "turn_end" || event.type === "agent_settled") steering?.reconcile();
       if (event.type === "turn_end" || event.type === "agent_settled") reconcileQuestionResults();
       if (event.type === "tool_execution_start" || event.type === "tool_execution_end") latency.event(event);
       if (isCurrent()) {
@@ -498,7 +509,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     });
     const abort = () => { void active.abort().catch(() => undefined); };
     input.signal?.addEventListener("abort", abort, { once: true });
-    const before = await captureWorkspaceSnapshot(execution.workspacePath);
+    const before = await captureWorkspaceSnapshot(execution.workspacePath,execution.workspaceArtifactExclusions);
     let resourcesClosed = false;
     const closeResources = async (cancel: boolean) => {
       if (resourcesClosed) return;
@@ -537,6 +548,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       const lastAssistant = messages.findLast(message => message.role === "assistant");
       if (lastAssistant?.role === "assistant" && lastAssistant.stopReason === "aborted") throw new DomainError("partner_run_aborted", "The SDK execution was canceled.");
       const body = trailingAssistantText(messages);
+      await finishSteering(true);
       const artifacts = tracker.state === "NONE" ? [] : await collectChangedWorkspaceArtifacts(execution.workspacePath, before);
       if (body === "" && artifacts.length === 0 && tracker.question === undefined) throw new DomainError("partner_empty_delivery", "The partner settled without a deliverable.");
       const result: ResidentTurnResult = { conversation: draftAgentConversation(request.taskProjection, body, messages), externalRunId: `local_pi:${request.actionId}`,
@@ -568,6 +580,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       active.sessionManager.appendCustomEntry("joi.usage_idle", {});
       throw Object.assign(failure, { partialArtifacts });
     } finally {
+      await finishSteering(false);
       input.signal?.removeEventListener("abort", abort);
       unsubscribe(); save(); collectUsage(); usageQueue.close();
       sessionQueue.close();

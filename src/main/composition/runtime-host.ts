@@ -125,7 +125,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     const pid = String(process.pid);
     const localDispatchCapacity=new LocalDispatchCapacityController();
     const persistence = wirePersistence({ clock, database, pid, userDataDirectory,capacity: localDispatchCapacity,
-      runDirectory: configuration.runDirectory, homeFeedRepository: homeFeedReader,
+      homeFeedRepository: homeFeedReader,
     });
     const modelSourceStack = wireModelSources({ clock, ids, persistence, vault });
     const partnerStack = wirePartners({ clock, diagnostics: runtimeDiagnostics, ids, modelSourceStack, persistence, userDataDirectory });

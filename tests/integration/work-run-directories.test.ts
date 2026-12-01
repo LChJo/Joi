@@ -76,7 +76,7 @@ describe("per-run working directories", () => {
         repository: new SqlitePartnerInstanceRepository(fixture.database), messages: new SqlitePartnerInstanceMessageStore(fixture.database) });
       const delivery = new SqlitePartnerDispatchDelivery({ clock: fixture.clock, database: fixture.database, contexts,
         contextAssembler: new WorkbenchContextAssembler({ clock: fixture.clock, ids: fixture.ids, workbenches: fixture.workbenches, projections: contexts, snapshots: contexts }),
-        runDirectories: new WorkRunDirectoryProvisioner({ baseDirectory: path.join(fixture.root, "fake-user", "joi", "runs"), clock: fixture.clock, database: fixture.database }),
+        runDirectories: new WorkRunDirectoryProvisioner({ userDataDirectory: fixture.root,clock: fixture.clock,database: fixture.database }),
         gateway: { recover: () => Promise.reject(new Error("no A2A")), startWithResult: () => Promise.reject(new Error("no A2A")) },
         instances, partners: partnerRepository, leases: new SqliteWorkspaceLeaseManager({ clock: fixture.clock, database: fixture.database }),
         results: new SqliteWorkResultRepository(fixture.database), verifier: new WorkspaceWorkVerifier({ contexts }),
@@ -104,7 +104,6 @@ describe("per-run working directories", () => {
     try {
       const workbench = await fixture.workbenchRegistry.create({ name: "Run directories", personaSummary: "fixture", projectLabel: "fixture", scopeSummary: "fixture" });
       const workbenchId = workbench.workbenchId;
-      const baseDirectory = path.join(fixture.root, "fake-user", "joi", "runs");
       const bound = path.join(fixture.root, "bound");
       if (kind === "BOUND") {
         await mkdir(bound);
@@ -122,7 +121,7 @@ describe("per-run working directories", () => {
           db.prepare("INSERT INTO work_access_policies (work_id, access_mode) VALUES (?, 'WRITE')").run(workId);
         }
       });
-      const options = { baseDirectory, clock: fixture.clock, database: fixture.database };
+      const options = { userDataDirectory: fixture.root,clock: fixture.clock,database: fixture.database };
       const provisioner = new WorkRunDirectoryProvisioner(options);
       await Promise.all([provisioner.ensureForWork({ workbenchId, workId: "work-a" }), provisioner.ensureForWork({ workbenchId, workId: "work-b" })]);
       await new WorkRunDirectoryProvisioner(options).ensureForWork({ workbenchId, workId: "work-a" });
@@ -146,7 +145,13 @@ describe("per-run working directories", () => {
       if (firstPath === undefined || secondPath === undefined) throw new Error("missing runtime directory");
       expect((await stat(firstPath)).isDirectory()).toBe(true);
       if (kind === "MANAGED") {
-        expect(path.dirname(firstPath)).toBe(baseDirectory);
+        const binding = fixture.database.transaction(db => db.prepare(`SELECT r.root_path,b.status FROM workbench_workspace_bindings b
+          JOIN workbench_workspace_roots r ON r.workspace_ref=b.workspace_ref WHERE b.workbench_id=?`).get(workbenchId));
+        expect(binding?.status).toBe("READY");
+        expect(path.dirname(firstPath)).toBe(path.join(String(binding?.root_path),"runs"));
+        expect(path.dirname(secondPath)).toBe(path.dirname(firstPath));
+        await writeFile(path.join(firstPath,"previous-report.txt"),"fixture report");
+        await expect(stat(path.join(String(binding?.root_path),"runs",path.basename(firstPath),"previous-report.txt"))).resolves.toMatchObject({});
         expect(path.basename(firstPath)).toMatch(/^\d{4}-\d{2}-\d{2}T.+_[a-f0-9-]+$/u);
         expect(secondPath).not.toBe(firstPath);
       } else { expect(firstPath).toBe(bound); expect(secondPath).toBe(bound); }

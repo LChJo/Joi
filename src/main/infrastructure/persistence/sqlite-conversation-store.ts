@@ -25,6 +25,7 @@ function turn(row: Row): ConversationTurnDto {
   const config = JSON.parse(String(row.config_json)) as ConversationTurnDto["config"];
   const entries = JSON.parse(String(row.entries_json)) as ConversationTurnDto["entries"];
   return { turnId: String(row.turn_id), text: sanitizeAgentConversationText(String(row.body)), createdAt: String(row.created_at),
+    ...(typeof row.steering_parent_turn_id === "string" ? { steeringParentTurnId: row.steering_parent_turn_id } : {}),
     status: row.status as ConversationTurnDto["status"], config,
     entries: config.networkId === "native" ? entries : entries.map(entry => {
       if (entry.kind !== "ACTIVITY" || entry.activity.type !== "THINKING") return entry;
@@ -61,7 +62,7 @@ function read(db: DatabaseSync, id: string): ConversationDto | null {
     ...(typeof config === "string" ? { initialConfig: JSON.parse(config) as ConversationConfigDto } : {}),
     ...(typeof row.context_json === "string" ? { context: JSON.parse(row.context_json) as NonNullable<ConversationDto["context"]> } : {}),
     children: db.prepare(`SELECT child_id,status FROM conversation_subagents WHERE parent_turn_id=(SELECT turn_id FROM conversation_turns
-      WHERE conversation_id=? ORDER BY rowid DESC LIMIT 1) ORDER BY rowid LIMIT 100`).all(id)
+      WHERE conversation_id=? AND status<>'QUEUED' AND steering_parent_turn_id IS NULL ORDER BY (status='RUNNING') DESC,rowid DESC LIMIT 1) ORDER BY rowid LIMIT 100`).all(id)
       .map(item => ({ childId: String(item.child_id),status: item.status as NonNullable<ConversationDto["children"]>[number]["status"] })),
   };
 }
@@ -101,7 +102,7 @@ function forkTurn(db: DatabaseSync,sourceId: string,turnId: string) {
   const source = db.prepare("SELECT workbench_id,title FROM conversations WHERE conversation_id=? AND deleted_at IS NULL").get(sourceId);
   if (source === undefined) throw new DomainError("conversation_not_found","Conversation was not found.");
   const selected = db.prepare("SELECT rowid AS position,* FROM conversation_turns WHERE conversation_id=? AND turn_id=?").get(sourceId,turnId);
-  if (selected?.status !== "COMPLETED") throw new DomainError("conversation_fork_unavailable","Select a completed reply in this conversation.");
+  if (selected?.status !== "COMPLETED" || selected.steering_parent_turn_id !== null) throw new DomainError("conversation_fork_unavailable","Select a completed reply in this conversation.");
   return { source,selected };
 }
 
@@ -129,8 +130,8 @@ export class SqliteConversationStore implements ConversationStore {
       const segment = binding === undefined ? { segmentId: "legacy",partnerId: config.partnerId,engine: revision?.engine ?? "pi-core" as const,capabilityKey: "legacy" } : segmentFromRow(binding);
       const messageCount = typeof binding?.message_count === "number" ? binding.message_count : binding?.latest === 1 ? segment.state?.messages.length : undefined;
       const inherited = forkSeed(db,sourceId);
-      const history = db.prepare("SELECT * FROM conversation_turns WHERE conversation_id=? AND rowid<=? ORDER BY rowid")
-        .all(sourceId,Number(selected.position)).map(row => ({ ...turn(row),text: String(row.body) }));
+      const history = db.prepare("SELECT * FROM conversation_turns WHERE conversation_id=? AND (rowid<=? OR (steering_parent_turn_id=? AND status='COMPLETED')) ORDER BY rowid")
+        .all(sourceId,Number(selected.position),turnId).map(row => ({ ...turn(row),text: String(row.body) }));
       return { workbenchId: String(source.workbench_id),title: String(source.title),segment,history,
         ...(messageCount === undefined ? {} : { messageCount }),...(inherited === undefined ? {} : { inherited }) };
     });
@@ -302,7 +303,7 @@ export class SqliteConversationStore implements ConversationStore {
       if (current?.archivedAt !== undefined) throw new DomainError("conversation_archived", "Restore the conversation before sending a message.");
       if (current !== null && current.workbenchId !== input.workbenchId) throw new DomainError("conversation_workbench_locked", "The conversation workbench cannot be changed.");
       if (!db.prepare("SELECT 1 FROM workbenches WHERE workbench_id=? AND status='ACTIVE'").get(input.workbenchId)) throw new DomainError("workbench_not_found", "Workbench was not found.");
-      if (current?.turns.some(t => t.status === "QUEUED" || t.status === "RUNNING")) throw new DomainError("conversation_busy", "A conversation turn is already active.");
+      if (Number(db.prepare("SELECT COUNT(*) AS n FROM conversation_turns WHERE conversation_id=? AND status IN ('QUEUED','RUNNING')").get(input.conversationId)?.n) >= 32) throw new DomainError("conversation_queue_full", "The conversation queue is full.");
       db.prepare("INSERT INTO conversations(conversation_id,workbench_id,title,updated_at) VALUES (?,?,?,?) ON CONFLICT(conversation_id) DO UPDATE SET updated_at=excluded.updated_at")
         .run(input.conversationId,input.workbenchId,sanitizeAgentConversationText(input.text).slice(0,80),input.at);
       if (input.questionRecovery !== undefined) {
@@ -373,10 +374,36 @@ export class SqliteConversationStore implements ConversationStore {
     });
   }
   async begin(id: string) { return this.database.transaction(db => {
-    const changed = db.prepare("UPDATE conversation_turns SET status='RUNNING' WHERE turn_id=? AND status='QUEUED'").run(id).changes > 0;
+    const changed = db.prepare(`UPDATE conversation_turns AS candidate SET status='RUNNING' WHERE turn_id=? AND status='QUEUED' AND steering_parent_turn_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM conversation_turns earlier WHERE earlier.conversation_id=candidate.conversation_id
+        AND earlier.turn_id<>candidate.turn_id AND (earlier.status='RUNNING' OR (earlier.status='QUEUED' AND earlier.rowid<candidate.rowid)))`).run(id).changes > 0;
     if (changed) db.prepare("UPDATE work_items SET status='RUNNING' WHERE work_id=?").run(id);
     return changed;
   }); }
+  async reserveSteering(parentTurnId: string) {
+    return this.database.transaction(db => {
+      const parent = db.prepare("SELECT * FROM conversation_turns WHERE turn_id=? AND status='RUNNING'").get(parentTurnId);
+      if (parent === undefined || Number(db.prepare("SELECT COUNT(*) AS n FROM conversation_turns WHERE steering_parent_turn_id=?").get(parentTurnId)?.n) >= 16) return null;
+      const candidate = db.prepare("SELECT * FROM conversation_turns WHERE conversation_id=? AND status='QUEUED' ORDER BY rowid LIMIT 1").get(String(parent.conversation_id));
+      if (candidate?.steering_parent_turn_id !== null || candidate.question_recovery_source_turn_id !== null || candidate.question_recovery_context !== null
+        || parent.revision_json !== candidate.revision_json) return null;
+      const config = turn(candidate).config, prior = turn(parent).config;
+      if (config.attachmentIds.length !== 0 || JSON.stringify(config) !== JSON.stringify({ ...prior,attachmentIds: [] })) return null;
+      db.prepare("UPDATE conversation_turns SET steering_parent_turn_id=? WHERE turn_id=? AND status='QUEUED'").run(parentTurnId,String(candidate.turn_id));
+      return { turnId: String(candidate.turn_id),text: String(candidate.body) };
+    });
+  }
+  async settleSteering(parentTurnId: string,turnId: string,outcome: Parameters<ConversationStore["settleSteering"]>[2]) {
+    return this.database.transaction(db => {
+      const status = outcome === "DELIVERED" ? "COMPLETED" : outcome === "UNKNOWN" ? "INTERRUPTED" : "QUEUED";
+      const next = db.prepare(`UPDATE conversation_turns SET status=?,steering_parent_turn_id=?,error_code=?
+        WHERE turn_id=? AND steering_parent_turn_id=? AND status='QUEUED' RETURNING *`).get(status,outcome === "DEFERRED" ? null : parentTurnId,
+        outcome === "UNKNOWN" ? "conversation_interrupted" : null,turnId,parentTurnId);
+      if (next === undefined) return null;
+      if (status !== "QUEUED") db.prepare("UPDATE work_items SET status=? WHERE work_id=?").run(status === "COMPLETED" ? "COMPLETED" : "FAILED",turnId);
+      return turn(next);
+    });
+  }
   async runningPiTurns(): Promise<string[]> {
     return this.database.transaction(db => db.prepare(`SELECT t.turn_id FROM conversation_turns t
       JOIN conversation_turn_segments binding ON binding.turn_id=t.turn_id
@@ -388,20 +415,25 @@ export class SqliteConversationStore implements ConversationStore {
       const changed = db.prepare("UPDATE conversation_turns SET entries_json=?,artifacts_json=?,status=?,error_code=?,failure_json=? WHERE turn_id=? AND status='RUNNING'")
         .run(JSON.stringify(patch.entries),JSON.stringify(patch.artifacts),patch.status,patch.errorCode ?? null,patch.failure === undefined ? null : JSON.stringify(patch.failure),id);
       if (changed.changes === 0) return;
-      if (patch.status !== "RUNNING") db.prepare("UPDATE work_items SET status=? WHERE work_id=?")
-        .run(patch.status === "COMPLETED" ? "COMPLETED" : patch.status === "STOPPED" ? "CANCELED" : "FAILED",id);
+      if (patch.status !== "RUNNING") {
+        db.prepare("UPDATE work_items SET status=? WHERE work_id=?").run(patch.status === "COMPLETED" ? "COMPLETED" : patch.status === "STOPPED" ? "CANCELED" : "FAILED",id);
+        db.prepare("UPDATE work_items SET status='FAILED' WHERE work_id IN (SELECT turn_id FROM conversation_turns WHERE steering_parent_turn_id=? AND status='QUEUED')").run(id);
+        db.prepare("UPDATE conversation_turns SET status='INTERRUPTED',error_code='conversation_interrupted' WHERE steering_parent_turn_id=? AND status='QUEUED'").run(id);
+      }
       if (patch.status === "COMPLETED") settleRecoveredQuestionsInTransaction(db,id);
     });
   }
   async stop(id: string) { this.database.transaction(db => {
-    db.prepare("UPDATE work_items SET status='CANCELED' WHERE work_id IN (SELECT turn_id FROM conversation_turns WHERE conversation_id=? AND status='QUEUED')").run(id);
-    db.prepare("UPDATE conversation_turns SET status='STOPPED' WHERE conversation_id=? AND status='QUEUED'").run(id);
+    db.prepare("UPDATE work_items SET status='CANCELED' WHERE work_id IN (SELECT turn_id FROM conversation_turns WHERE conversation_id=? AND status='QUEUED' AND steering_parent_turn_id IS NULL)").run(id);
+    db.prepare("UPDATE conversation_turns SET status='STOPPED' WHERE conversation_id=? AND status='QUEUED' AND steering_parent_turn_id IS NULL").run(id);
   }); }
   async stopAll() { this.database.transaction(db => {
     db.prepare("UPDATE work_items SET status='CANCELED' WHERE work_id IN (SELECT turn_id FROM conversation_turns WHERE status='QUEUED')").run();
     db.prepare("UPDATE conversation_turns SET status='STOPPED' WHERE status='QUEUED'").run();
   }); }
   async recoverInterrupted(at: string) { this.database.transaction(db => {
+    db.prepare("UPDATE work_items SET status='FAILED' WHERE work_id IN (SELECT turn_id FROM conversation_turns WHERE steering_parent_turn_id IS NOT NULL AND status='QUEUED')").run();
+    db.prepare("UPDATE conversation_turns SET status='INTERRUPTED',error_code='conversation_interrupted' WHERE steering_parent_turn_id IS NOT NULL AND status='QUEUED'").run();
     db.prepare(`UPDATE outbox SET available_at=MIN(available_at,?) WHERE kind='conversation.turn' AND status='PENDING'
       AND EXISTS (SELECT 1 FROM conversation_turns t WHERE outbox_id='conversation:'||t.turn_id AND t.status='QUEUED')`).run(at);
     db.prepare("UPDATE work_items SET status='FAILED',updated_at=? WHERE work_id IN (SELECT turn_id FROM conversation_turns WHERE status='RUNNING')").run(at);

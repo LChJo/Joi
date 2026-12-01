@@ -1570,6 +1570,11 @@
     "description": "chat.queued",
     "placeholders": {}
   },
+  "chatSteered": "Delivered to running turn",
+  "@chatSteered": {
+    "description": "chat.steered",
+    "placeholders": {}
+  },
   "chatRunning": "Working…",
   "@chatRunning": {
     "description": "chat.running",
@@ -1727,6 +1732,11 @@
   "chatStopBeforeArchive": "Stop generation before archiving or deleting this conversation.",
   "@chatStopBeforeArchive": {
     "description": "chat.stopBeforeArchive",
+    "placeholders": {}
+  },
+  "chatQueueFull": "The conversation queue is full. Wait for a queued message to be processed.",
+  "@chatQueueFull": {
+    "description": "chat.queueFull",
     "placeholders": {}
   },
   "chatRestoreFirst": "Restore this conversation before sending another message.",

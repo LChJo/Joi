@@ -51,6 +51,7 @@ export interface ConversationFailureDto {
 }
 export interface ConversationTurnDto {
   turnId: string;
+  steeringParentTurnId?: string;
   text: string;
   createdAt: string;
   status: ConversationTurnStatus;

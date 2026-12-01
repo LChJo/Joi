@@ -152,7 +152,7 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     await emit({ type: "message", role: "user", parts: [{ type: "text", text: request.taskProjection }] });
     await emit({ type: "status", state: "working" });
     const collectArtifacts = !gated || request.workspaceExecution?.phase === "WRITE_RUNNING";
-    const before = await captureWorkspaceSnapshot(collectArtifacts ? execution.workspacePath : undefined);
+    const before = await captureWorkspaceSnapshot(collectArtifacts ? execution.workspacePath : undefined,execution.workspaceArtifactExclusions);
     const controller = new AbortController();
     if (signal?.aborted === true) controller.abort();
     else signal?.addEventListener("abort", () => controller.abort(), { once: true });

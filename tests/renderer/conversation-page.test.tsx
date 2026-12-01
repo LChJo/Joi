@@ -5,6 +5,39 @@ import { ConversationPage } from "../../src/renderer/ConversationPage";
 import type { ConversationDto, ConversationUpdateDto } from "../../src/shared/conversations";
 import type { UserQuestionDto } from "../../src/shared/user-questions";
 
+it("allows sending a supplement while a conversation is running and retains a separate stop action", async () => {
+  const api = new DigitalLifeApi("",true), token = new Date().toISOString();
+  const original = { turnId: "parent",status: "RUNNING" as const,text: "Original request",createdAt: token,entries: [],artifacts: [],
+    config: { partnerId: "joi-chat",partnerName: "joi",networkId: "network",networkName: "Model",modelName: "Configured",skills: [],attachmentIds: [] } };
+  const initial: ConversationDto = { conversationId: "chat",workbenchId: "wb",title: "Running chat",updatedAt: token,turns: [original] };
+  vi.spyOn(api,"listWorkbenches").mockResolvedValue({ items: [{ workbenchId: "wb",name: "Workbench",scopeSummary: "Scope",updatedAt: token }] });
+  vi.spyOn(api,"listPartners").mockResolvedValue({ items: [] });
+  vi.spyOn(api,"listModelSources").mockResolvedValue({ items: [{ sourceId: "network",displayName: "Model",activeModel: { id: "configured" },status: "READY" } as never] });
+  vi.spyOn(api,"listConversations").mockResolvedValue({ items: [initial] });
+  vi.spyOn(api,"getConversation").mockResolvedValue(initial);
+  vi.spyOn(api,"conversationInheritance").mockResolvedValue({ memoryCount: 0,evolutionRevisionId: null });
+  let onUpdate: ((update: ConversationUpdateDto) => void) | undefined;
+  vi.spyOn(api,"watchConversation").mockImplementation((_id,listener) => { onUpdate = listener;return () => undefined; });
+  vi.spyOn(api,"request").mockResolvedValue({ items: [] });
+  const supplement = { ...original,turnId: "supplement",status: "QUEUED" as const,text: "Update direction" };
+  const receipt = Promise.withResolvers<ConversationDto>();
+  const send = vi.spyOn(api,"sendConversation").mockReturnValue(receipt.promise);
+  render(<ConversationPage api={api} />);
+  fireEvent.click(await screen.findByRole("button",{ name: "Running chat" }));
+  await screen.findByText("Original request");
+  fireEvent.change(screen.getByRole("textbox",{ name: "消息" }),{ target: { value: "Update direction" } });
+  expect(screen.getByRole("button",{ name: "停止生成" })).toBeEnabled();
+  const submit = screen.getByRole("button",{ name: "发送消息" });
+  expect(submit).toBeEnabled();fireEvent.click(submit);
+  await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ conversationId: "chat",text: "Update direction" })));
+  act(() => onUpdate?.({ conversationId: "chat",turn: { ...supplement,status: "COMPLETED",steeringParentTurnId: "parent" } }));
+  expect(await screen.findByText("已引导当前对话")).toBeInTheDocument();
+  await act(async () => { receipt.resolve({ ...initial,turns: [original,supplement] });await receipt.promise; });
+  expect(await screen.findByText("Update direction")).toBeInTheDocument();
+  expect(screen.getByText("已引导当前对话")).toBeInTheDocument();
+  expect(screen.getByRole("button",{ name: "停止生成" })).toBeEnabled();
+});
+
 
 it("ASK-08 retains the completed SSE update when the answer refresh returns late", async () => {
   const api = new DigitalLifeApi("",true);

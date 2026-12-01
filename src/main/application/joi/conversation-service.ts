@@ -15,6 +15,7 @@ import type { ConversationSubagentPort } from "../ports/conversation-subagents.j
 import { ConversationActivity } from "./conversation-activity.js";
 import { partnerRunFailureFromError,partnerRunArtifactsFromError,wrapPartnerRunFailure } from "../partners/partner-run-failure.js";
 import type { PartnerRunOutput } from "../ports/partner-execution.js";
+import type { ConversationSteeringHandler } from "../ports/partner-instances.js";
 
 const PUBLIC_FAILURE_CODES = new Set(["timeout","connection_error","connect","rate_limited","server_error","auth_forbidden","invalid_api_key","http_401","http_403","model_access_forbidden","region_forbidden",
   "invalid_model","unsupported_parameter","invalid_request","model_refused","context_too_large","model_context_budget_exhausted","partner_run_timed_out","partner_run_idle_timed_out",
@@ -60,8 +61,18 @@ function projectArtifacts(artifacts: PartnerRunOutput["artifacts"]): Conversatio
   });
 }
 
+interface ActiveConversationRun {
+  turnId: string;
+  controller: AbortController;
+  done: Promise<undefined>;
+  steering: ConversationSteeringHandler | undefined;
+  steeringWork: Promise<void> | undefined;
+  steeringRequested: boolean;
+}
+
 export class ConversationService {
-  readonly #active = new Map<string,{ controller: AbortController;done: Promise<undefined> }>();
+  readonly #active = new Map<string,ActiveConversationRun>();
+  readonly #stopping = new Map<string,Promise<void>>();
   readonly #listeners = new Map<string,Set<(update: ConversationUpdateDto) => void>>();
   #closed = false;
   constructor(private readonly dependencies: {
@@ -69,6 +80,7 @@ export class ConversationService {
     handoffs: ConversationHandoffPort;
     workbenches: WorkbenchCatalog;
     workspaces: Pick<WorkbenchWorkspaceRepository, "getWorkspace">;
+    ensureManagedWorkspace?: (workbenchId: string) => Promise<void>;
     contexts: WorkbenchContextSnapshotStore;
     revisions: Pick<PartnerRegistryRepository, "getActive">;
     instances: Pick<PartnerInstanceManager, "dispatch"> & Partial<Pick<PartnerInstanceManager,"abandonSuspended" | "readSettledResult">>;
@@ -82,7 +94,7 @@ export class ConversationService {
     dependencies.questions?.subscribe(scope => {
       if (scope.kind !== "CONVERSATION") return;
       void this.get(scope.id).then(item => {
-        const current = item.turns.at(-1);
+        const current = item.turns.find(turn => turn.status === "RUNNING") ?? item.turns.at(-1);
         if (current !== undefined) this.#publish({ conversationId: scope.id,turn: current,...(item.context === undefined ? {} : { context: item.context }) });
       }).catch(() => undefined);
     });
@@ -109,6 +121,33 @@ export class ConversationService {
       try { listener(update); } catch { /* Observers cannot interrupt conversation execution. */ }
     }
   }
+  #canAccept(id: string): boolean { return !this.#closed && !this.#stopping.has(id); }
+  #canStart(id: string): boolean { return this.#canAccept(id) && !this.#active.has(id); }
+  #steeringHandler(id: string,active: ActiveConversationRun): ConversationSteeringHandler | undefined {
+    return this.#canAccept(id) && !active.controller.signal.aborted ? active.steering : undefined;
+  }
+  #requestSteering(id: string): void {
+    const active = this.#active.get(id);
+    if (active === undefined || this.#steeringHandler(id,active) === undefined) return;
+    active.steeringRequested = true;
+    if (active.steeringWork !== undefined) return;
+    active.steeringWork = Promise.resolve().then(async () => {
+      while (active.steeringRequested && this.#steeringHandler(id,active) !== undefined) {
+        active.steeringRequested = false;
+        const candidate = await this.dependencies.store.reserveSteering(active.turnId);
+        if (candidate === null) continue;
+        const handler = this.#steeringHandler(id,active);
+        const outcome = handler === undefined ? "DEFERRED" : await handler(candidate).catch(() => "UNKNOWN" as const);
+        const turn = await this.dependencies.store.settleSteering(active.turnId,candidate.turnId,outcome);
+        if (turn !== null) this.#publish({ conversationId: id,turn });
+        if (outcome === "DELIVERED") active.steeringRequested = true;
+        else active.steering = undefined;
+      }
+    }).catch(() => { active.steering = undefined; }).finally(() => {
+      active.steeringWork = undefined;
+      if (active.steeringRequested) this.#requestSteering(id);
+    });
+  }
   async rename(id: string,title: string) {
     identity(id);
     if (typeof title !== "string" || title.trim() === "" || title.trim().length > CONVERSATION_TITLE_MAX_LENGTH || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(title)) {
@@ -119,7 +158,7 @@ export class ConversationService {
   page(id: string,cursor?: string,limit?: number) { return this.dependencies.store.page(id,cursor,limit); }
   events(id: string,cursor?: string) { return this.dependencies.store.events(id,cursor); }
   async cancelChild(id: string,childId: string) {
-    const conversation = await this.get(id),parent = conversation.turns.at(-1);
+    const conversation = await this.get(id),parent = conversation.turns.find(turn => turn.status === "RUNNING") ?? conversation.turns.filter(turn => turn.status !== "QUEUED" && turn.steeringParentTurnId === undefined).at(-1);
     if (parent === undefined || !(await this.dependencies.subagents?.list(parent.turnId))?.some(child => child.childId === childId)) throw new DomainError("subagent_not_found","Child does not belong to this conversation turn.");
     await this.dependencies.subagents?.cancel(parent.turnId,childId);
     await this.dependencies.questions?.cancelOwner(childId);
@@ -199,7 +238,7 @@ export class ConversationService {
         || JSON.stringify(prior.turn.config.skills) !== JSON.stringify(input.skills) || JSON.stringify(prior.turn.config.attachmentIds) !== JSON.stringify(input.attachmentIds)) throw new DomainError("conversation_request_conflict", "Request identity is already in use.");
       return prior.conversation;
     }
-    if (this.#active.has(input.conversationId)) throw new DomainError("conversation_busy","The preceding turn is still settling.");
+    if (this.#stopping.has(input.conversationId)) throw new DomainError("conversation_busy","The conversation is stopping.");
     const existing = await this.dependencies.store.get(input.conversationId);
     if (existing !== null && existing.workbenchId !== input.workbenchId) throw new DomainError("conversation_workbench_locked", "The conversation workbench cannot be changed.");
     const revision = await this.dependencies.revisions.getActive(input.partnerId);
@@ -212,33 +251,51 @@ export class ConversationService {
       if (this.dependencies.attachments === undefined) throw new DomainError("conversation_attachments_unavailable", "Attachments are unavailable.");
       await this.dependencies.attachments.validate(input.attachmentIds);
     }
-    const workspace = await this.dependencies.workspaces.getWorkspace(input.workbenchId);
+    let workspace = await this.dependencies.workspaces.getWorkspace(input.workbenchId);
+    if (workspace?.kind === "MANAGED" && this.dependencies.ensureManagedWorkspace !== undefined) {
+      await this.dependencies.ensureManagedWorkspace(input.workbenchId).catch(() => { throw new DomainError("workbench_workspace_not_ready","The managed workbench directory is unavailable."); });
+      workspace = await this.dependencies.workspaces.getWorkspace(input.workbenchId);
+    }
     if (workspace?.status !== "READY") throw new DomainError("workbench_workspace_not_ready", "Bind a workbench working directory first.");
     // Removing the optional override enforces Settings as the sole owner of Pi model choice.
     const base = { ...revision };
     delete base.modelIdOverride; delete base.modelSourceId;
-    return this.dependencies.store.submit({ conversationId: input.conversationId,workbenchId: input.workbenchId,
+    if (!this.#canAccept(input.conversationId)) throw new DomainError("conversation_busy","The conversation is stopping.");
+    const turnId = this.dependencies.ids.next("chat_turn");
+    const next = await this.dependencies.store.submit({ conversationId: input.conversationId,workbenchId: input.workbenchId,
       ...recovery,
-      turnId: this.dependencies.ids.next("chat_turn"),requestId: input.requestId,text: input.text.trim(),at: this.dependencies.clock.now().toISOString(),
+      turnId,requestId: input.requestId,text: input.text.trim(),at: this.dependencies.clock.now().toISOString(),
       revision: { ...base,skills: [...input.skills],...(revision.engine === "pi-core" ? { modelSourceId: input.networkId } : {}) },
       config: { partnerId: revision.partnerId,partnerName: revision.displayName,
         networkId: revision.engine === "pi-core" ? input.networkId : "native",networkName: revision.engine === "pi-core" ? network?.displayName ?? "" : revision.engine,
         modelName: revision.engine === "pi-core" ? network?.activeModel.id ?? "" : revision.engineModelId ?? revision.engine,
         ...(revision.engine !== "pi-core" || network?.activeSourceRevisionId === undefined || network.activeModel.revisionId === undefined ? {} : { sourceRevisionId: network.activeSourceRevisionId,modelRevisionId: network.activeModel.revisionId }),
         subagentsEnabled: input.subagentsEnabled ?? true,piExtensions,skills: [...input.skills],attachmentIds: [...input.attachmentIds] } });
+    const accepted = next.turns.find(turn => turn.turnId === turnId);
+    if (accepted !== undefined) this.#publish({ conversationId: input.conversationId,turn: accepted });
+    this.#requestSteering(input.conversationId);
+    return next;
   }
-  async stop(id: string) {
+  stop(id: string): Promise<void> {
+    const existing = this.#stopping.get(id);
+    if (existing !== undefined) return existing;
+    const stopping = this.#stop(id).finally(() => this.#stopping.delete(id));
+    this.#stopping.set(id,stopping);
+    return stopping;
+  }
+  async #stop(id: string) {
     const previous = await this.get(id);
     const active = this.#active.get(id);
     active?.controller.abort();
+    await this.dependencies.store.stop(id);
     for (const turn of previous.turns.filter(item => item.status === "RUNNING" || item.status === "QUEUED")) {
       await this.dependencies.questions?.cancelOwner(turn.turnId);
     }
     for (const child of previous.children ?? []) await this.dependencies.questions?.cancelOwner(child.childId);
     await active?.done;
     await this.dependencies.store.stop(id);
-    const conversation = await this.get(id),turn = conversation.turns.at(-1);
-    if (turn !== undefined) this.#publish({ conversationId: id,turn,...(conversation.context === undefined ? {} : { context: conversation.context }) });
+    const conversation = await this.get(id);
+    for (const turn of conversation.turns.filter(item => previous.turns.some(prior => prior.turnId === item.turnId && prior.status === "QUEUED"))) this.#publish({ conversationId: id,turn });
   }
   close(): void { this.#closed = true; for (const active of this.#active.values()) active.controller.abort(new DomainError("conversation_shutdown", "The host is shutting down.")); }
   async emergencyStop(): Promise<void> {
@@ -289,14 +346,21 @@ export class ConversationService {
   }
 
   async deliver(turnId: string): Promise<void> {
-    const record = await this.dependencies.store.turn(turnId);
+    const initial = await this.dependencies.store.turn(turnId);
+    if (initial?.turn.status !== "QUEUED") return;
+    const conversationId = initial.conversation.conversationId;
+    const predecessor = this.#active.get(conversationId);
+    if (predecessor !== undefined) await predecessor.done;
+    const record = predecessor === undefined ? initial : await this.dependencies.store.turn(turnId);
     if (record?.turn.status !== "QUEUED") return;
+    if (!this.#canStart(conversationId)) throw new DomainError("conversation_busy","The queued conversation cannot start yet.");
     const workspace = await this.dependencies.workspaces.getWorkspace(record.conversation.workbenchId);
     if (workspace?.status !== "READY") throw new DomainError("workbench_workspace_not_ready", "Workbench workspace is unavailable.");
-    if (this.#closed || this.#active.has(record.conversation.conversationId)) return;
+    if (!this.#canStart(conversationId)) throw new DomainError("conversation_busy","The queued conversation cannot start yet.");
     const controller = new AbortController();
     const completion = Promise.withResolvers<undefined>();
-    this.#active.set(record.conversation.conversationId,{ controller,done: completion.promise });
+    const active: ActiveConversationRun = { turnId,controller,done: completion.promise,steering: undefined,steeringWork: undefined,steeringRequested: false };
+    this.#active.set(record.conversation.conversationId,active);
     let entries: ConversationTurnDto["entries"] = [];
     let baseEntries: ConversationTurnDto["entries"] = [];
     const activity = new ConversationActivity(turnId,() => this.dependencies.clock.now().toISOString());
@@ -335,6 +399,7 @@ export class ConversationService {
       await flush(force);
     };
     const settle = async (patch: Parameters<ConversationStore["update"]>[1]) => {
+      active.steering = undefined;
       try { await this.dependencies.store.update(turnId,patch); }
       catch { throw wrapPartnerRunFailure({ code: "conversation_persistence_failed" },{ phase: "RECOVERY",sideEffectState: "UNKNOWN" }); }
       const sourceTurnId = record.questionRecoverySourceTurnId;
@@ -377,7 +442,7 @@ export class ConversationService {
       let session = segment.state;
       const history = session === undefined ? await this.dependencies.store.history(conversationId,turnId) : undefined;
       const attachmentSection = await this.dependencies.attachments?.stage({ ids: record.turn.config.attachmentIds,turnId }) ?? "";
-      const priorStatus = record.conversation.turns.filter(turn => turn.turnId !== turnId).at(-1)?.status;
+      const priorStatus = record.conversation.turns.slice(0,record.conversation.turns.findIndex(turn => turn.turnId === turnId)).filter(turn => turn.steeringParentTurnId === undefined).at(-1)?.status;
       const requiredContext = ["Normal conversation: execute the current user's request using prior turns and workbench records as reference. Do not resume earlier tasks without the user's instruction. Runtime continuations and child results support this same request. Follow the partner's tool and safety policy.",
         `Workbench persona:\n${wb.profile.personaSummary}`,inherited.instructions,record.recoveryContext,
         "Retain prior execution facts, including stopped or failed turns. Unrecorded tool results have unknown side effects: inspect current state before retrying any such action.",
@@ -386,6 +451,10 @@ export class ConversationService {
       const run = (phase: "READ_RUNNING" | "WRITE_RUNNING", instanceId?: string) => {
         return this.dependencies.instances.dispatch({
         ...(instanceId === undefined ? {} : { instanceId }),signal: controller.signal,revision,
+          ...(revision.engine !== "pi-core" ? {} : { steering: { connect: handler => {
+            active.steering = handler;this.#requestSteering(conversationId);
+            return async () => { active.steering = undefined;await active.steeringWork; };
+          } } }),
         session: { ...(session === undefined ? {} : { state: session }),
         readHistory: async () => this.dependencies.handoffs.read({ conversationId,workbenchId: wb.workbenchId,segments: await this.dependencies.store.segments(conversationId) }),save: async state => {
           await this.dependencies.store.saveSession(record.conversation.conversationId,turnId,state,this.dependencies.clock.now().toISOString());

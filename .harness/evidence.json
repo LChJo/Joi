@@ -18,15 +18,15 @@
     {
       "id": "529363b4-ba83-4f8c-946f-579a736f0406",
       "kind": "document",
-      "claim": "Layer responsibilities, one scheduler, durable inbox, policy-gated outbox and safe projections. The root tick schedules ordinary turns serially and independent goal syntheses concurrently with same-goal exclusion.",
+      "claim": "Layer responsibilities, one scheduler, durable inbox, policy-gated outbox and safe projections. The root tick schedules ordinary turns serially and independent goal syntheses concurrently with same-goal exclusion. Managed workbench roots are shared by conversations and newly captured independent Work subdirectories; dispatch and conversation preflight complete the same persisted provision intent.",
       "location": {
         "path": "docs/03-system-architecture.md"
       },
-      "hash": "3b7dcfebf6dcfa6ed577b1957e4f46ee0e133e8d630435d82a87e8dfe7e6142e",
-      "observedAt": "2026-11-19T16:56:14.563Z",
+      "hash": "c99ed5460d02f5180f53aef7be6982700bfad00f3e2f936f38b0236126e65f67",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 159
+        "endLine": 375
       }
     },
     {
@@ -36,11 +36,11 @@
       "location": {
         "path": "src/main/index.ts"
       },
-      "hash": "574d81ec28be9faa2a6546e819e2f1aa7a7e7f66340fc7162ccb19c4fb1cf412",
-      "observedAt": "2026-11-23T12:21:12.982415Z",
+      "hash": "6c610bb1e32ab57cbdc8fba524a1697da5e0f5623eaa88336212bcb51b630837",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 326
+        "endLine": 325
       }
     },
     {
@@ -158,15 +158,15 @@
     {
       "id": "aeb013b6-fda3-401d-88ca-e6464dcd5bba",
       "kind": "source-code",
-      "claim": "Persistence wiring builds SQLite adapters for conversations, user questions, workbenches, goals, instances, results and usage.",
+      "claim": "Persistence wiring builds SQLite adapters for conversations, user questions, workbenches, goals, instances, results and usage. Managed run preparation uses the authoritative userData-backed workbench root instead of a separate global run base.",
       "location": {
         "path": "src/main/composition/wire-persistence.ts"
       },
-      "hash": "e29f1cc23da4747ba21a4461af81b1cd4c1e4ce7cf75e51f5171a1553649f176",
-      "observedAt": "2026-11-27T18:25:08.241Z",
+      "hash": "ac21b4f247c803effcec1ecf69a0806b067f2ffa97289226046e6b6459a0fbd5",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 101
+        "endLine": 99
       }
     },
     {
@@ -312,15 +312,15 @@
     {
       "id": "e5ed42e2-c606-4dd6-8d01-a16986fe9ba0",
       "kind": "source-code",
-      "claim": "Conversation UI retains selectors, title editing, history pages and drafts. Scoped progress reads back off and cancel; reads and accepted SSE snapshots clear only their connection notice. Selection epochs and stream revisions reject stale success and failure callbacks. Safe execution failures remain distinct. LAN browsers reuse shared conversation controls without mounting desktop workspace/Git. Entering a narrow viewport closes history; phone history selection and new drafts close the drawer. Optional Settings and attachment transport capabilities keep unavailable controls out of the paired fallback. Enter and the send button share availability checks. Running turns display active feedback, and completed turn footers show the status and reply copy action. The selected transcript restores independently of configuration and history lists. Skills are read when opened, and send availability waits for applicable configuration. A completed reply can open a separate conversation with its initial configuration and an empty composer. Failed fork requests reuse the same identity. Sidebar groups and rows use local ordering while the composer still uses the workbench catalog. Question cards retain history and separate waitingForUser from execution status; arrival anchors the active card heading. Scoped answers refresh the relevant conversation, and explicit interrupted recovery uses the application endpoint. Answer receipts apply independently of refresh, and a shared SSE and polling revision rejects stale post-answer snapshots. Linked recovery completion updates the historical source card.",
+      "claim": "Conversation UI retains selectors, title editing, history pages and drafts. Scoped progress reads back off and cancel; reads and accepted SSE snapshots clear only their connection notice. Selection epochs and stream revisions reject stale success and failure callbacks. Safe execution failures remain distinct. LAN browsers reuse shared conversation controls without mounting desktop workspace/Git. Entering a narrow viewport closes history; phone history selection and new drafts close the drawer. Optional Settings and attachment transport capabilities keep unavailable controls out of the paired fallback. Enter and the send button share availability checks. Running turns display active feedback, and completed turn footers show the status and reply copy action. The selected transcript restores independently of configuration and history lists. Skills are read when opened, and send availability waits for applicable configuration. A completed reply can open a separate conversation with its initial configuration and an empty composer. Failed fork requests reuse the same identity. Sidebar groups and rows use local ordering while the composer still uses the workbench catalog. Question cards retain history and separate waitingForUser from execution status; arrival anchors the active card heading. Scoped answers refresh the relevant conversation, and explicit interrupted recovery uses the application endpoint. Answer receipts apply independently of refresh, and a shared SSE and polling revision rejects stale post-answer snapshots. Linked recovery completion updates the historical source card. Running conversations accept queued supplements with independent Send and Stop; delivered steering receipts identify their parent, and concurrent SSE updates survive a stale send response. Clipboard file and item data reuse the composer attachment upload path; plain text and unsupported transport preserve native paste, and successful upload invalidates a stale send identity.",
       "location": {
         "path": "src/renderer/ConversationPage.tsx"
       },
-      "hash": "9a4af3dd66a2fbcb2d267c201eef4f5ca3815bf17b39d8e3e0cebaa3b0b4fef1",
-      "observedAt": "2026-11-19T11:54:37.020Z",
+      "hash": "5c4cf764cfb6b697f6f566239734967b56deb79a5ac7ec674ae3ce464b81a07c",
+      "observedAt": "2026-12-01T04:38:49.171Z",
       "range": {
         "startLine": 1,
-        "endLine": 547
+        "endLine": 569
       }
     },
     {
@@ -340,29 +340,29 @@
     {
       "id": "d07c943c-dd56-49b1-8fad-3ad61f4df6cc",
       "kind": "source-code",
-      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference. Recovery presents actual answer text separately from its recorded source and preserves independent signature and authorization boundaries.",
+      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference. Recovery presents actual answer text separately from its recorded source and preserves independent signature and authorization boundaries. Accepted follow-ups use durable FIFO identity and one running owner; compatible Pi heads reserve and acknowledge steering through the engine port. Stop gates new submissions and cancels unstarted queued messages.",
       "location": {
         "path": "src/main/application/joi/conversation-service.ts"
       },
-      "hash": "44b95dd30bb66eae18d924527936c0b0913fd5641d04b54b50593373ee081a02",
-      "observedAt": "2026-11-30T23:24:26.895Z",
+      "hash": "b72380da18d8afdcf808a09dae1803ae0d2caed4f0adb1244106963ea4faddee",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 447
+        "endLine": 516
       }
     },
     {
       "id": "db8263f3-5e65-499b-b358-e54b40a000cd",
       "kind": "source-code",
-      "claim": "SQLite binds running turns to stable execution segments, lists Pi recovery candidates and guards terminal updates. Public Pi history suppresses stale thinking summaries. An atomic fork binds a new identity to the source turn and workbench and stores the private handoff separately from public configuration. Parent-turn question joins preserve safe cards in current reads and historical pages; waitingForUser is separate from RUNNING. Private recovery context is stored and checked as part of submission identity, never returned in the public turn DTO. Recovery attempts link to their source turn in the submission transaction. Successful settlement acknowledges source answers in the same transaction as the result.",
+      "claim": "SQLite binds running turns to stable execution segments, lists Pi recovery candidates and guards terminal updates. Public Pi history suppresses stale thinking summaries. An atomic fork binds a new identity to the source turn and workbench and stores the private handoff separately from public configuration. Parent-turn question joins preserve safe cards in current reads and historical pages; waitingForUser is separate from RUNNING. Private recovery context is stored and checked as part of submission identity, never returned in the public turn DTO. Recovery attempts link to their source turn in the submission transaction. Successful settlement acknowledges source answers in the same transaction as the result. FIFO begins are guarded in SQL and steering reservations are linked to the parent; canonical receipt completes the supplement without another execution. Uncertain reservations interrupt on recovery.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-conversation-store.ts"
       },
-      "hash": "d12952e3b75405460eafecc51ec9da0dc99c66eff76a6be511a0418455e9c489",
-      "observedAt": "2026-11-19T11:54:37.020Z",
+      "hash": "89000d074a2f5c4b993c13ba9b37e633534055d9b36346fcc2c1aeffa8eb08a6",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 412
+        "endLine": 444
       }
     },
     {
@@ -396,57 +396,57 @@
     {
       "id": "0928551c-008e-4486-b324-fdd3cc15e717",
       "kind": "source-code",
-      "claim": "Conversations inherit a bounded owned Workbench projection and currently active learned method. Handoffs, settled recovery and child identities keep their private scopes. The same question service is injected into ConversationService and Pi; child requests use the child Work identity for durable question ownership. Graceful close supplies an explicit host-shutdown reason to children instead of treating shutdown as user cancellation. Workspace file actions use the existing desktop artifact opener.",
+      "claim": "Conversations inherit a bounded owned Workbench projection and currently active learned method. Handoffs, settled recovery and child identities keep their private scopes. The same question service is injected into ConversationService and Pi; child requests use the child Work identity for durable question ownership. Graceful close supplies an explicit host-shutdown reason to children instead of treating shutdown as user cancellation. Workspace file actions use the existing desktop artifact opener. Managed roots can be provisioned from the existing durable intent before the first conversation send.",
       "location": {
         "path": "src/main/composition/wire-conversations.ts"
       },
-      "hash": "82e7e856bf331cf91971eb918cd69905dd6cecafc2b699bdb86fc25997c6810d",
-      "observedAt": "2026-11-23T05:39:35.585Z",
+      "hash": "61085d4ec80f9b2cf3bfc307b9f38c5ff2ac4d4fe893aac2a0bb8f2ef492d2a3",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 119
+        "endLine": 120
       }
     },
     {
       "id": "24499f6b-3dfd-4a50-836f-0a7b169c1ee2",
       "kind": "source-code",
-      "claim": "Shared conversation DTOs expose safe committed turn updates, scoped history, timing and explicitly public provider summaries. An empty fork exposes only its initial configuration, with the private seed kept server-side. Turns optionally carry sanitized questions and waitingForUser without changing terminal state enums. A conversation update can carry the related original turn whose recovery receipts changed. Reported workspace artifacts can carry a relative path and unsupported text previews include a reason.",
+      "claim": "Shared conversation DTOs expose safe committed turn updates, scoped history, timing and explicitly public provider summaries. An empty fork exposes only its initial configuration, with the private seed kept server-side. Turns optionally carry sanitized questions and waitingForUser without changing terminal state enums. A conversation update can carry the related original turn whose recovery receipts changed. Reported workspace artifacts can carry a relative path and unsupported text previews include a reason. An optional steeringParentTurnId correlates a supplemental receipt with the active execution without widening the turn status enum.",
       "location": {
         "path": "src/shared/conversations.ts"
       },
-      "hash": "32bb7ef24246d2c1a3744dfa0818af77006a0a721896a7f7e46d14730a549640",
-      "observedAt": "2026-11-23T05:39:35.585Z",
+      "hash": "e16910974ef649cbeeb832f925cc94e01f70b6f7fa962535f4fff8329af2f9d4",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 131
+        "endLine": 132
       }
     },
     {
       "id": "a13847af-27a8-4200-a5ca-abad35d0456d",
       "kind": "document",
-      "claim": "Independent conversations have no per-workbench, partner or global active-turn cap. Outbox batches renew per-delivery claims and drain on close; explicit Git remains serial and repository-coordinated.",
+      "claim": "Independent conversations have no per-workbench, partner or global active-turn cap. Outbox batches renew per-delivery claims and drain on close; explicit Git remains serial and repository-coordinated. Within a conversation the durable FIFO and confirmed Pi steering retain serial execution; new managed Work runs are subdirectories of the conversation workspace root.",
       "location": {
         "path": "docs/adr/0032-normal-conversations.md"
       },
-      "hash": "657e860014787d67bcddd4b445a759cdfbad0f93061a33c7c1c1e1700d210beb",
-      "observedAt": "2026-11-12T07:00:19.611Z",
+      "hash": "28293eef7570383838619cbc1c9b3c3df7ee0a623754745ad4279dc19e9e3bf6",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 27
+        "endLine": 31
       }
     },
     {
       "id": "ee49fdc6-1c1c-48a7-a1ee-afa121d0b174",
       "kind": "document",
-      "claim": "CHAT acceptance now distinguishes business turns and engine segments, official compaction, scoped canonical history and preserved native/remote UI contracts. Acceptance includes keyboard and IME behavior, accessible running indicators and the simplified completed footer. CHAT-47 covers partner transcript presentation, authorized local details, mobile lazy rows and scrollable tables. CHAT-48 specifies compact copy and fork controls, selected-turn cutoffs, independent execution and durable handoff. CHAT-49 specifies local sidebar group and row ordering, keyboard interaction and ownership invariants. CHAT-20 documents the provider capacity guard and preservation of canonical history. The ASK-01-12 link defines inline FIFO questions, ACTIVE-only defaults, original Pi call replies, delivery acknowledgement and explicit interrupted recovery; waitingForUser preserves RUNNING and question changes enter durable cursors without replacing output. CHAT-21 pins Pi 1.6.0 and requires canonical error results for skipped calls after a mid-batch abort. CHAT-48 includes Android with negotiated fork support and the same stable destination identity after a lost receipt. CHAT-08 and CHAT-09 define direct system open and reveal from reported changes and unavailable previews. CHAT-20 specifies fitting the output allowance, SDK overflow recovery from existing tool results and canonical settlement of capacity failures.",
+      "claim": "CHAT acceptance now distinguishes business turns and engine segments, official compaction, scoped canonical history and preserved native/remote UI contracts. Acceptance includes keyboard and IME behavior, accessible running indicators and the simplified completed footer. CHAT-47 covers partner transcript presentation, authorized local details, mobile lazy rows and scrollable tables. CHAT-48 specifies compact copy and fork controls, selected-turn cutoffs, independent execution and durable handoff. CHAT-49 specifies local sidebar group and row ordering, keyboard interaction and ownership invariants. CHAT-20 documents the provider capacity guard and preservation of canonical history. The ASK-01-12 link defines inline FIFO questions, ACTIVE-only defaults, original Pi call replies, delivery acknowledgement and explicit interrupted recovery; waitingForUser preserves RUNNING and question changes enter durable cursors without replacing output. CHAT-21 pins Pi 1.6.0 and requires canonical error results for skipped calls after a mid-batch abort. CHAT-48 includes Android with negotiated fork support and the same stable destination identity after a lost receipt. CHAT-08 and CHAT-09 define direct system open and reveal from reported changes and unavailable previews. CHAT-20 specifies fitting the output allowance, SDK overflow recovery from existing tool results and canonical settlement of capacity failures. CHAT-50 and CHAT-51 define live supplement delivery, native FIFO fallback, root sharing, historical artifact retention, and bounded composer layout. CHAT-03 also accepts clipboard attachments while retaining native plain-text paste and waiting for upload completion.",
       "location": {
         "path": "docs/21-normal-conversations.md"
       },
-      "hash": "3454ae1d3cc50bb241064d8b37aa99764d13263e997ca4d8d645f8f94e457561",
-      "observedAt": "2026-11-24T12:38:28.464Z",
+      "hash": "3c68646121828f1524fbfadca70a2b232ad4d351c7303274f2bbcfb2f3d9de0e",
+      "observedAt": "2026-12-01T04:38:49.171Z",
       "range": {
         "startLine": 1,
-        "endLine": 53
+        "endLine": 55
       }
     },
     {
@@ -466,15 +466,15 @@
     {
       "id": "08e91490-c42a-42e1-a0c5-4a40c1e2fe0e",
       "kind": "source-code",
-      "claim": "Responsive tool disclosures and theme-colored extension switches fit the composer popover. Switch tracks are 32x18 with centered 12px thumbs. User bubbles fit content within responsive limits. Reply copy and fork actions center 14px glyphs within adjacent 24px buttons. Responsive conversation layouts retain a zero-minimum center, dismissible phone history overlay, bounded composer/popovers and safe-area padding. The legacy paired browser gains conversation/archive layouts without desktop workspace controls. Running tool icons and stop rings rotate, and the turn status dot pulses. Reduced motion presents the same states statically. Shared compact tool disclosures constrain long names and parameter summaries at narrow widths. Ordinary and partner transcript prose share a 13px base, and dispatched task bubbles use 12px. Sidebar reorder feedback uses grab cursors, dimmed sources and an insertion line. Reported file rows reserve space for a menu, and preview actions wrap on narrow panels.",
+      "claim": "Responsive tool disclosures and theme-colored extension switches fit the composer popover. Switch tracks are 32x18 with centered 12px thumbs. User bubbles fit content within responsive limits. Reply copy and fork actions center 14px glyphs within adjacent 24px buttons. Responsive conversation layouts retain a zero-minimum center, dismissible phone history overlay, bounded composer/popovers and safe-area padding. The legacy paired browser gains conversation/archive layouts without desktop workspace controls. Running tool icons and stop rings rotate, and the turn status dot pulses. Reduced motion presents the same states statically. Shared compact tool disclosures constrain long names and parameter summaries at narrow widths. Ordinary and partner transcript prose share a 13px base, and dispatched task bubbles use 12px. Sidebar reorder feedback uses grab cursors, dimmed sources and an insertion line. Reported file rows reserve space for a menu, and preview actions wrap on narrow panels. Conversation grid rows have a zero minimum; long history and transcript scroll independently and cannot displace the composer. Independent send and stop controls share the trailing toolbar without displacing the composer.",
       "location": {
         "path": "src/renderer/conversations.css"
       },
-      "hash": "955551242d7c814568eb210c4ee89d23d768df848264a0e7bb62e8f73e73f17e",
-      "observedAt": "2026-11-23T05:39:35.585Z",
+      "hash": "142c1df5225f28eaadb46531d5b01c4fd97186a9f02e4d7fcbe4be114ac8be6b",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 343
+        "endLine": 344
       }
     },
     {
@@ -844,12 +844,12 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "b78dc33f8d403289483a65a56913e8c0ae38273d701e395ad3d5ee752458118e",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "f2cef036f89283e6f32c4f1526b7646f766ce1d4c95269bec8f38b9228a27870",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
         "endLine": 819
@@ -904,8 +904,8 @@
       "location": {
         "path": "src/main/composition/runtime-host.ts"
       },
-      "hash": "62de395fffb14b31a347f6f1fe34acaff1609c1ea9c18189b8a9d7cbb1d859a1",
-      "observedAt": "2026-11-28T05:24:56.430Z",
+      "hash": "5785480aad618ef1f9eda5d1b5dc03b498cf5126b33d11116e67e4801062a638",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
         "endLine": 405
@@ -984,15 +984,15 @@
     {
       "id": "38b09d5f-50f2-43a2-b6f7-2a4e31675e77",
       "kind": "source-code",
-      "claim": "Private session references, optional history readers and execution callbacks remain application-owned DTO contracts, without exposed SDK objects.",
+      "claim": "Private session references, optional history readers and execution callbacks remain application-owned DTO contracts, without exposed SDK objects. The optional steering session port connects an engine-confirmed supplemental delivery handler without exposing SDK types.",
       "location": {
         "path": "src/main/application/ports/partner-instances.ts"
       },
-      "hash": "8c1d17e8edb620312b43239da30be3dce268ab09d0bec76deb5f133362b3bf52",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "41acbd6a41d2440b4ce41bae9e3a7a65aa994bbd7a797e0facfef7eeb9ae7f7c",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 146
+        "endLine": 153
       }
     },
     {
@@ -1054,15 +1054,15 @@
     {
       "id": "c0fbdf81-21b8-46b1-9b34-73d31b228a96",
       "kind": "source-code",
-      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy.",
+      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "be3ba2f32305e1dcc20a2e44a97acd0f913c60573c7d0b4f3c82f6258bbf79a6",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "bdee1bfd3c275460582bf37b555ceea7e5c32f9b9e939113e1543820e5012083",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 708
+        "endLine": 721
       }
     },
     {
@@ -1236,15 +1236,15 @@
     {
       "id": "d3ce4801-6708-4041-a84e-7a5fa383272a",
       "kind": "source-code",
-      "claim": "The synthetic Pi SDK exposes lifecycle and timing for readable, empty, whitespace, long and redacted thinking without publishing private text or signatures. WRITE resume tests cover preserved current instructions and attachment references in a fitting model window and explicit pre-provider overflow with retained session history.",
+      "claim": "The synthetic Pi SDK exposes lifecycle and timing for readable, empty, whitespace, long and redacted thinking without publishing private text or signatures. WRITE resume tests cover preserved current instructions and attachment references in a fitting model window and explicit pre-provider overflow with retained session history. A controlled faux model and blocking tool prove that a running Pi session receives and acknowledges a supplemental prompt.",
       "location": {
         "path": "tests/contract/conversation-pi-session.test.ts"
       },
-      "hash": "b1bde76998a885e33544dc82d84884e483bb96fe341fdfb5e51d88b59e15f3de",
-      "observedAt": "2026-11-19T03:02:51.557Z",
+      "hash": "2f10f7fb20c07d9619c7f00b1c469965a991bb4ef0df3c572967f8ffcd1e8cfd",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 270
+        "endLine": 301
       }
     },
     {
@@ -1292,15 +1292,15 @@
     {
       "id": "70712ab8-9239-417e-ae73-bc61ce09c371",
       "kind": "source-code",
-      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Ordinary ask_user result content is the actual answer only; structured details retain the source, and the tool does not establish personal signature or independent authorization. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy.",
+      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Ordinary ask_user result content is the actual answer only; structured details retain the source, and the tool does not establish personal signature or independent authorization. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "be3ba2f32305e1dcc20a2e44a97acd0f913c60573c7d0b4f3c82f6258bbf79a6",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "bdee1bfd3c275460582bf37b555ceea7e5c32f9b9e939113e1543820e5012083",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 708
+        "endLine": 721
       }
     },
     {
@@ -1404,15 +1404,15 @@
     {
       "id": "ac69fa43-cea7-401a-a580-5f894151a348",
       "kind": "source-code",
-      "claim": "SQLite regressions cover durable and scoped turn reads, atomic session state, and historical Pi thinking privacy while native public summaries remain readable.",
+      "claim": "SQLite regressions cover durable and scoped turn reads, atomic session state, and historical Pi thinking privacy while native public summaries remain readable. Queued turns serialize, and an unacknowledged reserved steering message interrupts on cold recovery rather than executing again.",
       "location": {
         "path": "tests/integration/normal-conversation-store.test.ts"
       },
-      "hash": "bf0787c91bd207e6d4620edb6313be6f0b851d18f75b2bc515406d80356283fd",
-      "observedAt": "2026-11-18T01:03:46.936Z",
+      "hash": "4ab715fc21eef791073dad02658bfb46da1e0d1dfe5e4654b455f40d3343115a",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 167
+        "endLine": 187
       }
     },
     {
@@ -1446,43 +1446,43 @@
     {
       "id": "85510374-7cb2-43c6-a869-078374bb0c88",
       "kind": "source-code",
-      "claim": "The HTTP adapter sends the latest safe turn and context over SSE, coalesces blocked updates, revalidates sessions on heartbeats and unsubscribes on completion, disconnect or read failure.",
+      "claim": "The HTTP adapter sends the latest safe turn and context over SSE, coalesces blocked updates, revalidates sessions on heartbeats and unsubscribes on completion, disconnect or read failure. Live updates coalesce independently per turn under bounded backpressure; one terminal supplemental or queued turn does not end a stream while another turn remains active.",
       "location": {
         "path": "src/main/interfaces/http/conversation-stream.ts"
       },
-      "hash": "b64aaa0e6eb578bd8a022d951781722f1a4c61a6a36c2e99b3daf2851cda6365",
-      "observedAt": "2026-11-13T08:32:51.965Z",
+      "hash": "58a88e888ab0b2b7269a3c9c350d9abbc5b04b716c82c02e9e50cd6e3cc9673c",
+      "observedAt": "2026-12-01T04:31:35.039Z",
       "range": {
         "startLine": 1,
-        "endLine": 51
+        "endLine": 69
       }
     },
     {
       "id": "44b4de62-537a-42f1-8a5c-40d72900430b",
       "kind": "source-code",
-      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location. The recovery context contains the actual answer on its own line.",
+      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location. The recovery context contains the actual answer on its own line. Regression covers ordered durable outbox follow-ups, Pi receipts, native fallback, and canceling the whole unstarted queue without duplicate requests.",
       "location": {
         "path": "tests/integration/normal-conversation-execution.test.ts"
       },
-      "hash": "f54157a511e09c1f0f7fc8018e569a0d8daedbd5babb53affb8da7c6cea3d34b",
-      "observedAt": "2026-11-30T23:24:26.896Z",
+      "hash": "82b85d4be8b4bde8976bd9841412dac58ef454a25e95c85e14249d3451a332ea",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 752
+        "endLine": 816
       }
     },
     {
       "id": "2cf215ea-bf39-4ead-a1d5-70c2133ae170",
       "kind": "source-code",
-      "claim": "Authenticated HTTP regressions read separate live prefixes before completion and verify subscription release after completion, client disconnect and session revocation. Fork HTTP coverage verifies CSRF and origin protection, validates the target and checks the created response. File action requests require desktop authentication, CSRF and an allowed mode.",
+      "claim": "Authenticated HTTP regressions read separate live prefixes before completion and verify subscription release after completion, client disconnect and session revocation. Fork HTTP coverage verifies CSRF and origin protection, validates the target and checks the created response. File action requests require desktop authentication, CSRF and an allowed mode. A supplemental receipt does not close SSE while its parent is still running.",
       "location": {
         "path": "tests/contract/conversation-http.test.ts"
       },
-      "hash": "fdc23419f51327bd7ee472defe7eb846e33652a3c2bdd50d505af0faec0a2efd",
-      "observedAt": "2026-11-23T05:39:35.585Z",
+      "hash": "712ebfd4843ba6407ac8a46d4886cba9b9093e37f06bf826ca1395053b61471e",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 129
+        "endLine": 135
       }
     },
     {
@@ -1502,15 +1502,15 @@
     {
       "id": "924fa695-204b-44c7-a782-358227365952",
       "kind": "source-code",
-      "claim": "Renderer regressions cover pushed prefixes, stale in-flight success and failure, recovery notice clearing, backoff, 100 ms healthy disconnected recovery and retained paged history. New stream progress supersedes a late authentication rejection without resubmission. Renderer regressions cover Enter, Shift+Enter, composition, draft preservation, indicators through stop and the completed footer with reply copy. Delayed-catalog regressions cover independent initial reads, warm history, retry, a superseded restoration and a renamed row with a stale refresh. A fork can be retried with the same identity and opens a new blank composer without sending a message.",
+      "claim": "Renderer regressions cover pushed prefixes, stale in-flight success and failure, recovery notice clearing, backoff, 100 ms healthy disconnected recovery and retained paged history. New stream progress supersedes a late authentication rejection without resubmission. Renderer regressions cover Enter, Shift+Enter, composition, draft preservation, indicators through stop and the completed footer with reply copy. Delayed-catalog regressions cover independent initial reads, warm history, retry, a superseded restoration and a renamed row with a stale refresh. A fork can be retried with the same identity and opens a new blank composer without sending a message. Running send availability and retention of an unsent draft across Stop are independent. Clipboard regression covers files and items, native text paste, upload completion, failure retry, send request attachment IDs and unavailable transport.",
       "location": {
         "path": "tests/renderer/conversation-interactions.test.tsx"
       },
-      "hash": "a7c977acf599440ba5c9988945b9f70bd51f5a3f48c0514894d8c26b6cdae856",
-      "observedAt": "2026-11-18T08:19:59.375Z",
+      "hash": "9d64f6682330dce3b943120c9595d04d9557e969b72580d89d1e5ed18cd9e328",
+      "observedAt": "2026-12-01T04:38:49.171Z",
       "range": {
         "startLine": 1,
-        "endLine": 492
+        "endLine": 543
       }
     },
     {
@@ -1660,11 +1660,11 @@
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "cd45e714b298fba2c7cefbd8ba4a9d0e903158edfbc1897618c007177340a7af",
-      "observedAt": "2026-11-28T17:04:11.738Z",
+      "hash": "21d4876560bdfd0c25d1c847e64f0125d8efeef8f0040edf2490f84819e6903c",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 11025
+        "endLine": 11035
       }
     },
     {
@@ -1688,11 +1688,11 @@
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "79bf39b94f4139fedbe0dc4517be40c7fff4a1a59f401d68c41c6afeff908abc",
-      "observedAt": "2026-11-28T17:04:11.740Z",
+      "hash": "036f4c7c02757ce640b764757e76b7a54ca4bf72e243956dc4defd47c6cea17d",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 7680
+        "endLine": 7689
       }
     },
     {
@@ -1768,15 +1768,15 @@
     {
       "id": "a359d5a0-70b1-48a3-a0c3-5f9e5a741821",
       "kind": "source-code",
-      "claim": "Localization retains Flutter-compatible ICU escaping and adds question states, recommendations, deadlines, answer provenance, delivery, recovery and unsupported-host messages. The shared catalog labels the goal question history disclosure.",
+      "claim": "Localization retains Flutter-compatible ICU escaping and adds question states, recommendations, deadlines, answer provenance, delivery, recovery and unsupported-host messages. The shared catalog labels the goal question history disclosure. Localized supplement delivery and queue capacity messages describe actual delivery state.",
       "location": {
         "path": "resources/locales/en/chat.json"
       },
-      "hash": "bdd0135d1b04cf057e4c6eeff82d070105919f1f80f1771a1d051103d0dca0bc",
-      "observedAt": "2026-11-19T12:43:34.997Z",
+      "hash": "01ca89635e82151c9c25568f4e2c7be170385ea277893d9474d2cc1536269775",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 237
+        "endLine": 246
       }
     },
     {
@@ -1842,11 +1842,11 @@
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "86518a41ab094ff6fa4b0932f27026cc7413445d740c5c150e1ccb9027a26ee7",
-      "observedAt": "2026-11-28T17:04:11.742Z",
+      "hash": "3ab3879290b3f3888f72e09db9892f8cc3745cbbcb8729ebbe876f1c1a81101b",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 9700
+        "endLine": 9711
       }
     },
     {
@@ -1880,29 +1880,29 @@
     {
       "id": "5b5e2d23-0e65-499d-999d-976a1fbe3691",
       "kind": "source-code",
-      "claim": "Capability-gated native conversation UI provides shared history and lifecycle, workbench/network/partner/Skill selection, stable unacknowledged send identities, progressive cursor reads, bounded backoff and foreground cancellation. Epoch and identity guards reject stale reads. Safe Markdown suppresses remote images. The send button, hardware Enter and soft keyboard Send share the same send conditions. Ordinary replies render shared compact tool groups, safe text and horizontally scrollable tables. Question cards retain active/queued/answered history and waitingForUser; versioned answers and explicit terminal-turn recovery require negotiated support and selection-safe refreshes. The conversation timeline opts into compact cards. A completed reply can fork with a stable retry identity and open an empty conversation with the selected configuration.",
+      "claim": "Capability-gated native conversation UI provides shared history and lifecycle, workbench/network/partner/Skill selection, stable unacknowledged send identities, progressive cursor reads, bounded backoff and foreground cancellation. Epoch and identity guards reject stale reads. Safe Markdown suppresses remote images. The send button, hardware Enter and soft keyboard Send share the same send conditions. Ordinary replies render shared compact tool groups, safe text and horizontally scrollable tables. Question cards retain active/queued/answered history and waitingForUser; versioned answers and explicit terminal-turn recovery require negotiated support and selection-safe refreshes. The conversation timeline opts into compact cards. A completed reply can fork with a stable retry identity and open an empty conversation with the selected configuration. Running conversations retain independent Send and Stop, display linked supplemental receipts, and do not expose Fork for a receipt without a reply.",
       "location": {
         "path": "apps/joi_mobile/lib/conversation_screen.dart"
       },
-      "hash": "6a95ce420dcf72536bb34602b8f60d6fea5a6ac3646d7dec7aa32bf1a6ef0aa8",
-      "observedAt": "2026-11-22T06:38:10.940Z",
+      "hash": "b96a0414e7ae75c27c1613832dfff8c52d2fc09c6110ac924ec4ccdfa92f3a88",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 1063
+        "endLine": 1072
       }
     },
     {
       "id": "00eddc89-bcf1-43bd-ab95-2532ceb7d32a",
       "kind": "source-code",
-      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration. Persisted tool receipt overrides started state without a timeline result; truly missing result remains unknown.",
+      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration. Persisted tool receipt overrides started state without a timeline result; truly missing result remains unknown. Phone tests submit a running follow-up while Stop remains available and retain the existing keyboard and failed-draft checks.",
       "location": {
         "path": "apps/joi_mobile/test/conversation_screen_test.dart"
       },
-      "hash": "32ef9d0b14745af1bb8e246494e21299085334e9a200167b13f47dc386e40d6c",
-      "observedAt": "2026-11-28T08:43:38.232Z",
+      "hash": "7cb490ba352cae22a3d5c9db17050f92a571027d110c09898cdd762697a17f70",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 658
+        "endLine": 690
       }
     },
     {
@@ -1978,12 +1978,12 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results. The foreman is told that new managed Work subdirectories are under the shared workbench root.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "dc3f6890f32746a66b574da8966b3d41aaaa39936068c7951e640f3847721a34",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "d836cc3817966cfaea1e7863b30511b87c8d5abe5b18cd7533159fdcd267b29c",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
         "endLine": 72
@@ -2076,12 +2076,12 @@
     {
       "id": "0423a1b2-bacf-4268-aacc-a5b27b920a66",
       "kind": "source-code",
-      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal.",
+      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "1cc8e990ed7fb117f5103095faf9ecb138723c5c70714058a281d81e9d9078c1",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "c9aa7296fdb8f2a539a59eee8bfcffea2ef1c8717dcc97f92c6c372d78c1bfc1",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
         "endLine": 1165
@@ -2947,9 +2947,9 @@
       "location": {
         "path": "tests/unit/joi-system-prompt.test.ts"
       },
-      "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification. Prompt regression distinguishes named-occurrence corrections from enduring rules and internal quality targets from blocking user requirements. Checks module-local verification, routine model choice and concise intermediate progress policy.",
-      "hash": "d0647ac126709e49a0658addc1a3ec6cb14a7097dff969cf5fae9b56fb4b7c5c",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification. Prompt regression distinguishes named-occurrence corrections from enduring rules and internal quality targets from blocking user requirements. Checks module-local verification, routine model choice and concise intermediate progress policy. Prompt acceptance verifies the shared managed-root rule.",
+      "hash": "d180330c02a21edb693db8c5becaba7edc77fae854438f19df8740025e69f0e8",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
         "endLine": 158
@@ -3157,12 +3157,12 @@
       "location": {
         "path": "src/main/application/ports/conversations.ts"
       },
-      "claim": "Application ports cover segment activation, scoped handoff/source reads and enumeration of running Pi turns for recovery without SDK types. Conversation forks use the same serialization port, with private source state and durable fork identity behind the conversation store. Recovery submissions and private turn reads carry complete question recovery context separately from public DTOs. Recovery submission and attempt lookups carry private source identities for retry and transactional acknowledgement.",
-      "hash": "ced227d4df0dcff3315773c1a6a2f7c3f1a3a4de23c898f9df27232af6d75302",
-      "observedAt": "2026-11-19T11:54:37.020Z",
+      "claim": "Application ports cover segment activation, scoped handoff/source reads and enumeration of running Pi turns for recovery without SDK types. Conversation forks use the same serialization port, with private source state and durable fork identity behind the conversation store. Recovery submissions and private turn reads carry complete question recovery context separately from public DTOs. Recovery submission and attempt lookups carry private source identities for retry and transactional acknowledgement. The store port records durable reservation and delivery outcome separately from SDK behavior.",
+      "hash": "8b21df417369f3c3526db5674a721ed65a91eedc3850204f4e2b437ee70507d3",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 57
+        "endLine": 59
       }
     },
     {
@@ -3199,12 +3199,12 @@
       "location": {
         "path": "src/main/application/partners/partner-instance-manager.ts"
       },
-      "claim": "Instance dispatch propagates selected official skill paths, scoped private history and stable source pins. Recovery reads immutable engine results without claiming or executing another instance. Both dispatch result paths preserve structured pendingQuestionSpec alongside existing pause text for atomic goal persistence. Managed Pi questions keep the checkpointed ephemeral instance reserved until continuation or idle cleanup.",
-      "hash": "5f1f67e19b89b0c06e1d0890a65df7e35ab5d4feba70745ad7a20f1c539cc26c",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "claim": "Instance dispatch propagates selected official skill paths, scoped private history and stable source pins. Recovery reads immutable engine results without claiming or executing another instance. Both dispatch result paths preserve structured pendingQuestionSpec alongside existing pause text for atomic goal persistence. Managed Pi questions keep the checkpointed ephemeral instance reserved until continuation or idle cleanup. Conversation dispatch can connect the optional steering port to its resident engine execution.",
+      "hash": "7f526f828f79d2a621e36a8e51b22c1609a3b99910447fb0f25dcdf0de8d7938",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 495
+        "endLine": 497
       }
     },
     {
@@ -3283,12 +3283,12 @@
       "location": {
         "path": "resources/migrations/README.md"
       },
-      "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations. Migration 127 stores current-Turn private source-read receipts and immutable scope-repair audit references. Migration 129 recovers combined Routine name and prompt titles, preferring frozen execution prompts, without replacing execution bodies.",
-      "hash": "557c52071ccf963e06e9a230bd19dd1b004eed641a5035839bf02dbebbcaf27e",
-      "observedAt": "2026-11-30T11:39:36.275Z",
+      "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations. Migration 127 stores current-Turn private source-read receipts and immutable scope-repair audit references. Migration 129 recovers combined Routine name and prompt titles, preferring frozen execution prompts, without replacing execution bodies. Migration 130 narrows the unique active slot to RUNNING and records steering parent references.",
+      "hash": "ec091e400eb14acb9deb2c2726f95f17fdb5380ceeba58fe539103059712b06e",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
-        "endLine": 140
+        "endLine": 142
       }
     },
     {
@@ -3675,9 +3675,9 @@
       "location": {
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
-      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity. Migration 129 is included in the ordered legacy upgrade sequence.",
-      "hash": "d6faed101ab9429888bd97614e83f83bb1692ee7dfde8f6e9f40ee51da18cf1c",
-      "observedAt": "2026-11-30T11:26:11.722Z",
+      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity. Migration 129 is included in the ordered legacy upgrade sequence. Legacy upgrade includes migration 130 without replaying queued or historical work.",
+      "hash": "787d5f50ff3eef5c0b34d6807a4bd097a43ae454a585f3778fe4b6678b18bf40",
+      "observedAt": "2026-12-01T04:29:21.864Z",
       "range": {
         "startLine": 1,
         "endLine": 1318
@@ -5935,6 +5935,174 @@
       "range": {
         "startLine": 1,
         "endLine": 32
+      }
+    },
+    {
+      "id": "11884f3b-b448-46d8-b83a-0bca8ee78f9c",
+      "kind": "source-code",
+      "claim": "Pi steering offers an SDK-queued supplemental user message, confirms exact canonical persistence, and distinguishes definite non-delivery from unknown effects.",
+      "location": {
+        "path": "src/main/infrastructure/pi/pi-conversation-steering.ts"
+      },
+      "hash": "9c791a8a81ba2ceadca9d273f6915622b775e8cb95cd7e78be267ec69e72d8dc",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 50
+      }
+    },
+    {
+      "id": "79d66666-74c1-4d70-9703-c90d5c30d020",
+      "kind": "source-code",
+      "claim": "New autonomous managed Work captures an independent runs child of the authoritative workbench root; existing captured paths remain stable and bound paths are unchanged.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/work-run-directory-provisioner.ts"
+      },
+      "hash": "9cbf45bbbbb4588524cd03f782ab52ca9f634263e66f6c90807524dc45e5c038",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 66
+      }
+    },
+    {
+      "id": "202dd99a-accd-440f-822e-03b96ec654e5",
+      "kind": "source-code",
+      "claim": "On-demand and background provisioning use the latest persisted intent and fence stale generations without changing a ready root.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/workbench-workspace-provisioner.ts"
+      },
+      "hash": "a4df5266ba738e55d184d73d3edb1dd2887e3e72de2ceceda2395e4fd4fd838c",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 89
+      }
+    },
+    {
+      "id": "a1e4ccd7-9de6-4143-97f6-e71c1de20280",
+      "kind": "source-code",
+      "claim": "Ordinary managed conversations resolve the shared root and privately receive recent historical external run references; autonomous runs keep their captured working directory.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-workbench-context-repository.ts"
+      },
+      "hash": "c891d79556f4ba3ea9a20dab3d65f0d8a544bb9492841960eac9e2a0c717ed53",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 306
+      }
+    },
+    {
+      "id": "7abceadb-1648-4c6f-a736-baae38a28593",
+      "kind": "source-code",
+      "claim": "Shared managed conversation artifact snapshots can exclude the autonomous runs subtree while file access remains available.",
+      "location": {
+        "path": "src/main/infrastructure/workspace/workspace-output-artifacts.ts"
+      },
+      "hash": "3d27718e2eb079a6ee2dcc85774791e8e5fe3f469257ae021ce53351b2d44a93",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 172
+      }
+    },
+    {
+      "id": "1cfbf96d-3cd0-4db2-8b16-d6c57b9e79ba",
+      "kind": "source-code",
+      "claim": "Generic outbox claims admit only the earliest eligible conversation turn; a reserved steering supplement cannot be claimed as an independent execution.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/runtime-database.ts"
+      },
+      "hash": "3b0e5ff2caefa6bf0b2643f87ead25319aa506cb31afd29353225530d476c748",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 3016
+      }
+    },
+    {
+      "id": "c47f883a-24d8-4257-be99-83c5c0e259f4",
+      "kind": "source-code",
+      "claim": "Migration 130 preserves existing identities, enables queued follow-ups with one RUNNING turn and indexes the nullable steering parent.",
+      "location": {
+        "path": "resources/migrations/130_conversation_followups.sql"
+      },
+      "hash": "eca3a61648d46b67877d1975d4f5b69f468a698228afe40bcc817ed9ef475a09",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 6
+      }
+    },
+    {
+      "id": "16501141-08f9-461d-b471-2b2164f069fd",
+      "kind": "source-code",
+      "claim": "A disposable workbench and wired conversation runtime verify common root identity, new autonomous output accessibility, and private historical run location references.",
+      "location": {
+        "path": "tests/integration/conversation-runtime-wiring.test.ts"
+      },
+      "hash": "df155752fe0cdda3b42f5d06daa7b9497da984eaac17139473f819c3804ad8b4",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 151
+      }
+    },
+    {
+      "id": "4ae4b2cc-2cab-4e97-9ed6-c3bab06ff937",
+      "kind": "source-code",
+      "claim": "Electron layout regression verifies that long history and transcript scroll independently without clipping the visible composer at 480 and 720 pixel heights.",
+      "location": {
+        "path": "tests/e2e/conversation-height.spec.ts"
+      },
+      "hash": "b339e773fb7ed708d2abb70b1193a965fab72e2b9045278b086bbda6eb214503",
+      "observedAt": "2026-12-01T04:45:36.625Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 27
+      }
+    },
+    {
+      "id": "f598ea79-74d0-4bab-8d15-0e209c59d326",
+      "kind": "source-code",
+      "claim": "Component regression covers concurrent send and stop, canonical steering receipt presentation and stale accepted-send response protection.",
+      "location": {
+        "path": "tests/renderer/conversation-page.test.tsx"
+      },
+      "hash": "ce40ff3fc9749cc1a093f32375e56d8fce82513166f74320980809a229c44785",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 153
+      }
+    },
+    {
+      "id": "7efb9135-5201-40ac-8fd3-2a912ee04f00",
+      "kind": "source-code",
+      "claim": "Disposable managed Work directories are distinct siblings under the shared root, retain path on recovery, and remain accessible by root-relative location.",
+      "location": {
+        "path": "tests/integration/work-run-directories.test.ts"
+      },
+      "hash": "0a18f8d435218d30a161097aaf46ae351966849264b5cab140059fa121db67ff",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 163
+      }
+    },
+    {
+      "id": "7514d6a1-6242-445a-bb58-6c475cdffaca",
+      "kind": "source-code",
+      "claim": "Managed runs are excluded from shared conversation artifact attribution so unrelated Work changes are not claimed.",
+      "location": {
+        "path": "tests/unit/workspace-output-artifacts.test.ts"
+      },
+      "hash": "780e7557972058287f889e26e9a426c84421bd83798bcf7b15b2bc651d0852c1",
+      "observedAt": "2026-12-01T04:29:21.864Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 104
       }
     }
   ]

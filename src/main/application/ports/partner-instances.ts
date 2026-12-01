@@ -94,6 +94,12 @@ export interface PartnerSessionState {
   route?: string;
 }
 
+export type ConversationSteeringOutcome = "DELIVERED" | "DEFERRED" | "UNKNOWN";
+export type ConversationSteeringHandler = (message: { turnId: string; text: string }) => Promise<ConversationSteeringOutcome>;
+export interface ConversationSteeringSession {
+  connect(handler: ConversationSteeringHandler): () => Promise<void>;
+}
+
 export interface PartnerExecutionContext {
   /** Use the managed Work instance identity for a resumable one-shot checkpoint. */
   workInstanceId?: string;
@@ -101,6 +107,7 @@ export interface PartnerExecutionContext {
   skillPaths?: readonly string[];
   onThinking?: (thinking: ConversationThinkingDto) => Promise<void>;
   onContext?: (context: ConversationContextDto) => Promise<void>;
+  steering?: ConversationSteeringSession;
   sessionState?: PartnerSessionState;
   saveSession?: (state: PartnerSessionState) => Promise<void>;
   knowledgeSection: string;

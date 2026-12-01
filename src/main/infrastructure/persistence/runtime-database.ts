@@ -2451,6 +2451,14 @@ class SqliteRuntimeStore implements RuntimeStore {
         SELECT outbox_id FROM outbox
          WHERE available_at <= ?
            AND (status = 'PENDING' OR (status = 'CLAIMED' AND claim_until <= ?))${kindFilter}
+           AND (kind <> 'conversation.turn' OR NOT EXISTS (
+             SELECT 1 FROM conversation_turns reserved WHERE reserved.turn_id=substr(outbox.outbox_id,14) AND reserved.status='QUEUED' AND reserved.steering_parent_turn_id IS NOT NULL
+           ))
+           AND (kind <> 'conversation.turn' OR NOT EXISTS (
+             SELECT 1 FROM conversation_turns candidate JOIN conversation_turns earlier ON earlier.conversation_id=candidate.conversation_id
+             WHERE candidate.turn_id=substr(outbox.outbox_id,14) AND candidate.status='QUEUED'
+               AND earlier.turn_id<>candidate.turn_id AND (earlier.status='RUNNING' OR (earlier.status='QUEUED' AND earlier.rowid<candidate.rowid))
+           ))
          ORDER BY created_at ASC, outbox_id ASC LIMIT ?`)
         .all(input.now, input.now, ...excluded, ...(included ?? []), Math.max(1, Math.min(input.limit, 100))));
       const output: OutboxRecord[] = [];

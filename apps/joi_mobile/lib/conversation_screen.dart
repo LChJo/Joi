@@ -56,6 +56,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   bool _subagents = true,
       _loading = true,
       _sending = false,
+      _stopping = false,
       _archived = false,
       _reading = false;
   bool _foreground = true,
@@ -78,7 +79,7 @@ class _ConversationScreenState extends State<ConversationScreen>
   bool get _canSend =>
       !_sending &&
       !_forking &&
-      !_busy &&
+      !_stopping &&
       !_readOnly &&
       _workbench.isNotEmpty &&
       (_native || _network.isNotEmpty) &&
@@ -371,6 +372,8 @@ class _ConversationScreenState extends State<ConversationScreen>
   }
 
   Future<void> _stop() async {
+    if (_stopping) return;
+    setState(() => _stopping = true);
     final epoch = _epoch, id = _id;
     try {
       await _request('stop', {'conversationId': id});
@@ -380,6 +383,8 @@ class _ConversationScreenState extends State<ConversationScreen>
       if (mounted && epoch == _epoch && id == _id) {
         setState(() => _notice = tr(Msg.chatError));
       }
+    } finally {
+      if (mounted) setState(() => _stopping = false);
     }
   }
 
@@ -782,13 +787,17 @@ class _ConversationScreenState extends State<ConversationScreen>
               child: SelectableText(_text(turn['text'])),
             ),
           ),
-          const SizedBox(height: 14),
-          Text(
-            _text(config['partnerName']).isEmpty
-                ? 'joi'
-                : _text(config['partnerName']),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
+          if (turn['status'] != 'QUEUED' &&
+              turn['steeringParentTurnId'] == null)
+            const SizedBox(height: 14),
+          if (turn['status'] != 'QUEUED' &&
+              turn['steeringParentTurnId'] == null)
+            Text(
+              _text(config['partnerName']).isEmpty
+                  ? 'joi'
+                  : _text(config['partnerName']),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
           const SizedBox(height: 8),
           for (final row in groupConversationOutput(entries))
             ConversationOutputRow(
@@ -844,6 +853,9 @@ class _ConversationScreenState extends State<ConversationScreen>
                 child: Text(
                   turn['waitingForUser'] == true
                       ? tr(Msg.chatQuestionActive)
+                      : turn['status'] == 'COMPLETED' &&
+                            turn['steeringParentTurnId'] != null
+                      ? tr(Msg.chatSteered)
                       : _turnStatus(turn['status']),
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
@@ -858,6 +870,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                 icon: const Icon(Icons.copy_outlined, size: 18),
               ),
               if (turn['status'] == 'COMPLETED' &&
+                  turn['steeringParentTurnId'] == null &&
                   _text(turn['turnId']).isNotEmpty)
                 ListenableBuilder(
                   listenable: widget.controller,
@@ -1035,20 +1048,16 @@ class _ConversationScreenState extends State<ConversationScreen>
                           ),
                         ),
                         const SizedBox(width: 6),
-                        IconButton.filled(
-                          tooltip: tr(_busy ? Msg.chatStop : Msg.chatSend),
-                          onPressed: _sending
-                              ? null
-                              : _busy
-                              ? _stop
-                              : _canSend
-                              ? _send
-                              : null,
-                          icon: Icon(
-                            _busy
-                                ? Icons.stop_rounded
-                                : Icons.arrow_upward_rounded,
+                        if (_busy)
+                          IconButton.filled(
+                            tooltip: tr(Msg.chatStop),
+                            onPressed: _sending || _stopping ? null : _stop,
+                            icon: const Icon(Icons.stop_rounded),
                           ),
+                        IconButton.filled(
+                          tooltip: tr(Msg.chatSend),
+                          onPressed: _canSend ? _send : null,
+                          icon: const Icon(Icons.arrow_upward_rounded),
                         ),
                       ],
                     ),

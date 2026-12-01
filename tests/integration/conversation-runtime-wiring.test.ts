@@ -1,6 +1,7 @@
 /* Composition doubles provide only the ports this feature consumes. */
 /* eslint-disable @typescript-eslint/require-await */
 import path from "node:path";
+import { mkdir,readFile,writeFile } from "node:fs/promises";
 import { UserQuestionService } from "../../src/main/application/joi/user-question-service";
 import { SqliteUserQuestionStore } from "../../src/main/infrastructure/persistence/sqlite-user-question-store";
 import { createRuntimeFixture } from "../support/runtime-fixture";
@@ -50,7 +51,7 @@ it("CHAT-15 starts another conversation in the same workbench while the first is
     await stack.conversations.send({ ...input,workbenchId: other.workbenchId,conversationId: "other-workbench",requestId: "other-workbench" });
     stack.dispatcher.startOnce(20);
     await vi.waitFor(async () => expect((await stack?.conversations.get("other-workbench"))?.turns[0]?.status).toBe("RUNNING"));
-    await expect(stack.conversations.send({ ...input,conversationId: "first",requestId: "same-conversation" })).rejects.toMatchObject({ code: "conversation_busy" });
+    expect((await stack.conversations.send({ ...input,conversationId: "first",requestId: "same-conversation" })).turns.map(item => item.status)).toEqual(["RUNNING","QUEUED"]);
     expect(run).toHaveBeenCalledTimes(26);
     const gitRun = vi.spyOn(stack.workspace,"execute").mockImplementation(async () => { await gitFinish.promise; });
     const firstGit = await stack.git.submit(wb.workbenchId,{ action: "FETCH",requestId: "first-git" });
@@ -114,6 +115,34 @@ it("CHAT-02/06 wires path-only creation, default Joi partner, scoped memory inhe
     expect((await stack.conversations.get("chat")).turns[0]).toMatchObject({ status: "COMPLETED",entries: [expect.objectContaining({ text: "Scoped answer" })] });
     expect(run).toHaveBeenCalledTimes(1);expect(evolutionCall).not.toHaveBeenCalled();
     expect(JSON.stringify(await stack.conversations.get("chat"))).not.toContain("PROJECT_MEMORY_SENTINEL");
+    const managedInput = { ...input,conversationId: "managed-chat",workbenchId: other.workbenchId,requestId: "managed-first" };
+    let managedRoot: string | undefined;
+    run.mockImplementationOnce(async ({ request }) => {
+      managedRoot = (await persistence.workbenchContextRepository.loadForExecution(request.contextSnapshotId))?.workspacePath;
+      return { actionId: request.actionId,workId: request.workId,externalRunId: "managed",status: "COMPLETED",artifacts: [],body: "Managed ready" };
+    });
+    await stack.conversations.send(managedInput);await stack.dispatcher.dispatchOnce();
+    expect(managedRoot).toBeDefined();
+    const now = f.clock.now().toISOString(),legacy = path.join(f.root,"legacy-managed-run");
+    await mkdir(legacy);
+    f.database.transaction(db => {
+      for (const id of ["autonomous-work","historic-work"]) db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+        VALUES (?,?,?,'Fixture report','{}','WRITE','READY',?,?)`).run(id,other.workbenchId,`goal-${other.workbenchId}`,now,now);
+      db.prepare(`INSERT INTO work_run_directories(work_id,workbench_id,kind,root_path,status,created_at) VALUES ('historic-work',?,'MANAGED',?,'READY',?)`).run(other.workbenchId,legacy,now);
+    });
+    await persistence.runDirectories.ensureForWork({ workbenchId: other.workbenchId,workId: "autonomous-work" });
+    const directory = String(f.database.transaction(db => db.prepare("SELECT root_path FROM work_run_directories WHERE work_id='autonomous-work'").get())?.root_path);
+    await writeFile(path.join(directory,"report.txt"),"Synthetic work output");
+    run.mockImplementationOnce(async ({ request }) => {
+      const execution = await persistence.workbenchContextRepository.loadForExecution(request.contextSnapshotId);
+      expect(execution?.workspacePath).toBe(managedRoot);
+      expect(execution?.workspaceArtifactExclusions).toEqual(["runs"]);
+      expect(execution?.promptSection).toContain(legacy.replaceAll("\\","\\\\"));
+      expect(await readFile(path.join(execution?.workspacePath ?? "", "runs",path.basename(directory),"report.txt"),"utf8")).toBe("Synthetic work output");
+      return { actionId: request.actionId,workId: request.workId,externalRunId: "managed",status: "COMPLETED",artifacts: [],body: "Found work output" };
+    });
+    await stack.conversations.send({ ...managedInput,requestId: "managed-followup",text: "Find the previous report" });await stack.dispatcher.dispatchOnce();
+    expect((await stack.conversations.get("managed-chat")).turns.at(-1)).toMatchObject({ status: "COMPLETED",entries: [expect.objectContaining({ text: "Found work output" })] });
     await stack.conversations.send({ ...input,requestId: "accepted-before-close",text: "Queued fixture" });
     await f.partners.disable("joi-chat");
     await expect(stack.conversations.send({ ...input,requestId: "disabled",text: "Another request" })).rejects.toMatchObject({ code: "conversation_partner_unavailable" });

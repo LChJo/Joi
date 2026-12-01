@@ -2,6 +2,22 @@ import { createRuntimeFixture } from "../support/runtime-fixture";
 import { SqliteConversationStore } from "../../src/main/infrastructure/persistence/sqlite-conversation-store";
 
 describe("normal conversation persistence", () => {
+  it("never replays a reserved but unacknowledged steering message after recovery", async () => {
+    const f = await createRuntimeFixture();
+    try {
+      const wb = await f.workbenchRegistry.create({ name: "Chat",personaSummary: "Help",projectLabel: "Chat",scopeSummary: "Help" });
+      const store = new SqliteConversationStore(f.database);
+      const input = { conversationId: "chat",workbenchId: wb.workbenchId,at: f.clock.now().toISOString(),text: "Question",
+        config: { partnerId: "p",partnerName: "P",networkId: "network",networkName: "Network",modelName: "Model",skills: [],attachmentIds: [] } };
+      await store.submit({ ...input,turnId: "parent",requestId: "parent" });expect(await store.begin("parent")).toBe(true);
+      await store.submit({ ...input,turnId: "steer",requestId: "steer",text: "Supplement" });
+      await store.submit({ ...input,turnId: "queued",requestId: "queued",text: "Later" });
+      expect(await store.reserveSteering("parent")).toEqual({ turnId: "steer",text: "Supplement" });
+      const cold = new SqliteConversationStore(f.database);await cold.recoverInterrupted(input.at);
+      expect((await cold.get("chat"))?.turns.map(turn => turn.status)).toEqual(["INTERRUPTED","INTERRUPTED","QUEUED"]);
+      expect(await cold.begin("steer")).toBe(false);expect(await cold.begin("queued")).toBe(true);
+    } finally { await f.close(); }
+  });
   it.each(["network","native"] as const)("CHAT-09 protects stored thinking when reading %s conversation history", async networkId => {
     const f = await createRuntimeFixture();
     try {
@@ -149,13 +165,17 @@ describe("normal conversation persistence", () => {
       await expect(store.submit({ ...request,turnId: "conflicting-duplicate",text: "Different message" })).rejects.toMatchObject({ code: "conversation_request_conflict" });
       expect((await store.list()).items).toHaveLength(1);
       await expect(store.submit({ ...request, requestId: "another", turnId: "another", workbenchId: other.workbenchId })).rejects.toMatchObject({ code: "conversation_workbench_locked" });
-      await expect(store.submit({ ...request, requestId: "parallel", turnId: "parallel" })).rejects.toMatchObject({ code: "conversation_busy" });
+      expect((await store.submit({ ...request,requestId: "parallel",turnId: "parallel" })).turns.map(item => item.status)).toEqual(["QUEUED","QUEUED"]);
+      expect(await store.begin("parallel")).toBe(false);
       expect((await store.get("chat-fixture"))?.turns[0]?.text).toBe("Explain this project");
       expect(await store.begin("turn-fixture")).toBe(true);
       expect(await store.begin("turn-fixture")).toBe(false);
+      expect(await store.begin("parallel")).toBe(false);
       await store.recoverInterrupted(f.clock.now().toISOString());
       expect((await store.get("chat-fixture"))?.turns[0]?.status).toBe("INTERRUPTED");
       expect(await store.begin("turn-fixture")).toBe(false);
+      expect(await store.begin("parallel")).toBe(true);
+      await store.update("parallel",{ status: "COMPLETED",entries: [],artifacts: [] });
       for (let index = 0; index < 501;index++) {
         const turnId = `later-${String(index)}`;
         await store.submit({ ...request,turnId,requestId: turnId,text: `Message ${String(index)}` });
