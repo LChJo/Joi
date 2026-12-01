@@ -177,11 +177,12 @@ export interface RuntimeDiagnosticEventMap {
     componentName: string;
     errorCode: string;
   };
-  "joi.goal.check_completed": { goalInputId: string; noProgressCount: number; paused: boolean; changed: boolean; plannedIntent: string; knownNextStep: boolean };
+  "joi.goal.check_completed": { goalInputId: string; noProgressCount: number; paused: boolean; changed: boolean; businessChanged: boolean; plannedIntent: string; knownNextStep: boolean };
   "joi.goal.check_failed": { goalInputId: string; errorCode: string };
   "joi.turn.finalization_pending": { inputId: string; turnId: string };
   "joi.actor.tick_started": { tickId: number };
   "joi.actor.tick_completed": { tickId: number; durationMs: number };
+  "joi.actor.tick_window": { count: number; firstTickId: number; lastTickId: number; totalDurationMs: number; maxMs: number; slowCount: number };
   "joi.actor.scan_slow": {
     componentName: string;
     durationMs: number;

@@ -51,6 +51,9 @@ describe("joi system prompt", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt).toContain("For RESULT_CONTINUE, make the visible answer explain what is already established, what specifically remains unverified or missing, why it matters to the original goal, and what the next bounded evidence layer will try");
     expect(prompt).toContain("Do not merely say there are gaps or promise that another layer will resolve them");
+    expect(prompt).toContain("For RESULT_CONTINUE, write a concise incremental progress decision");
+    expect(prompt).toContain("Run module-local verification before global integration review");
+    expect(prompt).toContain("Prefer a suitable faster ready model for routine work");
   });
 
   it("separates occurrence-specific corrections and internal review criteria from the durable user contract", () => {

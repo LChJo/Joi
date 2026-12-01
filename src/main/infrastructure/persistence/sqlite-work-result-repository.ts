@@ -77,6 +77,10 @@ export class SqliteWorkResultRepository implements WorkResultRepository {
           const nextStatus = workStatus(result.status);
           connection.prepare("UPDATE work_items SET status = ?, updated_at = ? WHERE work_id = ?")
             .run(nextStatus, result.createdAt, result.workId);
+          if (nextStatus !== "WAITING" && typeof current.input_id === "string") {
+            connection.prepare(`UPDATE joi_goal_liveness SET last_business_progress_at=MAX(COALESCE(last_business_progress_at,?),?)
+              WHERE goal_input_id=?`).run(result.createdAt,result.createdAt,current.input_id);
+          }
           if (nextStatus === "FAILED") {
             const cascaded = cascadeDependencyCancellation(connection, {
               cancelReason: "dependency_failed",

@@ -239,21 +239,21 @@ describe("Pi reasoning runtime contract", () => {
       expect(JSON.stringify(snapshot).includes("REQUIRED_DAY_RULE")).toBe(false);
     }
   });
-  it("records a canonical error result for a tool skipped after a terminating call", async () => {
+  it.each(["turn_complete", "work_dispatch"] as const)("records a canonical error result for a tool skipped after terminating %s", async terminatingTool => {
     const faux = fauxProvider({ provider: "dangling-report" });
     const events: { event: string; fields: unknown }[] = [];
     const store = new MemorySessionStore();
     const runLaterTool = vi.fn(async () => ({ content: [{ type: "text" as const, text: "ran" }], details: {} }));
     faux.setResponses([
       fauxAssistantMessage([
-        fauxToolCall("turn_complete", { outcome: "DIRECT_ANSWER" }),
+        fauxToolCall(terminatingTool, {}),
         fauxToolCall("memory_search", { query: "unreached" }),
       ], { stopReason: "toolUse" }),
       fauxAssistantMessage([fauxText("done")]),
     ]);
     const models = createModels(); models.setProvider(faux.provider);
     const tools = [
-      { name: "turn_complete", label: "Complete", description: "commits and ends the turn",
+      { name: terminatingTool, label: "Complete", description: "commits and ends the turn",
         parameters: Type.Object({ value: Type.Optional(Type.String()) }),
         execute: async () => ({ content: [{ type: "text" as const, text: "committed" }], details: {}, terminate: true }) },
       { name: "memory_search", label: "Search", description: "the call behind it",
@@ -266,6 +266,7 @@ describe("Pi reasoning runtime contract", () => {
     });
     await runtime.startTurn({ inputId: "input", workbenchId: "wb", prompt: "go", sessionId: "dangling", modelId: "fake", modelRevisionId: "fake", sourceId: "fake", sourceRevisionId: "fake", systemPrompt: "POLICY", turnId: "turn" });
     expect(runLaterTool).not.toHaveBeenCalled();
+    expect(faux.state.callCount).toBe(1);
     expect(store.snapshots.get("dangling")?.messages).toContainEqual(expect.objectContaining({
       role: "toolResult", toolName: "memory_search", isError: true,
     }));

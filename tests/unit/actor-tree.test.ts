@@ -71,4 +71,13 @@ describe("ActorTree single root tick", () => {
     await tree.tick(NOW);
     expect(seen).toEqual([1, 2]);
   });
+
+  it("summarizes routine heartbeats without flooding the diagnostic log", async () => {
+    const events: { name: string; payload: unknown }[] = [];
+    const tree = new ActorTree({ clock: { now: () => NOW }, roots: [], diagnostics: { emit: (name, payload) => { events.push({ name, payload }); } } });
+    for (let i = 0; i < 50; i++) await tree.tick(new Date(NOW.getTime() + i * 1000));
+    await tree.tick(new Date(NOW.getTime() + 60_000));
+    expect(events.filter(event => event.name === "joi.actor.tick_started")).toHaveLength(2);
+    expect(events.find(event => event.name === "joi.actor.tick_window")?.payload).toMatchObject({ count: 50, lastTickId: 50 });
+  });
 });

@@ -97,17 +97,17 @@ const SYNTHESIS_OUTCOME_REPAIR_PROMPT = [
   "[joi completion repair] This goal-result synthesis did not commit an outcome.",
   "Use the existing evidence; do not repeat completed work or merely describe future work.",
   "Call turn_complete through the real tool-call mechanism with RESULT_SYNTHESIZED when the evidence answers the goal, RESULT_CONTINUE for a concrete safe evidence gap, or RESULT_BLOCKED for a gap requiring user intervention.",
-  "Then provide the complete visible deliverable and explain any material coverage gap.",
-  "If structured tools are unavailable, start the response with exactly [joi synthesis outcome=RESULT_SYNTHESIZED], [joi synthesis outcome=RESULT_CONTINUE], or [joi synthesis outcome=RESULT_BLOCKED], followed by a newline and the complete deliverable. This is a synthesis decision, not a tool call.",
+  "Then provide a concise incremental decision for RESULT_CONTINUE, or the complete confirmed visible deliverable with material gaps for a final disposition.",
+  "If structured tools are unavailable, start the response with exactly [joi synthesis outcome=RESULT_SYNTHESIZED], [joi synthesis outcome=RESULT_CONTINUE], or [joi synthesis outcome=RESULT_BLOCKED], followed by a newline and the incremental decision for RESULT_CONTINUE or the complete confirmed deliverable for a final disposition. This is a synthesis decision, not a tool call.",
 ].join(" ");
 
-const SYNTHESIS_TEXT_DECISION_INSTRUCTIONS = "For this goal-result synthesis, use the existing evidence and finish without repeating completed work when it already answers the goal. You may submit a text-only decision instead of calling a tool: start with exactly [joi synthesis outcome=RESULT_SYNTHESIZED], [joi synthesis outcome=RESULT_CONTINUE], or [joi synthesis outcome=RESULT_BLOCKED], then a newline and the complete deliverable with any material gaps. Use RESULT_SYNTHESIZED only when evidence answers the goal, including a verified zero-new-items check when the user requests no action in that case. An interrupted or incomplete check is not proof of zero new items. Use RESULT_CONTINUE only for a concrete safe next evidence layer, and RESULT_BLOCKED when user intervention is essential. Do not emit tool-call markup.";
+const SYNTHESIS_TEXT_DECISION_INSTRUCTIONS = "For this goal-result synthesis, use the existing evidence and finish without repeating completed work when it already answers the goal. You may submit a text-only decision instead of calling a tool: start with exactly [joi synthesis outcome=RESULT_SYNTHESIZED], [joi synthesis outcome=RESULT_CONTINUE], or [joi synthesis outcome=RESULT_BLOCKED], then a newline and a concise incremental decision for RESULT_CONTINUE or the complete confirmed deliverable with material gaps for a final disposition. Use RESULT_SYNTHESIZED only when evidence answers the goal, including a verified zero-new-items check when the user requests no action in that case. An interrupted or incomplete check is not proof of zero new items. Use RESULT_CONTINUE only for a concrete safe next evidence layer, and RESULT_BLOCKED when user intervention is essential. Do not emit tool-call markup.";
 
 const SYNTHESIS_DISPOSITION_PROMPT = [
   "The previous synthesis did not pass validation. This pass can only inspect existing evidence and submit the report or a partial decision.",
   "Read the authoritative evidence index and the relevant existing results. Use only identifiers from the index, and submit RESULT_SYNTHESIZED if all required evidence can now be verified.",
   "Use turn_complete with RESULT_CONTINUE if you can name a concrete next evidence step within current permissions, or RESULT_BLOCKED if no such step can be established.",
-  "Do not dispatch or repeat Work. Supply the confirmed findings, the specific unresolved gaps, and any safe next step in the visible answer.",
+  "Do not dispatch or repeat Work. Supply the newly confirmed findings, specific unresolved gaps and safe next step for RESULT_CONTINUE; for a final disposition deliver the complete confirmed result.",
   "If structured tools are unavailable, use the synthesis decision marker for the applicable outcome.",
 ].join(" ");
 
@@ -598,9 +598,9 @@ export class JoiCoordinator {
                     committedOutcomeTools.delete("turn_complete");
                   }
                 }
-                if (event.toolName === "work_dispatch") {
-                  // Reflect the latest dispatch outcome: a later successful dispatch in the same
-                  // Turn clears an earlier failure so a corrected retry is not wrongly failed.
+                if (event.toolName === "work_dispatch" && !committedOutcomeTools.has("work_dispatch")) {
+                  // A committed dispatch is authoritative; a later skipped SDK call cannot undo it.
+                  // Before commitment, a successful correction clears the earlier failure.
                   dispatchFailureReason = event.isError || event.reasonCode !== undefined
                     ? event.reasonCode ?? "tool_execution_error"
                     : undefined;
@@ -786,7 +786,7 @@ export class JoiCoordinator {
             committedTurnOutcome = undefined;
             committedOutcomeTools.delete("turn_complete");
             completionText = "";
-            prompt = "The synthesis has not been committed because its private evidence state is invalid. Read work_read_evidence for the current goal, use only actual resultId values and current requirement ids, then submit a corrected synthesisState with turn_complete and the complete deliverable. Do not repeat completed Work.";
+            prompt = "The synthesis has not been committed because its private evidence state is invalid. Read work_read_evidence for the current goal, use only actual resultId values and current requirement ids, then submit a corrected synthesisState with turn_complete. For RESULT_CONTINUE use a concise incremental decision; for a final disposition deliver the complete confirmed result. Do not repeat completed Work.";
             if (coverage !== undefined) prompt += ` Correct these coverage issues, or report the remaining gaps with RESULT_CONTINUE or RESULT_BLOCKED: ${JSON.stringify(coverage)}`;
             repair = "synthesis-state";
             turnImages = undefined;

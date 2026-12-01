@@ -10,6 +10,7 @@ import { PiNativeSessionStore } from "../../src/main/infrastructure/pi/pi-native
 import { SqlitePiReasoningSessionStore } from "../../src/main/infrastructure/persistence/sqlite-pi-reasoning-session-store.js";
 import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-repository.js";
 import { GOAL_CONTINUATION_STALLED_PROMPT } from "../../src/shared/joi.js";
+import { WorkResultService } from "../../src/main/application/work/work-result-service.js";
 
 const handoff = { version: 1 as const, conclusion: "SEMANTIC_CONCLUSION", requirementIds: [], evidenceResultIds: [], artifactRefs: [],
   unresolved: ["MIDDLE_GAP"], conflicts: ["CONFLICT_REQUIRES_REVIEW"] };
@@ -24,6 +25,7 @@ describe("semantic incremental synthesis state", () => {
     { changed: false, extra: "NONE", pauses: true },
     { changed: false, extra: "FAILED", pauses: true },
     { changed: false, extra: "COMPLETED", pauses: false },
+    { changed: false, extra: "COMPLETED_UNREAD", pauses: true },
     { changed: true, extra: "NONE", pauses: false },
   ] as const)("pauses early only for a repeated gap (gap changed: $changed, new result: $extra)", async ({ changed, extra, pauses }) => {
     const fixture = await createGoalEvidenceFixture([{}, { status: extra === "FAILED" ? "FAILED" : "COMPLETED" }]);
@@ -42,6 +44,9 @@ describe("semantic incremental synthesis state", () => {
           resultRevision: 1, requirementsRevision: 0, source: "MODEL",
         }));
       });
+      const read = new WorkResultService(fixture.repository, new SqliteGoalEvidenceRepository(fixture.database));
+      await read.read({ goalInputId: "goal", workbenchId: fixture.workbenchId, resultId: "result-1", receipt: { turnId: "synthesis-turn", toolCallId: "prior-evidence" } });
+      if (extra === "COMPLETED") await read.read({ goalInputId: "goal", workbenchId: fixture.workbenchId, resultId: "result-2", receipt: { turnId: "synthesis-turn", toolCallId: "new-evidence" } });
       await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
         outcome: "RESULT_CONTINUE", completionSummary: "One gap remains",
         synthesisState: { version: 1, claims: [extra === "NONE" ? confirmed : { ...confirmed, resultIds: ["result-1", "result-2"] }],

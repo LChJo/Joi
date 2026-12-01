@@ -1416,6 +1416,8 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           }
         }
         const stalledRevision = repeatedGaps ? synthesis.result_revision : null;
+        if (existingCommit === undefined) connection.prepare(`UPDATE joi_goal_liveness SET last_business_progress_at=MAX(COALESCE(last_business_progress_at,?),?)
+          WHERE goal_input_id=?`).run(committedAt,committedAt,synthesis.goal_input_id);
         connection.prepare(`UPDATE joi_harness_maps SET continuation_stalled_revision = ?
           WHERE goal_input_id = ? AND status = 'ACTIVE' AND continuation_stalled_revision IS NOT ?`)
           .run(stalledRevision, synthesis.goal_input_id, stalledRevision);

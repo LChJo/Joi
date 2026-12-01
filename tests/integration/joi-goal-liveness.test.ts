@@ -5,8 +5,26 @@ import { GoalLivenessComponent } from "../../src/main/application/actors/compone
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository";
 import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-repository";
 import { SqliteJoiTaskReader } from "../../src/main/infrastructure/persistence/sqlite-joi-task-reader";
+import { createGoalEvidenceFixture } from "../support/goal-evidence-fixture.js";
+import { createWorkResult } from "../../src/main/domain/work/work-result.js";
 
 describe("durable goal liveness", () => {
+  it("updates business progress at authoritative Work settlement without waiting for inspection", async () => {
+    const fixture = await createGoalEvidenceFixture([{}]);
+    try {
+      const settledAt = fixture.clock.now().toISOString();
+      const liveness = new SqliteGoalLivenessStore(fixture.database);
+      expect(await liveness.load("goal", settledAt)).toMatchObject({ lastBusinessProgressAt: settledAt });
+      const row = fixture.database.transaction(db => db.prepare("SELECT partner_revision_id FROM partner_runs WHERE run_id='run-1'").get());
+      fixture.clock.advance(60_000);
+      await fixture.repository.record(createWorkResult({ actionId: "action-1", workId: "work-1", runId: "run-1", resultId: "duplicate-result", workbenchId: fixture.workbenchId,
+        partnerRevisionId: String(row?.partner_revision_id), body: "Non-authoritative terminal report", createdAt: fixture.clock.now().toISOString(), isLate: false,
+        artifacts: [], status: "FAILED", verification: { status: "FAILED" } }));
+      expect(await liveness.load("goal", fixture.clock.now().toISOString())).toMatchObject({ lastBusinessProgressAt: settledAt });
+      await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", { outcome: "RESULT_SYNTHESIZED", completionSummary: "Synthetic final answer" });
+      expect(await liveness.load("goal", fixture.clock.now().toISOString())).toMatchObject({ lastBusinessProgressAt: fixture.clock.now().toISOString() });
+    } finally { await fixture.close(); }
+  });
   it.each([true,false])("counts a queued-Work brief update only when it has an effect (effective=%s)", async effective => {
     const fixture=await createRuntimeFixture();
     try {

@@ -209,7 +209,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
             ...(old?.archivedMessages ?? []), ...oldMessages, ...current];
         },readTurn)]
         .filter(tool => input.repair !== "synthesis-disposition" || SYNTHESIS_DISPOSITION_TOOLS.has(tool.name))
-        .map(tool => tool.name === "user_ask" || tool.name === "turn_complete" ? { ...tool,executionMode: "sequential" as const } : tool);
+        .map(tool => tool.name === "user_ask" || tool.name === "turn_complete" || tool.name === "work_dispatch" ? { ...tool,executionMode: "sequential" as const } : tool);
       validateToolNames(tools);
       const memory = renderHistoricalContext("joi",this.options.memory?.entries("joi",JOI_MEMORY_OWNER) ?? []).text;
       const factories: ExtensionFactory[] = [pi => {

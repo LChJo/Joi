@@ -40,6 +40,8 @@ export interface JoiPendingInput {
     totalChanges: number;
     totalResults: number;
     gapCount: number;
+    /** Revalidated prior requirement coverage; not a current completion decision. */
+    priorCoverage?: { mandatoryCount: number; verifiedCount: number; remainingCount: number; remainingRequirementIds: string[]; unscopedGapCount: number };
   };
   requirementsRevision?: number;
   automationRoutineId?: string;

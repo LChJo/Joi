@@ -328,7 +328,7 @@ export function createJoiReasoningTools(input: {
               : { sessionPolicy: item.sessionPolicy === "resident" ? "RESIDENT" as const : "EPHEMERAL" as const }),
             title: item.title,
           })),
-        }));
+        }), true);
       } catch (error) {
         const correction = accessFailure("work_dispatch", error) ?? instructionFailure("work_dispatch", error);
         if (correction !== undefined) return rejected(correction);

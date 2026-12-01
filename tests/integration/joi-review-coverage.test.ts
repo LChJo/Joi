@@ -7,6 +7,39 @@ import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.j
 import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository.js";
 import { openRuntimeDatabase } from "../../src/main/infrastructure/persistence/runtime-database.js";
 import path from "node:path";
+import { constants } from "node:sqlite";
+
+it("projects prior validated mandatory coverage from receipts without reopening unchanged evidence bodies", async () => {
+  const fixture = await createGoalEvidenceFixture([{}, {}]);
+  try {
+    const now = fixture.clock.now().toISOString();
+    const requirements = ["report", "appendix"].map(id => ({ id, kind: "DELIVERABLE", mandatory: true, scope: "SCOPED", text: id, source: { sourceRevision: 1, start: 0, end: 1 } }));
+    fixture.database.transaction(db => {
+      db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal',?,1,0)").run(fixture.workbenchId);
+      db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',1,?)").run(JSON.stringify(requirements));
+      db.exec(`UPDATE partner_runs SET requirements_revision=1,requirement_ids_json='["report"]' WHERE run_id='run-1';
+        UPDATE partner_runs SET requirements_revision=1,requirement_ids_json='["appendix"]' WHERE run_id='run-2';
+        UPDATE joi_turns SET requirements_revision=1 WHERE turn_id='synthesis-turn';`);
+      db.prepare("UPDATE joi_inbox_messages SET requirements_revision=1 WHERE input_id=?").run(fixture.inputId);
+      const prior = { version: 1, source: "MODEL", resultRevision: 1, requirementsRevision: 1,
+        claims: [{ statement: "Prior report", requirementIds: ["report"], resultIds: ["result-1"], verification: "VERIFIED" }],
+        unresolved: [{ description: "Appendix missing", requirementIds: ["appendix"], resultIds: [] }], conflicts: [] };
+      db.prepare(`INSERT INTO joi_goal_outcomes(input_id,result_revision,requirements_revision,disposition,completion_summary,completed_at,updated_at,synthesis_state_json)
+        VALUES ('goal',1,1,'CONTINUE','Prior decision',?,?,?)`).run(now, now, JSON.stringify(prior));
+    });
+    const results = new WorkResultService(fixture.repository, new SqliteGoalEvidenceRepository(fixture.database));
+    expect((await fixture.inbox.loadInput(fixture.inputId))?.synthesisContext).toMatchObject({ priorCoverage: { mandatoryCount: 2, verifiedCount: 0, remainingRequirementIds: ["report", "appendix"] } });
+    await results.read({ goalInputId: "goal", workbenchId: fixture.workbenchId, resultId: "result-1", receipt: { turnId: "synthesis-turn", toolCallId: "read-report" } });
+    fixture.database.transaction(db => db.setAuthorizer((action, table, column) =>
+      action === constants.SQLITE_READ && (table === "work_result_bodies" || table === "work_results" && ["summary", "handoff_json"].includes(column ?? ""))
+        ? constants.SQLITE_DENY : constants.SQLITE_OK));
+    try {
+      expect((await fixture.inbox.loadInput(fixture.inputId))?.synthesisContext).toMatchObject({ priorCoverage: { mandatoryCount: 2, verifiedCount: 1, remainingRequirementIds: ["appendix"] } });
+    } finally { fixture.database.transaction(db => db.setAuthorizer(null)); }
+    fixture.database.transaction(db => db.exec("UPDATE work_results SET is_authoritative=0 WHERE result_id='result-1'"));
+    expect((await fixture.inbox.loadInput(fixture.inputId))?.synthesisContext).toMatchObject({ priorCoverage: { mandatoryCount: 2, verifiedCount: 0, remainingRequirementIds: ["report", "appendix"] } });
+  } finally { await fixture.close(); }
+});
 
 it("reuses unchanged requirement evidence alongside new evidence and reports the remaining gaps privately", async () => {
   const fixture = await createGoalEvidenceFixture([{}, {}, { verification: "FAILED" }]);

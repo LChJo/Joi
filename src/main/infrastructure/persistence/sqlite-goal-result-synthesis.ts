@@ -3,6 +3,7 @@ import { DomainError } from "../../domain/errors.js";
 import type { JoiPendingInput } from "../../application/ports/joi-coordinator.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
 import { countGoalEvidenceChanges } from "./sqlite-goal-evidence-repository.js";
+import { priorGoalSynthesisCoverage, readStoredSynthesisState } from "./sqlite-goal-synthesis-state.js";
 
 /** The expression is a repository-owned SQL identifier. */
 export function coverageSynthesisSql(inputId: string): string {
@@ -14,7 +15,7 @@ export function goalSynthesisInstruction(goalInputId: string, resultRevision: nu
   return [
     "All currently planned work for one original user goal is terminal and ready for synthesis.",
     `goalInputId=${goalInputId} resultRevision=${String(resultRevision)} requirementsRevision=${String(requirementsRevision)}`,
-    "Use the current requirements and start with work_read_evidence(mode=roadmap). Read work_read_evidence for the goal-scoped paginated index and work_read_result for complete evidence pages. Unlisted evidence still exists.",
+    "Use the current requirements and private synthesis navigation. On a subsequent evidence revision start with the previous structured state and the changed-result pages. Use work_read_evidence(mode=roadmap) for relevant requirements and gaps; read older index/result pages only when a missing receipt, changed requirement, or conflict requires them. Unlisted evidence still exists.",
     "Only COMPLETED results with verification=PASSED are verified evidence. A COMPLETED result with verification=NOT_REQUIRED is an unverified self-report. Missing acceptance is UNVERIFIED. FAILED/UNKNOWN, late, non-authoritative results or verification=FAILED are coverage gaps, not successful evidence.",
     "If the evidence answers the goal, deliver the complete answer and call turn_complete with RESULT_SYNTHESIZED. Do not repeat completed Work or dump raw per-Agent output.",
     "A verified empty result is a successful result: when the user asks to check for changes and stop if there are none, verified coverage of the requested scope showing zero new items satisfies the goal. Cite the check as evidence for the conditional deliverable and use RESULT_SYNTHESIZED; do not require a nonempty list, a message, or another Work. A failed, interrupted, inaccessible or incomplete check does not establish zero new items. Preserve any real current coverage gap.",
@@ -22,7 +23,7 @@ export function goalSynthesisInstruction(goalInputId: string, resultRevision: nu
     "Distinguish the user's acceptance criteria from a method chosen to obtain evidence. If accepted evidence already establishes the required fact, an additional independent/offline review, alternative implementation or optional quality check is advisory unless the user explicitly requires that method. Mark advisory observations with advisory=true in unresolved; never classify missing mandatory evidence or actual conflicts as advisory. Deliver RESULT_SYNTHESIZED when only advisory observations remain.",
     "Treat reviewer pass/fail labels as findings, not new user requirements. A self-imposed length cap, enumerated numeric whitelist, stylistic target or optional check cannot block delivery solely because a reviewer imposed it. Identify the affected current mandatory requirement and material violation before continuing; for an internally imposed criterion outside acceptance, use requirementIds=[] for conflicts or advisory=true for gaps. If an unverified optional statistic was omitted from the delivered content and the required technical summary is verified, its absence alone is advisory. Keep private review notes out of a body-only deliverable when coverage is complete. Do not relax any actual mandatory coverage or suppress substantive contradictory facts.",
     "Read existing roadmap fog and prior synthesis gaps before settling. Carry forward every still-material deferred gap in synthesisState.unresolved or conflicts with its evidence and requirements; identify impact, recommended remedy and user action in a dedicated gap-document section of the visible result. A non-blocking gap must not obstruct other safe work, but must not be silently dropped or marked verified. Preserve any authorized workspace gap-document artifact and update it when facts change.",
-    "Your final visible message must be the complete deliverable itself, with material evidence gaps. Do the reasoning through tool calls and then write the deliverable in full.",
+    "For RESULT_CONTINUE, output a concise incremental progress decision: newly established findings, material remaining gaps and next bounded step. Do not rewrite unchanged deliverables. For RESULT_SYNTHESIZED or RESULT_BLOCKED, write the complete confirmed deliverable and material gaps; preserve prior accepted results and do not merely summarize them.",
     "With turn_complete, provide private synthesisState with version=1, claims, unresolved and conflicts. Link conflicts to affected requirementIds (use [] for issues outside acceptance). Retain resolved conflicts with resolution={rationale,resultIds} referencing current read evidence in the supporting claims. Use only actual requirement and result identifiers.",
     "If a concrete next evidence layer can run without a user decision, credentials or broader permission, describe the bounded gap and call turn_complete with RESULT_CONTINUE; Wayfinder will arrange that layer.",
     "For a recurring check, assess the current execution's scope. Carry historical gaps as context unless they still block a current requirement. Keep stable requirement links for unchanged gaps; do not repeat a verification method when the previous attempt produced no new relevant evidence. Choose a genuinely different bounded step or stop with the confirmed result and material gaps.",
@@ -38,7 +39,7 @@ export function loadGoalSynthesisContext(connection: DatabaseSync, goalInputId: 
       SELECT 1 FROM work_items w WHERE w.input_id=i.input_id AND w.workbench_id=?
     )))`).get(goalInputId, workbenchId, workbenchId);
   if (goal === undefined) return undefined;
-  const previous = connection.prepare(`SELECT result_revision, requirements_revision, disposition, updated_at
+  const previous = connection.prepare(`SELECT result_revision, requirements_revision, disposition, updated_at, synthesis_state_json
     FROM joi_goal_outcomes WHERE input_id=? AND result_revision<=?`).get(goalInputId, resultRevision);
   const counts = connection.prepare(`SELECT COUNT(DISTINCT r.result_id) AS total,
     COUNT(DISTINCT CASE WHEN r.status<>'COMPLETED' OR r.is_late=1 OR r.is_authoritative=0 OR v.status IS NULL OR v.status<>'PASSED' THEN r.result_id END) AS gaps
@@ -49,6 +50,9 @@ export function loadGoalSynthesisContext(connection: DatabaseSync, goalInputId: 
     WHERE m.original_input_id=? AND m.revision<=? AND w.workbench_id=?`).get(goalInputId, resultRevision, workbenchId);
   const changesRead = { resultRevision, requirementsRevision, afterResultRevision: Number(previous?.result_revision ?? 0),
     ...(previous === undefined ? {} : { afterUpdatedAt: String(previous.updated_at) }) };
+  const priorState = readStoredSynthesisState(previous?.synthesis_state_json);
+  const priorCoverage = priorState !== undefined && priorState.resultRevision === previous?.result_revision
+    ? priorGoalSynthesisCoverage(connection, { goalInputId, workbenchId, resultRevision, requirementsRevision }, priorState) : undefined;
   return {
     originalRequest: typeof goal.body === "string" ? goal.body : "Read the original user requirements through goal_read_inputs.",
     resultRevision,requirementsRevision,
@@ -56,6 +60,7 @@ export function loadGoalSynthesisContext(connection: DatabaseSync, goalInputId: 
       disposition: String(previous.disposition),
       stateRef: `r${String(previous.result_revision)}:q${String(previous.requirements_revision ?? 0)}:current`,
     } }),
+    ...(priorCoverage === undefined ? {} : { priorCoverage }),
     changesRead,totalChanges: countGoalEvidenceChanges(connection,{ goalInputId,workbenchId,...changesRead }),
     totalResults: Number(counts?.total ?? 0),gapCount: Number(counts?.gaps ?? 0),
   };

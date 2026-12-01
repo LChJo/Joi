@@ -73,10 +73,10 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         pending_inspection_signature=NULL,inspected_business_signature=?,
         idle_since=CASE WHEN idle_since>? THEN ? ELSE idle_since END,
         recovery_signature=CASE WHEN ? THEN NULL WHEN no_progress_count>0 AND recovery_signature IS NOT NULL AND substr(recovery_signature,1,3)<>'v2:' THEN ? ELSE recovery_signature END,
-        last_business_progress_at=CASE WHEN ? THEN ? ELSE last_business_progress_at END,updated_at=?
+        last_business_progress_at=CASE WHEN ? THEN MAX(COALESCE(last_business_progress_at,?),?) ELSE last_business_progress_at END,updated_at=?
         WHERE goal_input_id=? AND epoch=? AND check_version=?`).run(decision.nextCheckAt ?? null,now,
         candidate.businessSignature,candidate.factSignature,decision.noProgressCount,decision.inspectionFailureCount,candidate.businessSignature,now,now,
-        candidate.businessChanged ? 1 : 0,candidate.businessSignature,candidate.businessChanged ? 1 : 0,now,now,candidate.goalInputId,candidate.epoch,candidate.checkVersion);
+        candidate.businessChanged ? 1 : 0,candidate.businessSignature,candidate.businessChanged ? 1 : 0,now,now,now,candidate.goalInputId,candidate.epoch,candidate.checkVersion);
       if (changed.changes!==1) return false;
       if(current.invalidRetryInputId!==undefined) db.prepare("UPDATE joi_inbox_messages SET turn_retry_at=NULL WHERE input_id=? AND status='PENDING'").run(current.invalidRetryInputId);
       if (decision.kind==='REQUEST_CONTINUATION') return raiseGoalContinuationDecision(db,{ goalInputId:candidate.goalInputId, now, cause:'RECOVERY' });

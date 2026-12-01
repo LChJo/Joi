@@ -20,3 +20,13 @@ it("records one failed goal check and continues checking independent goals", asy
   expect(failCheck).toHaveBeenCalledOnce();
   expect(applyCheck.mock.calls.map(([args]) => args.candidate.goalInputId)).toEqual(['failed','independent']);
 });
+
+it("distinguishes a committed inspection from an actual business advance", async () => {
+  const unchanged = candidate("unchanged");
+  const diagnostics: { name: string; fields: unknown }[] = [];
+  const store: GoalLivenessStore = { listDue: () => Promise.resolve([unchanged]), loadCandidate: () => Promise.resolve(unchanged),
+    applyCheck: () => Promise.resolve(true), failCheck: () => Promise.resolve(), load: () => Promise.resolve(undefined) };
+  await new GoalLivenessComponent({ store, gate: { hasReadySource: () => Promise.resolve(true) } }).update({ now: new Date(NOW), clock: { now: () => new Date(NOW) }, tickId: 1,
+    diagnostics: { emit: (name, fields) => { diagnostics.push({ name, fields }); } } });
+  expect(diagnostics.find(event => event.name === "joi.goal.check_completed")?.fields).toMatchObject({ changed: true, businessChanged: false });
+});

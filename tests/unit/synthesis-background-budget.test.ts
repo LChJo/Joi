@@ -14,4 +14,6 @@ it("starts with stable evidence references at every continuation budget", () => 
   expect(answers[0]).not.toContain("MANDATORY SOURCES");
   expect(answers[0]).toContain("work_read_evidence(mode=roadmap)");
   expect(answers[0]).toContain("r163:q3:current");
+  expect(answers[0]).toContain("reuse the prior verified claims");
+  expect(answers[0]).toContain("Do not restart the full evidence index");
 });

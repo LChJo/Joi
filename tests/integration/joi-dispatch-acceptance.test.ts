@@ -38,7 +38,10 @@ describe("dispatch parameter recovery through the Pi SDK", () => {
         call("harness_note_fog", { note: "Read references before selecting a date range." }),
         call("work_dispatch", { work: plan(invalid) }),
         ...(checks === "partner-id" ? [call("partner_list_available", {})] : []),
-        call("work_dispatch", { work: plan(scenario === "corrected" ? valid : invalid) }),
+        scenario === "corrected" ? fauxAssistantMessage([
+          fauxToolCall("work_dispatch", { work: plan(valid) }),
+          fauxToolCall("work_dispatch", { work: [{ ...valid, key: "unreached" }] }),
+        ], { stopReason: "toolUse" }) : call("work_dispatch", { work: plan(invalid) }),
         fauxAssistantMessage([fauxText("Queued.")]),
       ].map(response => () => { requests++; return response; }));
       const models = createModels(); models.setProvider(faux.provider);
@@ -78,6 +81,7 @@ describe("dispatch parameter recovery through the Pi SDK", () => {
 
       if (scenario === "corrected") {
         await coordinator.handle("goal-acceptance");
+        expect(requests).toBe(checks === "partner-id" ? 5 : 4);
         expect(counts()).toEqual({ work: expectedWorkCount, dispatch: expectedWorkCount, fog: 1 });
         expect((await inbox.list()).find(row => row.inputId === "goal-acceptance")?.failureReasonCode).toBeUndefined();
       } else if (checks === "partner-id") {

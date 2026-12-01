@@ -627,6 +627,14 @@ describe("joi reasoning tools", () => {
     expect(planned[0]).not.toHaveProperty("sessionPolicy");
   });
 
+  it("terminates only after a dispatch plan has been durably committed", async () => {
+    const args = { work: [{ key: "one", title: "Synthetic task", partnerId: "partner_1", accessMode: "NONE", executionNeeds: [], instructions: "Return the synthetic finding.", acceptanceChecks: [{ kind: "BODY_PRESENT" }] }] };
+    const committed = makeTools().tools.find(tool => tool.name === "work_dispatch");
+    expect(await committed?.execute("committed", args)).toMatchObject({ terminate: true });
+    const rejected = makeTools({ planError: new DomainError("work_execution_access_conflict", "Synthetic") }).tools.find(tool => tool.name === "work_dispatch");
+    expect(await rejected?.execute("rejected", args)).not.toHaveProperty("terminate", true);
+  });
+
   it("AC-WR-07 offers one access correction without a user clarification", async () => {
     const harness = makeTools({ planError: new DomainError("work_execution_access_conflict", "fixture") });
     const args = { work: [{ acceptanceChecks: [{ kind: "BODY_PRESENT" }], executionNeeds: ["SHELL"], accessMode: "READ", key: "w", partnerId: "p", title: "verify" }] };

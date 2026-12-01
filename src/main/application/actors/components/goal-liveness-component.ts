@@ -24,7 +24,7 @@ export class GoalLivenessComponent implements ActorComponent {
         const decision=proposed.intent!==undefined && proposed.intent!=="FINALIZE" && goalRequiresCheck(candidate.facts)
           && !await this.dependencies.gate.hasReadySource() ? decideGoalCheck(candidate,false,now) : proposed;
         const changed=await this.dependencies.store.applyCheck({ candidate, decision, now });
-        emitRuntimeDiagnostic(ctx.diagnostics,"joi.goal.check_completed",{ goalInputId: identity.goalInputId,noProgressCount: decision.noProgressCount,paused: false,changed,plannedIntent: decision.kind==='REQUEST_CONTINUATION' ? decision.kind : decision.intent ?? 'NONE',knownNextStep: candidate.hasKnownNextStep ?? false });
+        emitRuntimeDiagnostic(ctx.diagnostics,"joi.goal.check_completed",{ goalInputId: identity.goalInputId,noProgressCount: decision.noProgressCount,paused: false,changed,businessChanged: changed && candidate.businessChanged,plannedIntent: decision.kind==='REQUEST_CONTINUATION' ? decision.kind : decision.intent ?? 'NONE',knownNextStep: candidate.hasKnownNextStep ?? false });
       } catch (error: unknown) {
         emitRuntimeDiagnostic(ctx.diagnostics,"joi.goal.check_failed",{ goalInputId: identity.goalInputId,errorCode: runtimeDiagnosticErrorCode(error) });
         // Failed fact checks retain their own retry deadline; unrelated goals still run.

@@ -71,6 +71,8 @@ describe("local Pi coding partner runtime", () => {
     faux.setResponses([context => {
       expect(getCurrentTools(context.messages).map(tool => tool.name)).toEqual(["read", "ask_user", "work_handoff", "context_read_history"]);
       expect(requestSystemPrompt(context)).toContain("Work access ceiling: READ");
+      expect(requestSystemPrompt(context)).toContain("batch related discovery, reads and edits");
+      expect(requestSystemPrompt(context)).toContain("programmatic acceptance evidence for deterministic checks");
       return fauxAssistantMessage([fauxText("review complete")]);
     }]);
     await runtime.runResidentTurn({ ...input, request: { ...input.request, workspaceExecution: { accessCeiling: "READ", generation: 1, phase: "READ_RUNNING" } } });
