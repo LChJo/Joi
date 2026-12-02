@@ -33,15 +33,18 @@ it("CHAT-22 persists idempotent child intent, inherits the frozen parent and wai
     const artifacts = [{ name: "report.md", size: 12, artifactRef: "workspace:reports/report.md", mimeType: "text/markdown" }];
     const execute = vi.fn(async (_child: ConversationChild) => { await finish.promise;return { body: "CHILD_RESULT", artifacts }; });
     const store = new SqliteConversationSubagentStore(f.database);
-    const service = new ConversationSubagentService({ clock: f.clock,ids: f.ids,store,execute });
+    const kick = vi.fn();
+    const service = new ConversationSubagentService({ clock: f.clock,ids: f.ids,store,execute,kick });
     const input = { parentTurnId: "parent",callId: "call",task: "Inspect",revision,
       request: { actionId: "parent",workId: "parent",workbenchId: wb.workbenchId,contextSnapshotId: "snapshot",taskProjection: "Help",conversationId: "chat",workspaceExecution: { accessCeiling: "READ" as const,phase: "READ_RUNNING" as const,generation: 1 } },
       sourcePin: { turnId: "parent",modelId: "m",modelRevisionId: "mr",sourceId: "s",sourceRevisionId: "sr" } };
     const child = await service.start(input);expect(await service.start(input)).toEqual(child);
     expect(f.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind='conversation.subagent'").get()?.n)).toBe(1);
-    const delivery = service.deliver(child.childId);
+    kick.mockClear();
     let settled = false;const wait = service.settle("parent").then(() => { settled = true; });
-    await Promise.resolve();expect(settled).toBe(false);
+    await vi.waitFor(() => expect(kick).toHaveBeenCalled());
+    expect(settled).toBe(false);
+    const delivery = service.deliver(child.childId);
     finish.resolve(undefined);await delivery;await wait;
     expect(execute.mock.calls[0]?.[0]).toMatchObject({ ...input,childId: child.childId });
     expect(await new SqliteConversationSubagentStore(f.database).list("parent")).toMatchObject([{ childId: child.childId,status: "COMPLETED",body: "CHILD_RESULT",artifacts }]);
@@ -64,6 +67,7 @@ it("CHAT-22 cancels queued children, waits for running cleanup and never replays
     service = new ConversationSubagentService({ clock: f.clock,ids: f.ids,store,execute });
     const input = { parentTurnId: "parent",callId: "queued",task: "Inspect",revision,request: { actionId: "parent",workId: "parent",workbenchId: wb.workbenchId,contextSnapshotId: "snapshot",taskProjection: "Help" },sourcePin: { turnId: "parent",modelId: "m",modelRevisionId: "mr",sourceId: "s",sourceRevisionId: "sr" } };
     await expect(service.start({ ...input,task: " " })).rejects.toMatchObject({ code: "subagent_task_invalid" });
+    await expect(service.start({ ...input,task: "a".repeat(64_001) })).rejects.toMatchObject({ code: "subagent_task_invalid" });
     const queued = await service.start(input);await service.cancel("parent",queued.childId);await service.deliver(queued.childId);expect(execute).not.toHaveBeenCalled();
     await expect(service.start({ ...input,task: "Conflicting request" })).rejects.toMatchObject({ code: "subagent_request_conflict" });
     const running = await service.start({ ...input,callId: "running" });const delivery = service.deliver(running.childId);await started.promise;

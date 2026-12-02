@@ -59,7 +59,21 @@ jobs:
       - name: Build production desktop
         run: node scripts/ci-build.mjs
       - name: Unit, integration, and renderer tests with coverage
+        id: coverage
         run: npm run test:coverage
+      - name: Report coverage failure totals
+        if: failure() && steps.coverage.outcome == 'failure'
+        shell: bash
+        run: >-
+          node -e 'const fs = require("node:fs");
+          const path = "coverage/coverage-summary.json";
+          if (fs.existsSync(path)) {
+            const { total } = JSON.parse(fs.readFileSync(path, "utf8"));
+            const counts = Object.entries(total).map(([name, value]) => name + "=" + value.pct + "% (" + value.covered + "/" + value.total + ")");
+            console.log("::notice title=Coverage totals::" + counts.join("; "));
+          } else {
+            console.log("::notice title=Coverage totals::Coverage report was not generated.");
+          }'
       - name: Electron E2E
         run: npx playwright test
       - name: Build native installer

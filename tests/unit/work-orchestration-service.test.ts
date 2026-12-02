@@ -1,6 +1,7 @@
 /* In-memory orchestration ports resolve immediately. */
 /* eslint-disable @typescript-eslint/require-await */
 import { WorkOrchestrationService } from "../../src/main/application/work/work-orchestration-service.js";
+import { DISPATCH_POLICY_REASONS } from "../../src/main/application/work/dispatch-policy.js";
 import type { PartnerInstanceRecord } from "../../src/main/application/ports/partner-instances.js";
 import type { CommittedWorkPlan, ReassignedWorkPlan, WorkPlanRepository, WorkReassignmentContext } from "../../src/main/application/ports/work-orchestration.js";
 import type { WorkItem } from "../../src/main/domain/work/work.js";
@@ -539,6 +540,73 @@ describe("work orchestration outbox", () => {
       .resolves.toEqual(existing);
     expect(loadForReassignment).not.toHaveBeenCalled();
     expect(reassign).not.toHaveBeenCalled();
+  });
+
+  describe("answer resumption preconditions", () => {
+    const item: WorkItem = { accessMode: "WRITE",workbenchId: "wb",workId:"work",status:"WAITING",title:"Continue the task",
+      createdAt:"2026-07-16T00:00:00.000Z",updatedAt:"2026-07-16T00:00:00.000Z" };
+    const context: WorkReassignmentContext = { item,inputId:"goal",lastPartnerId:"partner",lastPartnerRevisionId:"revision",answeredQuestionActionId:"answer" };
+    const command = { workbenchId:"wb",workId:"work",turnId:"turn",actionId:"answer",instructions:"Apply the confirmed answer." };
+    const setup = (options: {
+      context?: WorkReassignmentContext | null;
+      withoutRepository?: boolean;
+      policy?: { allowed: boolean;reason?: string };
+      verifyEvidence?: boolean;
+    } = {}) => {
+      const reassign = vi.fn(async (_plan: ReassignedWorkPlan) => undefined);
+      const cancel = vi.fn(async () => ({ canceled:true,cascadedWorkIds:[] }));
+      const assertReferences = vi.fn(async () => undefined);
+      const pinForDispatch = vi.fn(async (partnerId: string) => ({ partnerId,partnerRevisionId:"revision",registryRevision:1 }));
+      const service = new WorkOrchestrationService({
+        clock:new TestClock(),ids:new TestIds(),partners:{ pinForDispatch },policy:{ evaluate:async () => options.policy ?? { allowed:true } },
+        repository:{ commit:async () => undefined },
+        ...(options.verifyEvidence ? { evidence:{ assertReferences } } : {}),
+        ...(options.withoutRepository ? {} : { reassignment:{ reassign,cancel,
+          loadForReassignment:async () => options.context === undefined ? context : options.context } }),
+      });
+      return { service,reassign,cancel,assertReferences,pinForDispatch };
+    };
+
+    it.each([
+      { options:{ withoutRepository:true },actionId:"answer",code:"work_reassignment_unavailable" },
+      { options:{ context:null },actionId:"answer",code:"work_not_found" },
+      { options:{},actionId:"unrelated-answer",code:"work_resume_action_mismatch" },
+    ])("rejects $code without pinning or dispatching",async ({ options,actionId,code }) => {
+      const { service,reassign,pinForDispatch } = setup(options);
+      await expect(service.resume({ ...command,actionId })).rejects.toMatchObject({ code });
+      expect(pinForDispatch).not.toHaveBeenCalled();
+      expect(reassign).not.toHaveBeenCalled();
+    });
+
+    it.each([{ allowed:false,reason:"permission_denied" },{ allowed:false }])("does not commit a denied resume (%j)",async policy => {
+      const { service,reassign } = setup({ policy });
+      await expect(service.resume(command)).rejects.toMatchObject({ code:"work_resume_policy_denied" });
+      expect(reassign).not.toHaveBeenCalled();
+    });
+
+    it("preserves the acknowledged action and evidence when a write lease is temporarily busy",async () => {
+      const { service,reassign,assertReferences } = setup({ policy:{ allowed:false,reason:DISPATCH_POLICY_REASONS.workspaceLeaseConflict },verifyEvidence:true });
+      await expect(service.resume({ ...command,evidenceResultIds:["proof","proof"] })).resolves.toMatchObject({ actionId:"answer",workId:"work" });
+      expect(assertReferences).toHaveBeenCalledWith({ goalInputId:"goal",workbenchId:"wb",resultIds:["proof","proof"] });
+      expect(reassign).toHaveBeenCalledWith(expect.objectContaining({ evidenceResultIds:["proof"],instructions:command.instructions }));
+    });
+
+    it("requires an evidence validator before accepting new resumption references",async () => {
+      const { service,reassign,pinForDispatch } = setup();
+      await expect(service.resume({ ...command,evidenceResultIds:["proof"] })).rejects.toMatchObject({ code:"work_evidence_unavailable" });
+      expect(pinForDispatch).not.toHaveBeenCalled();
+      expect(reassign).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { options:{ withoutRepository:true },code:"work_reassignment_unavailable" },
+      { options:{ context:null },code:"work_not_found" },
+      { options:{ context:{ ...context,item:{ ...item,workbenchId:"other" } } },code:"work_workbench_mismatch" },
+    ])("rejects cancellation of an unavailable or foreign Work ($code)",async ({ options,code }) => {
+      const { service,cancel } = setup(options);
+      await expect(service.cancel({ workId:"work",workbenchId:"wb" })).rejects.toMatchObject({ code });
+      expect(cancel).not.toHaveBeenCalled();
+    });
   });
 
   it("cancels work only through the repository guard", async () => {

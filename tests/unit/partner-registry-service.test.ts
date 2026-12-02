@@ -8,9 +8,21 @@ import type { PartnerPromptStore } from "../../src/main/application/ports/partne
 import type { PartnerKnowledgeDocMeta, PartnerKnowledgeStore } from "../../src/main/application/ports/partner-knowledge.js";
 import type { AppendPartnerRevisionInput, PartnerRegistryRepository } from "../../src/main/application/ports/partner-registry.js";
 import { DomainError } from "../../src/main/domain/errors.js";
-import type { PartnerRevision } from "../../src/main/domain/partners/partner.js";
+import { partnerTemplateContainsWorkContext, type PartnerRevision } from "../../src/main/domain/partners/partner.js";
 import type { ModelSourceDto } from "../../src/shared/joi.js";
 import { TestClock, TestIds } from "../support/runtime-fixture.js";
+
+describe("reusable partner template scope", () => {
+  it.each([
+    { fields:["Use ISO-27001 guidance"],labels:["AI"],expected:false },
+    { fields:["Review the Orion project"],labels:["Orion"],expected:true },
+    { fields:["Review project: Orion"],labels:["Orion"],expected:true },
+    { fields:["Review orion-tools"],labels:["orion"],expected:false },
+    { fields:["Verify research methods"],labels:["research"],expected:false },
+  ])("evaluates the explicit scope of $fields",({ fields,labels,expected }) => {
+    expect(partnerTemplateContainsWorkContext(fields,labels)).toBe(expected);
+  });
+});
 
 class MemoryPartnerRegistry implements PartnerRegistryRepository {
   readonly history: PartnerRevision[] = [];

@@ -5,6 +5,7 @@ import { loadConfigFromFile } from "vite";
 import type { ViteUserConfig } from "vitest/config";
 
 interface WorkflowStep {
+  name?: string;
   env?: Record<string, string>;
   if?: string;
   run?: string;
@@ -124,7 +125,10 @@ describe("CI desktop installer contract", () => {
       "npm ci", "npm run i18n:check", "npm run typecheck", "npm run lint",
       "node scripts/ci-build.mjs", "npm run test:coverage", "npx playwright test",
     ]));
-    for (const step of workflow.jobs.verify.steps.filter(step => step.run && step.run !== "npm run ${{ matrix.package }}")) {
+    const coverageReport = workflow.jobs.verify.steps.find(step => step.name === "Report coverage failure totals");
+    expect(coverageReport).toMatchObject({ if: "failure() && steps.coverage.outcome == 'failure'" });
+    expect(coverageReport?.run).toContain("coverage/coverage-summary.json");
+    for (const step of workflow.jobs.verify.steps.filter(step => step.run && step.run !== "npm run ${{ matrix.package }}" && step !== coverageReport)) {
       expect(step.if).toBeUndefined();
     }
   });

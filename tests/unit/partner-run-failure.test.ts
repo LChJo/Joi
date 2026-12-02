@@ -1,4 +1,5 @@
 import {
+  canReassignFailedPartnerRun,
   classifyPartnerRunFailure,
   partnerRunArtifactsFromError,
   partnerRunFailureFromError,
@@ -7,6 +8,16 @@ import {
 } from "../../src/main/application/partners/partner-run-failure.js";
 
 describe("partner run failure classification", () => {
+  it.each([
+    { failure:undefined,expected:false },
+    { failure:{ sideEffectState:"NONE",retryable:false,reasonCode:"invalid_model" },expected:true },
+    { failure:{ sideEffectState:"NONE",retryable:false,reasonCode:"assistant_error" },expected:false },
+    { failure:{ sideEffectState:"UNKNOWN",retryable:true,reasonCode:"invalid_model" },expected:false },
+    { failure:{ sideEffectState:"OBSERVED",retryable:true,reasonCode:"upstream_stream_interrupted" },expected:false },
+    { failure:{ sideEffectState:"NONE",retryable:true,reasonCode:"upstream_stream_interrupted" },expected:true },
+  ])("admits replacement only for persisted safe failure facts (%j)",({ failure,expected }) => {
+    expect(canReassignFailedPartnerRun(failure)).toBe(expected);
+  });
   it.each([
     [{ code: "ETIMEDOUT" }, "ETIMEDOUT"],
     [{ code: "ECONNRESET" }, "ECONNRESET"],
