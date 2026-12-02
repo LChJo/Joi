@@ -3676,8 +3676,8 @@
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
       "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity. Migration 129 is included in the ordered legacy upgrade sequence. Legacy upgrade includes migration 130 without replaying queued or historical work.",
-      "hash": "787d5f50ff3eef5c0b34d6807a4bd097a43ae454a585f3778fe4b6678b18bf40",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "f2658ad3038c0aa7e0b90ea5ad820bf81208c7bbb8240ebb9038970d468f2b41",
+      "observedAt": "2026-12-02T18:08:17.557Z",
       "range": {
         "startLine": 1,
         "endLine": 1318
