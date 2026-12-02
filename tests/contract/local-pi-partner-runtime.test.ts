@@ -741,11 +741,14 @@ describe("Pi partner engine runtime", () => {
     await expect(run).rejects.not.toThrow("PRIVATE upstream payload");
   });
 
-  it("continues once after a transient model disconnect without replaying completed tool calls", async () => {
+  it.each(["work", "conversation"] as const)("keeps transient retry ownership at the %s boundary without replaying completed tools", async scope => {
     const faux = fauxProvider({ provider: "local-partner-transient-continuation" });
     faux.setResponses([
       fauxAssistantMessage([fauxToolCall("bash", { command: "git diff --stat" })], { stopReason: "toolUse" }),
-      fauxAssistantMessage([], { errorMessage: "Connection error.", stopReason: "error" }),
+      (_context, options) => {
+        if (scope === "work") expect(options?.maxRetries).toBe(0);
+        return fauxAssistantMessage([], { errorMessage: "Connection error.", stopReason: "error" });
+      },
       fauxAssistantMessage([fauxText("review completed after reconnect")]),
     ]);
     const models = createModels();
@@ -773,13 +776,15 @@ describe("Pi partner engine runtime", () => {
       skills: [], tools: ["bash"],
     });
 
-    await expect(runtime.runEphemeral(
-      { actionId: "action_review", workbenchId: "workbench_1", contextSnapshotId: "context_1", taskProjection: "review", workId: "work_review" },
+    const run = runtime.runEphemeral(
+      { actionId: "action_review", workbenchId: "workbench_1", contextSnapshotId: "context_1", taskProjection: "review", workId: "work_review", ...(scope === "conversation" ? { conversationId: "chat" } : {}) },
       revision,
       { knowledgeSection: "", skillEnvironmentKeys: [], skillSection: "" },
-    )).resolves.toMatchObject({ output: { body: "review completed after reconnect" }, status: "COMPLETED" });
+    );
+    if (scope === "work") await expect(run).rejects.toMatchObject({ partnerRunFailure: { phase: "MODEL", reasonCode: "connection_error", retryable: false, sideEffectState: "OBSERVED" } });
+    else await expect(run).resolves.toMatchObject({ output: { body: "review completed after reconnect" }, status: "COMPLETED" });
     expect(toolRuns).toBe(1);
-    expect(faux.state.callCount).toBe(3);
+    expect(faux.state.callCount).toBe(scope === "work" ? 2 : 3);
   });
 
   it("classifies an exhausted generic connection failure as safely retryable before side effects", async () => {
@@ -934,6 +939,8 @@ describe("Pi partner engine runtime", () => {
 
   it("classifies provider failures into distinct actionable codes", async () => {
     const cases: { errorMessage: string; reasonCode: string; retryable: boolean }[] = [
+      { errorMessage: 'API error: {"type":"error","error":{"type":"api_error","code":"UPSTREAM_STREAM_INTERRUPTED","message":"Synthetic upstream stream interrupted"}}', reasonCode: "upstream_stream_interrupted", retryable: true },
+      { errorMessage: 'API error: {"type":"error","error":{"type":"api_error","code":"UNKNOWN_PROVIDER_ERROR","message":"UPSTREAM_STREAM_INTERRUPTED"}}', reasonCode: "assistant_error", retryable: false },
       { errorMessage: "529 {\"type\":\"overloaded_error\",\"message\":\"upstream busy\"}", reasonCode: "server_error", retryable: true },
       // The route stated the window it allows, so a fresh attempt is sized to it rather than being
       // the same refused request.

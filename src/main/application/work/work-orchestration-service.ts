@@ -410,7 +410,7 @@ export class WorkOrchestrationService {
     if (!(["FAILED", "WAITING", "READY"] as const).includes(context.item.status as "FAILED" | "WAITING" | "READY")) {
       throw new DomainError("work_reassign_status_invalid", "Work cannot be reassigned in its current state.");
     }
-    const recoveryAttemptCount = await this.dependencies.recovery?.countRecoveryAttempts(input.workId) ?? 0;
+    const recoveryAttemptCount = await this.dependencies.recovery?.countRecoveryAttempts(input.workId, input.turnId) ?? 0;
     if (recoveryAttemptCount >= 2) throw new DomainError("work_recovery_exhausted", "Work recovery is limited to two rounds.");
     const pin = await this.dependencies.partners.pinForDispatch(input.partnerId);
     if (pin.partnerRevisionId === context.lastPartnerRevisionId) {

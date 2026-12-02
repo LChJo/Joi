@@ -17,6 +17,7 @@ import type { PartnerRunRequest } from "../../src/main/application/ports/partner
 import { enqueueGoalResultSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-result-synthesis.js";
 import { AgentDispatchComponent } from "../../src/main/application/actors/components/agent-dispatch-component.js";
 import { createJoiReasoningTools } from "../../src/main/infrastructure/pi/joi-reasoning-tools.js";
+import { wrapPartnerRunFailure } from "../../src/main/application/partners/partner-run-failure.js";
 
 async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-pi", selection?: "scoped" | "all") {
   const wb = await fixture.workbenchRegistry.create({ name: "test", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
@@ -91,6 +92,48 @@ function delivery(fixture: RuntimeFixture, capture: (text: string, request?: Par
 }
 
 describe("requirements dispatch and start gates", () => {
+  it.each(["NONE", "OBSERVED", "UNKNOWN"] as const)("only reassigns an interrupted stream with proven safe side effects: %s", async sideEffectState => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const alternative = await fixture.partners.add({ kind: "local-pi", displayName: "alternative", capabilities: [], skills: [], tools: [] });
+      await delivery(fixture, () => { throw wrapPartnerRunFailure({ code: "upstream_stream_interrupted" }, { phase: "MODEL", sideEffectState }); }).handle(ctx.claim);
+      const failure = fixture.database.transaction(db => db.prepare("SELECT reason_code,retryable,side_effect_state FROM work_result_failure_facts").get());
+      expect(failure).toEqual({ reason_code: "upstream_stream_interrupted", retryable: sideEffectState === "NONE" ? 1 : 0, side_effect_state: sideEffectState });
+      const reassign = { workbenchId: ctx.wb.workbenchId, workId: ctx.workId, turnId: "turn", partnerId: alternative.partnerId, requirementsRevision: 1, instructions: "Continue the assigned Work.", allRequirements: true };
+      if (sideEffectState === "NONE") {
+        await expect(ctx.work.reassign(reassign)).resolves.toMatchObject({ workId: ctx.workId });
+        const third = await fixture.partners.add({ kind: "local-pi", displayName: "second alternative", capabilities: [], skills: [], tools: [] });
+        await expect(ctx.work.reassign({ ...reassign, partnerId: third.partnerId })).rejects.toMatchObject({ code: "work_recovery_conflict" });
+      }
+      else await expect(ctx.work.reassign(reassign)).rejects.toMatchObject({ code: "work_reassign_failure_unsafe" });
+      expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM work_recovery_attempts WHERE source_work_id=?").get(ctx.workId))?.n).toBe(sideEffectState === "NONE" ? 1 : 0);
+      expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts WHERE work_id=?").get(ctx.workId))?.n).toBe(sideEffectState === "NONE" ? 2 : 1);
+    } finally { await fixture.close(); }
+  });
+  it("uses the persisted allocated recovery ordinal and cannot schedule a third interrupted Work attempt", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const alternative = await fixture.partners.add({ kind: "local-pi", displayName: "alternative", capabilities: [], skills: [], tools: [] });
+      await delivery(fixture, () => { throw wrapPartnerRunFailure({ code: "upstream_stream_interrupted" }, { phase: "MODEL", sideEffectState: "NONE" }); }).handle(ctx.claim);
+      await ctx.inbox.completeInput("goal", "turn");
+      const now = fixture.clock.now().toISOString();
+      fixture.database.transaction(db => {
+        for (const round of [1, 2]) db.prepare(`INSERT INTO joi_inbox_messages
+          (input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+          VALUES (?,?,'Synthetic recovery',?,?,'goal',?,?)`).run(`recovery-${String(round)}`, `work_recovery:${ctx.workId}:${String(round)}`, round === 1 ? "CONSUMED" : "PENDING", ctx.wb.workbenchId, now, now);
+      });
+      await ctx.inbox.createTurn({ inputId: "recovery-2", turnId: "recovery-turn", sessionId: "recovery-session", workbenchId: ctx.wb.workbenchId, createdAt: now, requirementsRevision: 1 });
+      const reassign = { workbenchId: ctx.wb.workbenchId, workId: ctx.workId, turnId: "recovery-turn", partnerId: alternative.partnerId, requirementsRevision: 1, instructions: "Continue the assigned Work.", allRequirements: true };
+      await expect(ctx.work.reassign(reassign)).resolves.toMatchObject({ workId: ctx.workId });
+      expect(fixture.database.transaction(db => db.prepare("SELECT attempt_no FROM work_recovery_attempts WHERE source_work_id=?").get(ctx.workId))?.attempt_no).toBe(2);
+      const reopened = new SqliteWorkPlanRepository(fixture.database);
+      expect(await reopened.countRecoveryAttempts(ctx.workId, "recovery-turn")).toBe(2);
+      await expect(ctx.work.reassign(reassign)).rejects.toMatchObject({ code: "work_recovery_exhausted" });
+      expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts WHERE work_id=?").get(ctx.workId))?.n).toBe(2);
+    } finally { await fixture.close(); }
+  });
   it.each(["scoped", "all"] as const)("closes a goal using %s requirement coverage from the actual dispatch tool through partner delivery and synthesis", async selection => {
     const fixture = await createRuntimeFixture();
     try {

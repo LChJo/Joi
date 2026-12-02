@@ -142,7 +142,7 @@ export interface WorkReassignmentRepository {
 
 export interface WorkRecoveryRepository {
   findSupplement?(sourceWorkId: string, turnId: string): Promise<SupplementReference | null>;
-  countRecoveryAttempts(workId: string): Promise<number>;
+  countRecoveryAttempts(workId: string, turnId?: string): Promise<number>;
   loadForSupplement(workId: string, turnId?: string): Promise<WorkSupplementContext | null>;
 }
 

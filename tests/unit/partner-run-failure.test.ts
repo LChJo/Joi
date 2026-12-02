@@ -10,6 +10,7 @@ describe("partner run failure classification", () => {
   it.each([
     [{ code: "ETIMEDOUT" }, "ETIMEDOUT"],
     [{ code: "ECONNRESET" }, "ECONNRESET"],
+    [{ code: "upstream_stream_interrupted" }, "upstream_stream_interrupted"],
     [{ status: 429 }, "http_429"],
     [{ statusCode: 503 }, "http_503"],
     [{ code: "partner_run_idle_timed_out" }, "partner_run_idle_timed_out"],
@@ -33,7 +34,7 @@ describe("partner run failure classification", () => {
   });
 
   it("blocks replay when side effects were observed or cannot be determined", () => {
-    for (const code of ["ETIMEDOUT", "partner_run_idle_timed_out", "partner_tool_timed_out"]) {
+    for (const code of ["ETIMEDOUT", "upstream_stream_interrupted", "partner_run_idle_timed_out", "partner_tool_timed_out"]) {
       expect(classifyPartnerRunFailure({ code }, { phase: "MODEL", sideEffectState: "OBSERVED" }).retryable).toBe(false);
       expect(classifyPartnerRunFailure({ code }, { phase: "MODEL", sideEffectState: "UNKNOWN" }).retryable).toBe(false);
     }

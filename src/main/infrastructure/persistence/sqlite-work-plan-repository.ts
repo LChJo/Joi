@@ -30,6 +30,7 @@ import { DomainError } from "../../domain/errors.js";
 import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
 import { consumeSatisfiedRequirementsReviews } from "./sqlite-goal-requirements-review.js";
 import { nextWorkRecoveryOrdinal } from "./sqlite-work-recovery-state.js";
+import { canReassignFailedPartnerRun } from "../../application/partners/partner-run-failure.js";
 import { assertGoalTurnCurrent, goalExecutionBlockedSql } from "./sqlite-goal-execution-guard.js";
 
 interface TransactionalDatabase {
@@ -497,12 +498,8 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
     });
   }
 
-  async countRecoveryAttempts(workId: string): Promise<number> {
-    return this.database.transaction((connection) => {
-      const row = connection.prepare("SELECT COUNT(*) AS n FROM work_recovery_attempts WHERE source_work_id = ?").get(workId) as Record<string, unknown>;
-      if (typeof row.n !== "number") throw new Error("work_recovery_record_invalid");
-      return row.n;
-    });
+  async countRecoveryAttempts(workId: string, turnId?: string): Promise<number> {
+    return this.database.transaction(connection => nextWorkRecoveryOrdinal(connection, workId, turnId) - 1);
   }
 
   /** Suspended execution can be canceled because no tool is in flight. */
@@ -573,8 +570,28 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
   async reassign(plan: ReassignedWorkPlan): Promise<void> {
     this.database.transaction((connection) => {
       assertWorkGoalOpen(connection, plan.workId);
-      const owner = connection.prepare("SELECT w.input_id,w.workbench_id,w.intent_json,COALESCE(ap.access_mode,w.access_mode) AS access_mode FROM work_items w LEFT JOIN work_access_policies ap ON ap.work_id=w.work_id WHERE w.work_id = ?").get(plan.workId);
+      const owner = connection.prepare("SELECT w.input_id,w.workbench_id,w.intent_json,w.status,COALESCE(ap.access_mode,w.access_mode) AS access_mode FROM work_items w LEFT JOIN work_access_policies ap ON ap.work_id=w.work_id WHERE w.work_id = ?").get(plan.workId);
       if (typeof owner?.input_id !== "string" || typeof owner.intent_json !== "string") throw new Error("work_brief_missing");
+      if (plan.recovery !== undefined) {
+        if (!["FAILED", "WAITING", "READY"].includes(String(owner.status))) throw new DomainError("work_reassign_status_invalid", "Work cannot be reassigned in its current state.");
+        if (owner.status === "FAILED") {
+          const failure = connection.prepare(`SELECT f.reason_code, f.retryable, f.side_effect_state
+            FROM dispatch_attempts a JOIN work_results r ON r.action_id=a.action_id AND r.work_id=a.work_id
+            JOIN work_result_failure_facts f ON f.result_id=r.result_id
+            WHERE a.dispatch_attempt_id=(SELECT latest.dispatch_attempt_id FROM dispatch_attempts latest WHERE latest.work_id=?
+              ORDER BY latest.created_at DESC, latest.dispatch_attempt_id DESC LIMIT 1)
+              AND r.is_authoritative=1 AND r.is_late=0 AND r.status='FAILED' LIMIT 1`).get(plan.workId);
+          if (!canReassignFailedPartnerRun(failure === undefined ? undefined : { reasonCode: failure.reason_code, retryable: failure.retryable === 1, sideEffectState: failure.side_effect_state })) {
+            throw new DomainError("work_reassign_failure_unsafe", "The failed Work has no safe replay authorization. Verify existing results and supplement only the remaining gap.");
+          }
+        }
+        const nextOrdinal = nextWorkRecoveryOrdinal(connection, plan.workId, plan.turnId);
+        if (nextOrdinal > 2) throw new DomainError("work_recovery_exhausted", "Work recovery is limited to two rounds.");
+        if (plan.recovery.attemptNo !== nextOrdinal) throw new DomainError("work_recovery_conflict", "The recovery generation has changed.");
+        const prior = connection.prepare(`SELECT 1 FROM dispatch_attempts a JOIN dispatch_plans p ON p.dispatch_plan_id=a.dispatch_plan_id
+          WHERE a.work_id=? AND p.turn_id=? AND json_extract(p.candidate_json,'$.reassignWorkId')=? LIMIT 1`).get(plan.workId, plan.turnId, plan.workId);
+        if (prior !== undefined) throw new DomainError("work_recovery_conflict", "A replacement attempt was already planned in this turn.");
+      }
       if (plan.evidenceResultIds !== undefined) assertGoalEvidenceReferences(connection, { goalInputId: owner.input_id, workbenchId: owner.workbench_id as string, resultIds: plan.evidenceResultIds });
       const revision = readStoredPartnerRevision(connection,plan.attempt.partnerRevisionId);
       const executionNeeds = readExecutionNeeds(plan.executionNeeds ?? (JSON.parse(owner.intent_json) as { executionNeeds?: unknown }).executionNeeds);

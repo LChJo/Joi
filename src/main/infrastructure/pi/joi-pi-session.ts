@@ -82,7 +82,8 @@ export async function createJoiPiSession(agent: { state: Pick<AgentState,"model"
       [key]: { ...compaction?.modelOverrides?.[key], reserveTokens: agent.state.model.contextWindow - Math.floor(agent.state.model.contextWindow * percent / 100) } } };
   }
   const settingsManager = SettingsManager.inMemory({ ...settings, ...(options.retryAttempts === undefined ? {} : {
-    retry: { enabled: options.retryAttempts > 0,maxRetries: options.retryAttempts } }) });
+    retry: { ...settings.retry, enabled: options.retryAttempts > 0,maxRetries: options.retryAttempts,
+      ...(options.retryAttempts === 0 ? { provider: { ...settings.retry?.provider, maxRetries: 0 } } : {}) } }) });
   const runtime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(),modelsStore: new InMemoryModelsStore(),modelsPath: null,refreshOnCreate: false });
   const provider = models.getProvider(agent.state.model.provider);
   if (provider !== undefined) runtime.registerNativeProvider(provider);

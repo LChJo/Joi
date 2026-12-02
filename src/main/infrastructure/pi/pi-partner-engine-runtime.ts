@@ -394,6 +394,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
         systemPrompt: configuredPrompt,
         messages: previous?.piSession === undefined ? restored ?? conversationSeedMessages(request, previous) : [],
       } }, models, execution.workspacePath ?? process.cwd(), {
+        ...(workScoped ? { retryAttempts: 0 } : {}),
         promptRules: this.#promptRules(input, tools, execution.workspacePath !== undefined),
         backgroundContext: [`Workbench scope: ${request.workbenchId}`, `Work item: ${request.workId}`, request.requiredContext,
           execution.promptSection, experience, input.knowledgeSection, (input.skillPaths?.length ?? 0) > 0 ? undefined : input.skillSection].filter(Boolean).join("\n\n"),
@@ -706,6 +707,7 @@ function assistantFailureSignal(messages: readonly unknown[]): Error | null {
     if (status === 401 || status === 403) return Object.assign(new Error("partner_provider_failed"),{ detail,status });
     if (/\b(?:prompt is too long|context length|maximum context|too many tokens)\b/iu.test(raw)) return codedProviderError("context_too_large", detail);
     if (status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429) return Object.assign(new Error("partner_provider_failed"),{ detail,status });
+    if (isUpstreamStreamInterrupted(raw)) return codedProviderError("upstream_stream_interrupted");
     if (/\b(?:invalid[ _-]?api[ _-]?key|authentication|unauthorized)\b/iu.test(raw)) return codedProviderError("invalid_api_key",detail);
     const knownCode = /\b(?:ECONNREFUSED|ECONNRESET|ENETUNREACH|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT)\b/iu.exec(raw)?.[0];
     if (knownCode !== undefined) return codedProviderError(knownCode.toUpperCase(), detail);
@@ -718,6 +720,16 @@ function assistantFailureSignal(messages: readonly unknown[]): Error | null {
     return codedProviderError("assistant_error", detail);
   }
   return null;
+}
+
+/** Match the provider's structured signal, not a coincidental substring in its free text. */
+function isUpstreamStreamInterrupted(raw: string): boolean {
+  const start = raw.indexOf("{");
+  if (start < 0) return false;
+  try {
+    const envelope = JSON.parse(raw.slice(start)) as { type?: unknown; error?: { type?: unknown; code?: unknown } } | null;
+    return envelope?.type === "error" && envelope.error?.type === "api_error" && envelope.error.code === "UPSTREAM_STREAM_INTERRUPTED";
+  } catch { return false; }
 }
 
 

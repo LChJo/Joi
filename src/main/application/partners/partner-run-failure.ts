@@ -17,6 +17,11 @@ export interface PartnerRunFailure {
   routeLimitLearned?: boolean;
 }
 
+/** A fresh Work attempt requires persisted proof that replay is safe. */
+export function canReassignFailedPartnerRun(failure: { sideEffectState: unknown; retryable: boolean; reasonCode: unknown } | undefined): boolean {
+  return failure?.sideEffectState === "NONE" && (failure.retryable || failure.reasonCode === "invalid_model");
+}
+
 interface PartnerRunFailureCarrier {
   partialArtifacts?: unknown;
   partnerRunFailure?: unknown;
@@ -35,6 +40,7 @@ const TRANSIENT_CODES = new Set([
   "ECONNREFUSED", "ECONNRESET", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT",
   "UND_ERR_CONNECT_TIMEOUT", "connect", "connection_error", "partner_run_idle_timed_out", "partner_run_timed_out",
   "partner_tool_timed_out", "rate_limited", "server_error", "timeout",
+  "upstream_stream_interrupted",
 ]);
 const ALTERNATE_SOURCE_CODES = new Set(["auth_forbidden", "http_403", "model_access_forbidden", "region_forbidden"]);
 const PHASES = new Set<PartnerRunFailurePhase>(["CONFIGURATION", "ENGINE", "EXECUTION", "MODEL", "RECOVERY"]);

@@ -101,7 +101,7 @@ Pi 不再采用 READ 工具运行后在第一次 Shell/写操作前 abort、保�
 
 ## 4. 结算与结果正确性
 
-业务运行身份在模型请求之前由稳定 Work/run/attempt/instance 和 SDK session 身份绑定。SDK 内部重试、工具轮次、压缩及队列处理不产生新的 Work attempt，也不提前增加业务失败/成功次数。
+业务运行身份在模型请求之前由稳定 Work/run/attempt/instance 和 SDK session 身份绑定。工具轮次、压缩及队列处理不产生新的 Work attempt，也不提前增加业务失败/成功次数。正式 Partner Work 显式关闭 SDK agent/provider 瞬时故障重试，待 settled 后交由 Joi 通过 ADR 0016 的持久有界恢复创建新 attempt；普通对话及主 Joi 推理的既有 SDK 重试设置不变。
 
 | 观察到的事实 | Joi 行为 |
 |---|---|

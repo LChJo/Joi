@@ -9,6 +9,8 @@ import { PiModelSourceValidator } from "../../src/main/infrastructure/pi/pi-mode
 import { RepositoryPiConfiguredModelResolver } from "../../src/main/infrastructure/pi/pi-configured-model-resolver.js";
 import { createModelSourceHttpFetch, withModelSourceHttpTransport } from "../../src/main/infrastructure/pi/model-source-http-transport.js";
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
+import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime.js";
+import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
 
 const credentials: CredentialStore = {
   read: () => Promise.resolve({ type: "api_key", key: "fake-lan-token" }), list: () => Promise.resolve([]),
@@ -54,6 +56,33 @@ async function withServer(handle: (request: IncomingMessage, response: ServerRes
 }
 
 describe("custom model sources over a case-sensitive HTTP proxy", () => {
+  it("settles an interrupted Anthropic SSE Work for Joi recovery without repeating the model request", async () => {
+    let calls = 0;
+    await withServer((request, response) => {
+      request.resume();
+      calls++;
+      const interrupted = { type: "error", error: { type: "api_error", code: "UPSTREAM_STREAM_INTERRUPTED", message: "Synthetic upstream response interrupted; PRIVATE fixture detail" } };
+      response.writeHead(200, { "content-type": "text/event-stream" });
+      const prefix = sse("anthropic").split("event: content_block_stop")[0] ?? "";
+      response.end(`${prefix}event: error\ndata: ${JSON.stringify(interrupted)}\n\n`);
+    }, async origin => {
+      const record = source(origin + "/", "anthropic");
+      record.source.status = "READY";
+      const pin = { sourceId: "lan", sourceRevisionId: "source-lan", modelId: "deepseek-flash", modelRevisionId: "model-lan", turnId: "turn" };
+      const resolver = new RepositoryPiConfiguredModelResolver({ credentials, repository: { get: () => Promise.resolve(record) } });
+      const runtime = new PiPartnerEngineRuntime({
+        contexts: { loadForExecution: () => Promise.resolve({ promptSection: "Synthetic", sanitized: {} }) },
+        prompts: { read: () => Promise.resolve(null) }, resolver,
+        sources: { selectInitial: () => Promise.resolve(pin) }, tools: { create: () => [], names: [] },
+      });
+      const revision = createPartnerRevision({ capabilities: [], createdAt: "2026-10-27T00:00:00.000Z", displayName: "Synthetic", kind: "local-pi", partnerId: "partner", partnerRevisionId: "revision", registryRevision: 1, skills: [], tools: [] });
+      const run = runtime.runEphemeral({ actionId: "action", workbenchId: "workbench", contextSnapshotId: "snapshot", taskProjection: "Synthetic task", workId: "work" }, revision,
+        { knowledgeSection: "", skillEnvironmentKeys: [], skillSection: "" });
+      await expect(run).rejects.toMatchObject({ partnerRunFailure: { phase: "MODEL", reasonCode: "upstream_stream_interrupted", retryable: true, sideEffectState: "NONE" } });
+      await expect(run).rejects.not.toHaveProperty("detail");
+      expect(calls).toBe(1);
+    });
+  });
   it.each(["anthropic", "openai"] as const)("validates and runs %s with the same compatible transport", async protocol => {
     const outcomes: number[] = [];
     await withServer((request, response) => {
