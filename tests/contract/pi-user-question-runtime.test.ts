@@ -3,6 +3,8 @@
 import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
 import { vi } from "vitest";
 import { Type } from "typebox";
+import { getExternalJobProvider } from "pi-subagents/external-job-provider";
+import { resolveSubagentCapabilityCeiling } from "pi-subagents/capability-ceiling";
 import type { AgentSession, ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import * as sessions from "../../src/main/infrastructure/pi/joi-pi-session.js";
 import { UserQuestionService } from "../../src/main/application/joi/user-question-service.js";
@@ -16,6 +18,7 @@ import { SqliteConversationSubagentStore } from "../../src/main/infrastructure/p
 import { SqlitePartnerRegistryRepository } from "../../src/main/infrastructure/persistence/sqlite-partner-registry-repository.js";
 import { createJoiSubagentTools } from "../../src/main/infrastructure/pi/joi-subagent-tools.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
+import type { ConversationChild, ConversationChildInput } from "../../src/main/application/ports/conversation-subagents.js";
 
 const scope = { kind: "CONVERSATION" as const, id: "synthetic-chat" };
 const revision = createPartnerRevision({ capabilities: [], createdAt: "2026-11-19T00:00:00Z", displayName: "Synthetic partner", kind: "local-pi", partnerId: "p", partnerRevisionId: "r", registryRevision: 1, skills: [], tools: [] });
@@ -34,6 +37,43 @@ function setupRuntime() {
   });
   return { faux, runtime };
 }
+
+it("CHAT-22 delivers the registered provider result through the real Pi parent tool loop", async () => {
+  const { faux, runtime } = setupRuntime();
+  let child: ConversationChild | undefined;
+  let sessionId: string | undefined;
+  const start = vi.fn(async (input: ConversationChildInput) => {
+    child = { ...input, childId: "synthetic-child", status: "COMPLETED", body: "Synthetic full child result" };
+    return child;
+  });
+  runtime.setSubagents({ start, list: async () => child === undefined ? [] : [child], cancel: async () => undefined,
+    settle: async () => child === undefined ? [] : [child] });
+  const originalCreateSession = sessions.createJoiPiSession;
+  const createSession = vi.spyOn(sessions, "createJoiPiSession").mockImplementation(async (...args) => {
+    const session = await originalCreateSession(...args);sessionId = session.sessionManager.getSessionId();return session;
+  });
+  const providerName = `joi-${request.workId}`;
+  faux.setResponses([
+    fauxAssistantMessage([fauxToolCall("subagent", { task: "Synthetic child task" }, { id: "delegate-once" })], { stopReason: "toolUse" }),
+    context => {
+      expect(sessionId).toBeDefined();
+      expect(getExternalJobProvider(providerName)).toBeDefined();
+      expect(resolveSubagentCapabilityCeiling(sessionId)).toMatchObject({ allowedAgents: ["joi-worker"], denyExtensions: true });
+      expect(context.messages.find(message => message.role === "toolResult" && message.toolCallId === "delegate-once")).toMatchObject({
+        content: [{ type: "text", text: JSON.stringify({ providerJobId: "synthetic-child", state: "completed", output: "Synthetic full child result" }) }],
+      });
+      return fauxAssistantMessage([fauxText("Parent used child result")]);
+    },
+  ]);
+  try {
+    const result = await runtime.runEphemeral(request, revision, execution);
+    expect(result.output.body).toContain("Parent used child result");
+    expect(start).toHaveBeenCalledOnce();
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ parentTurnId: request.workId, callId: "delegate-once", task: "Synthetic child task" }));
+    expect(getExternalJobProvider(providerName)).toBeUndefined();
+    expect(resolveSubagentCapabilityCeiling(sessionId)).toBeUndefined();
+  } finally { createSession.mockRestore(); }
+});
 
 describe("Pi durable questions", () => {
   it.each([false, true])("waits for a persisted answer and continues the same tool call (child=%s)", async subagentChild => {
@@ -116,7 +156,7 @@ describe("Pi durable questions", () => {
     const input = { parentTurnId: "parent", revision: childRevision, request: { ...request, actionId: "parent", workId: "parent", workbenchId: wb.workbenchId },
       sourcePin: { turnId: "parent", modelId: "faux", modelRevisionId: "mr", sourceId: "s", sourceRevisionId: "sr" } };
     const children = new ConversationSubagentService({ clock: fixture.clock, ids: fixture.ids, store: childStore,
-      execute: async (child, signal) => (await runtime.runEphemeral({ ...child.request, actionId: child.childId, workId: child.childId, subagentChild: true }, child.revision, execution, { signal })).output.body });
+      execute: async (child, signal) => (await runtime.runEphemeral({ ...child.request, actionId: child.childId, workId: child.childId, subagentChild: true }, child.revision, execution, { signal })).output });
     const controller = new AbortController();
     const tools = createJoiSubagentTools(children, input, [], controller.signal);
     const child = await children.start({ ...input, callId: "child", task: "Ask a synthetic question" });

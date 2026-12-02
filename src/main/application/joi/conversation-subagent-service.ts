@@ -1,4 +1,4 @@
-import type { ConversationChild,ConversationChildInput,ConversationSubagentStore,ConversationSubagentPort } from "../ports/conversation-subagents.js";
+import type { ConversationChild,ConversationChildInput,ConversationChildResult,ConversationSubagentStore,ConversationSubagentPort } from "../ports/conversation-subagents.js";
 import type { Clock,IdGenerator } from "../ports/runtime-store.js";
 import { DomainError } from "../../domain/errors.js";
 
@@ -11,7 +11,7 @@ export class ConversationSubagentService implements ConversationSubagentPort {
   readonly #active = new Map<string,{ parentTurnId: string;controller: AbortController;done: Promise<void> }>();
   #closed = false;
   constructor(private readonly dependencies: { clock: Clock;ids: IdGenerator;store: ConversationSubagentStore;
-    execute: (child: ConversationChild,signal: AbortSignal) => Promise<string>;kick?: () => void }) {}
+    execute: (child: ConversationChild,signal: AbortSignal) => Promise<ConversationChildResult>;kick?: () => void }) {}
   async start(input: ConversationChildInput): Promise<ConversationChild> {
     if (this.#closed) throw new DomainError("conversation_stopped","Conversation execution is closed.");
     if (input.task.trim() === "" || input.task.length > 64_000) throw new DomainError("subagent_task_invalid","Enter a bounded child task.");
@@ -37,8 +37,8 @@ export class ConversationSubagentService implements ConversationSubagentPort {
   async #execute(child: ConversationChild,signal: AbortSignal): Promise<void> {
     try {
       signal.throwIfAborted();
-      const body = await this.dependencies.execute(child,signal);
-      await this.dependencies.store.finish(child.childId,signal.aborted ? isShutdown(signal.reason) ? "INTERRUPTED" : "CANCELED" : "COMPLETED",body);
+      const result = await this.dependencies.execute(child,signal);
+      await this.dependencies.store.finish(child.childId,signal.aborted ? isShutdown(signal.reason) ? "INTERRUPTED" : "CANCELED" : "COMPLETED",result);
     } catch {
       await this.dependencies.store.finish(child.childId,signal.aborted ? isShutdown(signal.reason) ? "INTERRUPTED" : "CANCELED" : "FAILED");
     }

@@ -216,6 +216,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     sources: Pick<ReasoningSourceSelector, "selectInitial"> & Partial<Pick<ReasoningSourceSelector, "reportRunFailure" | "selectById">>;
     tools: PiCodingToolFactory;
     nativeSessions?: PiNativeSessionStore;
+    subagentResultsDirectory?: string;
     memory?: HistoricalMemoryReader;
     sessionSettings?: () => SettingsManager;
     runIdleTimeoutMillis?: number; toolTimeoutMillis?: number;
@@ -322,7 +323,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     const names = this.#toolNames(revision).filter(name => request.workspaceExecution?.accessCeiling !== "READ" || classifyLocalToolEffect(name) === "READ");
     const extensions = await createConversationPiExtensions({ selected: request.piExtensions ?? [], allowedTools: names, ...(execution.workspacePath === undefined ? {} : { cwd: execution.workspacePath }) });
     const children = this.#subagents === undefined || request.conversationId === undefined || request.subagentChild === true || request.subagentsEnabled === false ? undefined
-      : createJoiSubagentTools(this.#subagents, { parentTurnId: request.workId, revision, request, sourcePin: pin }, names, input.signal);
+      : createJoiSubagentTools(this.#subagents, { parentTurnId: request.workId, revision, request, sourcePin: pin }, names, input.signal,this.dependencies.subagentResultsDirectory);
     let session: AgentSession | undefined;
     let nativeReference: (() => NonNullable<PartnerSessionState["piNativeSession"]>) | undefined;
     const selected = names.filter(name => this.dependencies.tools.names.includes(name) && (execution.workspacePath !== undefined || (PI_WEB_ACCESS_TOOL_NAMES as readonly string[]).includes(name)));
@@ -408,7 +409,8 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
           onAnswer: questionId => { uiAnswers.add(questionId); },
         }) }),
       });
-    } catch (error) { await children?.close(true); await extensions.close(); queue.close(); throw error; }
+      children?.bindSession(session.sessionManager.getSessionId(), execution.workspacePath ?? process.cwd());
+    } catch (error) { session?.dispose(); await children?.close(true); await extensions.close(); queue.close(); throw error; }
     this.#active.set(input.instanceId, session);
     const active = session;
     const firstEntry = active.sessionManager.getEntryCount();

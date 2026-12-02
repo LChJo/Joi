@@ -1,13 +1,14 @@
 /* SQLite implements Promise-shaped application ports. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
-import type { ConversationChild,ConversationSubagentStore,ConversationChildInput } from "../../application/ports/conversation-subagents.js";
+import type { ConversationChild,ConversationSubagentStore,ConversationChildInput,ConversationChildResult } from "../../application/ports/conversation-subagents.js";
 import { DomainError } from "../../domain/errors.js";
 
 interface Database { transaction<T>(operation: (db: DatabaseSync) => T): T; }
 function child(row: Record<string,unknown>): ConversationChild {
   return { ...JSON.parse(String(row.input_json)) as ConversationChildInput,childId: String(row.child_id),status: row.status as ConversationChild["status"],
-    ...(typeof row.body === "string" ? { body: row.body } : {}) };
+    ...(typeof row.body === "string" ? { body: row.body } : {}),
+    ...(typeof row.artifacts_json === "string" ? { artifacts: JSON.parse(row.artifacts_json) as ConversationChildResult["artifacts"] } : {}) };
 }
 export class SqliteConversationSubagentStore implements ConversationSubagentStore {
   constructor(private readonly database: Database) {}
@@ -36,7 +37,7 @@ export class SqliteConversationSubagentStore implements ConversationSubagentStor
   async list(parentTurnId: string) { return this.database.transaction(db => db.prepare("SELECT * FROM conversation_subagents WHERE parent_turn_id=? ORDER BY rowid").all(parentTurnId).map(child)); }
   async claim(id: string) { return this.database.transaction(db => db.prepare(`UPDATE conversation_subagents SET status='RUNNING' WHERE child_id=? AND status='QUEUED'
     AND EXISTS (SELECT 1 FROM conversation_turns t WHERE t.turn_id=parent_turn_id AND t.status='RUNNING')`).run(id).changes > 0); }
-  async finish(id: string,status: ConversationChild["status"],body?: string) { this.database.transaction(db => db.prepare("UPDATE conversation_subagents SET status=?,body=? WHERE child_id=? AND status='RUNNING'").run(status,body ?? null,id)); }
+  async finish(id: string,status: ConversationChild["status"],result?: ConversationChildResult) { this.database.transaction(db => db.prepare("UPDATE conversation_subagents SET status=?,body=?,artifacts_json=? WHERE child_id=? AND status='RUNNING'").run(status,result?.body ?? null,result === undefined ? null : JSON.stringify(result.artifacts),id)); }
   async cancel(parentTurnId: string,id?: string) { this.database.transaction(db => db.prepare(`UPDATE conversation_subagents SET cancel_requested=1,
     status=CASE WHEN status='QUEUED' THEN 'CANCELED' ELSE status END WHERE parent_turn_id=? AND status IN ('QUEUED','RUNNING')${id === undefined ? "" : " AND child_id=?"}`).run(...(id === undefined ? [parentTurnId] : [parentTurnId,id]))); }
   async recover() { this.database.transaction(db => db.prepare("UPDATE conversation_subagents SET status='INTERRUPTED' WHERE status IN ('QUEUED','RUNNING')").run()); }

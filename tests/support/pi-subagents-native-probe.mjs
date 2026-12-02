@@ -1,0 +1,48 @@
+﻿import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import process from "node:process";
+import console from "node:console";
+
+const root = await mkdtemp(path.join(tmpdir(), "joi-pi-native-probe-"));
+const workspace = path.join(root, "workspace");
+const agentDir = path.join(root, "agent");
+const stateDir = path.join(root, "runs");
+await mkdir(workspace, { recursive: true });
+await mkdir(path.join(agentDir, "extensions", "subagent"), { recursive: true });
+await writeFile(path.join(agentDir, "extensions", "subagent", "config.json"), JSON.stringify({ autoResume: false, fleetView: false, asyncWidget: false, programStatus: false, enableSlashCommands: false, artifactDir: "temp", toolActivation: "eager", timeoutMs: 10000 }));
+// Process-local environment, never the caller's user configuration.
+for (const key of Object.keys(process.env)) {
+  if (!["PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR"].includes(key.toUpperCase())) delete process.env[key];
+}
+Object.assign(process.env, { HOME: root, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root, NPM_CONFIG_PREFIX: root, PATH: path.dirname(process.execPath), PI_CODING_AGENT_DIR: agentDir, PI_SUBAGENTS_TEMP_ROOT: stateDir });
+process.chdir(workspace);
+const { fauxProvider, fauxAssistantMessage, fauxToolCall, InMemoryCredentialStore, InMemoryModelsStore } = await import("@earendil-works/pi-ai");
+const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } = await import("@earendil-works/pi-coding-agent");
+const { default: registerSubagents } = await import("pi-subagents");
+const { registerAgent } = await import("pi-subagents/agents");
+const { registerExternalJobProvider } = await import("pi-subagents/external-job-provider");
+const { registerSubagentCapabilityCeiling } = await import("pi-subagents/capability-ceiling");
+const faux = fauxProvider({ provider: "joi-native-probe" });
+const modelRuntime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsStore: new InMemoryModelsStore(), modelsPath: null, refreshOnCreate: false });
+modelRuntime.registerNativeProvider(faux.provider);
+const sessionManager = SessionManager.inMemory(workspace);
+const ceiling = registerSubagentCapabilityCeiling({ sessionId: sessionManager.getSessionId(), source: "probe", ceiling: { allowedAgents: ["joi-worker"], allowedTools: [], denyExtensions: true } });
+let starts = 0, results = 0, resultSeen = false, errors = 0;
+const disposeProvider = registerExternalJobProvider({ name: "joi-native-probe", start(job) { starts++; if (job.agent !== "joi-worker" || job.cwd !== workspace) throw new Error("Invalid probe scope"); return { providerJobId: "fixture-job", state: "completed" }; }, status() { return { providerJobId: "fixture-job", state: "completed" }; }, reattach() { return { providerJobId: "fixture-job", state: "completed" }; }, result() { results++; return { providerJobId: "fixture-job", state: "completed", output: "PROBE_RESULT" }; } });
+const settingsManager = SettingsManager.inMemory({ cacheWarming: "off" });
+const loader = new DefaultResourceLoader({ cwd: workspace, agentDir, settingsManager, noExtensions: true, noSkills: true, noThemes: true, noContextFiles: true, noPromptTemplates: true, extensionFactories: [pi => { registerAgent({ pi, name: "joi-worker", definition: { description: "Synthetic external job", systemPrompt: "Synthetic job", runner: { type: "external-job", provider: "joi-native-probe" }, defaultAsync: true, defaultContext: "fresh", tools: [], inheritProjectContext: false, inheritGlobalContext: false, inheritSkills: false, allowNestedSubagents: false } }); registerSubagents(pi); }] });
+await loader.reload();
+const { session } = await createAgentSession({ cwd: workspace, agentDir, settingsManager, resourceLoader: loader, modelRuntime, model: faux.getModel(), sessionManager, tools: ["subagent"] });
+try {
+  await session.bindExtensions({ mode: "print", onError: () => { errors++; } });
+  const answer = context => { if (JSON.stringify(context.messages).includes("PROBE_RESULT")) resultSeen = true; return fauxAssistantMessage(resultSeen ? "Probe complete" : "Waiting for native completion"); };
+  faux.setResponses([fauxAssistantMessage([fauxToolCall("subagent", { agent: "joi-worker", task: "Synthetic fixture", async: true, context: "fresh" }, { id: "probe-tool" })], { stopReason: "toolUse" }), answer, answer, answer]);
+  await session.prompt("Synthetic probe");
+  await session.waitForIdle();
+  const notifications = session.agent.state.messages.filter(message => message.role === "custom" && JSON.stringify(message).includes("PROBE_RESULT")).length;
+  console.log(JSON.stringify({ starts, results, resultSeen, notifications, errors, calls: faux.state.callCount }));
+  if (!(starts === 1 && results >= 1 && resultSeen && notifications === 1 && errors === 0)) process.exitCode = 1;
+} finally { await session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" }); session.dispose(); disposeProvider(); ceiling.dispose(); process.chdir(path.dirname(root)); await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
+
+

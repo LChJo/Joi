@@ -43,6 +43,7 @@ export function wirePartners(input: {
   });
   const piRuntime = new PiPartnerEngineRuntime({
       nativeSessions,
+      subagentResultsDirectory: path.join(input.userDataDirectory,"pi-subagent-results"),
       memory: persistence.historicalMemory,
       usage: modelSourceStack.statistics,
       diagnostics,

@@ -41,7 +41,7 @@ export function wireConversations(input: {
       try {
         const result = await run();
         if (result.status !== "COMPLETED") throw new DomainError("subagent_execution_failed","Child execution did not complete.");
-        return result.output.body;
+        return { body: result.output.body,artifacts: result.output.artifacts };
       } finally { partnerStack.piRuntime.evictFromMemory(child.childId); }
     },
   });
