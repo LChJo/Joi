@@ -282,6 +282,13 @@ describe("Workbench Agent and joi home projections", () => {
       expect((await repository.listAgents({ workbenchId: workbench.workbenchId, limit: 50 })).items).toEqual(expect.arrayContaining([
         expect.objectContaining({ agentId: ephemeral.instanceId, canDelete: true, status: "COMPLETED" }),
       ]));
+      await fixture.partners.delete(partner.partnerId);
+      await expect(fixture.partners.list()).resolves.toEqual([]);
+      const historical = await repository.listAgents({ workbenchId: workbench.workbenchId, limit: 50 });
+      expect(historical.items.map(item => ({ name: item.partnerName, id: item.partnerId }))).toEqual([
+        { name: partner.displayName, id: partner.partnerId },
+        { name: partner.displayName, id: partner.partnerId },
+      ]);
       await expect(repository.dismiss({ agentId: resident.instanceId, workbenchId: workbench.workbenchId, dismissedAt: fixture.clock.now().toISOString() }))
         .rejects.toMatchObject({ code: "workbench_agent_resident_delete_forbidden" });
       await repository.dismiss({ agentId: ephemeral.instanceId, workbenchId: workbench.workbenchId, dismissedAt: fixture.clock.now().toISOString() });

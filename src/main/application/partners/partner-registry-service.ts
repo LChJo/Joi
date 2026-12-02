@@ -83,6 +83,7 @@ export class PartnerRegistryService {
   async update(partnerId: string, input: PartnerUpdateFields): Promise<PartnerDto> {
     assertNoWorkspace(input);
     const current = await this.#active(partnerId);
+    if (current.status === "DELETED") throw new DomainError("partner_not_found", "Partner was not found.");
     const toolPolicyMode = input.toolPolicyMode ?? (input.tools.length === 0 ? "ALL" : "CUSTOM");
     this.#assertLocalSkills(current.kind, input.engine ?? current.engine, input.skills, toolPolicyMode, input.tools);
     const engine = input.engine ?? current.engine;
@@ -179,6 +180,7 @@ export class PartnerRegistryService {
 
   async refreshA2aCard(partnerId: string, card: { capabilities: string[]; displayName: string; skills: string[]; tools?: string[] }): Promise<PartnerDto> {
     const current = await this.#active(partnerId);
+    if (current.status === "DELETED") throw new DomainError("partner_not_found", "Partner was not found.");
     const revision = mergeA2aCardRevision(current, {
       card,
       createdAt: this.dependencies.clock.now().toISOString(),
@@ -221,7 +223,6 @@ export class PartnerRegistryService {
   async delete(partnerId: string): Promise<PartnerDto> {
     const current = await this.#active(partnerId);
     if (current.status === "DELETED") return this.#public(current);
-    if (current.status !== "DISABLED") throw new DomainError("partner_disable_before_delete", "Partner must be disabled before deletion.");
     const inFlightCount = await this.dependencies.repository.countInFlight(partnerId);
     if (inFlightCount > 0) throw new DomainError("partner_delete_in_flight", "Partner still has in-flight dispatch attempts.");
     const revision = await this.dependencies.repository.append({

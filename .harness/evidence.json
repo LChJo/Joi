@@ -22,8 +22,8 @@
       "location": {
         "path": "docs/03-system-architecture.md"
       },
-      "hash": "c99ed5460d02f5180f53aef7be6982700bfad00f3e2f936f38b0236126e65f67",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "2d42dae8ce627131c5c20a641906bca8b689496d7f53115256f631f5286b9517",
+      "observedAt": "2026-12-01T17:03:36.274Z",
       "range": {
         "startLine": 1,
         "endLine": 375
@@ -274,8 +274,8 @@
       "location": {
         "path": "package.json"
       },
-      "hash": "2cd01e50035ce09fe0af6ce98f8b76ab491ccbf342fccc563393772360a6c047",
-      "observedAt": "2026-11-30T23:40:57.316Z",
+      "hash": "fa9890f3d8ae19f32c1cb3ab421c38ff3ef53575e73890805d6ea22e2b6c0c80",
+      "observedAt": "2026-12-02T00:18:17.390Z",
       "range": {
         "startLine": 1,
         "endLine": 163
@@ -848,11 +848,11 @@
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "73453375044c18066af3b37b55c4d3f8ebdc7d6732104207eefb8d2e03ff5a63",
-      "observedAt": "2026-12-01T07:57:42.062Z",
+      "hash": "580fb4184e4d94502d0901ab059685510ee5b13ff62ed660cddac68eb44ef7c9",
+      "observedAt": "2026-12-01T17:50:34.003Z",
       "range": {
         "startLine": 1,
-        "endLine": 819
+        "endLine": 821
       }
     },
     {
@@ -928,15 +928,15 @@
     {
       "id": "8b99a8d3-c9b5-4f56-aca5-67d33579c709",
       "kind": "source-code",
-      "claim": "One default-off Agent Browser switch selects or clears all available browser operations while preserving independent core tools. Legacy partial selections save as off without widening; unavailable catalogs preserve prior configuration. The family counts once. The Pi partner editor places network selection beside engine selection. Its cards use the active network model, and saving clears legacy partner model overrides.",
+      "claim": "One default-off Agent Browser switch selects or clears all available browser operations while preserving independent core tools. Legacy partial selections save as off without widening; unavailable catalogs preserve prior configuration. The family counts once. The Pi partner editor places network selection beside engine selection. Its cards use the active network model, and saving clears legacy partner model overrides. The card uses the shared overflow menu for editing, copying and deletion. Live in-flight Work disables deletion, and a bounded serial catalog refresh clears the restriction after completion.",
       "location": {
         "path": "src/renderer/PartnerPage.tsx"
       },
-      "hash": "9eeb27cb0fe603c1612d4a9d979fb3eed893201931423e701760cf335747916d",
-      "observedAt": "2026-11-21T12:17:22.540Z",
+      "hash": "39a4f6fb11a3758e5d232ed98fa5fd1465d990c670d1d7323bf5d876128459fb",
+      "observedAt": "2026-12-01T17:50:34.017Z",
       "range": {
         "startLine": 1,
-        "endLine": 583
+        "endLine": 604
       }
     },
     {
@@ -946,11 +946,11 @@
       "location": {
         "path": "src/renderer/styles.css"
       },
-      "hash": "89c1730e26dc62b1d7c3eb316b4c41025341a2786152bdb0151b81846e23ce43",
-      "observedAt": "2026-12-01T07:57:42.062Z",
+      "hash": "333fa1d545dfd3d33ea4f557291ca8971fbfbde8e836a117807a6bf1f3a7c27e",
+      "observedAt": "2026-12-01T17:50:34.023Z",
       "range": {
         "startLine": 1,
-        "endLine": 1691
+        "endLine": 1693
       }
     },
     {
@@ -970,15 +970,15 @@
     {
       "id": "a8d58319-cdbe-4c6d-ab62-1d334fa3b766",
       "kind": "source-code",
-      "claim": "Renderer regressions cover one browser-family switch, new and existing defaults, complete and partial stored selections, preserved core controls, grouped counts and catalog-failure preservation. AC-55 covers network field placement, bindings, legacy model cleanup and card status from the active model.",
+      "claim": "Renderer regressions cover one browser-family switch, new and existing defaults, complete and partial stored selections, preserved core controls, grouped counts and catalog-failure preservation. AC-55 covers network field placement, bindings, legacy model cleanup and card status from the active model. Menu regression covers idle deletion, in-flight deletion guards, action failures and live drain refresh.",
       "location": {
         "path": "tests/renderer/partner-page.test.tsx"
       },
-      "hash": "74e61adb2bd3b1403f850bf5e8b366961244572a45c7ce45ee3f83b1cdb99aae",
-      "observedAt": "2026-11-21T12:17:22.540Z",
+      "hash": "dca0a9fdeab2f62f2f27aa80fd84817441a71b1002b2f5d7b9b0c12c135b4d04",
+      "observedAt": "2026-12-01T17:50:34.035Z",
       "range": {
         "startLine": 1,
-        "endLine": 878
+        "endLine": 923
       }
     },
     {
@@ -1380,8 +1380,8 @@
       "location": {
         "path": "package-lock.json"
       },
-      "hash": "d03eb9cb596e81a3975acdb951a614c3fe22704fef133aeeac337b31a906b22e",
-      "observedAt": "2026-11-30T23:40:57.317Z",
+      "hash": "ecaa8a10b162846bd291db5d32bdecd39578e0cf8e18dfc8b7e012ab3e2c2ca2",
+      "observedAt": "2026-12-02T00:18:17.391Z",
       "range": {
         "startLine": 1,
         "endLine": 14193
@@ -1618,11 +1618,11 @@
         "path": "src/renderer/JoiHome.tsx"
       },
       "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation. Model network settings partition the configured list by DISABLED status, keep original priority labels, and reorder only the neighboring visible source within the same partition while retaining all other slots.",
-      "hash": "0ef478d3ed3d00f197af8c3712e35e5ebc8333e1f4c1a6b3697b3b188d1a3676",
-      "observedAt": "2026-12-01T07:57:42.062Z",
+      "hash": "6c05e142a03faa3200fa60d98e0fcd617a48ef142ce8e76116f108c74dae3b74",
+      "observedAt": "2026-12-01T17:50:34.060Z",
       "range": {
         "startLine": 1,
-        "endLine": 2119
+        "endLine": 2085
       }
     },
     {
@@ -1982,8 +1982,8 @@
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "d836cc3817966cfaea1e7863b30511b87c8d5abe5b18cd7533159fdcd267b29c",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "78cb894b5a57f4f4c8853e284446d99d4f5819817512a1f00a6a07ad0697a867",
+      "observedAt": "2026-12-01T17:03:36.290Z",
       "range": {
         "startLine": 1,
         "endLine": 72
@@ -2080,11 +2080,11 @@
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "c9aa7296fdb8f2a539a59eee8bfcffea2ef1c8717dcc97f92c6c372d78c1bfc1",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "534777b4c37067ded0495d72b0841cdd676d753aaa81b8e8bc98c5e88f2c4740",
+      "observedAt": "2026-12-01T17:03:36.291Z",
       "range": {
         "startLine": 1,
-        "endLine": 1165
+        "endLine": 1166
       }
     },
     {
@@ -2122,11 +2122,11 @@
       "location": {
         "path": "tests/unit/joi-reasoning-tools.test.ts"
       },
-      "hash": "0ca40cae6b2d0291eba89af78d36a7b716633666c41227785a12c4100cf592df",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "39035e5ea11e13948933f74c92b5a71528318d739f3c6964c1915bd9a1faa00e",
+      "observedAt": "2026-12-01T17:03:36.313Z",
       "range": {
         "startLine": 1,
-        "endLine": 1200
+        "endLine": 1214
       }
     },
     {
@@ -2328,29 +2328,29 @@
     {
       "id": "dd14b77b-3e78-4d08-8012-39d32d8e2aef",
       "kind": "source-code",
-      "claim": "Pinned Pi model sources are checked for current READY state before dispatch. Public configuration preserves the catalog during source-read failures and leaves native engines independent.",
+      "claim": "Pinned Pi model sources are checked for current READY state before dispatch. Public configuration preserves the catalog during source-read failures and leaves native engines independent. Idle active or disabled partners can be deleted directly; edits cannot revive a deleted identity.",
       "location": {
         "path": "src/main/application/partners/partner-registry-service.ts"
       },
-      "hash": "fea0c4adcca1fcbab264c7a43c93a222d871cb47bd058cc7822a616256c2dedf",
-      "observedAt": "2026-11-15T12:13:09.113Z",
+      "hash": "7caf282b4a95bae2226cb3a2cab1d93e62c28f603fa76f7542cf09a002cf12c0",
+      "observedAt": "2026-12-01T17:50:34.070Z",
       "range": {
         "startLine": 1,
-        "endLine": 459
+        "endLine": 460
       }
     },
     {
       "id": "0a318b41-99e0-4705-bcf0-b2157afc5f8c",
       "kind": "source-code",
-      "claim": "Synthetic source state transitions, source lookup failure, native isolation and immutable revision retention exercise dispatch admission.",
+      "claim": "Synthetic source state transitions, source lookup failure, native isolation and immutable revision retention exercise dispatch admission. Idle deletion is idempotent and rejects in-flight deletion and stale edits.",
       "location": {
         "path": "tests/unit/partner-registry-service.test.ts"
       },
-      "hash": "9738730e4f2b26f63a08f61372f935c3f4347701ea8372d8ef02ab71f536fee3",
-      "observedAt": "2026-11-15T12:13:09.113Z",
+      "hash": "038bb7e08403e877f78eda71eb406605170dcea4bca69cb966b352a9e6440c4e",
+      "observedAt": "2026-12-01T17:50:34.081Z",
       "range": {
         "startLine": 1,
-        "endLine": 473
+        "endLine": 475
       }
     },
     {
@@ -2444,8 +2444,8 @@
       "location": {
         "path": "docs/10-requirements-traceability.md"
       },
-      "hash": "d472780fe6544f4834e565ca403888cd174b443701630afd0c483d68aa74c5e9",
-      "observedAt": "2026-11-30T11:39:36.275Z",
+      "hash": "49c08bac2c640fc66ff74a688fb1e5ab787a0c58028af2ca44bb16b2c6775dff",
+      "observedAt": "2026-12-01T17:50:34.087Z",
       "range": {
         "startLine": 1,
         "endLine": 288
@@ -2724,11 +2724,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "79b7dfde289672b0ef88bd5d3129be5cb39b5f10db54cb5b94044316e419adc3",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "4dfa2fd6b261421622759f1a05af0d6a6b42ca0541ad9f666979c8780952db23",
+      "observedAt": "2026-12-01T17:03:36.322Z",
       "range": {
         "startLine": 1,
-        "endLine": 2077
+        "endLine": 2091
       }
     },
     {
@@ -2920,8 +2920,8 @@
       "location": {
         "path": "docs/02-ux-specification.md"
       },
-      "hash": "c5785572a2d04073972347a64a3bf1372098f4c03c2da28ed57d4dcc13e1aa28",
-      "observedAt": "2026-11-18T04:00:07.628Z",
+      "hash": "81bb6c77a51b29c43526d99c2b3ddf212dcce4b3ce93638c68ed26fddbdb28b8",
+      "observedAt": "2026-12-01T17:50:34.091Z",
       "range": {
         "startLine": 1,
         "endLine": 310
@@ -2948,8 +2948,8 @@
         "path": "tests/unit/joi-system-prompt.test.ts"
       },
       "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification. Prompt regression distinguishes named-occurrence corrections from enduring rules and internal quality targets from blocking user requirements. Checks module-local verification, routine model choice and concise intermediate progress policy. Prompt acceptance verifies the shared managed-root rule.",
-      "hash": "d180330c02a21edb693db8c5becaba7edc77fae854438f19df8740025e69f0e8",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "d763ec5aa9ff15cf8c683d8d9ce900661b3b619e94e70b95defef284b5d840c0",
+      "observedAt": "2026-12-01T17:03:36.335Z",
       "range": {
         "startLine": 1,
         "endLine": 158
@@ -3465,12 +3465,12 @@
       "location": {
         "path": "tests/integration/joi-dispatch-acceptance.test.ts"
       },
-      "claim": "Synthetic regression evidence for the documented Pi session ownership and compatibility boundaries at this test seam; it does not establish live-provider, real-user-data or all-platform behavior. Corrected dispatch through the real SDK and SQLite commits exactly one plan and returns without a second model completion request. A second work_dispatch in the same assistant batch is skipped and cannot invalidate or duplicate the committed plan.",
-      "hash": "5921c4ce66eeb1b7d475057064cb08d686b2ed0c27184300075d3e76c747acad",
-      "observedAt": "2026-12-01T00:57:50.013Z",
+      "claim": "Pi SDK dispatch recovery identifies the failing Work key, supports reuse and creation of a missing role, and preserves atomic plan and outbox counts. Exhaustion records the partner rejection without requesting user selection.",
+      "hash": "cc1e4fc1f8c032e1be8fca0cfac458aea66b10bfe8b9e134b2e5548db25fde71",
+      "observedAt": "2026-12-01T17:03:36.349Z",
       "range": {
         "startLine": 1,
-        "endLine": 114
+        "endLine": 147
       }
     },
     {
@@ -5002,15 +5002,15 @@
     {
       "id": "46dbac8d-f7e7-46b3-86c0-5bc9cb129b2b",
       "kind": "source-code",
-      "claim": "Goal-scoped Agent projections keep model receipts isolated by goal and run interval across resident reuse and a later retry, exclude summaries, preserve missing metadata and do not mix identities across changed sources. Tests legacy WAITING history without an owner and genuine live hidden user goal visibility.",
+      "claim": "Goal-scoped Agent projections keep model receipts isolated by goal and run interval across resident reuse and a later retry, exclude summaries, preserve missing metadata and do not mix identities across changed sources. Tests legacy WAITING history without an owner and genuine live hidden user goal visibility. Historical Agent projections retain the original partner name and identity after catalog deletion.",
       "location": {
         "path": "tests/integration/sqlite-workbench-agent-feed.test.ts"
       },
-      "hash": "1369347dd0298366ac046bb7869d767218ba20d84ad1c51ea22c2efb0b0f7ce1",
-      "observedAt": "2026-11-28T05:40:36.154Z",
+      "hash": "98f605ad9898ba3765a3f1f2fb7d29470cb388437a47076ca041345879875285",
+      "observedAt": "2026-12-01T17:50:34.102Z",
       "range": {
         "startLine": 1,
-        "endLine": 901
+        "endLine": 908
       }
     },
     {

@@ -833,10 +833,12 @@ html:has(.joi-drawer-backdrop) { min-width: 0; }
 .agent-load-more { justify-self: center; }
 
 .partner-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; padding-top: 22px; }
-.partner-card { display: grid; gap: 8px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); }
+.partner-card { position: relative; display: grid; gap: 8px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: var(--shadow); }
 .partner-card > small { color: var(--muted); }
-.partner-card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.partner-card-head { padding-right: 36px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .partner-card-head strong { font-size: 16px; }
+.partner-card-head .model-source-menu { position: absolute; top: 9px; right: 10px; }
+.partner-card-head .joi-goal-menu-list button:disabled { cursor: not-allowed; }
 .partner-card-desc { margin: 0; color: var(--ink); }
 .partner-card-desc.muted { color: var(--faint); }
 .partner-model-status { display: grid; gap: 2px; color: var(--muted); }

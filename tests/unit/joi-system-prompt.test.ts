@@ -78,7 +78,7 @@ describe("joi system prompt", () => {
     expect(prompt).toContain("pi-core engine");
     expect(prompt).toContain("sessionPolicy ephemeral");
     expect(prompt).toContain("RETRY_REQUIRED");
-    expect(prompt).toContain("Retry work_dispatch only once in the same Turn");
+    expect(prompt).toContain("Recover partner selection internally");
     expect(prompt).toContain("never substitute a partnerId or partnerRevisionId for instanceId");
     expect(prompt).toContain("Claim before work");
     expect(prompt).toContain("working-memory digest");

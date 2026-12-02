@@ -78,6 +78,13 @@ function strongerAccessMode(source: WorkAccessMode, requested: WorkAccessMode): 
   return rank[source] >= rank[requested] ? source : requested;
 }
 
+/** The rejected plan key identifies which partner binding the caller must repair. */
+export class WorkPartnerSelectionError extends DomainError {
+  constructor(error: DomainError, readonly workKey: string) {
+    super(error.code, error.message);
+  }
+}
+
 export class WorkOrchestrationService {
   constructor(private readonly dependencies: {
     clock: Clock;
@@ -131,10 +138,16 @@ export class WorkOrchestrationService {
       }
       byKey.set(request.key, request);
     }
-    for (const request of input.work) await this.#validateInstanceSelection(input.workbenchId, request);
-    // Pin once, then normalize before waves, policy checks and durable access records.
     const pins: PartnerDispatchPin[] = [];
-    for (const request of input.work) pins.push(await this.dependencies.partners.pinForDispatch(request.partnerId));
+    for (const request of input.work) {
+      try {
+        await this.#validateInstanceSelection(input.workbenchId, request);
+        pins.push(await this.dependencies.partners.pinForDispatch(request.partnerId));
+      } catch (error) {
+        if (error instanceof DomainError) throw new WorkPartnerSelectionError(error, request.key);
+        throw error;
+      }
+    }
     for (const [index, request] of input.work.entries()) {
       assertExecutionAccess(request.accessMode, request.executionNeeds, pins[index]?.localExecution);
       if (request.executionNeeds !== undefined && pins[index]?.localExecution !== undefined && request.acceptanceChecks?.some(check => check.kind === "ARTIFACT_PRESENT") && !request.executionNeeds.includes("FILE_WRITE")) {

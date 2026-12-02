@@ -155,6 +155,37 @@ describe("SQLite partner registry", () => {
     }
   });
 
+  it.each(["CANCELED", "FAILED", "COMPLETED"])("ignores a stale pending attempt on %s Work and retains its historical partner", async terminal => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-partner-stale-"));
+    const database = await openRuntimeDatabaseFixture(path.join(root, "runtime.sqlite"));
+    try {
+      const repository = new SqlitePartnerRegistryRepository(database);
+      const service = new PartnerRegistryService({ clock: new TestClock(), ids: new TestIds(), repository });
+      const partner = await service.add({ capabilities: [], displayName: "Historical reader", kind: "local-pi", skills: [], tools: ["read"] });
+      seedDispatchableWork(database, partner.partnerRevisionId, "PENDING");
+      await expect(service.delete(partner.partnerId)).rejects.toMatchObject({ code: "partner_delete_in_flight" });
+      const revision = await repository.getRevision(partner.partnerRevisionId);
+      if (revision === null) throw new Error("Missing fixture revision");
+      const fields = revision;
+      await expect(repository.append({ ...fields, partnerRevisionId: "r-deleted", status: "DELETED" }))
+        .rejects.toMatchObject({ code: "partner_delete_in_flight" });
+      await service.disable(partner.partnerId);
+      database.transaction(db => db.prepare("UPDATE work_items SET status=? WHERE work_id='work_seed'").run(terminal));
+      await expect(repository.countInFlight(partner.partnerId)).resolves.toBe(0);
+      await expect(service.delete(partner.partnerId)).resolves.toMatchObject({ status: "DELETED" });
+      await expect(service.list()).resolves.toEqual([]);
+      await expect(service.pinForDispatch(partner.partnerId)).rejects.toMatchObject({ code: "partner_not_available" });
+      await expect(repository.getRevision(partner.partnerRevisionId)).resolves.toMatchObject({ displayName: "Historical reader", status: "ACTIVE" });
+      await expect(repository.append({ ...fields, partnerRevisionId: "r-stale-edit" }))
+        .rejects.toMatchObject({ code: "partner_not_found" });
+      expect(database.transaction(db => db.prepare("SELECT status,partner_revision_id FROM dispatch_attempts WHERE dispatch_attempt_id='attempt_seed'").get()))
+        .toMatchObject({ status: "PENDING", partner_revision_id: partner.partnerRevisionId });
+    } finally {
+      database.close();
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("repairs a claimed migration version when the engine config column is absent", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-partner-engine-config-repair-"));
     const legacyMigrations = path.join(root, "legacy-migrations");

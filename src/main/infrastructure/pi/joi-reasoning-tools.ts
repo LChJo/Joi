@@ -5,7 +5,7 @@ import { } from "@earendil-works/pi-ai";
 import type { PartnerInstanceManager } from "../../application/partners/partner-instance-manager.js";
 import type { PartnerRegistryService } from "../../application/partners/partner-registry-service.js";
 import type { PartnerWorkMemoryService } from "../../application/partners/partner-work-memory-service.js";
-import type { WorkOrchestrationService } from "../../application/work/work-orchestration-service.js";
+import { WorkPartnerSelectionError, type WorkOrchestrationService } from "../../application/work/work-orchestration-service.js";
 import { DISPATCH_POLICY_REASONS } from "../../application/work/dispatch-policy.js";
 import { WORK_INSTRUCTIONS_MAX_CHARS } from "../../application/work/work-instructions.js";
 import type { ModelSourceService } from "../../application/model-sources/model-source-service.js";
@@ -148,7 +148,8 @@ export function createJoiReasoningTools(input: {
   turnId: string;
   work: Pick<WorkOrchestrationService, "cancel" | "plan" | "reassign" | "resume" | "supplement"> & Partial<Pick<WorkOrchestrationService, "listForGoal" | "listGoalPage" | "readBrief" | "refreshBrief">>;
 }): AgentTool[] {
-  let dispatchCorrectionOffered = false;
+  const partnerCorrections = new Map<string, number>();
+  let totalPartnerCorrections = 0;
   let dependencyCorrectionOffered = false;
   let acceptanceCorrectionOffered = false;
   let evidenceCorrectionOffered = false;
@@ -382,22 +383,22 @@ export function createJoiReasoningTools(input: {
         const correctable = reasonCode === "partner_not_found"
           || reasonCode === "partner_not_available"
           || reasonCode.startsWith("partner_instance_");
-        if (correctable && !dispatchCorrectionOffered) {
-          dispatchCorrectionOffered = true;
-          return rejected(result({
-            ...(reasonCode === "partner_not_found" ? {
-              hint: "Call partner_list_available again and copy an exact partnerId from the returned list into each Work. Never reconstruct or guess an ID. Retry the complete plan once; no Work was committed by this rejection.",
-            } : {}),
-            reasonCode, status: "RETRY_REQUIRED",
-          }));
-        }
-        if (correctable) {
-          await input.clarifications.requireClarification(
-            input.inputId,
-            "partner_selection_required",
-            "自动纠正后仍无法确定可用搭档。请选择一个搭档继续原任务。",
-          );
-          return result({ reasonCode: "partner_selection_required", status: "CLARIFICATION_REQUIRED" }, true);
+        if (correctable && !submission.started) {
+          const workKey = error instanceof WorkPartnerSelectionError ? error.workKey : arguments_.work[0]?.key;
+          const attempts = partnerCorrections.get(workKey ?? "") ?? 0;
+          // A plan contains at most 16 Works. Renaming keys cannot extend the Turn indefinitely.
+          if (attempts < 2 && totalPartnerCorrections < 32) {
+            partnerCorrections.set(workKey ?? "", attempts + 1);
+            totalPartnerCorrections++;
+            const candidates = (await input.partners.list())
+              .filter(partner => partner.status === "ACTIVE" && partner.configuration?.status !== "ACTION_REQUIRED")
+              .map(({ partnerId, displayName, capabilities }) => ({ partnerId, displayName, capabilities }));
+            const hint = reasonCode.startsWith("partner_instance_")
+              ? "Inspect partner_list_available for the same Workbench and partner. Omit instanceId for one-shot Work. For a required conversation continuation use its matching IDLE instance. Keep its session history and ownership."
+              : "Reuse the suitable partner's exact partnerId. Inspect partner_list_available for role and tools. If no role fits, use partner_create for the missing capability and copy its returned partnerId.";
+            return rejected(result({ status: "RETRY_REQUIRED", reasonCode, workKey, candidates,
+              hint: hint + " No Work was committed. Repair this binding and submit the complete plan with the same keys and dependencies." }));
+          }
         }
         return rejected(result({ reasonCode, status: "FAILED" }, true));
       }

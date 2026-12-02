@@ -337,6 +337,27 @@ describe("sqlite joi inbox clarify", () => {
     }
   });
 
+  it("automatically resumes an old internal partner selection gate exactly once", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { clock, database, ids } = fixture;
+      const workbench = await fixture.workbenchRegistry.create({ name: "Synthetic", personaSummary: "Synthetic", projectLabel: "Synthetic", scopeSummary: "Synthetic" });
+      const repository = new SqliteJoiInboxRepository(database, clock);
+      const inbox = new JoiInboxService({ clock, ids, repository });
+      const goal = await inbox.accept({ idempotencyKey: "old-selection", text: "Review", workbenchId: workbench.workbenchId });
+      await repository.requireClarification(goal.inputId, "partner_selection_required", "Choose");
+      const other = await inbox.accept({ idempotencyKey: "other-question", text: "Confirm scope", workbenchId: workbench.workbenchId });
+      await repository.requireClarification(other.inputId, "question_required", "Confirm scope?");
+      await repository.recoverInterruptedGoalReviews();
+      await repository.recoverInterruptedGoalReviews();
+      expect(await repository.loadInput(goal.inputId)).toMatchObject({ status: "ROUTED", body: "Review" });
+      const resumes = database.transaction(db => db.prepare("SELECT body FROM joi_inbox_messages WHERE goal_input_id=?").all(goal.inputId));
+      expect(resumes).toHaveLength(1);
+      expect(resumes[0]?.body).toContain("automatic partner selection");
+      expect(await repository.loadInput(other.inputId)).toMatchObject({ status: "CLARIFICATION_REQUIRED" });
+    } finally { await fixture.close(); }
+  });
+
   it("atomically applies a partner choice only to the matching clarification reason", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-partner-choice-"));
     const database = await openRuntimeDatabaseFixture(path.join(root, "runtime.sqlite"));

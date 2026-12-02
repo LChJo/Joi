@@ -233,16 +233,18 @@ describe("partner-registry-revision-before-dispatch", () => {
     expect(repository.history.map((revision) => revision.status)).toEqual(["ACTIVE", "DISABLED", "DELETED"]);
   });
 
-  it("requires disable before deletion and keeps repeated lifecycle commands idempotent", async () => {
+  it("allows direct deletion of idle active partners and keeps repeated lifecycle commands idempotent", async () => {
     const repository = new MemoryPartnerRegistry();
     const service = new PartnerRegistryService({ clock: new TestClock(), ids: new TestIds(), repository });
     const partner = await service.add({ capabilities: [], displayName: "Lifecycle", kind: "local-pi", skills: [], tools: [] });
 
-    await expect(service.delete(partner.partnerId)).rejects.toMatchObject({ code: "partner_disable_before_delete" });
-    const disabled = await service.disable(partner.partnerId);
-    expect(await service.disable(partner.partnerId)).toEqual(disabled);
+    repository.inFlight.set(partner.partnerId, 1);
+    await expect(service.delete(partner.partnerId)).rejects.toMatchObject({ code: "partner_delete_in_flight" });
+    repository.inFlight.set(partner.partnerId, 0);
     const deleted = await service.delete(partner.partnerId);
     expect(await service.delete(partner.partnerId)).toEqual(deleted);
+    await expect(service.update(partner.partnerId, { capabilities: [], displayName: "Stale edit", skills: [], tools: [] }))
+      .rejects.toMatchObject({ code: "partner_not_found" });
     await expect(service.disable(partner.partnerId)).rejects.toMatchObject({ code: "partner_not_found" });
   });
 

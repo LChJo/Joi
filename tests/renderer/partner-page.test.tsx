@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { ApiError, DigitalLifeApi } from "../../src/renderer/api.js";
 import { PartnerPage } from "../../src/renderer/PartnerPage.js";
@@ -23,6 +23,13 @@ function mockCatalog(api: DigitalLifeApi, partners: PartnerDto[]) {
   vi.spyOn(api, "engineSkills").mockResolvedValue({ items: [] });
 }
 
+async function partnerAction(name: string) {
+  if (screen.queryByRole("menu") === null) {
+    fireEvent.click(await screen.findByRole("button", { name: /更多操作$/u }));
+  }
+  return screen.getByRole("menuitem", { name });
+}
+
 describe("partner page", () => {
   it.each(["new","existing"])("CHAT-43 groups browser permissions in one default-off switch for a %s partner",async mode => {
     const api = new DigitalLifeApi("");
@@ -32,7 +39,7 @@ describe("partner page", () => {
     const create = vi.spyOn(api,"createPartner").mockResolvedValue(coder);
     const update = vi.spyOn(api,"updatePartner").mockResolvedValue(coder);
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button",{ name: mode === "new" ? "添加搭档" : "编辑" }));
+    fireEvent.click(mode === "new" ? await screen.findByRole("button", { name: "添加搭档" }) : await partnerAction("编辑"));
     if (mode === "new") fireEvent.change(screen.getByLabelText("名称"),{ target: { value: "Browser helper" } });
     fireEvent.click(screen.getByRole("tab",{ name: "高级" }));
     const tools = await screen.findByRole("group",{ name: "工具白名单" });
@@ -61,7 +68,7 @@ describe("partner page", () => {
     vi.spyOn(api,"engineCatalog").mockResolvedValue({ items: [{ available: true,id: "pi-core",tools: ["read","edit","browser_snapshot","browser_click"] }] });
     const update = vi.spyOn(api,"updatePartner").mockResolvedValue(partner);
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button",{ name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("tab",{ name: "高级" }));
     const browser = await screen.findByRole("switch",{ name: "Agent Browser" });
     expect(browser).toHaveProperty("checked",selection === "on");
@@ -77,7 +84,7 @@ describe("partner page", () => {
     if (!catalogAvailable) vi.spyOn(api,"engineCatalog").mockRejectedValue(new Error("Synthetic catalog unavailable"));
     const update = vi.spyOn(api,"updatePartner").mockResolvedValue(partner);
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button",{ name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("button",{ name: "保存修改" }));
     await waitFor(() => expect(update).toHaveBeenCalledWith("partner-1",expect.objectContaining({ tools: catalogAvailable ? ["read"] : partner.tools })));
   });
@@ -107,7 +114,7 @@ describe("partner page", () => {
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue({ ...legacy, skills: [] });
     render(<PartnerPage api={api} />);
     expect(await screen.findByText("有技能引用已失效，请重新选择本机已安装的技能。")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     const save = await screen.findByRole("button", { name: "保存修改" });
     expect(await screen.findByText("有效技能")).toBeInTheDocument();
     expect(save).toBeDisabled();
@@ -151,7 +158,7 @@ describe("partner page", () => {
     vi.spyOn(api, "engineSkills").mockResolvedValue({ items: [{ displayName: "有效技能", id: "agents/valid" }] });
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue({ ...partner, tools: ["read", "edit"] });
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("tab", { name: "高级" }));
     const save = await screen.findByRole("button", { name: "保存修改" });
     expect(save).toBeDisabled();
@@ -184,16 +191,54 @@ describe("partner page", () => {
     render(<PartnerPage api={api} />);
     fireEvent.click(await screen.findByLabelText("启用或停用 Local Coder"));
     await waitFor(() => expect(setEnabled).toHaveBeenCalledWith("partner-1", false));
-    fireEvent.click(screen.getByRole("button", { name: "复制" }));
+    fireEvent.click(await partnerAction("复制"));
     await waitFor(() => expect(duplicate).toHaveBeenCalledWith("partner-1"));
   });
 
-  it("gates deletion behind drain state exactly like the DRAIN policy", async () => {
+  it.each(["ACTIVE", "DISABLED"] as const)("disables deletion when a %s partner has in-flight Work", async status => {
     const api = new DigitalLifeApi("");
-    mockCatalog(api, [{ ...coder, inFlightCount: 1, status: "DISABLED" }]);
+    mockCatalog(api, [{ ...coder, inFlightCount: 1, status }]);
     render(<PartnerPage api={api} />);
-    expect(await screen.findByText("正在排空 1 项在途工作")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "删除搭档" })).toBeDisabled();
+    expect(await screen.findByText(/1.*项在途工作/u)).toBeInTheDocument();
+    expect(await partnerAction("删除搭档")).toBeDisabled();
+  });
+
+  it("enables the open delete option when the last in-flight Work finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = new DigitalLifeApi("");
+      mockCatalog(api, [{ ...coder, inFlightCount: 1, status: "DISABLED" }]);
+      render(<PartnerPage api={api} />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      fireEvent.click(screen.getByRole("button", { name: "Local Coder 更多操作" }));
+      expect(screen.getByRole("menuitem", { name: "删除搭档" })).toBeDisabled();
+      vi.spyOn(api, "listPartners").mockResolvedValue({ items: [{ ...coder, status: "DISABLED" }] });
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(screen.getByRole("menuitem", { name: "删除搭档" })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps edit, copy and delete in a permanent menu and deletes an idle active partner", async () => {
+    const api = new DigitalLifeApi("");
+    mockCatalog(api, [coder]);
+    const list = vi.spyOn(api, "listPartners");
+    const remove = vi.spyOn(api, "deletePartner").mockImplementation(() => {
+      list.mockResolvedValue({ items: [] });
+      return Promise.resolve({ ...coder, status: "DELETED" });
+    });
+    render(<PartnerPage api={api} />);
+    expect(await screen.findByRole("button", { name: "Local Coder 更多操作" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "编辑" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "复制" })).not.toBeInTheDocument();
+    expect(await partnerAction("编辑")).toBeEnabled();
+    expect(await partnerAction("复制")).toBeEnabled();
+    const deletion = await partnerAction("删除搭档");
+    expect(deletion).toBeEnabled();
+    fireEvent.click(deletion);
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("partner-1"));
+    expect(await screen.findByRole("heading", { name: "还没有搭档" })).toBeInTheDocument();
   });
 
   it("creates a local partner from the basic tab with redacted optional fields omitted", async () => {
@@ -222,7 +267,7 @@ describe("partner page", () => {
     });
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue({ ...coder, description: "擅长重构" });
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.change(screen.getByLabelText("描述（给 joi 做参考）"), { target: { value: "擅长重构" } });
     fireEvent.click(screen.getByRole("tab", { name: "高级" }));
     expect(screen.getByText("Kimi（kimi）")).toBeInTheDocument();
@@ -245,7 +290,7 @@ describe("partner page", () => {
     mockCatalog(api, [codexPartner]);
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue({ ...codexPartner, engine: "pi-core" });
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("tab", { name: "高级" }));
     fireEvent.change(screen.getByLabelText("搭档引擎"), { target: { value: "pi-core" } });
     fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
@@ -262,7 +307,7 @@ describe("partner page", () => {
     Object.assign(api, { revealPartnerPrompt: reveal });
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue({ ...coder, registryRevision: 2 });
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
 
     expect(screen.queryByDisplayValue("先核对事实。")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "查看提示词" }));
@@ -287,7 +332,7 @@ describe("partner page", () => {
     Object.assign(api, { revealPartnerPrompt: reveal });
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue({ ...coder, registryRevision: 2 });
     const { unmount } = render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("button", { name: "查看提示词" }));
     const editor = await screen.findByLabelText("替换内容");
     fireEvent.change(editor, { target: { value: "新提示词" } });
@@ -298,7 +343,7 @@ describe("partner page", () => {
 
     unmount();
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("button", { name: "查看提示词" }));
     expect(await screen.findByText("提示词没能读取，请重试。")).toBeInTheDocument();
     expect(screen.queryByText("private database path")).not.toBeInTheDocument();
@@ -311,7 +356,7 @@ describe("partner page", () => {
     Object.assign(api, { revealPartnerPrompt: vi.fn().mockResolvedValue({ prompt: "保持原样" }) });
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue({ ...coder, registryRevision: 2 });
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("button", { name: "查看提示词" }));
     expect(await screen.findByLabelText("替换内容")).toHaveValue("保持原样");
     const save = screen.getByRole("button", { name: "保存修改" });
@@ -346,7 +391,7 @@ describe("partner page", () => {
     });
     const remove = vi.spyOn(api, "deleteKnowledgeDoc").mockResolvedValue(undefined);
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     expect(await screen.findByText(/guide\.md/u)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "移除" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith("partner-1", "doc-1"));
@@ -369,9 +414,9 @@ describe("partner page", () => {
     render(<PartnerPage api={api} />);
     fireEvent.click(await screen.findByLabelText("启用或停用 Local Coder"));
     expect(await screen.findByText("搭档状态没切成。")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "复制" }));
+    fireEvent.click(await partnerAction("复制"));
     expect(await screen.findByText("搭档没能复制。")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "删除搭档" }));
+    fireEvent.click(await partnerAction("删除搭档"));
     expect(await screen.findByText("搭档还不能删除。")).toBeInTheDocument();
   });
 
@@ -401,7 +446,7 @@ describe("partner page", () => {
     vi.spyOn(api, "uploadKnowledgeDoc").mockRejectedValue(new ApiError("partner_kb_too_many", "知识库已满。", 400));
     vi.spyOn(api, "deleteKnowledgeDoc").mockRejectedValue(new Error("remove failed"));
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     expect(await screen.findByText(/guide\.md/u)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "移除" }));
     expect(await screen.findByText("知识库文档没移除。")).toBeInTheDocument();
@@ -416,7 +461,7 @@ describe("partner page", () => {
     mockCatalog(api, [coder]);
     vi.spyOn(api, "listKnowledgeDocs").mockRejectedValue(new Error("kb offline"));
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     expect(await screen.findByText("没能读取知识库。")).toBeInTheDocument();
   });
 
@@ -425,7 +470,7 @@ describe("partner page", () => {
     mockCatalog(api, [{ ...coder, engine: "claude-code", engineModelId: "claude-sonnet" }]);
     render(<PartnerPage api={api} />);
     expect(await screen.findByText("本机 · Claude Code")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("tab", { name: "高级" }));
     expect(screen.getByLabelText("模型名（可选覆盖）")).toBeInTheDocument();
   });
@@ -436,7 +481,7 @@ describe("partner page", () => {
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue(coder);
     render(<PartnerPage api={api} />);
     expect(await screen.findByText("远端 A2A · Pi core")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     expect(screen.getByText(/远端搭档的能力来自 Agent Card/u)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("描述（给 joi 做参考）"), { target: { value: "远端研究员" } });
     fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
@@ -530,7 +575,7 @@ describe("partner page", () => {
     const api = new DigitalLifeApi("");
     mockCatalog(api, [coder]);
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("tab", { name: "高级" }));
     fireEvent.click(screen.getByRole("tab", { name: "基础" }));
     expect(screen.getByLabelText("名称")).toBeInTheDocument();
@@ -545,7 +590,7 @@ describe("partner page", () => {
     const api = new DigitalLifeApi("");
     mockCatalog(api, [coder]);
     render(<PartnerPage api={api} />);
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("button", { name: "返回" }));
     expect(await screen.findByRole("heading", { name: "搭档" })).toBeInTheDocument();
     expect(screen.getByText("已返回搭档列表。")).toBeInTheDocument();
@@ -721,7 +766,7 @@ describe("partner page", () => {
     const update = vi.spyOn(api, "updatePartner").mockResolvedValue(revised);
     render(<PartnerPage api={api} />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.click(await partnerAction("编辑"));
     expect(await screen.findByText("TypeScript")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "高级" }));
     const network = screen.getByLabelText("大模型网络");

@@ -3,11 +3,24 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { AppendPartnerRevisionInput, PartnerRegistryRepository } from "../../application/ports/partner-registry.js";
+import { DomainError } from "../../domain/errors.js";
 import { legacyCodexPermissions, legacyToolPolicyMode, normalizeCodexPermissions, normalizeToolPolicyMode, type PartnerRevision } from "../../domain/partners/partner.js";
 import { mapStoredEngine, storageCliProtocol, storageEngine } from "./partner-engine-storage.js";
 
 interface TransactionalDatabase {
   transaction<T>(operation: (database: DatabaseSync) => T): T;
+}
+
+function countInFlight(connection: DatabaseSync, partnerId: string): number {
+  // Terminal Work cannot dispatch again, even if an older attempt has not settled.
+  const row = connection.prepare(`SELECT COUNT(*) AS count
+    FROM dispatch_attempts d
+    JOIN partner_revisions r ON r.partner_revision_id = d.partner_revision_id
+    JOIN work_items w ON w.work_id = d.work_id
+    WHERE r.partner_id = ? AND w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED')
+      AND d.status IN ('PENDING', 'DISPATCHED', 'ACCEPTED', 'RUNNING', 'WAITING_INPUT', 'WAITING_AUTH')`
+  ).get(partnerId) as { count: number };
+  return row.count;
 }
 
 type Row = Record<string, unknown>;
@@ -104,6 +117,12 @@ export class SqlitePartnerRegistryRepository implements PartnerRegistryRepositor
 
   async append(input: AppendPartnerRevisionInput): Promise<PartnerRevision> {
     return this.database.transaction((connection) => {
+      if (input.status !== "DELETED" && connection.prepare("SELECT 1 FROM partners WHERE partner_id=? AND status='DELETED'").get(input.partnerId) !== undefined) {
+        throw new DomainError("partner_not_found", "Partner was not found.");
+      }
+      if (input.status === "DELETED" && countInFlight(connection, input.partnerId) > 0) {
+        throw new DomainError("partner_delete_in_flight", "Partner still has in-flight dispatch attempts.");
+      }
       const state = connection.prepare("SELECT registry_revision FROM partner_registry_state WHERE singleton_id = 1").get() as { registry_revision?: unknown } | undefined;
       if (typeof state?.registry_revision !== "number") throw new Error("partner_registry_state_invalid");
       const registryRevision = state.registry_revision + 1;
@@ -151,16 +170,7 @@ export class SqlitePartnerRegistryRepository implements PartnerRegistryRepositor
   }
 
   async countInFlight(partnerId: string): Promise<number> {
-    return this.database.transaction((connection) => {
-      // UNKNOWN is a settled outcome (the attempt ended in an undetermined side-effect state),
-      // not an in-flight one, so it never holds a partner in drain. Mirrors attemptTerminal().
-      const row = connection.prepare(`SELECT COUNT(*) AS count
-        FROM dispatch_attempts d JOIN partner_revisions r ON r.partner_revision_id = d.partner_revision_id
-        WHERE r.partner_id = ? AND d.status IN
-          ('PENDING', 'DISPATCHED', 'ACCEPTED', 'RUNNING', 'WAITING_INPUT', 'WAITING_AUTH')`
-      ).get(partnerId) as { count: number };
-      return row.count;
-    });
+    return this.database.transaction(connection => countInFlight(connection, partnerId));
   }
 
   async getRevision(partnerRevisionId: string): Promise<PartnerRevision | null> {

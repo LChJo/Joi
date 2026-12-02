@@ -1658,6 +1658,17 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
   async recoverInterruptedGoalReviews(): Promise<void> {
     this.database.transaction((connection) => {
       const now=this.#clock.now().toISOString();
+      const partnerGates = connection.prepare(`SELECT g.goal_input_id, g.question_id, g.question_version
+        FROM joi_goal_execution_gates g JOIN joi_inbox_messages i ON i.input_id=g.goal_input_id
+        WHERE g.reason_code='partner_selection_required' AND g.status='WAITING_INPUT'
+          AND i.status='CLARIFICATION_REQUIRED' AND i.clarification_reason_code=g.reason_code
+          AND i.failed_at IS NULL AND i.canceled_at IS NULL AND i.dismissed_at IS NULL`).all();
+      for (const gate of partnerGates) {
+        clarifyJoiInputInTransaction(connection, String(gate.goal_input_id), {
+          expectedReasonCode: "partner_selection_required", expectedQuestionId: String(gate.question_id),
+          expectedQuestionVersion: Number(gate.question_version),
+        }, now);
+      }
       recoverInterruptedGoalReviews(connection,now);
       settleInterruptedJoiPlanning(connection,{now,stoppedBefore:new Date(Date.parse(now)-30_000).toISOString()});
     });
@@ -2014,11 +2025,14 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
     FROM work_items w
     WHERE w.input_id = ? AND w.status NOT IN ('COMPLETED','FAILED','CANCELED')
     ORDER BY w.created_at, w.work_id LIMIT 24`).all(goalInputId) as Row[];
-  const answer = patch.text ?? (historicalReview ? "沿用已有要求，重新核对已保存的成果并继续剩余工作。"
+  const automaticPartnerSelection = patch.expectedReasonCode === "partner_selection_required" && patch.text === undefined;
+  const answer = patch.text ?? (automaticPartnerSelection ? "Continue with automatic partner selection. Inspect existing Work and dispatch only missing work."
+    : historicalReview ? "沿用已有要求，重新核对已保存的成果并继续剩余工作。"
     : patch.workbenchId === undefined ? "已提交结构化选择。" : "已确认工作台选择。");
   const withdrawal = queueResolution === "WORK_QUESTION_WITHDRAWN";
   const resumeBody = [
-    withdrawal ? "A blocking question was withdrawn. Review the saved Work before resuming execution."
+    automaticPartnerSelection ? "Joi is resolving an internal dispatch binding. No user answer was supplied."
+      : withdrawal ? "A blocking question was withdrawn. Review the saved Work before resuming execution."
       : "A blocking question for this goal has been answered. Review the saved Work before resuming execution.",
     `goalInputId=${goalInputId}`,
     `questionId=${questionId}`,

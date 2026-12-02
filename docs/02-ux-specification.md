@@ -46,7 +46,7 @@
 - 高级页：搭档引擎三选——Pi core（默认）、Claude Code、Codex；后两者只探测用户环境安装的 CLI，未检测到时明确提示并由服务端拒绝保存。Pi core 显示模型源、模型与工具白名单；Claude Code 显示模型覆盖和工具白名单，并明确要求 Joi 进程环境提供 `ANTHROPIC_API_KEY`。Codex 显示模型覆盖与官方权限控件：工作区只读/可写、网络开关、网页搜索 disabled/cached/live；approval 固定 never，界面不提供 danger-full-access，也不再伪装成工具白名单。详见 ADR 0014。
 - 每张本机搭档卡都提供显式测试动作。Pi core 测试受管模型；Claude Code 与 Codex 必须通过各自官方适配器启动无工具最小调用，不能只以 PATH 存在冒充可用。Claude 缺少环境 API Key 时显示明确配置提示；其余失败按认证、模型、限流、服务、进程或通用原因安全归类，不展示原始输出。Codex 嵌套启动继续隔离四个上层环境覆盖并只解析用户 PATH 安装；普通终端配置保持原生继承。
 
-所有修改登记为新的不可变 revision，在途工作按旧 revision 完成（DRAIN）；复制搭档基于活跃 revision 产生独立副本，提示词与知识库另行复制。提示词正文、知识库正文与工作路径仅本机保存，不在列表接口返回；普通 Partner DTO 只可返回 `promptConfigured`，提示词正文仅由显式 reveal 响应返回且禁止缓存。替换和追加都生成新的私有提示词引用与 Partner revision；知识库只注入本机引擎的系统提示词，不发给远端 A2A。
+搭档卡右上角常驻更多操作菜单，包含编辑、复制、删除；启停和模型测试留在卡片上。启用或停用的搭档只要没有实际在途 Work 即可直接删除，在途时删除项置灰并显示数量。删除追加 DELETED revision，目录不再展示该搭档，历史 Agent 仍以原有不可变 revision 展示。所有修改登记为新的不可变 revision，在途工作按旧 revision 完成（DRAIN）；复制搭档基于活跃 revision 产生独立副本，提示词与知识库另行复制。提示词正文、知识库正文与工作路径仅本机保存，不在列表接口返回；普通 Partner DTO 只可返回 `promptConfigured`，提示词正文仅由显式 reveal 响应返回且禁止缓存。替换和追加都生成新的私有提示词引用与 Partner revision；知识库只注入本机引擎的系统提示词，不发给远端 A2A。
 
 下文“全部生命/生命创建向导”描述迁移前界面，只用于旧版本回归；JOI-01 上线后由本节替代。
 

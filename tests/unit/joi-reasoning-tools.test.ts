@@ -869,14 +869,28 @@ describe("joi reasoning tools", () => {
     },
   );
 
-  it.each(["partner_not_found", "partner_not_available"])("offers at most one automatic dispatch correction for %s in a Turn", async (reasonCode) => {
+  it.each(["partner_not_found", "partner_not_available"])("recovers %s per Work and ends exhausted dispatches with the original reason", async reasonCode => {
     const harness = makeTools({ planError: new DomainError(reasonCode, "private detail") });
-    const input = { dependencies: [], work: [{ accessMode: "READ", key: "w1", partnerId: "partner_1", title: "读取工程" }] };
-    await expect(harness.call("work_dispatch", input)).resolves.toMatchObject({ reasonCode, status: "RETRY_REQUIRED" });
-    await expect(harness.call("work_dispatch", input)).resolves.toEqual({ reasonCode: "partner_selection_required", status: "CLARIFICATION_REQUIRED" });
-    expect(harness.clarificationCalls).toEqual([expect.objectContaining({
-      reasonCode: "partner_selection_required",
-    })]);
+    const dispatch = (key: string) => harness.call("work_dispatch", {
+      dependencies: [], work: [{ accessMode: "READ", key, partnerId: "missing", title: "Read" }],
+    });
+    for (const key of ["first", "second", "first", "second"]) {
+      const response = await dispatch(key);
+      expect(response).toMatchObject({
+        status: "RETRY_REQUIRED", workKey: key, reasonCode,
+        candidates: [expect.objectContaining({ partnerId: partnerDto.partnerId })],
+      });
+      expect(response).toHaveProperty("hint", expect.stringContaining("partner_create"));
+    }
+    await expect(dispatch("first")).resolves.toMatchObject({ reasonCode, status: "FAILED" });
+    expect(harness.clarificationCalls).toEqual([]);
+  });
+
+  it("reports partner failure after commit begins without offering replay", async () => {
+    const harness = makeTools({ commitError: new DomainError("partner_not_available", "private detail") });
+    await expect(harness.call("work_dispatch", { work: [{ accessMode: "READ", key: "w", partnerId: "p", title: "Read" }] }))
+      .resolves.toMatchObject({ status: "FAILED", reasonCode: "partner_not_available" });
+    expect(harness.clarificationCalls).toEqual([]);
   });
 
   it("lets a recovery Turn call goal_resume after an early dispatch hits the closed gate", async () => {
