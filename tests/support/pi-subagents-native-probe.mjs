@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, realpath, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, readdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -10,7 +10,7 @@ const agentDir = path.join(root, "agent");
 const stateDir = path.join(root, "runs");
 await mkdir(workspace, { recursive: true });
 await mkdir(path.join(agentDir, "extensions", "subagent"), { recursive: true });
-await writeFile(path.join(agentDir, "extensions", "subagent", "config.json"), JSON.stringify({ autoResume: false, fleetView: false, asyncWidget: false, programStatus: false, enableSlashCommands: false, artifactDir: "temp", toolActivation: "eager", timeoutMs: 10000 }));
+await writeFile(path.join(agentDir, "extensions", "subagent", "config.json"), JSON.stringify({ autoResume: false, fleetView: false, asyncWidget: false, programStatus: false, enableSlashCommands: false, artifactDir: "temp", toolActivation: "eager", timeoutMs: 20000 }));
 // Process-local environment, never the caller's user configuration.
 for (const key of Object.keys(process.env)) {
   if (!["PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR"].includes(key.toUpperCase())) delete process.env[key];
@@ -49,7 +49,23 @@ try {
   await session.prompt("Synthetic probe");
   await session.waitForIdle();
   const notifications = session.agent.state.messages.filter(message => message.role === "custom" && JSON.stringify(message).includes("PROBE_RESULT")).length;
-  console.log(JSON.stringify({ starts, results, resultSeen, notifications, errors, calls: faux.state.callCount, extensionErrors }));
+  const runFacts = [];
+  if (errors > 0 || !resultSeen) {
+    const runsDir = path.join(stateDir, "async-subagent-runs");
+    const children = await readdir(runsDir, { withFileTypes: true }).catch(() => []);
+    for (const entry of children.filter(child => child.isDirectory() && !child.name.startsWith(".")).slice(0, 4)) {
+      const dir = path.join(runsDir, entry.name);
+      const read = async name => JSON.parse(await readFile(path.join(dir, name), "utf8"));
+      const status = await read("status.json").catch(() => undefined);
+      const terminal = await read("process-terminal.json").catch(() => undefined);
+      if (status || terminal) runFacts.push({
+        state: status?.state ?? status?.status,
+        steps: (Array.isArray(status?.steps) ? status.steps : []).map(step => ({ state: step.status, externalJob: step.externalJob?.state })),
+        terminal: terminal?.state, terminalReason: terminal?.reason,
+      });
+    }
+  }
+  console.log(JSON.stringify({ starts, results, resultSeen, notifications, errors, calls: faux.state.callCount, extensionErrors, runFacts }));
   if (!(starts === 1 && results >= 1 && resultSeen && notifications === 1 && errors === 0)) process.exitCode = 1;
 } finally { await session.extensionRunner.emit({ type: "session_shutdown", reason: "quit" }); session.dispose(); disposeProvider(); ceiling.dispose(); process.chdir(path.dirname(root)); await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 

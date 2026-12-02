@@ -11,6 +11,6 @@ it("CHAT-22 receives exactly one native package completion in an isolated SDK pa
       if (!(error instanceof Error) || !("code" in error) || error.code !== 1 || !("stdout" in error) || typeof error.stdout !== "string") throw error;
       return { stdout: error.stdout, failed: true };
     });
-  expect(JSON.parse(result.stdout.trim())).toMatchObject({ starts: 1,results: 1,resultSeen: true,notifications: 1,errors: 0,calls: 3,extensionErrors: [] });
+  expect(JSON.parse(result.stdout.trim())).toMatchObject({ starts: 1,results: 1,resultSeen: true,notifications: 1,errors: 0,calls: 3,extensionErrors: [],runFacts: [] });
   expect("failed" in result).toBe(false);
 }, 30_000);
