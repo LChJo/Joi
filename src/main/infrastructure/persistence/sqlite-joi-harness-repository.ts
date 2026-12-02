@@ -621,7 +621,9 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
     return this.database.transaction((connection) => {
       const { digest, now } = input;
       const gate = connection.prepare(`
-        SELECT rs.revision AS result_revision,o.disposition
+        SELECT rs.revision AS result_revision,o.disposition,
+          CASE WHEN m.reviewed_revision<rs.revision AND json_valid(o.synthesis_state_json)
+            THEN json_type(o.synthesis_state_json,'$.continuationProgress')='true' ELSE 0 END AS continuation_progress
           FROM joi_harness_maps m
           JOIN joi_goal_result_sets rs ON rs.original_input_id = m.goal_input_id
           JOIN joi_current_goal_outcomes o ON o.input_id = m.goal_input_id AND o.result_revision = rs.revision
@@ -675,7 +677,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
            SET reviewed_revision = ?, reviewed_requirements_revision = ?, continuation_used = continuation_used + ?,
                revision = revision + 1, updated_at = ?
           WHERE goal_input_id = ? AND (reviewed_revision < ? OR ?)`).run(
-        resultRevision, requirementRevision ?? null, gate.disposition === "CONTINUE" && inserted.changes === 1 ? 1 : 0,
+        resultRevision, requirementRevision ?? null, gate.disposition === "CONTINUE" && gate.continuation_progress !== 1 && inserted.changes === 1 ? 1 : 0,
         now, digest.goalInputId, resultRevision, digest.recoveryEpoch === undefined ? 0 : 1,
       );
       return inputId;

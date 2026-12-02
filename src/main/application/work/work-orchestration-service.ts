@@ -506,9 +506,8 @@ export class WorkOrchestrationService {
     if (!policy.allowed && policy.reason !== DISPATCH_POLICY_REASONS.workspaceLeaseConflict) {
       throw new DomainError("work_resume_policy_denied", policy.reason ?? "Work resume was denied.");
     }
-    // Continue in the instance that paused so the resident conversation keeps the question
-    // context. Never reference a disposed instance: dispatch would fail and the outbox row
-    // would retry forever. Fall back to a resident continuation when the instance is gone.
+    // Reuse the idle instance when possible. A fresh Pi Work instance can load its saved
+    // question checkpoint without consuming resident capacity; other engines keep resident continuation.
     const lastInstance = context.lastInstanceId === undefined || this.dependencies.instances === undefined
       ? null
       : await this.dependencies.instances.get(context.lastInstanceId);
@@ -528,7 +527,7 @@ export class WorkOrchestrationService {
           dispatchAttemptId,
           ...(lastInstance !== null && lastInstance.status === "IDLE" && context.lastPartnerRevisionId === pin.partnerRevisionId
             ? { instanceId: lastInstance.instanceId }
-            : { sessionPolicy: "RESIDENT" as const }),
+            : { sessionPolicy: pin.localExecution?.engine === "pi-core" ? "EPHEMERAL" as const : "RESIDENT" as const }),
           workId: input.workId,
         },
       },

@@ -143,7 +143,7 @@ Pi READY 来源只有最近五分钟内按 source/model/credential revision 完�
 
 目标复核清图沿用 AC-44/48 的用户门禁：即使复核已启动，写入时若目标正在等待用户回答（`WAITING_INPUT`）或恢复审阅（`REVIEWING`），`MAP_CLEARED` 也不得清图或消费问题版本；无门禁或门禁为 `OPEN` 时保留既有结项条件。
 
-综合证据不足但下一证据层明确、无需用户判断、凭据或扩权时，Joi 必须提交 `RESULT_CONTINUE`。每个 Wayfinder 目标默认持久授权两层自动续跑，重启和重复 tick 不得重置或重复消费额度。定时任务成功重新打开已收官目标时，为新执行授权最多两轮，不继承未消费的人工授权，每个目标的定时补充授权在一个 24 小时窗口内最多增加 24 轮。定时执行记录在目标收官前保持活动，规划回合完成不等于整轮完成。同一执行和需求版本内，补充评审后若稳定需求身份对应的缺口相同且没有相关的新核验证据，应提前暂停并保留一张待确认卡；无关联需求的缺口仍比较描述，兼容回退状态不视为新证据。辅助验证可标记为 advisory，但不得替代必需证据、解决真实冲突或单独触发续跑。显式仅限本轮的需求在下次定时成功认领时以新需求版本失效，存量和未声明期限的需求保持有效。定时综合以本次执行范围判定缺口，历史缺口仍影响当次要求时才驱动续跑。详见 ADR 0017。
+综合证据不足但下一证据层明确、无需用户判断、凭据或扩权时，Joi 必须提交 `RESULT_CONTINUE`。每个 Wayfinder 目标默认持久授权两轮未证明进展的自动续跑；当前综合必须以新入集的权威 PASSED 结果、核验 claim、有效需求范围及持久读取回执证明实际进展，正常推进不消费续跑额度，并恢复至少两轮无进展补充空间；历史消耗、实际 Work 失败恢复及定时授权计数不重置。重启和重复 tick 不得重复消费，同 revision 的重复复核不得复用进展凭证。定时任务成功重新打开已收官目标时，为新执行授权最多两轮，不继承未消费的人工授权，每个目标的定时补充授权在一个 24 小时窗口内最多增加 24 轮。定时执行记录在目标收官前保持活动，规划回合完成不等于整轮完成。同一执行和需求版本内，补充评审后若稳定需求身份对应的缺口相同且没有相关的新核验证据，应提前暂停并保留一张待确认卡；无关联需求的缺口仍比较描述，兼容回退状态不视为新证据。辅助验证可标记为 advisory，但不得替代必需证据、解决真实冲突或单独触发续跑。显式仅限本轮的需求在下次定时成功认领时以新需求版本失效，存量和未声明期限的需求保持有效。定时综合以本次执行范围判定缺口，历史缺口仍影响当次要求时才驱动续跑。详见 ADR 0017；定向回归：`semantic-synthesis-state.test.ts`。
 
 续跑确认须说明自动额度用尽或补充仍缺新证据，旁边展示已有安全结果正文并标为“当前结果与待补充内容”。说明缺失时如实提示。`RESULT_CONTINUE` 的综合要先说明已确认内容、具体未解决事项、对原目标的影响及下一步尝试，再呈现详细结果。桌面原目标卡提供输入框和三个操作。「继续完善」最多再授权两轮并进入原评审路径。「补充要求并继续」同时保存用户需求，经版本化门禁进入重新规划，复用已有成果。「保留当前结果」原子清图并形成 `COMPLETED_WITH_GAPS`，保留缺口摘要。阶段性结果仍保留当前结果标记。
 
@@ -196,6 +196,8 @@ JOI-01 是当前目标架构任务，按 W0-W7 串行收敛：W0 文档/ADR；W1
 2026-08-19 的搭档失败恢复增量以 AC-35/AC-41/AC-43 为门禁：失败结果只公开 `phase/reasonCode/retryable/sideEffectState`；仅 timeout/connect/429/5xx 且未观察到工具或文件副作用时，Joi 可把 READY model source 固定到新的 immutable Partner revision，并以同一 Work、全新 action/dispatch attempt 重派。鉴权、余额、配置、Skill、安全拒绝及副作用 `OBSERVED/UNKNOWN` 禁止盲目重放；恢复后旧 result revision 不得提前写入目标完成 outcome。
 
 2026-12-02 搭档流中断恢复映射 AC-35/41/43、PI-SESSION-09/10/11：正式 Pi Partner Work 的 SDK agent/provider 瞬时故障重试关闭，普通对话与主 Joi 推理维持既有设置。Anthropic SSE `UPSTREAM_STREAM_INTERRUPTED` 以固定原因 `upstream_stream_interrupted` 结算，只有 `NONE` 才进入 Joi 恢复；未知错误码不自动授权重派。重派事务校验最新权威失败与两轮持久预算，拒绝同一 Turn 重复派发及未知或已观察副作用。回归覆盖 `local-pi-partner-runtime.test.ts`、`model-source-http-compatibility.test.ts`、`partner-run-failure.test.ts` 和 `goal-requirements-delivery.test.ts`，使用合成 SSE 和临时 SQLite，不重放历史真实任务。
+
+2026-12-02 AC-53 / PI-SESSION-16：回答等待中的 Pi Work 时优先复用对应 IDLE 实例；原实例失效时通过同一 Work 的私有问题检查点和已确认回答启动 EPHEMERAL continuation，不要求新的常驻实例名额。保持稳定回答 action、原权限和 Work 身份，正常派发容量与工作区租约仍约束实际执行；其他引擎的恢复保持原契约。回归见 `work-orchestration-service.test.ts`、`pi-session-ownership.test.ts`。
 
 2026-09-03 的搭档权限与 403 自愈增量以 AC-65 为门禁：新建本机搭档默认全开，显式 `CUSTOM` 才按实际列表收窄且可关闭全部工具；运行提示必须与最终 SDK/工具参数一致。Pi 来源增加五分钟 freshness gate 与 revision 级并发合并，运行时 401/403 立即摘除并无工具复诊；403 原文只在内存分类，不进入 revision、结果或诊断。已有 engine conversation 不得覆盖终态错误事实。
 

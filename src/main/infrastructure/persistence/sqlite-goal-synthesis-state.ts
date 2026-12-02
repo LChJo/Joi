@@ -14,12 +14,14 @@ export function readStoredSynthesisState(value: unknown): GoalSynthesisState | u
     if (draft === undefined || !Number.isSafeInteger(stored.resultRevision) || !Number.isSafeInteger(stored.requirementsRevision)
       || !["MODEL", "LEGACY"].includes(stored.source)) return undefined;
     return { ...draft, resultRevision: stored.resultRevision, requirementsRevision: stored.requirementsRevision, source: stored.source,
+      ...(stored.continuationProgress === true ? { continuationProgress: true as const } : {}),
       claims: draft.claims.map((claim, index) => ({ ...claim, verification: stored.claims[index]?.verification === "VERIFIED" ? "VERIFIED" : "UNVERIFIED" })) };
   } catch { return undefined; }
 }
 
 interface GoalSynthesisInput {
   goalInputId: string; workbenchId: string; resultRevision: number; requirementsRevision: number; draft?: GoalSynthesisDraft; requireCoverage?: boolean;
+  progressAfterRevision?: number;
 }
 
 export function buildGoalSynthesisState(connection: DatabaseSync, input: GoalSynthesisInput): GoalSynthesisState {
@@ -57,12 +59,28 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
     }),
   };
   if (input.requireCoverage === true) assertGoalSynthesisCoverage(connection, contract, state, evidence);
-  const convergenceReadIds = previousContinuation === undefined ? new Set<string>()
+  const convergenceReadIds = previousContinuation === undefined && input.progressAfterRevision === undefined ? new Set<string>()
     : validResultReadIds(connection, input.goalInputId, state, new Set(state.claims.flatMap(claim => claim.resultIds)));
   const repeatedGaps = previousContinuation !== undefined && hasRepeatedSynthesisGaps(previousContinuation, state, (id, gapScope) => {
     const result = evidence.get(id);
     return convergenceReadIds.has(id) && result?.eligible === true && (gapScope === undefined || [...result.requirementIds].some(id => gapScope.has(id)));
   }, contract?.requirements);
+  if (!repeatedGaps && state.source === "MODEL" && input.progressAfterRevision !== undefined && input.progressAfterRevision < state.resultRevision) {
+    const mandatory = new Set(contract?.requirements.filter(requirement => requirement.mandatory).map(requirement => requirement.id) ?? []);
+    const candidates = new Set(state.claims.filter(claim => claim.verification === "VERIFIED").flatMap(claim => claim.resultIds.filter(id => {
+      const result = evidence.get(id);
+      return convergenceReadIds.has(id) && result?.eligible === true
+        && (mandatory.size === 0 || claim.requirementIds.some(requirementId => mandatory.has(requirementId) && result.requirementIds.has(requirementId)));
+    })));
+    if (candidates.size > 0 && connection.prepare(`SELECT 1 FROM joi_goal_result_members member
+      JOIN partner_result_events event ON event.event_id=member.event_id
+      JOIN work_results result ON result.run_id=event.run_id AND result.status=event.status
+      WHERE member.original_input_id=? AND member.revision>? AND member.revision<=?
+        AND result.result_id IN (SELECT value FROM json_each(?)) LIMIT 1`)
+      .get(input.goalInputId, input.progressAfterRevision, input.resultRevision, JSON.stringify([...candidates])) !== undefined) {
+      state.continuationProgress = true;
+    }
+  }
   return { state, repeatedGaps };
 }
 

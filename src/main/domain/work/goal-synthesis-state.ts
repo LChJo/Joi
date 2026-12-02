@@ -26,6 +26,8 @@ export interface GoalSynthesisState extends Omit<GoalSynthesisDraft, "claims"> {
   resultRevision: number;
   requirementsRevision: number;
   source: "MODEL" | "LEGACY";
+  /** Host-verified progress in this committed evidence revision; never supplied by a synthesis draft. */
+  continuationProgress?: true;
 }
 
 type RequirementImportance = Pick<GoalRequirement, "id" | "mandatory">;

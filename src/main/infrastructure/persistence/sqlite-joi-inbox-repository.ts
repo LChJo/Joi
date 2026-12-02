@@ -1402,10 +1402,14 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           JOIN joi_harness_maps m ON m.goal_input_id = o.input_id AND m.reviewed_revision >= o.result_revision
           WHERE o.input_id = ? AND o.disposition = 'CONTINUE' AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)`)
           .get(synthesis.goal_input_id) : undefined;
+        const progressAfterRevision = disposition === "CONTINUE" && existingCommit === undefined
+          ? Number(connection.prepare("SELECT result_revision FROM joi_goal_outcomes WHERE input_id=?").get(synthesis.goal_input_id)?.result_revision ?? 0)
+          : undefined;
         const { state: synthesisState, repeatedGaps } = assessGoalSynthesis(connection, {
           goalInputId: synthesis.goal_input_id, workbenchId: requirements?.workbenchId ?? String(connection.prepare("SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?").get(inputId)?.workbench_id),
           resultRevision: synthesis.result_revision, requirementsRevision: requirements?.revision ?? 0,
           requireCoverage: disposition === "COMPLETED",
+          ...(progressAfterRevision === undefined ? {} : { progressAfterRevision }),
           ...(completion.synthesisState === undefined ? {} : { draft: completion.synthesisState }),
         }, readStoredSynthesisState(previousContinuation?.synthesis_state_json));
         if (disposition === "COMPLETED") {
@@ -1418,9 +1422,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         const stalledRevision = repeatedGaps ? synthesis.result_revision : null;
         if (existingCommit === undefined) connection.prepare(`UPDATE joi_goal_liveness SET last_business_progress_at=MAX(COALESCE(last_business_progress_at,?),?)
           WHERE goal_input_id=?`).run(committedAt,committedAt,synthesis.goal_input_id);
-        connection.prepare(`UPDATE joi_harness_maps SET continuation_stalled_revision = ?
-          WHERE goal_input_id = ? AND status = 'ACTIVE' AND continuation_stalled_revision IS NOT ?`)
-          .run(stalledRevision, synthesis.goal_input_id, stalledRevision);
+        connection.prepare(`UPDATE joi_harness_maps SET continuation_stalled_revision = ?,
+          continuation_allowance = CASE WHEN ? THEN MAX(continuation_allowance, continuation_used + 2) ELSE continuation_allowance END
+          WHERE goal_input_id = ? AND status = 'ACTIVE'`)
+          .run(stalledRevision, synthesisState.continuationProgress === true ? 1 : 0, synthesis.goal_input_id);
         connection.prepare(`INSERT INTO joi_goal_outcomes
           (input_id, result_revision, disposition, completion_summary, completed_at, updated_at, requirements_revision, synthesis_state_json, completion_key)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

@@ -11,6 +11,7 @@ import { SqlitePiReasoningSessionStore } from "../../src/main/infrastructure/per
 import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-repository.js";
 import { GOAL_CONTINUATION_STALLED_PROMPT } from "../../src/shared/joi.js";
 import { WorkResultService } from "../../src/main/application/work/work-result-service.js";
+import { enqueueGoalResultSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-result-synthesis.js";
 
 const handoff = { version: 1 as const, conclusion: "SEMANTIC_CONCLUSION", requirementIds: [], evidenceResultIds: [], artifactRefs: [],
   unresolved: ["MIDDLE_GAP"], conflicts: ["CONFLICT_REQUIRES_REVIEW"] };
@@ -21,6 +22,108 @@ const state = { version: 1 as const,
   conflicts: [{ description: "CONFLICT_REQUIRES_REVIEW", resultIds: ["result-1", "result-2"] }] };
 
 describe("semantic incremental synthesis state", () => {
+  it("keeps four verified planned stages moving without charging any continuation round", async () => {
+    const fixture = await createGoalEvidenceFixture([{}, {}, {}, {}]);
+    const now = fixture.clock.now().toISOString();
+    const harness = new SqliteJoiHarnessRepository(fixture.database);
+    try {
+      await harness.createMap({ goalInputId: "goal", workbenchId: fixture.workbenchId, now });
+      fixture.database.transaction(db => {
+        db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal',?,1,0)").run(fixture.workbenchId);
+        db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',1,?)").run(JSON.stringify([{ id: "deliver", kind: "DELIVERABLE", mandatory: true, scope: "SCOPED", text: "Implement all planned stages", source: { sourceRevision: 1, start: 0, end: 1 } }]));
+        db.exec(`UPDATE partner_runs SET requirements_revision=1,requirement_ids_json='["deliver"]';
+          UPDATE joi_turns SET status='COMPLETED' WHERE turn_id='synthesis-turn';
+          UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id LIKE 'joi_result_input:%';`);
+      });
+      const read = new WorkResultService(fixture.repository, new SqliteGoalEvidenceRepository(fixture.database));
+      for (let revision = 1; revision <= 4; revision++) {
+        const inputId = fixture.database.transaction(db => {
+          db.prepare("UPDATE joi_goal_result_sets SET revision=? WHERE original_input_id='goal'").run(revision);
+          return enqueueGoalResultSynthesis(db, "goal", fixture.workbenchId, now);
+        });
+        assert(inputId !== null);
+        const turnId = `stage-${String(revision)}`;
+        await fixture.inbox.createTurn({ inputId, turnId, sessionId: "stages", workbenchId: fixture.workbenchId, createdAt: now, requirementsRevision: 1 });
+        const resultId = `result-${String(revision)}`;
+        await read.read({ goalInputId: "goal", workbenchId: fixture.workbenchId, resultId, receipt: { turnId, toolCallId: `read-${String(revision)}` } });
+        await fixture.inbox.completeInput(inputId, turnId, { outcome: "RESULT_CONTINUE", completionSummary: `Stage ${String(revision)} delivered`, synthesisState: {
+          version: 1, claims: [{ statement: "The verified implementation progressed", requirementIds: ["deliver"], resultIds: [resultId] }],
+          unresolved: [{ description: "Implement remaining stages", requirementIds: ["deliver"], resultIds: [] }], conflicts: [],
+        } });
+        const [digest] = await harness.listReviewDigests();
+        assert(digest !== undefined);
+        expect(await harness.listContinuationDecisionSeeds()).toEqual([]);
+        const reviewId = await harness.enqueueReview({ digest, now });
+        assert(reviewId !== null);
+        expect(await harness.enqueueReview({ digest, now })).toBeNull();
+        expect(fixture.database.transaction(db => db.prepare("SELECT continuation_used,continuation_allowance FROM joi_harness_maps WHERE goal_input_id='goal'").get())).toEqual({ continuation_used: 0, continuation_allowance: 2 });
+        fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(reviewId));
+      }
+    } finally { await fixture.close(); }
+  });
+  it.each(["VERIFIED", "UNREAD", "FAILED", "ALREADY_SEEN"] as const)("does not exhaust continuation on newly verified business progress: %s", async kind => {
+    const fixture = await createGoalEvidenceFixture([{}, { status: kind === "FAILED" ? "FAILED" : "COMPLETED" }]);
+    const now = fixture.clock.now().toISOString();
+    const harness = new SqliteJoiHarnessRepository(fixture.database);
+    try {
+      await harness.createMap({ goalInputId: "goal", workbenchId: fixture.workbenchId, now });
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE joi_harness_maps SET reviewed_revision=1,continuation_used=2,continuation_allowance=2 WHERE goal_input_id='goal'").run();
+        db.prepare(`INSERT INTO joi_goal_outcomes (input_id,result_revision,disposition,completion_summary,completed_at,updated_at,synthesis_state_json)
+          VALUES ('goal',1,'CONTINUE','First stage complete',?,?,?)`).run(now, now, JSON.stringify({ version: 1, resultRevision: 1, requirementsRevision: 0, source: "MODEL",
+            claims: [{ statement: "Stage one delivered", requirementIds: [], resultIds: ["result-1"], verification: "VERIFIED" }],
+            unresolved: [{ description: "Implement remaining stages", requirementIds: [], resultIds: [] }], conflicts: [] }));
+      });
+      const read = new WorkResultService(fixture.repository, new SqliteGoalEvidenceRepository(fixture.database));
+      await read.read({ goalInputId: "goal", workbenchId: fixture.workbenchId, resultId: "result-1", receipt: { turnId: "synthesis-turn", toolCallId: "old" } });
+      if (kind === "VERIFIED" || kind === "FAILED") await read.read({ goalInputId: "goal", workbenchId: fixture.workbenchId, resultId: "result-2", receipt: { turnId: "synthesis-turn", toolCallId: "new" } });
+      await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", { outcome: "RESULT_CONTINUE", completionSummary: "Continue implementation",
+        synthesisState: { version: 1, claims: [{ statement: "Stages delivered", requirementIds: [], resultIds: kind === "ALREADY_SEEN" ? ["result-1"] : ["result-1", "result-2"] }],
+          unresolved: [{ description: "Implement the next planned stage", requirementIds: [], resultIds: [] }], conflicts: [] } });
+      const reviews = await harness.listReviewDigests();
+      if (kind === "VERIFIED") {
+        expect(reviews).toHaveLength(1);
+        expect(await harness.listContinuationDecisionSeeds()).toEqual([]);
+        const digest = reviews[0];
+        assert(digest !== undefined);
+        expect(await harness.enqueueReview({ digest, now })).not.toBeNull();
+        expect(await harness.enqueueReview({ digest, now })).toBeNull();
+        expect(fixture.database.transaction(db => db.prepare("SELECT continuation_used,continuation_allowance FROM joi_harness_maps WHERE goal_input_id='goal'").get())).toEqual({ continuation_used: 2, continuation_allowance: 4 });
+      } else {
+        expect(reviews).toEqual([]);
+        expect(await harness.listContinuationDecisionSeeds()).toHaveLength(1);
+      }
+    } finally { await fixture.close(); }
+  });
+  it.each(["mandatory", "optional"] as const)("requires current mandatory evidence for progress across a requirement revision: %s", async kind => {
+    const fixture = await createGoalEvidenceFixture([{}, {}]);
+    const now = fixture.clock.now().toISOString();
+    const harness = new SqliteJoiHarnessRepository(fixture.database);
+    try {
+      await harness.createMap({ goalInputId: "goal", workbenchId: fixture.workbenchId, now });
+      const requirements = ["report", "appendix", "format"].map(id => ({ id, kind: "DELIVERABLE", mandatory: id !== "format", scope: "SCOPED", text: id, source: { sourceRevision: 1, start: 0, end: 1 } }));
+      const currentScope = kind === "mandatory" ? "report" : "format";
+      fixture.database.transaction(db => {
+        db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal',?,2,0)").run(fixture.workbenchId);
+        for (const revision of [1, 2]) db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',?,?)").run(revision, JSON.stringify(requirements));
+        db.prepare("UPDATE partner_runs SET requirements_revision=2,requirement_ids_json=? WHERE run_id='run-2'").run(JSON.stringify([currentScope]));
+        db.prepare("UPDATE joi_turns SET requirements_revision=2 WHERE turn_id='synthesis-turn'").run();
+        db.prepare("UPDATE joi_inbox_messages SET requirements_revision=2 WHERE input_id=?").run(fixture.inputId);
+        db.prepare("UPDATE joi_harness_maps SET reviewed_revision=0,continuation_used=2,continuation_allowance=2 WHERE goal_input_id='goal'").run();
+        db.prepare(`INSERT INTO joi_goal_outcomes (input_id,result_revision,requirements_revision,disposition,completion_summary,completed_at,updated_at,synthesis_state_json)
+          VALUES ('goal',1,1,'CONTINUE','Prior stage',?,?,?)`).run(now, now, JSON.stringify({ version: 1, resultRevision: 1, requirementsRevision: 1, source: "MODEL", claims: [],
+          unresolved: [{ description: "Report missing", requirementIds: ["report"], resultIds: [] }], conflicts: [] }));
+      });
+      const read = new WorkResultService(fixture.repository, new SqliteGoalEvidenceRepository(fixture.database));
+      await read.read({ goalInputId: "goal", workbenchId: fixture.workbenchId, resultId: "result-2", receipt: { turnId: "synthesis-turn", toolCallId: "read-new" } });
+      await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", { outcome: "RESULT_CONTINUE", completionSummary: "Continue remaining mandatory stages", synthesisState: {
+        version: 1, claims: [{ statement: "New result verified", requirementIds: [currentScope], resultIds: ["result-2"] }],
+        unresolved: [{ description: "Appendix missing", requirementIds: ["appendix"], resultIds: [] }], conflicts: [],
+      } });
+      expect(await harness.listReviewDigests()).toHaveLength(kind === "mandatory" ? 1 : 0);
+      expect(await harness.listContinuationDecisionSeeds()).toHaveLength(kind === "mandatory" ? 0 : 1);
+    } finally { await fixture.close(); }
+  });
   it.each([
     { changed: false, extra: "NONE", pauses: true },
     { changed: false, extra: "FAILED", pauses: true },

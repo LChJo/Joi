@@ -468,10 +468,11 @@ describe("work orchestration outbox", () => {
   it("resumes waiting work on the same revision and only reuses a live instance", async () => {
     const waitingItem: WorkItem = { accessMode: "NONE", workbenchId: "workbench-1", createdAt: "2026-07-16T00:00:00.000Z", status: "WAITING", title: "待答", updatedAt: "2026-07-16T00:00:00.000Z", workId: "work-1" };
     const reassigned: ReassignedWorkPlan[] = [];
-    const create = (options: { instance?: { instanceId: string; status: string } | null; item?: WorkItem }) => new WorkOrchestrationService({
+    const create = (options: { instance?: { instanceId: string; status: string } | null; item?: WorkItem; pi?: boolean }) => new WorkOrchestrationService({
       clock: new TestClock(), ids: new TestIds(),
       instances: { get: async () => options.instance === undefined ? null : options.instance as never },
-      partners: { pinForDispatch: async (partnerId) => ({ partnerId, partnerRevisionId: "revision-same", registryRevision: 3, minimumAccessMode: "WRITE" }) },
+      partners: { pinForDispatch: async (partnerId) => ({ partnerId, partnerRevisionId: "revision-same", registryRevision: 3, minimumAccessMode: "WRITE",
+        ...(options.pi === true ? { localExecution: { engine: "pi-core" as const, shell: true, fileWrites: true } } : {}) }) },
       policy: { evaluate: async () => ({ allowed: true }) },
       reassignment: {
         cancel: async () => ({ canceled: true, cascadedWorkIds: [] }),
@@ -500,6 +501,8 @@ describe("work orchestration outbox", () => {
 
     await expect(create({ item: { ...waitingItem, status: "COMPLETED" } }).resume({ instructions: "Continue the read-only task using the confirmed user answer.", workbenchId: "workbench-1", turnId: "turn", workId: "work-1" })).rejects.toMatchObject({ code: "work_resume_status_invalid" });
     await expect(create({ item: { ...waitingItem, workbenchId: "workbench-2" } }).resume({ instructions: "Continue the read-only task using the confirmed user answer.", workbenchId: "workbench-1", turnId: "turn", workId: "work-1" })).rejects.toMatchObject({ code: "work_workbench_mismatch" });
+    await expect(create({ pi: true, instance: { instanceId: "instance-1", status: "DISPOSED" } }).resume({ instructions: "Apply the confirmed answer to the saved Work.", workbenchId: "workbench-1", turnId: "turn-answered", workId: "work-1" }))
+      .resolves.toMatchObject({ outbox: { payload: { sessionPolicy: "EPHEMERAL", workId: "work-1" } } });
   });
 
   it("reuses the dispatch committed for the same persisted user action after a crash", async () => {
