@@ -572,6 +572,22 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       assertWorkGoalOpen(connection, plan.workId);
       const owner = connection.prepare("SELECT w.input_id,w.workbench_id,w.intent_json,w.status,COALESCE(ap.access_mode,w.access_mode) AS access_mode FROM work_items w LEFT JOIN work_access_policies ap ON ap.work_id=w.work_id WHERE w.work_id = ?").get(plan.workId);
       if (typeof owner?.input_id !== "string" || typeof owner.intent_json !== "string") throw new Error("work_brief_missing");
+      const answer = connection.prepare(`SELECT action.work_id,action.input_id,action.status,action.decision,r.status AS run_status,
+          r.dispatch_attempt_id,(SELECT a.dispatch_attempt_id FROM dispatch_attempts a WHERE a.work_id=action.work_id
+            ORDER BY a.created_at DESC,a.dispatch_attempt_id DESC LIMIT 1) AS latest_attempt
+        FROM joi_user_action_requests action LEFT JOIN partner_runs r ON r.run_id=action.run_id AND r.work_id=action.work_id
+        WHERE action.action_id=? AND action.kind='PARTNER_QUESTION'`).get(plan.attempt.actionId);
+      if (answer !== undefined && (owner.status !== "WAITING" || answer.work_id !== plan.workId || answer.input_id !== owner.input_id
+        || answer.status !== "RESOLVED" || answer.decision !== "RESUME" || answer.run_status !== "WAITING_INPUT"
+        || answer.dispatch_attempt_id !== answer.latest_attempt)) {
+        throw new DomainError("work_resume_action_mismatch", "The saved answer no longer applies to this waiting attempt.");
+      }
+      if (answer !== undefined) {
+        assertGoalTurnCurrent(connection,plan.turnId);
+        if (!connection.prepare("SELECT 1 FROM joi_main_turn_supervision WHERE turn_id=? AND goal_input_id=?").get(plan.turnId,owner.input_id)) {
+          throw new DomainError("goal_requirements_scope_invalid", "The answer belongs to another goal.");
+        }
+      }
       if (plan.recovery !== undefined) {
         if (!["FAILED", "WAITING", "READY"].includes(String(owner.status))) throw new DomainError("work_reassign_status_invalid", "Work cannot be reassigned in its current state.");
         if (owner.status === "FAILED") {

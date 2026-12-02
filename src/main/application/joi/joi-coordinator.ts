@@ -235,6 +235,7 @@ export class JoiCoordinator {
   async handle(inputId: string, signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) throw new DomainError("joi_turn_aborted", "joi turn was canceled before it started.");
     if (inputId.startsWith("joi_result_input:goal:") && await this.dependencies.store.deferObsoleteSynthesis?.(inputId)) return;
+    if (inputId.startsWith("joi_stability:answer:") && await this.dependencies.store.consumeObsoletePartnerAnswerReview?.(inputId)) return;
     const input = await this.dependencies.store.loadInput(inputId);
     if (input === null) throw new DomainError("joi_input_not_found", "joi input was not found.");
     if (input.status === "CONSUMED") return;

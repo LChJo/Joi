@@ -4,6 +4,7 @@ import { GOAL_NO_PROGRESS_LIMIT, reduceGoalLifecycle, type GoalIntentKind, type 
 import type { GoalCheckCandidate, GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
 import { goalResourceProgress } from "./sqlite-goal-resource-witness.js";
 import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
+import { firstPendingGoalInput } from "./sqlite-partner-answer-review.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import type { JoiGoalLifecycleDto } from "../../../shared/joi.js";
 import { JOI_TURN_FAILURE_LIMIT,JOI_TURN_RETRY_MAX_MILLIS,isTerminalTurnFailure } from "../../domain/work/joi-turn-recovery.js";
@@ -70,11 +71,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
     LEFT JOIN joi_turn_finalizations f ON f.turn_id=t.turn_id AND f.status='PENDING'
     WHERE (i.input_id=? OR i.goal_input_id=?) AND t.turn_id<>? AND (f.status='PENDING' OR ${GOAL_UNSETTLED_TURN_SQL})
     ORDER BY t.rowid DESC LIMIT 1`).get(goalId,goalId,settlingTurnId ?? '') as Row | undefined;
-  const pending = db.prepare(`SELECT i.input_id,i.created_at,i.turn_retry_at,i.turn_failed_at,i.turn_failure_count,i.turn_failure_reason_code,intent.kind FROM joi_inbox_messages i
-    LEFT JOIN joi_goal_intents intent ON intent.input_id=i.input_id
-    WHERE (i.input_id=? OR i.goal_input_id=?) AND i.status='PENDING' AND i.failed_at IS NULL
-      AND (intent.input_id IS NULL OR intent.epoch=?)
-      AND i.canceled_at IS NULL AND i.dismissed_at IS NULL ORDER BY i.created_at,i.input_id LIMIT 1`).get(goalId,goalId,Number(goal.epoch)) as Row | undefined;
+  const pending = firstPendingGoalInput(db,goalId,Number(goal.epoch));
   const partners = db.prepare(`SELECT MAX(CASE WHEN r.status='RUNNING' AND s.state='RUNNING'
       AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING')) THEN s.last_progress_at END) AS last_progress_at,
       COALESCE(SUM(r.status='RUNNING' AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING'))),0) AS executing,

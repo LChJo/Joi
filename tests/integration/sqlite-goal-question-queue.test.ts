@@ -1,3 +1,4 @@
+import { onTestFinished } from "vitest";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
 import { UserQuestionService } from "../../src/main/application/joi/user-question-service.js";
@@ -16,6 +17,8 @@ import { createWorkResult } from "../../src/main/domain/work/work-result.js";
 import { createModelSource } from "../../src/main/domain/model-sources/model-source.js";
 import type { PrimaryReasoningRuntime } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 import { SqliteModelSourceRepository } from "../../src/main/infrastructure/persistence/sqlite-model-source-repository.js";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { transitionGoalControl } from "../../src/main/domain/work/goal-control-transition.js";
 
 async function setup() {
   const fixture = await createRuntimeFixture();
@@ -50,7 +53,145 @@ async function setup() {
   return { fixture,repository,inbox,store,questions,workbench,goal,ask,list,resumes };
 }
 
+async function setupAnsweredDependency(currentSnapshot = false) {
+  const s = await setup();
+  onTestFinished(async () => { s.questions.close(); await s.fixture.close(); });
+  const { database, clock } = s.fixture;
+  const workbenchId = s.workbench.workbenchId;
+  const goal = s.goal.inputId;
+  const now = clock.now().toISOString();
+  await s.ask("a");
+  const [question] = await s.list();
+  if (!question) throw new Error("Missing partner question");
+  await s.questions.answer(question.scope,question.questionId,{ version:question.version,text:"Use the existing report." });
+  const resume = String(s.resumes()[0]?.input_id);
+  await s.repository.createTurn({ inputId:resume,turnId:"answer-review",sessionId:"review",workbenchId,createdAt:now });
+  await s.repository.resumeGoal({ inputId:resume,turnId:"answer-review" });
+  database.transaction(db => {
+    db.prepare("UPDATE work_items SET status='PLANNED' WHERE work_id='work-b'").run();
+    db.prepare("INSERT INTO work_dependencies(work_id,depends_on_work_id) VALUES ('work-b','work-a')").run();
+    db.prepare("INSERT INTO joi_goal_result_sets(original_input_id,revision,synthesized_revision,updated_at) VALUES (?,?,20,?)")
+      .run(goal,currentSnapshot ? 21 : 26,now);
+    db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,result_revision,created_at,updated_at)
+      VALUES (?,'old-synthesis','Synthetic','PENDING',?,?,21,?,?)`).run(`joi_result_input:goal:${goal}:r21:q0`,workbenchId,goal,now,now);
+    db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+      VALUES ('independent',?,?,'Independent work','{}','READ','COMPLETED',?,?)`).run(workbenchId,goal,now,now);
+    db.prepare(`INSERT INTO dispatch_plans(dispatch_plan_id,turn_id,candidate_json,policy_result_json,created_at)
+      VALUES ('independent-plan','answer-review','{}','[]',?)`).run(now);
+    db.prepare(`INSERT INTO dispatch_attempts(dispatch_attempt_id,dispatch_plan_id,work_id,partner_revision_id,registry_revision,action_id,status,created_at,updated_at)
+      SELECT 'independent-attempt','independent-plan','independent',partner_revision_id,1,'independent-action','COMPLETED',?,?
+      FROM dispatch_attempts WHERE dispatch_attempt_id='attempt-b'`).run(now,now);
+  });
+  const reviews = () => database.transaction(db => db.prepare(`SELECT i.input_id FROM joi_inbox_messages i
+    JOIN joi_goal_intents t ON t.input_id=i.input_id WHERE t.goal_input_id=? AND t.kind='RECONCILE' AND i.status='PENDING'`).all(goal));
+  const finishAnswer = () => s.repository.finalizeInput(resume,"answer-review");
+  const plans = new SqliteWorkPlanRepository(database);
+  const resumeWork = (beforeCommit?: () => Promise<unknown>) => {
+    const work = new WorkOrchestrationService({ clock,ids:s.fixture.ids,partners:s.fixture.partners,repository:plans,
+      reassignment:plans,goalGate:plans,policy:{ evaluate:async () => { await beforeCommit?.(); return { allowed:true }; } } });
+    return work.resume({ actionId:"action-a",workId:"work-a",workbenchId,turnId:"reconcile",instructions:"Continue using the existing report." });
+  };
+  const claimReview = async () => {
+    expect(reviews()).toHaveLength(1);
+    const reviewId = String(reviews()[0]?.input_id);
+    const restarted = new SqliteJoiInboxRepository(database,clock);
+    const review = await restarted.loadInput(reviewId);
+    expect(review?.body).toContain("action-a");
+    expect(review?.body).toContain("work-a");
+    expect(review?.body).toContain("Use the existing report.");
+    expect(review?.body).toContain('"answerSource":"USER"');
+    await restarted.createTurn({ inputId:reviewId,turnId:"reconcile",sessionId:"reconcile",workbenchId,createdAt:clock.now().toISOString() });
+    return () => restarted.finalizeInput(reviewId,"reconcile");
+  };
+  return { ...s, database,clock,workbenchId,goalId:goal,now,resume,reviews,plans,finishAnswer,claimReview,resumeWork };
+}
+
 describe("goal question queue", () => {
+  it.each(["historical", "current-snapshot", "new"] as const)("reconciles a delivered answer with a dependent, independent Work and pending synthesis (%s)", async mode => {
+    const s = await setupAnsweredDependency(mode === "current-snapshot");
+    if (mode === "new") await s.finishAnswer();
+    else {
+      s.database.transaction(db => {
+        db.prepare("UPDATE joi_turns SET status='COMPLETED' WHERE turn_id='answer-review'").run();
+        db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(s.resume);
+      });
+      s.clock.advance(181_000);
+      const at = s.clock.now().toISOString();
+      const store = new SqliteGoalLivenessStore(s.database);
+      const [identity] = await store.listDue({ now:at,limit:25 });
+      if (!identity) throw new Error("Missing due check");
+      const candidate = await store.loadCandidate(identity,at);
+      if (!candidate) throw new Error("Missing candidate");
+      const decision = transitionGoalControl(candidate,{ kind:"CHECK_DUE",now:at,sourceReady:true });
+      expect(decision.intent).toBe("RECONCILE");
+      const apply = () => store.applyCheck({ candidate,decision,now:at });
+      expect(await Promise.all([apply(),apply()])).toEqual([true,false]);
+    }
+    const finishReview = await s.claimReview();
+    const [attempt,overlap] = await Promise.all([s.resumeWork(),s.resumeWork()]);
+    expect(overlap).toEqual(attempt);
+    expect(await s.resumeWork()).toEqual(attempt);
+    await finishReview();
+    expect(s.reviews()).toHaveLength(0);
+    expect(s.database.transaction(db => db.prepare("SELECT status,applied_at FROM joi_user_action_requests WHERE action_id='action-a'").get()))
+      .toEqual({ status:"APPLIED",applied_at:s.clock.now().toISOString() });
+    expect(s.database.transaction(db => db.prepare("SELECT work_id,COUNT(*) AS n FROM dispatch_attempts GROUP BY work_id ORDER BY work_id").all()))
+      .toEqual([{ work_id:"independent",n:1 },{ work_id:"work-a",n:2 },{ work_id:"work-b",n:1 }]);
+  });
+
+  it("preserves precedence of a valid queued input at answer settlement", async () => {
+    const s = await setupAnsweredDependency();
+    s.database.transaction(db => db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+      VALUES ('queued','queued','Synthetic','PENDING',?,?,?,?)`).run(s.workbenchId,s.goalId,s.now,s.now));
+    await s.finishAnswer();
+    expect(s.reviews()).toHaveLength(0);
+  });
+
+  it("keeps a current synthesis queued while resumed Work is executing", async () => {
+    const s = await setupAnsweredDependency(true);
+    const work = new WorkOrchestrationService({ clock:s.clock,ids:s.fixture.ids,partners:s.fixture.partners,repository:s.plans,
+      reassignment:s.plans,goalGate:s.plans,policy:{ evaluate:() => Promise.resolve({ allowed:true }) } });
+    await work.resume({ actionId:"action-a",workId:"work-a",workbenchId:s.workbenchId,turnId:"answer-review",instructions:"Use the existing report." });
+    await s.finishAnswer();
+    s.clock.advance(181_000);
+    const at = s.clock.now().toISOString();
+    const store = new SqliteGoalLivenessStore(s.database);
+    const [identity] = await store.listDue({ now:at,limit:25 });
+    if (!identity) throw new Error("Missing due check");
+    const candidate = await store.loadCandidate(identity,at);
+    if (!candidate) throw new Error("Missing candidate");
+    expect(candidate.hasPendingInput).toBe(true);
+    expect(transitionGoalControl(candidate,{ kind:"CHECK_DUE",now:at,sourceReady:true }).intent).toBeUndefined();
+    expect(s.reviews()).toHaveLength(0);
+  });
+
+  it("consumes a retired answer review before selecting a model", async () => {
+    const s = await setupAnsweredDependency();
+    await s.finishAnswer();
+    const reviewId = String(s.reviews()[0]?.input_id);
+    await s.plans.cancel("work-a",s.now);
+    const unexpected = () => Promise.reject(new Error("Obsolete review reached reasoning"));
+    const coordinator = new JoiCoordinator({ clock:s.clock,ids:s.fixture.ids,workbenches:s.fixture.workbenches,store:s.repository,
+      router:{ decide:unexpected },sources:{ selectInitial:unexpected },runtime:{ startTurn:unexpected,abort:vi.fn(),followUp:vi.fn(),
+        steer:vi.fn(),isRunning:()=>false,restore:unexpected,rollbackTurn:unexpected,waitForIdle:unexpected } });
+    await coordinator.handle(reviewId);
+    expect(s.reviews()).toHaveLength(0);
+    expect((await s.repository.loadInput(reviewId))?.status).toBe("CONSUMED");
+  });
+
+  it.each(["cancel","epoch"] as const)("rejects answer resumption when %s changes before commit", async change => {
+    const s = await setupAnsweredDependency();
+    await s.finishAnswer();
+    await s.claimReview();
+    await expect(s.resumeWork(async () => {
+      if (change === "cancel") await s.plans.cancel("work-a",s.now);
+      else s.database.transaction(db => db.prepare("UPDATE joi_goal_liveness SET epoch=epoch+1 WHERE goal_input_id=?").run(s.goalId));
+    })).rejects.toMatchObject({ code:change === "cancel" ? "work_resume_action_mismatch" : "joi_turn_fenced" });
+    expect(s.database.transaction(db => db.prepare("SELECT status FROM joi_user_action_requests WHERE action_id='action-a'").get()))
+      .toEqual({ status:change === "cancel" ? "CANCELED" : "RESOLVED" });
+    expect(s.database.transaction(db => db.prepare("SELECT outbox_id FROM dispatch_attempts WHERE action_id='action-a'").get())).toBeUndefined();
+  });
+
   it.each(["choice", "custom", "multiple-work"] as const)("prepares a focused partner review only for a single bound choice (%s)", async kind => {
     const s = await setup();
     try {

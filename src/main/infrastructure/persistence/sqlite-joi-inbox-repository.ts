@@ -35,6 +35,7 @@ import { assertGoalTurnClaim } from "./sqlite-goal-turn-claim.js";
 import type { GoalIntentKind } from "../../domain/work/goal-lifecycle.js";
 import { enqueueUserQuestionInTransaction, answerUserQuestionInTransaction, listUserQuestionsInTransaction, activateUserQuestionInTransaction } from "./sqlite-user-question-store.js";
 import { normalizeUserQuestion } from "../../application/joi/user-question-service.js";
+import { consumeObsoletePartnerAnswerReview, enqueuePartnerAnswerReview, pendingPartnerAnswers } from "./sqlite-partner-answer-review.js";
 import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL } from "./sqlite-joi-runnable.js";
 import type { UserQuestionRecord } from "../../application/ports/user-questions.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
@@ -874,6 +875,12 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     const reviewRevision = harnessReviewResultRevision(inputId,goalId);
     const isSynthesis = reviewRevision === undefined && typeof row.goal_input_id === "string" && typeof row.result_revision === "number";
     const inspection = ['RECOVER','INSPECT','RECONCILE'].includes(String(row.intent_kind)) || inputId.startsWith('joi_recovery:goal:');
+    const answers = inspection ? this.database.transaction(db => pendingPartnerAnswers(db,goalId)) : [];
+    const answerReview = answers.length === 0 ? "" : [
+      `\nOutstanding partner answer receipts (data, up to eight): ${JSON.stringify(answers)}`,
+      "Read the complete applicable answer with goal_read_inputs and the original work_read_brief. Preserve current permissions, including for default answers.",
+      "For each applicable Work, use work_resume with its exact actionId and current instructions. If changed requirements supersede it, record the reason and check dependents before work_cancel. Reuse previously committed work.",
+    ].join("\n");
     const reviewBody = reviewRevision === undefined ? undefined : this.database.transaction(db => {
       const disposition = db.prepare(`SELECT o.disposition FROM joi_current_goal_outcomes o
         JOIN joi_inbox_messages g ON g.input_id=o.input_id
@@ -907,7 +914,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           || typeof attachment.mime_type !== "string" || typeof attachment.size !== "number") throw new Error("joi_attachment_record_invalid");
         return { attachmentId: attachment.attachment_id, filename: attachment.filename, mimeType: attachment.mime_type, size: attachment.size };
       }) }),
-      body: reviewBody ?? (isSynthesis ? goalSynthesisInstruction(goalId, Number(row.result_revision), Number(row.requirements_revision ?? 0)) : row.body),
+      body: reviewBody ?? (isSynthesis ? goalSynthesisInstruction(goalId, Number(row.result_revision), Number(row.requirements_revision ?? 0)) : row.body + answerReview),
       ...(synthesisContext === undefined ? {} : { synthesisContext }),
       ...(typeof row.requirements_revision === "number" ? { requirementsRevision: row.requirements_revision } : {}),
       ...(goalContext === undefined ? {} : { goalContext }),
@@ -1238,6 +1245,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     });
   }
 
+  async consumeObsoletePartnerAnswerReview(inputId: string): Promise<boolean> {
+    return this.database.transaction(db => consumeObsoletePartnerAnswerReview(db,inputId,this.#clock.now().toISOString()));
+  }
+
   async completeInput(inputId: string, turnId: string, completion?: JoiInputCompletion) {
     return this.database.transaction((connection) => {
       if ((completion?.outcome === "DIRECT_ANSWER" || completion?.outcome === "TEAM_READY")
@@ -1503,6 +1514,9 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
             WHERE a.routine_id = joi_automation_runs.routine_id AND a.target_kind = 'GOAL_CONTINUATION' AND m.status = 'ACTIVE')`).run(inputId);
       connection.prepare("UPDATE joi_inbox_messages SET automation_routine_id = NULL WHERE input_id = ?").run(inputId);
       connection.prepare("UPDATE partner_result_events SET consumed_at = ? WHERE input_id = ? AND consumed_at IS NULL").run(now, inputId);
+      if (resumeGate?.status === "OPEN" && resumeGate.resume_input_id === inputId && typeof resumeGate.goal_input_id === "string") {
+        enqueuePartnerAnswerReview(connection,resumeGate.goal_input_id,inputId,now);
+      }
       const historicalRecovery = inputId.startsWith("joi_goal_resume:goal:") ? connection.prepare(`SELECT i.goal_input_id, i.workbench_id, m.review_recovery_epoch
         FROM joi_inbox_messages i JOIN joi_goal_execution_gates gate ON gate.goal_input_id = i.goal_input_id
         JOIN joi_inbox_messages goal ON goal.input_id = i.goal_input_id
@@ -2057,6 +2071,7 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
     ...liveWork.map((item) => `existingWorkId=${String(item.work_id)} status=${String(item.status)}${typeof item.resolved_action_id === "string" ? ` resolvedActionId=${item.resolved_action_id}` : ""} title=${String(item.title).slice(0, 240)}`),
     "A Work with status RUNNING is executing right now. Leave it alone: its result arrives as its own input when it finishes, and dispatching it again duplicates the work instead of replacing it.",
     "If the original plan still applies, call goal_resume, then leave any RUNNING Work alone and resume or leave the queued Work as appropriate.",
+    "For an answered waiting Work, use its saved resolvedActionId with work_resume after goal_resume. If it has been superseded, check its dependents and explicitly record the disposition.",
     "If the answer changes the requirements, cancel affected unstarted Work first, call goal_resume, and dispatch replacements. Cancel a RUNNING Work only when its result is no longer wanted at all.",
     "If information is still missing, call user_ask; do not call goal_resume.",
     ...(historicalReview ? [

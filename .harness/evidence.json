@@ -2020,15 +2020,15 @@
     {
       "id": "5c497ce2-7941-4294-b79d-d9cb08f9adf1",
       "kind": "source-code",
-      "claim": "Full and paged goal Work queries expose executionPhase and waitReason without private checkpoints. Individual cancellation withdraws pending questions/actions for canceled Work and advances the goal gate in the same transaction. The plan transaction binds new Work to its original planning Turn. Resume binds the latest paused Work to its resolved question action. Equivalent brief update retains stable action identity without falsely marking recovery progress.",
+      "claim": "Full and paged goal Work queries expose executionPhase and waitReason without private checkpoints. Individual cancellation withdraws pending questions/actions for canceled Work and advances the goal gate in the same transaction. The plan transaction binds new Work to its original planning Turn. Resume binds the latest paused Work to its resolved question action. Equivalent brief update retains stable action identity without falsely marking recovery progress. Answered Work resumption checks the current goal owner and exact waiting attempt at commit.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-work-plan-repository.ts"
       },
-      "hash": "d38c9ee624a2d1a2f71d87e0ddaf7e5f95b8444ccc426021a8ba0b2d1c86cb8a",
-      "observedAt": "2026-11-28T13:43:01.168Z",
+      "hash": "f71ce385ed9d6d45b1ac8b821411d9c11ca29796154a38aaa384ddec4a7fe34b",
+      "observedAt": "2026-12-02T16:48:34.855Z",
       "range": {
         "startLine": 1,
-        "endLine": 645
+        "endLine": 678
       }
     },
     {
@@ -2678,15 +2678,15 @@
     {
       "id": "972b280a-98e7-48be-b81e-9086e58d83a3",
       "kind": "source-code",
-      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error.",
+      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error. Obsolete partner-answer reviews are consumed before selecting a model.",
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "ee79116df85bfdbbe09eff09e068102fca1a5aa2f65594390f6bc84662232d77",
-      "observedAt": "2026-12-01T00:57:50.013Z",
+      "hash": "58887e769334fefb941b193c78f9eb9a841709638c55f8e186cdb77004957ad5",
+      "observedAt": "2026-12-02T16:48:34.855Z",
       "range": {
         "startLine": 1,
-        "endLine": 1019
+        "endLine": 1020
       }
     },
     {
@@ -2720,15 +2720,15 @@
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction. Settlement of a versioned answer review queues one reconciliation when a delivered answer still needs a disposition.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "4dfa2fd6b261421622759f1a05af0d6a6b42ca0541ad9f666979c8780952db23",
-      "observedAt": "2026-12-01T17:03:36.322Z",
+      "hash": "a052d95684dc13ae316562811c5e768c90f19441c0c9bc3018cdb7e686e0bdab",
+      "observedAt": "2026-12-02T16:48:34.855Z",
       "range": {
         "startLine": 1,
-        "endLine": 2091
+        "endLine": 2111
       }
     },
     {
@@ -4964,12 +4964,12 @@
     {
       "id": "f7f47733-6eb0-4e5b-9a55-3f0ed35829fa",
       "kind": "source-code",
-      "claim": "An actual SQLite dispatch receives only the answered question and paused progress for its own Work. Real requirements and Work gates validate focused first-turn answer receipts, with free text and other active Work retaining ordinary review. Goal queue regressions require the same ordinary recommendation text and neutral context for manual and timeout defaults, preserve the structured source and independent confirmation, and verify distinct answer and receipt fields for resumed Work.",
+      "claim": "An actual SQLite dispatch receives only the answered question and paused progress for its own Work. Real requirements and Work gates validate focused first-turn answer receipts, with free text and other active Work retaining ordinary review. Goal queue regressions require the same ordinary recommendation text and neutral context for manual and timeout defaults, preserve the structured source and independent confirmation, and verify distinct answer and receipt fields for resumed Work. Exercises reconciliation alongside dependent and independent Work, concurrent resumption, cancellation and epoch fencing.",
       "location": {
         "path": "tests/integration/sqlite-goal-question-queue.test.ts"
       },
-      "hash": "adb55dd419405b197c63a190b54d49f779e1b7ed6761d5f445bddcf6cd0fd047",
-      "observedAt": "2026-11-30T23:24:26.898Z"
+      "hash": "0b59847025e289f73b2c24b13c1e489ad972be2671fe3ed06ce765a94a3a8f77",
+      "observedAt": "2026-12-02T16:48:34.855Z"
     },
     {
       "id": "dc22756b-ff00-4e66-81f7-f0a2f933a012",
@@ -5254,15 +5254,15 @@
     {
       "id": "61e62406-0b2a-402d-9468-d50d9cef09a8",
       "kind": "source-code",
-      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners. Checks real pending execution, queue owners, review and result availability before creating recovery. Versioned business watermark excludes mere timestamps and transient Work queue transitions; terminal Work identity, actual result/requirements, evidence coverage, and confirmed review/decision changes remain.",
+      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners. Checks real pending execution, queue owners, review and result availability before creating recovery. Versioned business watermark excludes mere timestamps and transient Work queue transitions; terminal Work identity, actual result/requirements, evidence coverage, and confirmed review/decision changes remain. Pending synthesis contributes an owner only when current and able to precede outstanding answer reconciliation.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-lifecycle.ts"
       },
-      "hash": "5972557388fa11fa5fdf1342f421fb61ef1e86b31d8a1d05846f07d9123eba41",
-      "observedAt": "2026-11-28T13:43:01.173Z",
+      "hash": "a3c2cd4a203f92b08123eab2e9bf7bce9afab9c834cee60b9a702ae5404302c8",
+      "observedAt": "2026-12-02T16:48:34.855Z",
       "range": {
         "startLine": 1,
-        "endLine": 208
+        "endLine": 205
       }
     },
     {
@@ -5884,15 +5884,15 @@
     {
       "id": "4b471e68-3032-4949-88b9-ff2d727368ab",
       "kind": "source-code",
-      "claim": "Private synthesis context includes optional revalidated previous mandatory coverage counts and bounded remaining requirement identifiers, separate from completion.",
+      "claim": "Private synthesis context includes optional revalidated previous mandatory coverage counts and bounded remaining requirement identifiers, separate from completion. The store can settle an obsolete partner-answer review before reasoning.",
       "location": {
         "path": "src/main/application/ports/joi-coordinator.ts"
       },
-      "hash": "1dac215725a0611358f8e51d4a9cfa86188f3f6649f72c84bf443496c8cac799",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "00145fe0d92d711e821d90888efdda76aeb12591bfdeff9c7fbe8a67fd65fe59",
+      "observedAt": "2026-12-02T16:48:34.855Z",
       "range": {
         "startLine": 1,
-        "endLine": 129
+        "endLine": 130
       }
     },
     {
@@ -6215,6 +6215,20 @@
       "range": {
         "startLine": 1,
         "endLine": 572
+      }
+    },
+    {
+      "id": "b1fc1bb7-370b-41b8-9267-82dc2b3b79b2",
+      "kind": "source-code",
+      "claim": "Binds delivered answers to current waiting attempts, checks pending synthesis precedence and schedules one durable review per answer recovery input.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-partner-answer-review.ts"
+      },
+      "hash": "26b020b4f0b142b3cd9487c93feaf6c1134c2b0fb3211613b2287067eaa786b7",
+      "observedAt": "2026-12-02T16:48:34.855Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 64
       }
     }
   ]

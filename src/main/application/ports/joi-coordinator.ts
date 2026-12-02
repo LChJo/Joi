@@ -71,6 +71,7 @@ export interface JoiInputCompletion {
 }
 
 export interface JoiCoordinatorStore {
+  consumeObsoletePartnerAnswerReview?(inputId: string): Promise<boolean>;
   finalizeInput?(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   deferObsoleteSynthesis?(inputId: string, turnId?: string): Promise<boolean>;
   validateSynthesisState?(inputId: string, draft: GoalSynthesisDraft | undefined, outcome: GoalSynthesisOutcome): Promise<void>;

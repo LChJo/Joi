@@ -534,12 +534,20 @@ export class WorkOrchestrationService {
       workId: input.workId,
     };
     const dispatchPlanId = this.dependencies.ids.next("dispatch_plan");
-    await repository.reassign({ attempt, createdAt, dispatchPlanId, instructions, turnId: input.turnId, workId: input.workId,
-      ...(input.evidenceResultIds === undefined ? {} : { evidenceResultIds: [...new Set(input.evidenceResultIds)] }),
-      ...(executionNeeds === undefined ? {} : { executionNeeds }),
-      ...(contract == null ? {} : { requirementsRevision: contract.revision, requirementIds: input.requirementIds ?? [], allRequirements: input.allRequirements ?? false }),
-      ...(accessMode === context.item.accessMode ? {} : { accessMode }),
-    });
+    try {
+      await repository.reassign({ attempt, createdAt, dispatchPlanId, instructions, turnId: input.turnId, workId: input.workId,
+        ...(input.evidenceResultIds === undefined ? {} : { evidenceResultIds: [...new Set(input.evidenceResultIds)] }),
+        ...(executionNeeds === undefined ? {} : { executionNeeds }),
+        ...(contract == null ? {} : { requirementsRevision: contract.revision, requirementIds: input.requirementIds ?? [], allRequirements: input.allRequirements ?? false }),
+        ...(accessMode === context.item.accessMode ? {} : { accessMode }),
+      });
+    } catch (error) {
+      if (error instanceof DomainError && error.code === "work_resume_action_mismatch" && actionId === context.answeredQuestionActionId) {
+        const committed = await repository.loadAttemptForAction?.(input.workId,actionId);
+        if (committed != null) return committed;
+      }
+      throw error;
+    }
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.work.dispatch_planned", {
       actionId: attempt.actionId,
       workbenchId: input.workbenchId,
