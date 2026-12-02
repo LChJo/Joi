@@ -2216,15 +2216,15 @@
     {
       "id": "8dac9f09-aa75-4064-9754-8888b2337446",
       "kind": "source-code",
-      "claim": "Read-only version planning gates native installer build/upload and main-only serialized publication on a stable version upgrade. All refs retain the Windows/macOS quality matrix; only publication has contents-write permission. Failed coverage gates expose the aggregate coverage counts as a notice.",
+      "claim": "Read-only version planning gates native installer build/upload and main-only serialized publication on a stable version upgrade. All refs retain the Windows/macOS quality matrix; only publication has contents-write permission. Failed coverage gates expose the aggregate coverage counts as a notice. A failed process with no coverage report also emits bounded error identifiers and recent test file names.",
       "location": {
         "path": ".github/workflows/ci.yml"
       },
-      "hash": "683bd02bc563e36335b04fb79db2418ad79121c2c2d4e4656a7999934d0b550c",
-      "observedAt": "2026-12-02T18:36:54.362Z",
+      "hash": "68aab9b7e773152c818e593b1ce5ff7c29e870c8f0b46385fa32b9740261191a",
+      "observedAt": "2026-12-02T18:54:36.786Z",
       "range": {
         "startLine": 1,
-        "endLine": 119
+        "endLine": 129
       }
     },
     {
@@ -2234,11 +2234,11 @@
       "location": {
         "path": "tests/contract/ci-packaging-contract.test.ts"
       },
-      "hash": "db83352140e6db860d96fe8b3272bc77b30b6988da6103cdcbd1c7bd92f0bee1",
-      "observedAt": "2026-12-02T18:36:54.362Z",
+      "hash": "09b46296f4c693bf5f14c2fa27dd985f679a0e55b44374504327fa43b8164131",
+      "observedAt": "2026-12-02T18:54:36.786Z",
       "range": {
         "startLine": 1,
-        "endLine": 135
+        "endLine": 138
       }
     },
     {

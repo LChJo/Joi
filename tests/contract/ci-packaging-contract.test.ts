@@ -123,8 +123,11 @@ describe("CI desktop installer contract", () => {
     const commands = workflow.jobs.verify.steps.flatMap(step => step.run ? [step.run] : []);
     expect(commands).toEqual(expect.arrayContaining([
       "npm ci", "npm run i18n:check", "npm run typecheck", "npm run lint",
-      "node scripts/ci-build.mjs", "npm run test:coverage", "npx playwright test",
+      "node scripts/ci-build.mjs", "npx playwright test",
     ]));
+    const coverage = workflow.jobs.verify.steps.find(step => step.name === "Unit, integration, and renderer tests with coverage");
+    expect(coverage?.run).toContain("npm run test:coverage -- --reporter=verbose");
+    expect(coverage?.run).toContain("set -o pipefail");
     const coverageReport = workflow.jobs.verify.steps.find(step => step.name === "Report coverage failure totals");
     expect(coverageReport).toMatchObject({ if: "failure() && steps.coverage.outcome == 'failure'" });
     expect(coverageReport?.run).toContain("coverage/coverage-summary.json");

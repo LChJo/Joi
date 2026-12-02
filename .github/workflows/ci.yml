@@ -60,7 +60,10 @@ jobs:
         run: node scripts/ci-build.mjs
       - name: Unit, integration, and renderer tests with coverage
         id: coverage
-        run: npm run test:coverage
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:coverage -- --reporter=verbose 2>&1 | tee "$RUNNER_TEMP/joi-coverage.log"
       - name: Report coverage failure totals
         if: failure() && steps.coverage.outcome == 'failure'
         shell: bash
@@ -73,6 +76,13 @@ jobs:
             console.log("::notice title=Coverage totals::" + counts.join("; "));
           } else {
             console.log("::notice title=Coverage totals::Coverage report was not generated.");
+            const log = require("node:path").join(process.env.RUNNER_TEMP, "joi-coverage.log");
+            if (fs.existsSync(log)) {
+              const text = fs.readFileSync(log, "utf8").replace(/\x1b\[[0-9;]*m/g, "");
+              const files = Array.from(text.matchAll(/tests\/[\w/.-]+\.test\.[jt]sx?/g), match => match[0]);
+              const reasons = Array.from(new Set(text.match(/FATAL ERROR|heap out of memory|ERR_WORKER_OUT_OF_MEMORY|SIGKILL|SIGABRT|SIGSEGV|\bKilled\b|[A-Z][\w]+Error:|ERR_[A-Z0-9_]+/g) || []));
+              console.log("::notice title=Coverage process diagnostics::" + JSON.stringify({ reasons, recentTestFiles: Array.from(new Set(files.slice(-30))).slice(-5) }));
+            }
           }'
       - name: Electron E2E
         run: npx playwright test
