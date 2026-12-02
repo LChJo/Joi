@@ -6,7 +6,7 @@ describe("fixed synthesis delta under growing historical evidence", () => {
   it.each([10, 100, 1000])("keeps three changed handoffs bounded with %i historical results", async history => {
     const handoff = { version: 1 as const, conclusion: "SEMANTIC_MIDDLE_FINDING", requirementIds: [], evidenceResultIds: [], artifactRefs: [],
       unresolved: ["Preserve the remaining gap"], conflicts: ["Source disagreement remains visible"] };
-    const fixture = await createGoalEvidenceFixture(Array.from({ length: history + 3 }, () => ({ handoff })));
+    const fixture = await createGoalEvidenceFixture(Array.from({ length: history + 3 }, () => ({ handoff })),history);
     try {
       const now = fixture.clock.now().toISOString();
       fixture.database.transaction(db => {
@@ -17,6 +17,7 @@ describe("fixed synthesis delta under growing historical evidence", () => {
       const snapshot = input?.synthesisContext;
       if (snapshot === undefined) throw new Error("Missing synthesis snapshot");
       const page = await new SqliteGoalEvidenceRepository(fixture.database).readChanges({ goalInputId: "goal",workbenchId: fixture.workbenchId,...snapshot.changesRead });
+      expect(snapshot.totalResults).toBe(history + 3);
       expect(page.changedResults.map(result => result.resultId)).toEqual([1, 2, 3].map(offset => `result-${String(history + offset)}`));
       expect(input?.synthesisContext?.totalChanges).toBe(3);
       for (const budget of [24_000, 40_000, 60_000] as const) {
