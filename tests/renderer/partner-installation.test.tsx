@@ -111,7 +111,8 @@ describe("scenario installation catalog synchronization", () => {
     expect(screen.getByText(/模型配置状态暂不可核验/u)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "测试模型" }));
     expect(await screen.findByText("模型可用")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    fireEvent.click(screen.getByRole("button", { name: "Installed one 更多操作" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "编辑" }));
     expect(screen.getByText(/模型配置状态暂不可核验/u)).toBeInTheDocument();
   });
 

@@ -960,11 +960,11 @@
       "location": {
         "path": "tests/e2e/partner-installation.spec.ts"
       },
-      "hash": "738b0f4774cc85095bf9e17bc67d13e20594d7a8c44d13990d296bf4444eab15",
-      "observedAt": "2026-11-12T17:43:19.465Z",
+      "hash": "c08dbe4f1cee618e717e4f0a8b0df6d3128d6fdce79d07f3c7942206916fa6c7",
+      "observedAt": "2026-12-02T00:32:31.343Z",
       "range": {
         "startLine": 1,
-        "endLine": 109
+        "endLine": 110
       }
     },
     {

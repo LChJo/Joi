@@ -23,7 +23,8 @@ test("CHAT-41/43 partner tools group browser permissions in one default-off swit
       await route.fulfill({ json: body });
     });
     await page.reload();await page.getByRole("navigation",{ name: "主导航" }).getByRole("button",{ name: "搭档",exact: true }).click();
-    await page.getByRole("button",{ name: "编辑",exact: true }).click();await page.getByRole("tab",{ name: "高级" }).click();
+    await page.getByRole("button",{ name: "Tool permissions 更多操作" }).click();
+    await page.getByRole("menuitem",{ name: "编辑",exact: true }).click();await page.getByRole("tab",{ name: "高级" }).click();
     const tools = page.getByRole("group",{ name: "工具白名单" });
     await expect(tools.getByRole("checkbox",{ name: "read",exact: true })).toBeChecked();
     await expect(tools.getByRole("checkbox")).toHaveCount(2);
