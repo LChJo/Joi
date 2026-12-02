@@ -10,12 +10,13 @@ import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasonin
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
 
 describe("dispatch parameter recovery through the Pi SDK", () => {
-  it.each([["corrected", "missing"], ["repeated", "missing"], ["corrected", "empty"], ["repeated", "empty"], ["corrected", "partner-id"], ["repeated", "partner-id"], ["create", "partner-id"], ["exhausted", "partner-id"], ["corrected", "access"], ["repeated", "access"]] as const)("converges a %s %s dispatch without replaying the goal", async (scenario, checks) => {
+  it.each([["corrected", "missing"], ["repeated", "missing"], ["corrected", "empty"], ["repeated", "empty"], ["corrected", "partner-id"], ["repeated", "partner-id"], ["create", "partner-id"], ["template-exhausted", "partner-id"], ["exhausted", "partner-id"], ["corrected", "access"], ["repeated", "access"]] as const)("converges a %s %s dispatch without replaying the goal", async (scenario, checks) => {
     const fixture = await createRuntimeFixture();
     try {
+      const creating = scenario === "create" || scenario === "template-exhausted";
       const workbench = await fixture.workbenchRegistry.create({ name: "Evidence", personaSummary: "Careful", projectLabel: "Test", scopeSummary: "Test" });
       const partner = await fixture.partners.add({ capabilities: ["read"], displayName: "Reader", kind: "local-pi", skills: [], tools: checks === "access" ? ["read","bash"] : ["read"] });
-      if (scenario === "create") await fixture.partners.disable(partner.partnerId);
+      if (creating) await fixture.partners.disable(partner.partnerId);
       const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
       const harness = new SqliteJoiHarnessRepository(fixture.database);
       const now = fixture.clock.now().toISOString();
@@ -28,7 +29,7 @@ describe("dispatch parameter recovery through the Pi SDK", () => {
       const valid = { ...request, ...(checks === "access" ? { accessMode: "WRITE" } : {}), acceptanceChecks: [{ kind: "BODY_PRESENT" }] };
       const failureCode = checks === "access" ? "work_execution_access_conflict" : "work_acceptance_checks_required";
       const invalid = checks === "partner-id" ? { ...valid, partnerId: `${partner.partnerId}d` } : request;
-      const plan = (candidate: typeof request | typeof valid) => checks === "partner-id" && scenario !== "create"
+      const plan = (candidate: typeof request | typeof valid) => checks === "partner-id" && !creating
         ? [{ ...valid, key: "known" }, candidate] : [candidate];
       const expectedWorkCount = checks === "partner-id" ? 2 : 1;
       const call = (name: string, args: Parameters<typeof fauxToolCall>[1]) => fauxAssistantMessage([fauxToolCall(name, args)], { stopReason: "toolUse" });
@@ -44,8 +45,10 @@ describe("dispatch parameter recovery through the Pi SDK", () => {
           fauxToolCall("work_dispatch", { work: [{ ...valid, key: "unreached" }] }),
         ], { stopReason: "toolUse" }) : call("work_dispatch", { work: plan(invalid) }),
         ...(scenario === "exhausted" ? [call("work_dispatch", { work: plan(invalid) })] : []),
-        ...(scenario === "create" ? [call("partner_create", {
-          displayName: "Reviewer", description: "Review evidence", prompt: "Verify the evidence and return findings.", tools: ["read"],
+        ...(creating ? [call("partner_create", {
+          displayName: "Reviewer", description: "Review evidence", prompt: "Only for this project: read D:\\example\\reference.md.", tools: ["read"],
+        }), call("partner_create", {
+          displayName: "Reviewer", description: "Review evidence", prompt: scenario === "template-exhausted" ? "Only for this project." : "Verify the evidence and return findings.", tools: ["read"],
         })] : []),
         ...(scenario === "repeated" && checks === "partner-id" ? [call("work_dispatch", { work: plan(valid) })] : []),
         fauxAssistantMessage([fauxText("Queued.")]),
@@ -57,7 +60,14 @@ describe("dispatch parameter recovery through the Pi SDK", () => {
           const content = rejected.content.find(item => item.type === "text");
           expect(JSON.parse(content?.text ?? "{}")).toMatchObject({
             status: "RETRY_REQUIRED", workKey: "read",
-            candidates: scenario === "create" ? [] : [{ partnerId: partner.partnerId }],
+            candidates: creating ? [] : [{ partnerId: partner.partnerId }],
+          });
+        }
+        if (creating && index === responses.length - 2) {
+          const rejected = context.messages.at(-1);
+          if (rejected?.role !== "toolResult" || rejected.toolName !== "partner_create") throw new Error("Missing template rejection");
+          expect(JSON.parse(rejected.content.find(item => item.type === "text")?.text ?? "{}")).toMatchObject({
+            status: "RETRY_REQUIRED", reasonCode: "partner_template_work_specific",
           });
         }
         if (scenario === "create" && index === responses.length - 1) {
@@ -114,11 +124,23 @@ describe("dispatch parameter recovery through the Pi SDK", () => {
         expect(counts()).toEqual({ work: 0, dispatch: 0, fog: 1 });
         expect((await fixture.joiHomeFeed.load()).goals.find(goal => goal.goalId === "goal-acceptance"))
           .toMatchObject({ status: "FAILED", failure: { reasonCode: "partner_not_found" } });
+      } else if (scenario === "template-exhausted") {
+        await expect(coordinator.handle("goal-acceptance")).rejects.toMatchObject({ code: "partner_template_work_specific" });
+        expect(requests).toBe(7);
+        expect((await fixture.partners.list()).filter(item => item.createdBy === "joi")).toEqual([]);
+        expect(counts()).toEqual({ work: 0, dispatch: 0, fog: 1 });
+        expect((await fixture.joiHomeFeed.load()).goals.find(goal => goal.goalId === "goal-acceptance"))
+          .toMatchObject({ status: "FAILED", failure: { reasonCode: "partner_template_work_specific" } });
       } else if (scenario === "create") {
         await coordinator.handle("goal-acceptance");
-        expect((await fixture.partners.list()).filter(item => item.status === "ACTIVE")).toEqual([
+        const partners = await fixture.partners.list();
+        expect(partners.filter(item => item.status === "ACTIVE")).toEqual([
           expect.objectContaining({ displayName: "Reviewer", createdBy: "joi" }),
         ]);
+        expect(partners.filter(item => item.createdBy === "joi")).toHaveLength(1);
+        const reviewer = partners.find(item => item.createdBy === "joi");
+        if (reviewer === undefined) throw new Error("Missing Reviewer");
+        expect(await fixture.partners.revealPrompt(reviewer.partnerId)).toEqual({ prompt: "Verify the evidence and return findings." });
         expect(counts()).toEqual({ work: 1, dispatch: 1, fog: 1 });
         expect(await inbox.loadInput("goal-acceptance")).toMatchObject({ status: "CONSUMED" });
       } else if (checks === "partner-id") {

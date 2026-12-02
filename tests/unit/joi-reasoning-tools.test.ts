@@ -3,6 +3,7 @@ import { validateToolArguments } from "@earendil-works/pi-ai";
 import { createJoiReasoningTools, goalFromInputIdPrefix, selectJoiReasoningToolsForInput } from "../../src/main/infrastructure/pi/joi-reasoning-tools.js";
 import { JOI_REASONING_TOOL_NAMES } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
 import { DomainError } from "../../src/main/domain/errors.js";
+import type { Workbench } from "../../src/main/domain/workbench/workbench.js";
 import { harnessReviewInputId } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-review-identity.js";
 import type { CreateAutomationInput, UpdateAutomationInput } from "../../src/shared/automation.js";
 import type { ModelSourceDto, PartnerDto } from "../../src/shared/joi.js";
@@ -72,6 +73,7 @@ function makeTools(options: {
   workspaceCurrent?: { displayName: string; kind: "BOUND" | "MANAGED"; status: "FAILED" | "PROVISIONING" | "READY" } | null;
   workspacePicker?: () => Promise<string | null>;
   workspaceBlocked?: boolean;
+  workbench?: Workbench;
   workResumeCalls?: Record<string, unknown>[];
   workCancelCalls?: string[];
   recordEvidenceRead?: (receipt: MethodEvidenceRead) => void;
@@ -129,7 +131,7 @@ function makeTools(options: {
         return { status: "OPEN" as const };
       } }),
     },
-    workbenches: { getWorkbench: async () => null, listSummaries: async () => [] },
+    workbenches: { getWorkbench: async () => options.workbench ?? null, listSummaries: async () => [] },
     ...(options.attachmentIds === undefined ? {} : { attachmentIds: options.attachmentIds }),
     ...(options.attachments === undefined ? {} : { attachments: options.attachments }),
     ...(options.goalInputId === undefined ? {} : { goalInputId: options.goalInputId }),
@@ -460,6 +462,46 @@ describe("joi reasoning tools", () => {
     expect(created.partnerId).toBe("partner_1");
     expect(harness.addCalls[0]).toMatchObject({ capabilities: [], createdBy: "joi", description: "写文档", kind: "local-pi", skills: [], tools: [] });
     expect(String((harness.addCalls[0] as { prompt?: unknown }).prompt)).toContain("Writer");
+  });
+
+  it.each([
+    { prompt: "角色：exampleapp 项目的交互与视觉设计负责人。仓库 D:\\projects\\exampleapp，交付 EX-12。" },
+    { description: "负责 exampleapp 项目的交互设计" },
+    { displayName: "exampleapp 交互设计搭档" },
+    { capabilities: ["EX-12 实现"] },
+    { prompt: "Read /home/user/project/README.md before every task." },
+  ])("rejects Work-specific content anywhere in a new global partner template: %j", async (contaminated) => {
+    const workbench: Workbench = {
+      workbenchId: "workbench_1", createdAt: "2026-07-29", updatedAt: "2026-07-29",
+      profile: { name: "exampleapp 工坊", personaRevisionId: "persona_1", personaSummary: "Design", scopeSummary: "Product" },
+      project: { label: "exampleapp" }, memory: { namespaceId: "memory_1" }, taskContext: { activeWorkIds: [], summary: "" },
+    };
+    const harness = makeTools({ workbench });
+    const general = { displayName: "交互设计搭档", description: "负责 CLI/TUI 与安装引导的交互设计", prompt: "分析被分配项目的用户流程，输出可验证的设计规范。" };
+    await expect(harness.call("partner_create", { ...general, ...contaminated })).resolves.toMatchObject({ status: "RETRY_REQUIRED", reasonCode: "partner_template_work_specific" });
+    expect(harness.addCalls).toEqual([]);
+    await expect(harness.call("partner_create", general)).resolves.toMatchObject({ partnerId: "partner_1" });
+    expect(harness.addCalls).toEqual([expect.objectContaining(general)]);
+  });
+
+  it("bounds partner template correction and never writes a repeated invalid proposal", async () => {
+    const harness = makeTools();
+    const contaminated = { displayName: "交互设计搭档", description: "交互设计", prompt: "仅服务当前工作台。" };
+    await expect(harness.call("partner_create", contaminated)).resolves.toMatchObject({ status: "RETRY_REQUIRED" });
+    await expect(harness.call("partner_create", contaminated)).resolves.toMatchObject({ status: "FAILED", reasonCode: "partner_template_work_specific" });
+    expect(harness.addCalls).toEqual([]);
+  });
+
+  it("keeps durable domain expertise even when the Workbench has a similar capability label", async () => {
+    const workbench: Workbench = {
+      workbenchId: "workbench_1", createdAt: "2026-07-29", updatedAt: "2026-07-29",
+      profile: { name: "信息安全工坊", personaRevisionId: "persona_1", personaSummary: "Review", scopeSummary: "Security" },
+      project: { label: "信息安全" }, memory: { namespaceId: "memory_1" }, taskContext: { activeWorkIds: [], summary: "" },
+    };
+    const harness = makeTools({ workbench });
+    const general = { displayName: "信息安全审计搭档", description: "负责各类项目信息安全审查", prompt: "依据每项任务明确适用的 ISO-27001 等标准，给出审核发现。" };
+    await expect(harness.call("partner_create", general)).resolves.toMatchObject({ partnerId: "partner_1" });
+    expect(harness.addCalls).toEqual([expect.objectContaining(general)]);
   });
 
   it("lists available skills and lets joi attach only an engine-compatible skill", async () => {

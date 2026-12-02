@@ -9,6 +9,12 @@ const base = {
 };
 
 describe("joi system prompt", () => {
+  it("separates global partner templates from the current project's work brief", () => {
+    const prompt = buildJoiSystemPrompt(base);
+    expect(prompt).toContain("globally reusable across unrelated Workbenches");
+    expect(prompt).toContain("Project names, repository paths, ticket IDs, current facts and task-specific acceptance criteria belong only in Work instructions");
+    expect(prompt).not.toContain("Paste in everything that partner needs");
+  });
   it("answers ordinary questions before considering execution or a roadmap", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt).toContain("Greetings, questions about your identity or capabilities, and questions answerable from the supplied context are direct replies");

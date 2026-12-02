@@ -75,6 +75,27 @@ export function legacyToolPolicyMode(tools: readonly string[]): ToolPolicyMode {
   return tools.length === 0 ? "ALL" : "CUSTOM";
 }
 
+/** Global Joi-created templates may describe capabilities, not fixed Work or workspace facts. */
+export function partnerTemplateContainsWorkContext(fields: readonly string[], projectLabels: readonly string[], workbenchName?: string): boolean {
+  const absolutePath = /(?:\b[A-Za-z]:[\\/]|\\\\[^\s\\]+\\|(?:^|[\s'"`（(：:，,])\/(?:[^\s/]+\/)+[^\s/]+)/u;
+  const ticketId = /\b(?!(?:ISO|IEC|IEEE|RFC|NIST|UTF|SHA|AES|TLS|HTTP|SOC)-)[A-Z][A-Z0-9]{1,15}-\d+\b/u;
+  const exclusiveScope = /(?:仅(?:限|为|服务)|只(?:为|服务)|专(?:属|为|用于))[\s\S]{0,16}(?:当前|本|该|这个)(?:工作台|项目|仓库)|\b(?:only|exclusively)\s+(?:for|serve|serves|in)\s+(?:this|the current)\s+(?:workbench|project|repository)\b/iu;
+  const text = fields.map((field) => field.normalize("NFKC"));
+  if (text.some((field) => absolutePath.test(field) || ticketId.test(field) || exclusiveScope.test(field))) return true;
+  const contextLabels = [...projectLabels.map((label) => ({ label, projectIdentity: true })), ...(workbenchName === undefined ? [] : [{ label: workbenchName, projectIdentity: false }])];
+  return contextLabels.some(({ label, projectIdentity }) => {
+    const normalized = label.normalize("NFKC").trim();
+    if (normalized.length < 3) return false;
+    const escaped = normalized.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+    const token = /^[\w.-]+$/u.test(normalized) ? `(?<![\\w.-])${escaped}(?![\\w.-])` : escaped;
+    const namedScope = new RegExp(`(?:${token}\\s*(?:项目|工作台|工坊|仓库|project\\b|workbench\\b|repository\\b|repo\\b)|(?:项目|工作台|仓库|project|workbench|repository|repo)\\s*[:：]\\s*${token})`, "iu");
+    // A generic capability can share a label with a Workbench; explicit scope markers distinguish that from a binding.
+    const distinctiveIdentifier = projectIdentity && /^[a-z][a-z0-9_.-]{4,}$/iu.test(normalized) && !/^(?:general|default|research|coding|design|writing|testing|review|analysis|development|documentation|project|workspace|workbench|evidence)$/iu.test(normalized);
+    const identity = new RegExp(token, "iu");
+    return text.some((field) => namedScope.test(field) || (distinctiveIdentifier || !projectIdentity && /(?:工坊|工作台|workbench)$/iu.test(normalized)) && identity.test(field));
+  });
+}
+
 /** Local execution always has a working directory, including text-only tasks. */
 export function minimumLocalWorkAccess(revision: PartnerRevision): WorkAccessMode {
   if (revision.kind !== "local-pi") return "NONE";

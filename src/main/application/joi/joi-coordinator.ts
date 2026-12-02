@@ -606,6 +606,9 @@ export class JoiCoordinator {
                     ? event.reasonCode ?? "tool_execution_error"
                     : undefined;
                 }
+                if (event.toolName === "partner_create" && event.reasonCode === "partner_template_work_specific") {
+                  dispatchFailureReason = event.reasonCode;
+                }
               }
               if (event.type === "tool_finished" && !event.isError && event.replaySafeRejection !== true && COMMITTED_OUTCOME_TOOL_NAMES.has(event.toolName)) {
                 committedOutcomeTools.add(event.toolName);
@@ -651,7 +654,9 @@ export class JoiCoordinator {
           }
           if (dispatchFailureReason !== undefined) {
             if (!DISPATCH_CLARIFICATION_REASONS.has(dispatchFailureReason)) {
-              throw new DomainError(dispatchFailureReason, "Work dispatch failed before a recoverable plan was committed.");
+              throw new DomainError(dispatchFailureReason, dispatchFailureReason === "partner_template_work_specific"
+                ? "Partner creation requires a reusable capability template."
+                : "Work dispatch failed before a recoverable plan was committed.");
             }
             await this.dependencies.store.completeInput(inputId, turnId);
             emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.turn.completed", {

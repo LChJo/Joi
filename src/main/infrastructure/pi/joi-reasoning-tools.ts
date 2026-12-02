@@ -30,6 +30,7 @@ import { withGoalRequirementsTools } from "./joi-requirements-tools.js";
 import { goalInspectionTools } from "./joi-goal-inspection-tools.js";
 import type { GoalPartnerInspectionStore } from "../../application/ports/goal-liveness.js";
 import { DomainError } from "../../domain/errors.js";
+import { partnerTemplateContainsWorkContext } from "../../domain/partners/partner.js";
 import { assertMaterialContinuationDraft, GOAL_SYNTHESIS_STATE_SCHEMA, GoalSynthesisCoverageError, isGoalSynthesisOutcome, parseGoalSynthesisDraft, type GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
 import { partnerClusterKey, partnerClusterName } from "../../domain/workbench/workbench-naming.js";
 import { PI_PARTNER_TOOL_NAMES } from "./pi-coding-tool-factory.js";
@@ -601,21 +602,32 @@ export function createJoiReasoningTools(input: {
     parameters: partnerSetModelParameters,
   };
   const partnerCreateParameters = Type.Object({
-    capabilities: Type.Optional(Type.Array(Type.String())),
-    description: Type.String({ description: "One-line role summary shown on the partner card; say what the partner is for, in the user's language." }),
-    displayName: Type.String(),
+    capabilities: Type.Optional(Type.Array(Type.String({ description: "Reusable expertise, not a project, ticket, or current deliverable." }))),
+    description: Type.String({ description: "One-line durable capability summary, reusable across unrelated Workbenches, in the user's language." }),
+    displayName: Type.String({ description: "Durable capability cluster name, never a Workbench, project or goal name." }),
     modelIdOverride: Type.Optional(Type.String()),
     modelSourceId: Type.Optional(Type.String()),
-    prompt: Type.String({ description: "Working directive for the partner: role, DO, acceptance criteria, out-of-scope; concrete to the current work." }),
+    prompt: Type.String({ description: "Global reusable capability directive: role, enduring DO behaviors, general quality criteria, out-of-scope. No project identity, paths, tickets, current facts or task-specific acceptance criteria." }),
     skills: Type.Optional(Type.Array(Type.String())),
     tools: Type.Optional(Type.Array(Type.String({ enum: [...PI_PARTNER_TOOL_NAMES] }), {
       maxItems: PI_PARTNER_TOOL_NAMES.length,
       uniqueItems: true,
     })),
   });
+  let partnerTemplateCorrectionOffered = false;
   const partnerCreateTool: AgentTool<typeof partnerCreateParameters> = {
-    description: "Register a new local Pi capability cluster when no existing partner fits the work. Name the card after a reusable work cluster, not a person or narrow role: use names like 编码搭档 or 模型调研搭档. Partners are always named …搭档; never use a …工坊 name (workbench-style labels belong to the Workbench, not the partner card). Never name a partner after a one-off task, model or version (bad: Grok4.6 模型调研搭档); name the durable capability cluster (good: 模型调研搭档) so the next similar goal reuses it. Keep description focused on the capability boundary; keep environment, workspace and directory decisions in the Workbench. Reuses an active local partner whose normalized cluster key matches — one-off model/version tokens and quoted or parenthetical notes are ignored when matching. Always write description (card-visible one-line role summary) and prompt (working directive with DO / acceptance criteria / out-of-scope) for the concrete work. Call partner_list_skills before passing skills; selected ids are injected into the partner, not executed by joi. tools accepts built-in coding and public web tools: bash, edit, find, git_read, grep, ls, read, write, web_search, fetch_content and get_search_content; omit it or pass [] to grant all built-in Pi tools. git_read inspects local Git without SHELL or a WRITE lease. Web access is read-only and bounded; it never receives cookies or credentials. Optionally pin a READY model source (modelSourceId from model_list_sources, with modelIdOverride for its model id); omit both to follow the global preferred source. The user sees the new partner card (badged as joi-created) and can edit, disable or delete it.",
+    description: "Register a new local Pi capability cluster when no existing partner fits the work. Name the card after a reusable work cluster, not a person or narrow role: use names like 编码搭档 or 模型调研搭档. Partners are always named …搭档; never use a …工坊 name (workbench-style labels belong to the Workbench, not the partner card). Never name a partner after a one-off task, model or version (bad: Grok4.6 模型调研搭档); name the durable capability cluster (good: 模型调研搭档) so the next similar goal reuses it. Keep description focused on the capability boundary; keep environment, workspace and directory decisions in the Workbench. Reuses an active local partner whose normalized cluster key matches — one-off model/version tokens and quoted or parenthetical notes are ignored when matching. Always write a description and prompt for enduring capability, with DO / quality criteria / out-of-scope, reusable across unrelated Workbenches. Keep project names, repository paths, ticket IDs, goal facts and concrete deliverables ONLY in Work instructions (work_dispatch, work_resume, work_supplement), never in any partner template field. A rejected template has no registry side effects; generalize it and retry once. Call partner_list_skills before passing skills; selected ids are injected into the partner, not executed by joi. tools accepts built-in coding and public web tools: bash, edit, find, git_read, grep, ls, read, write, web_search, fetch_content and get_search_content; omit it or pass [] to grant all built-in Pi tools. git_read inspects local Git without SHELL or a WRITE lease. Web access is read-only and bounded; it never receives cookies or credentials. Optionally pin a READY model source (modelSourceId from model_list_sources, with modelIdOverride for its model id); omit both to follow the global preferred source. The user sees the new partner card (badged as joi-created) and can edit, disable or delete it.",
     execute: async (_toolCallId, arguments_) => {
+      const [workbench, workspace] = await Promise.all([
+        input.workbenches.getWorkbench(input.workbenchId), input.workbenchWorkspaces.current(input.workbenchId),
+      ]);
+      const labels = [workbench?.project.label, workspace?.kind === "BOUND" ? workspace.displayName : undefined].filter((label): label is string => label !== undefined);
+      if (partnerTemplateContainsWorkContext([arguments_.displayName, nonBlank(arguments_.description) ?? "", nonBlank(arguments_.prompt) ?? "", ...(arguments_.capabilities ?? [])], labels, workbench?.profile.name)) {
+        const reasonCode = "partner_template_work_specific";
+        if (partnerTemplateCorrectionOffered) return result({ reasonCode, status: "FAILED" }, true);
+        partnerTemplateCorrectionOffered = true;
+        return result({ reasonCode, status: "RETRY_REQUIRED", hint: "No Partner was registered. Generalize name, description, capabilities and prompt into expertise reusable across unrelated Workbenches. Put project names, paths, ticket IDs, current facts and concrete deliverables in Work instructions only. Retry once without asking the user." });
+      }
       const displayName = partnerClusterName(arguments_.displayName);
       const tools = normalizePartnerTools(arguments_.tools);
       const nameKey = partnerClusterKey(displayName);
@@ -644,6 +656,7 @@ export function createJoiReasoningTools(input: {
       });
       return result({ partnerId: created.partnerId, partnerRevisionId: created.partnerRevisionId });
     },
+    executionMode: "sequential",
     label: "Create a partner",
     name: "partner_create",
     parameters: partnerCreateParameters,
