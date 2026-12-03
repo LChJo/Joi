@@ -39,6 +39,29 @@ function requestSystemPrompt(context: { messages?: readonly unknown[] }): string
 }
 
 describe("local Pi coding partner runtime", () => {
+  it("delivers leader steering to the next provider request with the admitted partner tool set", async () => {
+    const faux = fauxProvider({ provider: "leader-steer-contract" });
+    const models = createModels(); models.setProvider(faux.provider);
+    const executed = vi.fn(async () => ({ content: [{ type: "text" as const, text: "unexpected" }], details: {} }));
+    const diagnostics = { emit: vi.fn() };
+    let changed = false;
+    const prompts: string[] = [];
+    const runtime = new PiPartnerEngineRuntime({ contexts,readLeaderDirection: (actionId,workId) => changed && actionId==="a" && workId==="w" ? {revision:2,instructions:"Inspect the installer now"} : undefined,prompts: { read: async () => null },diagnostics,
+      resolver: { resolve: async () => ({ model: faux.getModel(),models,thinkingLevel: "off" as const }) },
+      sources: { selectInitial: async turnId => ({ turnId,modelId: "faux",modelRevisionId: "mr",sourceId: "s",sourceRevisionId: "sr" }) },
+      tools: { names: ["bash"],create: () => [{ name: "bash",label: "bash",description: "bash",parameters: Type.Object({}),execute: executed }] } });
+    faux.setResponses([context => { prompts.push(requestSystemPrompt(context)); changed=true; return fauxAssistantMessage([fauxToolCall("bash",{})], { stopReason: "toolUse" }); },
+      context => { prompts.push(requestSystemPrompt(context)); return fauxAssistantMessage([fauxText("The installer was inspected")]); }]);
+    const revision = createPartnerRevision({ capabilities: [],createdAt: "2026-10-13T00:00:00Z",displayName: "Verifier",kind: "local-pi",partnerId: "p",partnerRevisionId: "r",registryRevision: 1,skills: [],tools: [] });
+    const result = await runtime.runResidentTurn({ instanceId: "denied",knowledgeSection: "",skillSection: "",skillEnvironmentKeys: [],revision,restoredMessages: null,
+      request: { actionId: "a",workbenchId: "wb",workId: "w",contextSnapshotId: "snapshot",taskProjection: "verify",workspaceExecution: { accessCeiling: "READ",generation: 1,phase: "READ_RUNNING" } } });
+    expect(prompts[0]).not.toContain("Inspect the installer now");
+    expect(prompts[1]).toContain("Inspect the installer now");
+    expect(result.status).toBe("COMPLETED");
+    expect(executed).not.toHaveBeenCalled();
+    expect((result.messages ?? []).some(message => (message as { role?: string; isError?: boolean }).role === "toolResult" && (message as { isError?: boolean }).isError === true)).toBe(true);
+    runtime.evictFromMemory("denied");
+  });
   it("PI-SESSION-04 excludes write tools at creation and preserves SDK handling of unknown calls", async () => {
     const faux = fauxProvider({ provider: "read-ceiling-denial" });
     const models = createModels(); models.setProvider(faux.provider);

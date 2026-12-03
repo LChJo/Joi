@@ -1,3 +1,4 @@
+import { createJoiLeaderTools } from "../infrastructure/pi/joi-leader-tools.js";
 import path from "node:path";
 import { MethodLearningService } from "../application/evolution/method-learning-service.js";
 import { SqliteMethodLearningStore } from "../infrastructure/persistence/sqlite-method-learning-store.js";
@@ -116,8 +117,13 @@ export function wireJoi(input: {
       turnId: turn.turnId,
       work: workbenchStack.work,
     }), turn.inputId),
+    prepareTools: (turn, environmentKeys) => createJoiLeaderTools(persistence.leader,{
+      workbenchId:turn.workbenchId,goalId:turn.goalInputId ?? turn.inputId,turnId:turn.turnId,
+    }, /^(?:joi_result_input|joi_recovery):goal:/u.test(turn.inputId),environmentKeys),
   });
+  const leaderSources = modelSourceStack.leaderSources(async () => (await input.settings.get()).joiModelSources ?? []);
   const joiCoordinator = new JoiCoordinator({
+    leaderContext:(wb,goal)=>persistence.leader.context(wb,goal),
     requirements: persistence.goalRequirements,
     evolution,
     automation,
@@ -129,17 +135,17 @@ export function wireJoi(input: {
     router: new PiWorkbenchRoutingRuntime({
       usage: modelSourceStack.statistics,
       resolver: modelSourceStack.configuredModelResolver,
-      sources: modelSourceStack.reasoningSources,
+      sources: leaderSources,
     }),
     runtime: joiReasoning,
-    sources: modelSourceStack.reasoningSources,
+    sources: leaderSources,
     store: persistence.joiInboxRepository,
     work: workbenchStack.work,
     workbenchRegistry: workbenchStack.workbenchRegistry,
     workbenches: persistence.workbenches,
     workspaces: workbenchStack.workbenchWorkspaces,
   });
-  return { automation, evolution, evolutionDryRun, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning };
+  return { automation, evolution, evolutionDryRun, leaderSources, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning };
 }
 
 export type JoiBundle = ReturnType<typeof wireJoi>;

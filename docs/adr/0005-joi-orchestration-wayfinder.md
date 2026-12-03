@@ -16,7 +16,7 @@
 
 ## Decision
 
-**joi 的推理基座与硬边界保持不变**：joi 仍 Pi-only（ADR 0002 重申，永不持 shell/fs 工具，仅建 `local-pi` 搭档）；实例上限、workspace 租约、DRAIN、outbox、源失败回退与 fail-closed 等确定性机制一律不动。本 ADR 只改"建议性"的提示词与工具面。
+**主控执行边界**。joi 使用 Pi 主控并创建 `local-pi` 搭档。主控查证、局部修正和搭档纠偏遵循 ADR 0002 的工作台授权及租约。主控选模顺序可以单独配置。实例上限、DRAIN 和带幂等标识的 outbox 适用于相应执行链路。
 
 **首页场景预设**：新增 `GET /api/v1/scenarios`，返回内置精选场景（`src/shared/joi.ts` 的 `BUILTIN_SCENARIOS`，destination-first 预置提示词）加上"为辅"的技能派生场景（接口层经已注入的技能扫描器把本机已装技能映射成快捷起点）。渲染端点击卡片**只把提示词预填进输入框**，用户补充后再发送，不自动提交。场景不落库、不可在此编辑，其文案只在该回合作为用户输入进入 joi，不进系统提示词。
 

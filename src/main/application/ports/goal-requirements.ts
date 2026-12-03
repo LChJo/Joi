@@ -12,7 +12,8 @@ export const GOAL_REQUIREMENTS_MAX_CHARS = 16_000;
 
 export interface GoalRequirementsRepository {
   ensure(input: { goalInputId: string; workbenchId: string; executionPrompt?: string; executionKey?: string }): Promise<GoalRequirements>;
-  load(goalInputId: string, workbenchId?: string): Promise<GoalRequirements | null>;
+  /** A model request binds the revision it receives for subsequent leader operations. */
+  load(goalInputId: string, workbenchId?: string, requestingTurnId?: string): Promise<GoalRequirements | null>;
   readSource(input: { goalInputId: string; workbenchId: string; sourceRevision: number; offset: number; turnId?: string }): Promise<{ text: string; sourceRevision: number; nextOffset?: number; totalChars: number }>;
   resolveSource(input: { goalInputId: string; workbenchId: string; sourceRevision: number; quote: string; start?: number }): Promise<RequirementSource>;
   update(input: RequirementsUpdate & { turnId?: string }): Promise<GoalRequirements>;

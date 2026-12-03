@@ -68,8 +68,17 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
     });
   }
 
-  async load(goalInputId: string, workbenchId?: string): Promise<GoalRequirements | null> {
-    return this.database.transaction(db => loadGoalRequirements(db, goalInputId, workbenchId));
+  async load(goalInputId: string, workbenchId?: string, requestingTurnId?: string): Promise<GoalRequirements | null> {
+    return this.database.transaction(db => {
+      const contract = loadGoalRequirements(db, goalInputId, workbenchId);
+      if (requestingTurnId !== undefined && contract !== null) {
+        db.prepare(`UPDATE joi_turns SET leader_request_requirements_revision=?
+          WHERE turn_id=? AND workbench_id=? AND status='RUNNING' AND leader_request_requirements_revision IS NOT ?
+          AND EXISTS (SELECT 1 FROM joi_inbox_messages i WHERE i.input_id=joi_turns.input_id AND COALESCE(i.goal_input_id,i.input_id)=?)`)
+          .run(contract.revision, requestingTurnId, contract.workbenchId, contract.revision, goalInputId);
+      }
+      return contract;
+    });
   }
 
   async assertReady(goalInputId: string, expectedRevision?: number): Promise<GoalRequirements | null> {

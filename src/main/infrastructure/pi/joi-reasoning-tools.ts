@@ -845,7 +845,7 @@ export function createJoiReasoningTools(input: {
     ]),
   });
   const turnCompleteTool: AgentTool<typeof turnCompleteParameters> = {
-    description: "Commit a tool-using Turn. DIRECT_ANSWER is only for requests needing no execution; TEAM_READY is only for a completed team-building request; RESULT_SYNTHESIZED means persisted results contain enough verified evidence to answer the original goal; RESULT_CONTINUE means evidence is incomplete but the next safe evidence layer is concrete and needs no user decision, credential or broader permission; RESULT_BLOCKED means a critical evidence gap remains and no safe automatic next step exists; MAP_CLEARED is only when the goal's destination is reached and no way remains (never while open paths exist). This tool never executes work.",
+    description: "Commit a tool-using Turn. DIRECT_ANSWER is for a direct question or a completed bounded leader check; TEAM_READY is only for a completed team-building request; RESULT_SYNTHESIZED means persisted results contain enough verified evidence to answer the original goal; RESULT_CONTINUE means evidence is incomplete but the next safe evidence layer is concrete and needs no user decision, credential or broader permission; RESULT_BLOCKED means a critical evidence gap remains and no safe automatic next step exists; MAP_CLEARED is only when the goal's destination is reached and no way remains (never while open paths exist). This tool never executes work.",
     execute: async (_toolCallId, arguments_) => {
       const synthesisState = arguments_.synthesisState === undefined ? undefined : parseGoalSynthesisDraft(arguments_.synthesisState);
       if (arguments_.synthesisState !== undefined && (synthesisState === undefined || !input.inputId.startsWith("joi_result_input:goal:"))) {
@@ -921,7 +921,7 @@ export function createJoiReasoningTools(input: {
     })),
   });
   const harnessChartPathTool: AgentTool<typeof harnessChartPathParameters> = {
-    description: "Chart one path on the goal map. Read currentLayer with work_read_evidence(mode=roadmap) before planning a follow-up. Pass open with the current layer for a related path or currentLayer + 1 once that layer is settled. Link dispatched Work by workId. Pass close to mark an open path CLOSED (resolved) or OUT_OF_SCOPE (beyond the destination). Pass exactly one mode.",
+    description: "Chart one path on the goal map. Read currentLayer with work_read_evidence(mode=roadmap) before planning a follow-up. Group paths by deliverable and dependency. Another open path does not block an independent layer. Link dispatched Work by workId. Pass close to mark an open path CLOSED (resolved) or OUT_OF_SCOPE (beyond the destination). Pass exactly one mode.",
     execute: async (_toolCallId, arguments_) => {
       const harness = requireHarness();
       if (arguments_.close === undefined && arguments_.open === undefined) {
@@ -953,7 +953,7 @@ export function createJoiReasoningTools(input: {
     summary: Type.String({ maxLength: 240, minLength: 1 }),
   });
   const harnessRecordDecisionTool: AgentTool<typeof harnessDecisionParameters> = {
-    description: "Record one resolution on the goal map (Decisions so far): a one-line summary of what was decided; optional detail stays in the decision row, never in the map index. OUT_OF_SCOPE records work consciously ruled beyond the destination. Pass closePathId to close the path the decision resolves. Hold to one decision per turn while work remains; when the goal is finished, close every path it leaves behind — a route still open once the review has ended blocks the goal from ever settling, because only a review closes paths and no further review will come.",
+    description: "Record one resolution on the goal map (Decisions so far): a one-line summary of what was decided; optional detail stays in the decision row, never in the map index. OUT_OF_SCOPE records work consciously ruled beyond the destination. Pass closePathId to close the path the decision resolves. Record independent decisions in the same turn when they unlock deliverables. When the goal is finished, close every path it leaves behind — a route still open once the review has ended blocks the goal from ever settling, because only a review closes paths and no further review will come.",
     execute: async (_toolCallId, arguments_) => result(await requireHarness().recordDecision({
       ...(arguments_.closePathId === undefined ? {} : { closePathId: arguments_.closePathId }),
       ...(arguments_.detail === undefined ? {} : { detail: arguments_.detail }),

@@ -82,7 +82,7 @@ it("lets goal results and details share a width without covering primary navigat
     workbench: { workbenchId: "resize-workbench", name: "宽度测试" }, agentCount: 0, canDelete: true,
     work: { active: 0, completed: 0, failed: 0, total: 0 }, completionSummary: "宽度测试结论",
   }], thinking: [], unassignedActions: [] });
-  vi.spyOn(api, "joiGoalDetail").mockResolvedValue({ goalId: "goal-resize", fullTitle: "可调整宽度的目标" });
+  vi.spyOn(api, "joiGoalDetail").mockResolvedValue({ goalId: "goal-resize", fullTitle: "可调整宽度的目标", leaderModel: { name:"备用模型", model:"m2", changeReason:"preferred_source_unavailable" } });
   vi.spyOn(api, "listWorkbenchAgents").mockResolvedValue({ items: [] });
   const view = render(<div className="app-shell"><aside className="sidebar">一级导航</aside><JoiHome api={api} /></div>);
   const navigation = screen.getByText("一级导航");
@@ -100,6 +100,7 @@ it("lets goal results and details share a width without covering primary navigat
     expect(result).toHaveStyle({ width: "1000px" });
     fireEvent.click(within(result).getByRole("button", { name: "查看详情" }));
     const drawer = screen.getByRole("dialog");
+    expect(await within(drawer).findByText(/备用模型.*首选模型暂不可用/u)).toBeVisible();
     const resize = within(drawer).getByRole("separator", { name: "调整目标详情宽度" });
     expect(resize).toHaveAttribute("aria-valuemin", "980");
     expect(resize).toHaveAttribute("aria-valuenow", "1000");

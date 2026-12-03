@@ -96,6 +96,18 @@ describe("JoiTaskComponent traversal scheduling", () => {
     expect(harness.signals.get("epoch")?.aborted).toBe(true);
     expect(harness.calls).toEqual(["epoch"]);
   });
+  it("retains the retry budget when a model disappears between admission and selection", async () => {
+    const recordSchedulingFailure = vi.fn();
+    const harness = makeHarness({ failureCode: "model_source_not_ready", retry: { recordSchedulingFailure } });
+    harness.state.pending = [{ createdAt: BASE, inputId: "goal" }];
+    await harness.component.update(ctxAt(0));
+    harness.settle("goal", "fail");
+    await flush();
+    await harness.component.update(ctxAt(1000));
+    expect(recordSchedulingFailure).not.toHaveBeenCalled();
+    expect(harness.parks).toEqual([]);
+  });
+
   it("retries settlement persistence before releasing its owner or starting another turn", async () => {
     const recordSchedulingFailure=vi.fn().mockRejectedValueOnce(new Error("Synthetic storage failure")).mockResolvedValue(undefined);
     const harness=makeHarness({ retry: { recordSchedulingFailure } });
@@ -329,12 +341,17 @@ describe("JoiTaskComponent traversal scheduling", () => {
     expect(harness.parks).toEqual([]);
   });
 
-  it("does not start work while no model source is READY", async () => {
-    const harness = makeHarness({ ready: false });
+  it("keeps work pending until a model recovers and starts it on the next traversal", async () => {
+    const availability = { ready: false };
+    const harness = makeHarness(availability);
     harness.state.pending = [{ createdAt: BASE, inputId: "input_a" }];
     await harness.component.update(ctxAt(0));
     await flush();
     expect(harness.calls).toEqual([]);
+    availability.ready = true;
+    await harness.component.update(ctxAt(1_000));
+    expect(harness.calls).toEqual(["input_a"]);
+    expect(harness.parks).toEqual([]);
   });
 
   it("applies a resolved user action even while no model source is READY", async () => {

@@ -15,7 +15,7 @@ import type { HistoricalMemoryReader } from "../../application/ports/historical-
 
 /** One global runtime facade whose individual Workbench sessions use their pinned source revision. */
 export class ConfiguredPiReasoningRuntime implements PrimaryReasoningRuntime {
-  readonly #skillTools = new Map<string, AgentTool[]>();
+  readonly #turnTools = new Map<string, AgentTool[]>();
   readonly #runtimes = new Map<string, { runtime: PiReasoningRuntime; revision: string }>();
   readonly #starting = new Set<string>();
   readonly #canceledStartup = new Set<string>();
@@ -26,6 +26,7 @@ export class ConfiguredPiReasoningRuntime implements PrimaryReasoningRuntime {
     usage?: UsageRecorder;
     nativeSessions?: PiNativeSessionStore;
     resolver: PiConfiguredModelResolver;
+    prepareTools?: (input: StartReasoningTurnInput, environmentKeys: readonly string[]) => {tools:AgentTool[];close():Promise<void>};
     skills?: { prepare(): Promise<JoiSkillContext> };
     memory?: HistoricalMemoryReader;
     sessionStore: ReasoningSessionStore;
@@ -62,16 +63,17 @@ export class ConfiguredPiReasoningRuntime implements PrimaryReasoningRuntime {
         // so cached sessions never reuse a previous turn's tool closures.
         tools: (turn) => [
           ...(typeof this.dependencies.tools === "function" ? this.dependencies.tools(turn) : this.dependencies.tools),
-          ...(this.#skillTools.get(turn.sessionId) ?? []),
+          ...(this.#turnTools.get(turn.sessionId) ?? []),
         ],
       });
       selected = { runtime, revision };
       this.#runtimes.set(input.sessionId, selected);
     }
-    this.#skillTools.set(input.sessionId, skills?.tools ?? []);
+    const prepared = this.dependencies.prepareTools?.(input,skills?.environmentKeys ?? []);
+    this.#turnTools.set(input.sessionId, [...(skills?.tools ?? []),...(prepared?.tools ?? [])]);
     try {
       await selected.runtime.startTurn({ ...input, ...(skills?.promptSection ? { skillContext: skills.promptSection } : {}) });
-    } finally { this.#skillTools.delete(input.sessionId); }
+    } finally { this.#turnTools.delete(input.sessionId); await prepared?.close(); }
   }
 
   abort(sessionId: string): void { if (this.#starting.has(sessionId)) this.#canceledStartup.add(sessionId);this.#runtimes.get(sessionId)?.runtime.abort(sessionId); }

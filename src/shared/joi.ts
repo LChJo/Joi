@@ -542,6 +542,7 @@ export interface JoiGoalProgressDto {
 
 /** Each map collection is paged with the same offset and limit, independently of the feed. */
 export interface JoiGoalDetailDto {
+  leaderModel?: { name:string; model:string; changeReason?:string };
   goalId: string;
   fullTitle: string;
   harness?: JoiGoalMapDetailDto;

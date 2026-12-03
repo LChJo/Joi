@@ -1,8 +1,8 @@
 import { Readability } from "@mozilla/readability";
 import { Type } from "typebox";
-import { } from "@earendil-works/pi-ai";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { lookup as dnsLookup } from "node:dns/promises";
+import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { parseHTML } from "linkedom";
 
@@ -217,7 +217,7 @@ export class PiWebAccessToolFactory {
   constructor(options: WebAccessOptions = {}) {
     this.#fetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.#resolveHost = options.resolveHost ?? defaultResolveHost;
-    this.#idGenerator = options.idGenerator ?? (() => `web_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+    this.#idGenerator = options.idGenerator ?? (() => `web_${randomUUID()}`);
     this.#maxResponseBytes = options.maxResponseBytes ?? MAX_RESPONSE_BYTES;
     this.#requestTimeoutMillis = options.requestTimeoutMillis ?? REQUEST_TIMEOUT_MILLIS;
   }

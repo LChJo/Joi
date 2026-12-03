@@ -1,3 +1,4 @@
+import { assessGoalSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-synthesis-state.js";
 import path from "node:path";
 import { createGoalEvidenceFixture } from "../support/goal-evidence-fixture.js";
 import { SqliteGoalEvidenceRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-evidence-repository.js";
@@ -363,4 +364,32 @@ describe("semantic incremental synthesis state", () => {
       expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM joi_goal_outcomes").get())?.n).toBe(0);
     } finally { await fixture.close(); }
   });
+});
+
+it.each([
+  [false, "result-2"], [true, "result-2"], [false, "result-1"], [true, "result-1"],
+] as const)("compares independent delivery against receipts available at the previous revision (read=%s, current=%s)", async (previouslyRead, currentId) => {
+  const f = await createGoalEvidenceFixture([{}, {}]);
+  try {
+    const requirements = ["installer", "report"].map(id => ({ id, kind: "DELIVERABLE", mandatory: true, scope: "SCOPED", text: id, source: { sourceRevision: 1, start: 0, end: 1 } }));
+    f.database.transaction(db => {
+      db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal',?,1,0)").run(f.workbenchId);
+      db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',1,?)").run(JSON.stringify(requirements));
+      db.exec(`UPDATE partner_runs SET requirements_revision=1,requirement_ids_json='["installer"]';
+        UPDATE joi_turns SET requirements_revision=1 WHERE turn_id='synthesis-turn';
+        UPDATE joi_inbox_messages SET requirements_revision=1 WHERE goal_input_id='goal'`);
+    });
+    const read = new WorkResultService(f.repository, new SqliteGoalEvidenceRepository(f.database));
+    if (previouslyRead) {
+      await read.read({ goalInputId: "goal", workbenchId: f.workbenchId, resultId: "result-1", receipt: { turnId: "synthesis-turn", toolCallId: "earlier" } });
+      f.database.transaction(db => db.exec("UPDATE joi_goal_evidence_reads SET result_revision=1 WHERE result_id='result-1'"));
+    }
+    await read.read({ goalInputId: "goal", workbenchId: f.workbenchId, resultId: currentId, receipt: { turnId: "synthesis-turn", toolCallId: "current" } });
+    const claim = { statement: "Installer works", requirementIds: ["installer"], resultIds: ["result-1"] };
+    const draft = { version: 1 as const, claims: [{ ...claim, resultIds: [currentId] }], unresolved: [{ description: "Report missing", requirementIds: ["report"], resultIds: [] }], conflicts: [] };
+    const assessment = f.database.transaction(db => assessGoalSynthesis(db, { goalInputId: "goal", workbenchId: f.workbenchId, resultRevision: 2, requirementsRevision: 1, progressAfterRevision: 1, draft },
+      { ...draft, resultRevision: 1, requirementsRevision: 1, source: "MODEL", claims: [{ ...claim, verification: "VERIFIED" }] }));
+    expect(assessment.repeatedGaps).toBe(previouslyRead);
+    expect(assessment.state.continuationProgress === true).toBe(!previouslyRead);
+  } finally { await f.close(); }
 });

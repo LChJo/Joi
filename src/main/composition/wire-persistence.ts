@@ -1,3 +1,4 @@
+import { SqliteJoiLeaderStore } from "../infrastructure/persistence/sqlite-joi-leader-store.js";
 import type { Clock } from "../application/ports/runtime-store.js";
 import { SqliteConversationStore } from "../infrastructure/persistence/sqlite-conversation-store.js";
 import { SqliteGitCommandStore } from "../infrastructure/persistence/sqlite-git-command-store.js";
@@ -54,6 +55,7 @@ export function wirePersistence(input: {
 }) {
   const { clock, database, pid, userDataDirectory } = input;
   return {
+    leader: new SqliteJoiLeaderStore(database,clock),
     conversationSubagents: new SqliteConversationSubagentStore(database),
     conversations: new SqliteConversationStore(database),
     gitCommands: new SqliteGitCommandStore(database),

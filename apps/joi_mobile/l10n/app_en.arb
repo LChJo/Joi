@@ -10033,6 +10033,106 @@
     "description": "Model connection status in the lower-left sidebar",
     "placeholders": {}
   },
+  "settingsLeaderModels": "Joi leader models",
+  "@settingsLeaderModels": {
+    "description": "Joi leader model selection",
+    "placeholders": {}
+  },
+  "settingsLeaderRouteHelp": "Joi uses the first available model in this list. An empty list uses the global order.",
+  "@settingsLeaderRouteHelp": {
+    "description": "Joi leader model selection",
+    "placeholders": {}
+  },
+  "settingsLeaderAddRoute": "Add a model",
+  "@settingsLeaderAddRoute": {
+    "description": "Joi leader model selection",
+    "placeholders": {}
+  },
+  "settingsLeaderPromote": "Make first",
+  "@settingsLeaderPromote": {
+    "description": "Joi leader model selection",
+    "placeholders": {}
+  },
+  "settingsLeaderSave": "Save model order",
+  "@settingsLeaderSave": {
+    "description": "Joi leader model selection",
+    "placeholders": {}
+  },
+  "settingsLeaderSaveFailed": "Could not save the model order.",
+  "@settingsLeaderSaveFailed": {
+    "description": "Joi leader model selection",
+    "placeholders": {}
+  },
+  "settingsLeaderFallback": "Fallback reason",
+  "@settingsLeaderFallback": {
+    "description": "Joi leader model selection",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackPreferredSourceUnavailable": "Preferred model unavailable",
+  "@settingsLeaderFallbackPreferredSourceUnavailable": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackSourceUnavailable": "Model source unavailable",
+  "@settingsLeaderFallbackSourceUnavailable": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackTimeout": "Model request timed out",
+  "@settingsLeaderFallbackTimeout": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackConnect": "Connection failed",
+  "@settingsLeaderFallbackConnect": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackRateLimited": "Rate limit reached",
+  "@settingsLeaderFallbackRateLimited": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackServerError": "Provider error",
+  "@settingsLeaderFallbackServerError": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackAccess": "Model access restricted",
+  "@settingsLeaderFallbackAccess": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackProtocol": "Invalid model response",
+  "@settingsLeaderFallbackProtocol": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackAuth": "Model authentication failed",
+  "@settingsLeaderFallbackAuth": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackBalance": "Insufficient provider balance",
+  "@settingsLeaderFallbackBalance": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackConfiguration": "Invalid model configuration",
+  "@settingsLeaderFallbackConfiguration": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackSafetyRefusal": "Request declined by model safety rules",
+  "@settingsLeaderFallbackSafetyRefusal": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
+  "settingsLeaderFallbackContentRefusal": "Model declined the content",
+  "@settingsLeaderFallbackContentRefusal": {
+    "description": "Reason Joi selected a fallback model",
+    "placeholders": {}
+  },
   "skillsSkillCatalogRefreshedUnsavedSelectionsArePreserved": "Skill catalog refreshed. Unsaved selections are preserved.",
   "@skillsSkillCatalogRefreshedUnsavedSelectionsArePreserved": {
     "description": "skills: Skill catalog refreshed. Unsaved selections are preserved.",

@@ -94,8 +94,10 @@ export function reduceGoalLifecycle(facts: GoalLifecycleFacts): GoalLifecycleDec
   if (facts.stopState !== undefined) return { ...decision, policyClass: "RECOVERING", detailedState: facts.stopState,
     executionState: facts.stopState, homeStatus: "EXTENDING", progressState: "RECOVERING", stage: "RECOVERING",
     reasonCode: facts.stopState === "STOPPING" ? "stop_requested" : "stop_unconfirmed" };
-  if (facts.main !== undefined || facts.queuedIntent !== undefined) {
-    const intent = facts.main?.intent ?? facts.queuedIntent ?? "RECONCILE";
+  // Queued synthesis cannot run while active Work is still settling.
+  const queuedIntent = facts.queuedIntent === "SYNTHESIZE" && facts.activeWorkCount > 0 ? undefined : facts.queuedIntent;
+  if (facts.main !== undefined || queuedIntent !== undefined) {
+    const intent = facts.main?.intent ?? queuedIntent ?? "RECONCILE";
     return { ...decision, ...intentState(intent), executionState: facts.main?.state ?? "QUEUED",
       progressState: facts.main?.state === "EXECUTING" ? "RUNNING" : "QUEUED" };
   }

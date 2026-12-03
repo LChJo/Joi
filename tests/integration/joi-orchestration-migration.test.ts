@@ -35,6 +35,39 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("registers unfinished branch inspections when upgrading an existing leader workbench", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-inspection-upgrade-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const migrationsDirectory = path.join(root, "previous");
+    const now = "2026-12-01T00:00:00.000Z";
+    try {
+      await copyMigrationsThrough(migrationsDirectory, 132);
+      const before = await openRuntimeDatabase({ databasePath, migrationsDirectory });
+      try {
+        before.transaction(db => {
+          db.prepare(`INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at)
+            VALUES ('wb','Synthetic','p','','','','m','ACTIVE',?,?)`).run(now,now);
+          db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+            VALUES ('goal','goal','Synthetic','CONSUMED','wb',?,?)`).run(now,now);
+          for (const status of ["PENDING","ROUTED","CONSUMED"]) {
+            const id = "joi_stability:branch:" + status;
+            db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,goal_input_id,created_at,updated_at)
+              VALUES (?,?,'Synthetic',?,'wb','goal',?,?)`).run(id,id,status,now,now);
+          }
+        });
+      } finally { before.close(); }
+      const upgraded = await openRuntimeDatabase({ databasePath, migrationsDirectory:path.resolve("resources/migrations") });
+      try {
+        const records = upgraded.transaction(db => db.prepare(`SELECT input_id,kind,status,epoch FROM joi_goal_intents
+          WHERE input_id GLOB 'joi_stability:branch:*' ORDER BY input_id`).all());
+        expect(records).toEqual([
+          {input_id:"joi_stability:branch:PENDING",kind:"INSPECT",status:"PENDING",epoch:1},
+          {input_id:"joi_stability:branch:ROUTED",kind:"INSPECT",status:"RUNNING",epoch:1},
+        ]);
+      } finally { upgraded.close(); }
+    } finally { await rm(root,{recursive:true,force:true}); }
+  });
+
   it("restores incorrectly suspended queue eligibility without resetting real execution owners or user pauses", async()=>{
     const root=await mkdtemp(path.join(os.tmpdir(),'joi-auto-pause-upgrade-'));
     const previousMigrations=path.join(root,'migrations'),databasePath=path.join(root,'runtime.sqlite');
@@ -340,7 +373,7 @@ describe("JOI-01 non-destructive migration", () => {
             "110_routine_execution_sequence.sql","111_historical_memory_settlements.sql","112_codex_subscription_model_source.sql",
             "113_goal_route_depth.sql","114_workbench_result_history.sql", "115_antigravity_subscription_model_source.sql",
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
-            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql",
+            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql","132_joi_leader_directions.sql","133_leader_execution_receipts.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

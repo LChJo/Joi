@@ -171,6 +171,9 @@ export const SYSTEM_ROUTES: RouteDefinition[] = [
         if (session.kind !== "desktop") throw new HttpError("desktop_required", "Desktop language is local to this computer.", 403);
         if (!isLocalePreference(body.uiLocale)) throw new HttpError("ui_locale_invalid", "Unsupported interface language.", 400);
       }
+      if (body.joiModelSources !== undefined && (!Array.isArray(body.joiModelSources) || new Set(body.joiModelSources).size !== body.joiModelSources.length || body.joiModelSources.some((id: unknown) => typeof id !== "string"))) {
+        throw new HttpError("joi_model_sources_invalid", "Expected an ordered list of model source identifiers.", 400);
+      }
       if (body.joiSkills !== undefined && (!Array.isArray(body.joiSkills) || body.joiSkills.some((ref: unknown) => typeof ref !== "string"))) {
         throw new HttpError("joi_skills_invalid", "技能选择必须是引用列表。", 400);
       }
@@ -180,6 +183,7 @@ export const SYSTEM_ROUTES: RouteDefinition[] = [
         : undefined;
       sendJson(ctx.response, 200, await ctx.dependencies.settings.update({
         ...(isLocalePreference(body.uiLocale) ? { uiLocale: body.uiLocale } : {}),
+        ...(body.joiModelSources === undefined ? {} : { joiModelSources: body.joiModelSources as string[] }),
         ...(body.joiSkills === undefined ? {} : { joiSkills: body.joiSkills as string[] }),
         ...(typeof body.launchAtLogin === "boolean" ? { launchAtLogin: body.launchAtLogin } : {}),
         ...(lan === undefined ? {} : { lan: {

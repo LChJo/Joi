@@ -164,10 +164,11 @@ export function wireRuntime(input: {
         new EvolutionComponent(joiStack.evolution),
         new JoiAutomationComponent({ store: persistence.automationStore }),
         new GoalLivenessComponent({ store: persistence.goalLiveness,
-          gate: { hasReadySource: () => modelSourceStack.modelSources.hasReadySource() } }),
+          gate: joiStack.leaderSources }),
         new JoiTaskComponent({
           driver: { handle: (inputId, signal) => inputId.startsWith("evolution:") ? joiStack.evolution.handle(inputId, signal) : joiStack.joiCoordinator.handle(inputId, signal) },
-          gate: { hasReadySource: () => modelSourceStack.modelSources.hasReadySource() },
+          gate: joiStack.leaderSources,
+          evolutionGate: modelSourceStack.reasoningSources,
           inbox: new SqliteJoiTaskReader({
             reconcileFinalizations: () => persistence.joiInboxRepository.reconcileFinalizations(),
             background: joiStack.evolution,

@@ -42,6 +42,7 @@ export function wirePartners(input: {
     skills: partnerSkillCatalog,
   });
   const piRuntime = new PiPartnerEngineRuntime({
+      readLeaderDirection:(actionId,workId)=>persistence.leader.observeDirection(actionId,workId),
       nativeSessions,
       subagentResultsDirectory: path.join(input.userDataDirectory,"pi-subagent-results"),
       memory: persistence.historicalMemory,

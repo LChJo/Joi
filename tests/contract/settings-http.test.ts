@@ -46,6 +46,12 @@ describe("LAN settings HTTP contract", () => {
       const read = await fetch(`${listeners.loopback.url}/api/v1/settings`, { headers: { cookie } });
       expect(read.status).toBe(200);
       expect(await read.json()).toMatchObject({ lan: { availableAddresses: [{ address: "192.168.1.20", available: true }], effective: { status: "disabled" } } });
+      const routes = (joiModelSources: unknown) => fetch(`${listeners.loopback.url}/api/v1/settings`, {
+        body: JSON.stringify({joiModelSources}), headers: {"content-type":"application/json",cookie,origin:listeners.loopback.url,"x-csrf-token":csrfToken}, method:"POST",
+      });
+      expect(await (await routes(["primary","backup"])).json()).toMatchObject({joiModelSources:["primary","backup"],restartRequired:false});
+      expect((await routes(["primary","primary"])).status).toBe(400);
+      expect((await settings.get()).joiModelSources).toEqual(["primary","backup"]);
       const postSkills = (joiSkills: unknown) => fetch(`${listeners.loopback.url}/api/v1/settings`, {
         body: JSON.stringify({ joiSkills }),
         headers: { "content-type": "application/json", cookie, origin: listeners.loopback.url, "x-csrf-token": csrfToken },
@@ -53,7 +59,7 @@ describe("LAN settings HTTP contract", () => {
       });
       const saved = await postSkills(["agents/lark-project"]);
       expect(saved.status).toBe(200);
-      expect(await saved.json()).toMatchObject({ joiSkills: ["agents/lark-project"] });
+      expect(await saved.json()).toMatchObject({ joiSkills: ["agents/lark-project"], joiModelSources:["primary","backup"] });
       const invalidSkills = await postSkills("agents/lark-project");
       expect(invalidSkills.status).toBe(400);
       expect(await invalidSkills.json()).toMatchObject({ code: "joi_skills_invalid" });

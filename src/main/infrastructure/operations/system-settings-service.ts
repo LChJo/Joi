@@ -9,6 +9,11 @@ import { isLocalePreference, type UiLocalePreference } from "../../../shared/i18
 
 const DEFAULT_LAN: LanSettings = { address: "", enabled: false, port: 43_130, riskAccepted: false };
 
+function validRoutes(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= 100 && new Set(value).size === value.length
+    && value.every(id => typeof id === "string" && id.length > 0 && id.length <= 256 && id.trim() === id);
+}
+
 export class SystemSettingsService implements SystemSettingsPort {
   private updateChain: Promise<void> = Promise.resolve();
 
@@ -29,19 +34,19 @@ export class SystemSettingsService implements SystemSettingsPort {
     return this.snapshot(persisted, availableAddresses);
   }
 
-  async update(input: { lan?: Partial<LanSettings>; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }> {
+  async update(input: { lan?: Partial<LanSettings>; joiModelSources?: string[]; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }> {
     const operation = this.updateChain.then(() => this.performUpdate(input));
     this.updateChain = operation.then(() => undefined, () => undefined);
     return operation;
   }
 
-  private async performUpdate(input: { lan?: Partial<LanSettings>; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }> {
+  private async performUpdate(input: { lan?: Partial<LanSettings>; joiModelSources?: string[]; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }> {
     const current = await this.readPersisted();
     if (input.uiLocale !== undefined && !isLocalePreference(input.uiLocale)) throw new DomainError("ui_locale_invalid", "Unsupported interface language.");
     const lan = { ...current.lan, ...(input.lan ?? {}) };
     const uiLocale = input.uiLocale ?? current.uiLocale ?? "system";
     if (!isLocalePreference(uiLocale)) throw new DomainError("ui_locale_invalid", "Unsupported interface language.");
-    const applyLan = input.lan !== undefined || (input.joiSkills === undefined && input.uiLocale === undefined);
+    const applyLan = input.lan !== undefined || (input.joiModelSources === undefined && input.joiSkills === undefined && input.uiLocale === undefined);
     if (applyLan && (!Number.isInteger(lan.port) || lan.port < 1024 || lan.port > 65_535)) {
       throw new DomainError("lan_port_invalid", "LAN 端口必须在 1024 到 65535 之间。");
     }
@@ -67,7 +72,9 @@ export class SystemSettingsService implements SystemSettingsPort {
       }
       this.dependencies.validateJoiSkills?.(joiSkills);
     }
-    await this.persist(lan, joiSkills, uiLocale);
+    const joiModelSources = input.joiModelSources ?? current.joiModelSources ?? [];
+    if (!validRoutes(joiModelSources)) throw new DomainError("joi_model_sources_invalid", "Expected distinct model source identifiers in priority order.");
+    await this.persist(lan, joiSkills, uiLocale, joiModelSources);
     if (input.uiLocale !== undefined) await this.dependencies.setUiLocale?.(uiLocale);
     if (input.launchAtLogin !== undefined) await this.dependencies.setLaunchAtLogin(input.launchAtLogin);
 
@@ -80,17 +87,19 @@ export class SystemSettingsService implements SystemSettingsPort {
       }
     }
     return {
-      ...this.snapshot({ lan, joiSkills, uiLocale, launchAtLogin: await this.dependencies.getLaunchAtLogin() }, availableAddresses, effective),
+      ...this.snapshot({ lan, joiSkills, joiModelSources, uiLocale, launchAtLogin: await this.dependencies.getLaunchAtLogin() }, availableAddresses, effective),
       restartRequired: false,
     };
   }
 
   private async readPersisted(): Promise<SystemSettings> {
     let lan = DEFAULT_LAN;
+    let joiModelSources: string[] = [];
     let joiSkills: string[] = [];
     let uiLocale: UiLocalePreference = "system";
     try {
       const parsed: unknown = JSON.parse(await readFile(this.dependencies.settingsPath, "utf8"));
+      if (parsed !== null && typeof parsed === "object" && "joiModelSources" in parsed && validRoutes(parsed.joiModelSources)) joiModelSources = parsed.joiModelSources;
       if (parsed !== null && typeof parsed === "object" && "uiLocale" in parsed && isLocalePreference(parsed.uiLocale)) uiLocale = parsed.uiLocale;
       if (parsed !== null && typeof parsed === "object" && "joiSkills" in parsed && Array.isArray(parsed.joiSkills)) {
         joiSkills = parsed.joiSkills.filter((ref): ref is string => typeof ref === "string");
@@ -112,7 +121,7 @@ export class SystemSettingsService implements SystemSettingsPort {
       const code = error !== null && typeof error === "object" && "code" in error ? error.code : undefined;
       if (code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
     }
-    return { lan, joiSkills, uiLocale, launchAtLogin: await this.dependencies.getLaunchAtLogin() };
+    return { lan, joiSkills, joiModelSources, uiLocale, launchAtLogin: await this.dependencies.getLaunchAtLogin() };
   }
 
   private async availableAddresses(): Promise<LanAddressOption[]> {
@@ -133,17 +142,18 @@ export class SystemSettingsService implements SystemSettingsPort {
       : { status: "disabled" as const });
     return {
       uiLocale: persisted.uiLocale ?? "system",
+      joiModelSources: persisted.joiModelSources ?? [],
       joiSkills: persisted.joiSkills ?? [],
       launchAtLogin: persisted.launchAtLogin,
       lan: { ...persisted.lan, availableAddresses, effective: runtime },
     };
   }
 
-  private async persist(lan: LanSettings, joiSkills: string[], uiLocale: UiLocalePreference): Promise<void> {
+  private async persist(lan: LanSettings, joiSkills: string[], uiLocale: UiLocalePreference, joiModelSources: string[]): Promise<void> {
     await mkdir(path.dirname(this.dependencies.settingsPath), { recursive: true });
     const temporary = `${this.dependencies.settingsPath}.${String(process.pid)}.tmp`;
     await rm(temporary, { force: true });
-    await writeFile(temporary, `${JSON.stringify({ lan, joiSkills, uiLocale }, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
+    await writeFile(temporary, `${JSON.stringify({ lan, joiSkills, uiLocale, joiModelSources }, null, 2)}\n`, { encoding: "utf8", flag: "wx" });
     await rename(temporary, this.dependencies.settingsPath);
   }
 }

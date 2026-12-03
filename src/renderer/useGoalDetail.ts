@@ -101,16 +101,15 @@ export function useGoalDetail(api: DigitalLifeApi, goalId: string) {
           if (isStopped()) return;
           const staleMap = mapVersion(summary) !== mapVersion(current) || requestedPages > loadedPages;
           refreshDelay = SUMMARY_REFRESH_MS;
+          const next = { ...current, fullTitle: summary.fullTitle };
+          if (summary.leaderModel === undefined) delete next.leaderModel;
+          else next.leaderModel = summary.leaderModel;
+          if (current.harness !== undefined && summary.harness?.progress !== undefined)
+            next.harness = { ...current.harness, progress: summary.harness.progress };
+          publish(next);
           if (staleMap && (loadedPages <= 1 || Date.now() - lastMapRead >= HISTORY_REFRESH_MS)) {
             await readMap();
-          } else {
-            if (current.harness !== undefined && summary.harness?.progress !== undefined) {
-              publish({ ...current, fullTitle: summary.fullTitle, harness: { ...current.harness, progress: summary.harness.progress } });
-            } else if (summary.fullTitle !== current.fullTitle) {
-              publish({ ...current, fullTitle: summary.fullTitle });
-            }
-            if (staleMap) return;
-          }
+          } else if (staleMap) return;
         }
         refreshDelay = SUMMARY_REFRESH_MS;
         if (!isStopped()) setFailed(requestedPages > loadedPages);

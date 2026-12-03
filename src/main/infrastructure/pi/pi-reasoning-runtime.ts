@@ -1,3 +1,4 @@
+import { isScopedLeaderTool } from "./joi-leader-tools.js";
 import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
 import type { Api, Model, Models, ModelThinkingLevel } from "@earendil-works/pi-ai";
 import type { AgentSession, AgentSessionEvent, ExtensionFactory, SettingsManager } from "@earendil-works/pi-coding-agent";
@@ -110,7 +111,7 @@ export function compactionHeadroom(contextWindow: number, compactAtPercent: numb
   return !Number.isFinite(contextWindow) || contextWindow <= 0 ? 4096 : Math.max(4096, Math.floor(contextWindow * (1 - compactAtPercent / 100)));
 }
 function validateToolNames(tools: AgentTool[]): void {
-  const unsafeTool = tools.find((tool) => !allowedToolNames.has(tool.name));
+  const unsafeTool = tools.find((tool) => !allowedToolNames.has(tool.name) && !isScopedLeaderTool(tool));
   if (unsafeTool !== undefined) {
     throw Object.assign(new Error("A registered reasoning tool is not allowlisted."), { code: "unsafe_reasoning_tool" });
   }

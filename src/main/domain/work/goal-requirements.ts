@@ -113,7 +113,7 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
 }
 
 /** Private rendering omits provenance bodies and replaces one transient request section. */
-export function renderGoalRequirements(contract: GoalRequirements, selectedIds?: readonly string[], all = true, maxCharacters?: number): string {
+export function renderGoalRequirements(contract: GoalRequirements, selectedIds?: readonly string[], all = true, maxCharacters?: number, preserveMandatory = false): string {
   if (selectedIds?.some(id => !contract.requirements.some(item => item.id === id))) {
     throw new DomainError("goal_requirements_selection_invalid", "Select requirement identifiers from the current contract.");
   }
@@ -135,11 +135,11 @@ export function renderGoalRequirements(contract: GoalRequirements, selectedIds?:
   const included: string[] = [];
   for (const line of lines.sort((a, b) => a.priority - b.priority)) {
     const size = characterCount(line.text) + 1;
-    if (size > remaining) continue;
+    if (size > remaining && !(preserveMandatory && line.priority < 2)) continue;
     included.push(line.text);
     remaining -= size;
   }
-  return [...header, ...included, omission(lines.length - included.length), ...guidance].join("\n");
+  return [...header, ...included, ...(included.length < lines.length ? [omission(lines.length - included.length)] : []), ...guidance].join("\n");
 }
 
 function characterCount(text: string): number {

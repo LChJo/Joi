@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DomainError } from "../../domain/errors.js";
 import { sameGoalRequirement, type GoalRequirement, type GoalRequirements } from "../../domain/work/goal-requirements.js";
-import { GoalSynthesisCoverageError, hasRepeatedSynthesisGaps, parseGoalSynthesisDraft, type GoalSynthesisCoverageIssues, type GoalSynthesisDraft, type GoalSynthesisState } from "../../domain/work/goal-synthesis-state.js";
+import { GoalSynthesisCoverageError, hasNewMandatoryDelivery, hasRepeatedSynthesisGaps, parseGoalSynthesisDraft, type GoalSynthesisCoverageIssues, type GoalSynthesisDraft, type GoalSynthesisState } from "../../domain/work/goal-synthesis-state.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
 
 export function readStoredSynthesisState(value: unknown): GoalSynthesisState | undefined {
@@ -61,10 +61,25 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
   if (input.requireCoverage === true) assertGoalSynthesisCoverage(connection, contract, state, evidence);
   const convergenceReadIds = previousContinuation === undefined && input.progressAfterRevision === undefined ? new Set<string>()
     : validResultReadIds(connection, input.goalInputId, state, new Set(state.claims.flatMap(claim => claim.resultIds)));
-  const repeatedGaps = previousContinuation !== undefined && hasRepeatedSynthesisGaps(previousContinuation, state, (id, gapScope) => {
-    const result = evidence.get(id);
-    return convergenceReadIds.has(id) && result?.eligible === true && (gapScope === undefined || [...result.requirementIds].some(id => gapScope.has(id)));
-  }, contract?.requirements);
+  const supports = (results: Map<string, ResultEvidence>, reads: Set<string>) =>
+    (id: string, scope: ReadonlySet<string> | undefined) => {
+      const result = results.get(id);
+      return reads.has(id) && result?.eligible === true && (scope === undefined || [...result.requirementIds].some(item => scope.has(item)));
+    };
+  const supportsCurrent = supports(evidence, convergenceReadIds);
+  let firstDelivery = false;
+  let repeatedGaps = false;
+  if (previousContinuation?.requirementsRevision === state.requirementsRevision
+    && previousContinuation.resultRevision < state.resultRevision) {
+    const requirements = contract?.status === "READY" && contract.revision === state.requirementsRevision ? contract.requirements : [];
+    if (requirements.some(item => item.mandatory) && state.claims.length > 0) {
+      const priorEvidence = verifySynthesisResults(connection, { ...input, resultRevision: previousContinuation.resultRevision },
+        { ...previousContinuation, unresolved: [], conflicts: [] }, contract, true);
+      const priorReads = validResultReadIds(connection, input.goalInputId, previousContinuation, new Set(priorEvidence.keys()));
+      firstDelivery = hasNewMandatoryDelivery(previousContinuation, state, requirements, supportsCurrent, supports(priorEvidence, priorReads));
+    }
+    repeatedGaps = hasRepeatedSynthesisGaps(previousContinuation, state, supportsCurrent, requirements, firstDelivery);
+  }
   if (!repeatedGaps && state.source === "MODEL" && input.progressAfterRevision !== undefined && input.progressAfterRevision < state.resultRevision) {
     const mandatory = new Set(contract?.requirements.filter(requirement => requirement.mandatory).map(requirement => requirement.id) ?? []);
     const candidates = new Set(state.claims.filter(claim => claim.verification === "VERIFIED").flatMap(claim => claim.resultIds.filter(id => {
@@ -72,7 +87,7 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
       return convergenceReadIds.has(id) && result?.eligible === true
         && (mandatory.size === 0 || claim.requirementIds.some(requirementId => mandatory.has(requirementId) && result.requirementIds.has(requirementId)));
     })));
-    if (candidates.size > 0 && connection.prepare(`SELECT 1 FROM joi_goal_result_members member
+    if (firstDelivery || candidates.size > 0 && connection.prepare(`SELECT 1 FROM joi_goal_result_members member
       JOIN partner_result_events event ON event.event_id=member.event_id
       JOIN work_results result ON result.run_id=event.run_id AND result.status=event.status
       WHERE member.original_input_id=? AND member.revision>? AND member.revision<=?
@@ -125,7 +140,7 @@ function resultRequirementIds(value: unknown): string[] | undefined {
 
 function verifySynthesisResults(connection: DatabaseSync, input: {
   goalInputId: string; workbenchId: string; resultRevision: number; requirementsRevision: number;
-}, draft: GoalSynthesisDraft, contract: GoalRequirements | null): Map<string, ResultEvidence> {
+}, draft: GoalSynthesisDraft, contract: GoalRequirements | null, allowMissingReferences = false): Map<string, ResultEvidence> {
   const ids = new Set([...draft.claims, ...draft.unresolved, ...draft.conflicts].flatMap(item => item.resultIds));
   for (const conflict of draft.conflicts) for (const id of conflict.resolution?.resultIds ?? []) ids.add(id);
   const rows = ids.size === 0 ? [] : connection.prepare(`WITH requested AS (SELECT value AS result_id FROM json_each(?))
@@ -139,7 +154,7 @@ function verifySynthesisResults(connection: DatabaseSync, input: {
         SELECT 1 FROM joi_goal_result_members m JOIN partner_result_events e ON e.event_id=m.event_id
         WHERE m.original_input_id=? AND m.revision<=? AND e.run_id=r.run_id AND e.status=r.status
       )`).all(JSON.stringify([...ids]), input.goalInputId, input.workbenchId, input.workbenchId, input.goalInputId, input.resultRevision);
-  if (rows.length !== ids.size) throw new DomainError("goal_synthesis_reference_invalid", "Synthesis references evidence outside its goal or version.");
+  if (!allowMissingReferences && rows.length !== ids.size) throw new DomainError("goal_synthesis_reference_invalid", "Synthesis references evidence outside its goal or version.");
   const oldRevisions = new Set(rows.map(row => Number(row.requirements_revision ?? 0))
     .filter(revision => revision > 0 && revision < input.requirementsRevision));
   const unchanged = readRequirementScopes(connection, input.goalInputId,

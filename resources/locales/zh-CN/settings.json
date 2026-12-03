@@ -187,5 +187,25 @@
   },
   "openModelSettings": {
     "message": "打开设置检查模型连接"
-  }
+  },
+  "leaderModels": "Joi 主控模型",
+  "leaderRouteHelp": "Joi 优先使用列表中首个可用模型。留空时沿用全局顺序。",
+  "leaderAddRoute": "添加模型",
+  "leaderPromote": "设为首选",
+  "leaderSave": "保存模型顺序",
+  "leaderSaveFailed": "模型顺序保存失败。",
+  "leaderFallback": "切换原因",
+  "leaderFallbackPreferredSourceUnavailable": "首选模型暂不可用",
+  "leaderFallbackSourceUnavailable": "模型来源暂不可用",
+  "leaderFallbackTimeout": "模型请求超时",
+  "leaderFallbackConnect": "模型连接失败",
+  "leaderFallbackRateLimited": "模型请求受限流",
+  "leaderFallbackServerError": "模型服务端错误",
+  "leaderFallbackAccess": "模型访问受限",
+  "leaderFallbackProtocol": "模型响应格式异常",
+  "leaderFallbackAuth": "模型身份验证失败",
+  "leaderFallbackBalance": "模型账户余额不足",
+  "leaderFallbackConfiguration": "模型配置异常",
+  "leaderFallbackSafetyRefusal": "模型因安全规则拒绝请求",
+  "leaderFallbackContentRefusal": "模型拒绝处理该内容"
 }

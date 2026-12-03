@@ -12,6 +12,27 @@ describe("goal lifecycle policy", () => {
   });
 
   it.each([
+    { detailedState: "RUNNING", workExecuting: true, executionState: "EXECUTING" },
+    { detailedState: "ARRANGED", workExecuting: false, executionState: "QUEUED" },
+    { detailedState: "EXTENDING", workExecuting: true, executionState: "EXECUTING" },
+  ] as const)("shows active Work while synthesis waits ($detailedState)", ({ detailedState,workExecuting,executionState }) => {
+    expect(reduceGoalLifecycle({ ...base,detailedState,activeWorkCount: 2,workExecuting,queuedIntent: "SYNTHESIZE" }))
+      .toMatchObject({ policyClass: "WAITING_PARTNERS",detailedState,executionState,progressState: "WAITING_PARTNERS" });
+  });
+
+  it("shows eligible synthesis and keeps actual main turns and other queued intents visible", () => {
+    const active = { ...base,detailedState: "RUNNING",activeWorkCount: 1,workExecuting: true,queuedIntent: "SYNTHESIZE" as const };
+    expect(reduceGoalLifecycle({ ...active,activeWorkCount: 0,workExecuting: false }))
+      .toMatchObject({ policyClass: "ORGANIZING",detailedState: "FINALIZING",executionState: "QUEUED" });
+    expect(reduceGoalLifecycle({ ...active,main: { intent: "SYNTHESIZE",state: "EXECUTING" } }))
+      .toMatchObject({ policyClass: "ORGANIZING",detailedState: "FINALIZING",executionState: "EXECUTING" });
+    expect(reduceGoalLifecycle({ ...active,queuedIntent: "RECONCILE" }))
+      .toMatchObject({ policyClass: "EXPLORING",detailedState: "RECONCILING",executionState: "QUEUED" });
+    expect(reduceGoalLifecycle({ ...active,waitingUser:true })).toMatchObject({ policyClass:"WAITING_USER" });
+    expect(reduceGoalLifecycle({ ...active,stopState:"STOP_UNCONFIRMED" })).toMatchObject({ executionState:"STOP_UNCONFIRMED" });
+  });
+
+  it.each([
     ["ARRANGING", { main: { intent: "PLAN",state: "QUEUED" } }, "DISPATCHING", "ARRANGING"],
     ["RUNNING", { activeWorkCount: 1,workExecuting: true }, "WAITING_PARTNERS", "RUNNING"],
     ["FINALIZING", { main: { intent: "SYNTHESIZE",state: "EXECUTING" } }, "ORGANIZING", "FINALIZING"],

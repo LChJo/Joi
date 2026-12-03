@@ -51,12 +51,26 @@ export function assertMaterialContinuationDraft(draft: GoalSynthesisDraft | unde
   }
 }
 
+type SupportsResult = (resultId: string, requirementIds: ReadonlySet<string> | undefined) => boolean;
+
+export function hasNewMandatoryDelivery(previous: GoalSynthesisState, current: GoalSynthesisState,
+  requirements: readonly RequirementImportance[], supportsCurrent: SupportsResult, supportsPrevious: SupportsResult): boolean {
+  if (current.source !== "MODEL" || previous.requirementsRevision !== current.requirementsRevision) return false;
+  const delivered = (state: GoalSynthesisState, id: string, supports: SupportsResult) => {
+    const scope = new Set([id]);
+    return state.claims.some(claim => claim.verification === "VERIFIED" && claim.requirementIds.includes(id)
+      && claim.resultIds.some(result => supports(result, scope)));
+  };
+  return requirements.some(item => item.mandatory && delivered(current, item.id, supportsCurrent) && !delivered(previous, item.id, supportsPrevious));
+}
+
 /** A repeat must have the same gaps and no newly verified evidence in their scope. */
 export function hasRepeatedSynthesisGaps(
   previous: GoalSynthesisState,
   current: GoalSynthesisState,
-  supportsGap: (resultId: string, requirementIds: ReadonlySet<string> | undefined) => boolean,
+  supportsGap: SupportsResult,
   requirements?: readonly RequirementImportance[],
+  firstDelivery = hasNewMandatoryDelivery(previous, current, requirements ?? [], supportsGap, supportsGap),
 ): boolean {
   if (previous.requirementsRevision !== current.requirementsRevision || previous.resultRevision >= current.resultRevision) return false;
   const gaps = (state: GoalSynthesisState) => materialSynthesisGaps(state, requirements);
@@ -72,6 +86,7 @@ export function hasRepeatedSynthesisGaps(
     .filter(claim => claim.verification === "VERIFIED"
       && (gapScope === undefined || claim.requirementIds.some(id => gapScope.has(id))))
     .flatMap(claim => claim.resultIds.filter(id => supportsGap(id, gapScope)));
+  if (firstDelivery) return false;
   const previousEvidence = new Set(evidence(previous));
   return evidence(current).every(id => previousEvidence.has(id));
 }

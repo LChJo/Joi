@@ -488,3 +488,24 @@ describe("deterministic-source-fallback-classification", () => {
     });
   });
 });
+
+it("keeps the leader's ordered model routes separate from partner defaults and fallback", async () => {
+  const selector = new ReasoningSourceSelector(repository, { routeOrder: async () => ["second"] });
+  expect((await selector.selectInitial("leader")).sourceId).toBe("second");
+  expect(await selector.selectFallback({ currentSourceId: "second", failure: "connect", formalOutputStarted: false, sideEffectStarted: false, turnId: "leader" })).toBeNull();
+  expect((await new ReasoningSourceSelector(repository).selectInitial("partner")).sourceId).toBe("first");
+});
+
+it("identifies an initial fallback when the configured primary is unavailable", async () => {
+  const selector = new ReasoningSourceSelector(repository, { routeOrder: async () => ["missing", "second"] });
+  expect(await selector.selectInitial("leader")).toMatchObject({ sourceId: "second", selectionReason: "preferred_source_unavailable" });
+});
+
+it("waits for recovery of a configured leader route even with a healthy unlisted source", async () => {
+  const available = [source("outside", 1)];
+  const selector = new ReasoningSourceSelector({ list: async () => available }, { routeOrder: async () => ["leader"] });
+  expect(await selector.hasReadySource()).toBe(false);
+  available.push(source("leader", 2));
+  expect(await selector.hasReadySource()).toBe(true);
+  expect((await selector.selectInitial("goal")).sourceId).toBe("leader");
+});

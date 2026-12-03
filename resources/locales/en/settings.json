@@ -916,5 +916,105 @@
     "message": "Open settings to check model connections",
     "description": "Model connection status in the lower-left sidebar",
     "sourceText": "打开设置检查模型连接"
+  },
+  "leaderModels": {
+    "message": "Joi leader models",
+    "description": "Joi leader model selection",
+    "sourceText": "Joi 主控模型"
+  },
+  "leaderRouteHelp": {
+    "message": "Joi uses the first available model in this list. An empty list uses the global order.",
+    "description": "Joi leader model selection",
+    "sourceText": "Joi 优先使用列表中首个可用模型。留空时沿用全局顺序。"
+  },
+  "leaderAddRoute": {
+    "message": "Add a model",
+    "description": "Joi leader model selection",
+    "sourceText": "添加模型"
+  },
+  "leaderPromote": {
+    "message": "Make first",
+    "description": "Joi leader model selection",
+    "sourceText": "设为首选"
+  },
+  "leaderSave": {
+    "message": "Save model order",
+    "description": "Joi leader model selection",
+    "sourceText": "保存模型顺序"
+  },
+  "leaderSaveFailed": {
+    "message": "Could not save the model order.",
+    "description": "Joi leader model selection",
+    "sourceText": "模型顺序保存失败。"
+  },
+  "leaderFallback": {
+    "message": "Fallback reason",
+    "description": "Joi leader model selection",
+    "sourceText": "切换原因"
+  },
+  "leaderFallbackPreferredSourceUnavailable": {
+    "message": "Preferred model unavailable",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "首选模型暂不可用"
+  },
+  "leaderFallbackSourceUnavailable": {
+    "message": "Model source unavailable",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型来源暂不可用"
+  },
+  "leaderFallbackTimeout": {
+    "message": "Model request timed out",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型请求超时"
+  },
+  "leaderFallbackConnect": {
+    "message": "Connection failed",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型连接失败"
+  },
+  "leaderFallbackRateLimited": {
+    "message": "Rate limit reached",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型请求受限流"
+  },
+  "leaderFallbackServerError": {
+    "message": "Provider error",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型服务端错误"
+  },
+  "leaderFallbackAccess": {
+    "message": "Model access restricted",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型访问受限"
+  },
+  "leaderFallbackProtocol": {
+    "message": "Invalid model response",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型响应格式异常"
+  },
+  "leaderFallbackAuth": {
+    "message": "Model authentication failed",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型身份验证失败"
+  },
+  "leaderFallbackBalance": {
+    "message": "Insufficient provider balance",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型账户余额不足"
+  },
+  "leaderFallbackConfiguration": {
+    "message": "Invalid model configuration",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型配置异常"
+  },
+  "leaderFallbackSafetyRefusal": {
+    "message": "Request declined by model safety rules",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型因安全规则拒绝请求"
+  },
+  "leaderFallbackContentRefusal": {
+    "message": "Model declined the content",
+    "description": "Reason Joi selected a fallback model",
+    "sourceText": "模型拒绝处理该内容"
   }
 }

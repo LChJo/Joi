@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 import { DomainError } from "../../domain/errors.js";
 import { isCurrentGoalBusinessSignature, loadGoalCheckCandidate } from "./sqlite-goal-lifecycle.js";
 import { settleGoalInspection } from "../../domain/work/goal-control-transition.js";
@@ -47,9 +48,15 @@ export function assertRecoveryPostcondition(db: DatabaseSync, inputId: string, t
     JOIN work_items w ON w.work_id=update_action.work_id JOIN joi_turns t ON t.workbench_id=w.workbench_id
     WHERE t.turn_id=? AND t.input_id=? AND w.input_id=? AND update_action.effective=1
       AND substr(update_action.action_id,1,length(?)+1)=? || ':' LIMIT 1`).get(turnId,inputId,intent.goal_input_id,turnId,turnId);
+  const direction=db.prepare(`SELECT d.action_id FROM joi_work_directions d JOIN partner_runs r USING(run_id)
+    JOIN work_items w ON w.work_id=r.work_id JOIN joi_turns t ON t.turn_id=d.turn_id
+    WHERE t.turn_id=? AND t.input_id=? AND w.input_id=?
+      AND (d.observed_at IS NOT NULL OR (r.status='RUNNING' AND d.sequence=(SELECT MAX(sequence) FROM joi_work_directions WHERE run_id=r.run_id)
+        AND ${goalRequirementsCurrentSql("w.input_id","d.requirements_revision")})) LIMIT 1`).get(turnId,inputId,intent.goal_input_id);
   let kind: string | undefined;
   let reference: string | undefined;
   if (typeof action?.dispatch_plan_id==='string') { kind="ACTION_COMMITTED";reference=action.dispatch_plan_id; }
+  else if (typeof direction?.action_id==='string') { kind="ACTION_COMMITTED";reference=direction.action_id; }
   else if (typeof brief?.action_id==='string') { kind="ACTION_COMMITTED";reference=brief.action_id; }
   else if (settlement?.facts.terminal==='SUCCESS' || settlement?.facts.terminal==='GAPS') { kind="GOAL_SETTLED";reference=intent.goal_input_id; }
   else if (candidate?.facts.waitingUser) { kind="USER_GATE_CREATED";reference=intent.goal_input_id; }
@@ -58,7 +65,13 @@ export function assertRecoveryPostcondition(db: DatabaseSync, inputId: string, t
     kind="EVIDENCE_ADVANCED";reference=candidate.businessSignature;
   }
   else if (settlement?.hasKnownNextStep || settlement?.hasPendingInput || candidate?.partnerHealthyExecution) {
-    kind="WAIT_CONFIRMED";reference=intent.goal_input_id;
+    kind="WAIT_CONFIRMED";
+    const partner = inputId.startsWith("joi_stability:branch:") ? db.prepare(`SELECT r.run_id FROM work_items w
+      JOIN dispatch_attempts a ON a.work_id=w.work_id AND a.status='RUNNING'
+      JOIN partner_runs r ON r.dispatch_attempt_id=a.dispatch_attempt_id AND r.status='RUNNING'
+      JOIN partner_run_supervision s ON s.dispatch_attempt_id=a.dispatch_attempt_id AND s.state='RUNNING'
+      WHERE w.input_id=? AND w.status='RUNNING' ORDER BY s.last_progress_at DESC,r.run_id LIMIT 1`).get(intent.goal_input_id) : undefined;
+    reference=typeof partner?.run_id==="string" ? partner.run_id : intent.goal_input_id;
     const deadline=new Date(Date.parse(now)+180_000).toISOString();
     db.prepare(`UPDATE joi_goal_liveness SET next_check_at=CASE WHEN next_check_at IS NULL OR next_check_at>? THEN ? ELSE next_check_at END
       WHERE goal_input_id=?`).run(deadline,deadline,intent.goal_input_id);

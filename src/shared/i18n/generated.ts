@@ -1855,6 +1855,26 @@ export interface MessageParameters {
   "settings.modelsPartialRecovering": undefined;
   "settings.modelsPartialUnavailable": undefined;
   "settings.openModelSettings": undefined;
+  "settings.leaderModels": undefined;
+  "settings.leaderRouteHelp": undefined;
+  "settings.leaderAddRoute": undefined;
+  "settings.leaderPromote": undefined;
+  "settings.leaderSave": undefined;
+  "settings.leaderSaveFailed": undefined;
+  "settings.leaderFallback": undefined;
+  "settings.leaderFallbackPreferredSourceUnavailable": undefined;
+  "settings.leaderFallbackSourceUnavailable": undefined;
+  "settings.leaderFallbackTimeout": undefined;
+  "settings.leaderFallbackConnect": undefined;
+  "settings.leaderFallbackRateLimited": undefined;
+  "settings.leaderFallbackServerError": undefined;
+  "settings.leaderFallbackAccess": undefined;
+  "settings.leaderFallbackProtocol": undefined;
+  "settings.leaderFallbackAuth": undefined;
+  "settings.leaderFallbackBalance": undefined;
+  "settings.leaderFallbackConfiguration": undefined;
+  "settings.leaderFallbackSafetyRefusal": undefined;
+  "settings.leaderFallbackContentRefusal": undefined;
   "skills.skillCatalogRefreshedUnsavedSelectionsArePreserved": undefined;
   "skills.couldNotLoadTheSkillCatalogTryAgain": undefined;
   "skills.skillSelectionSavedItTakesEffectOnTheNext": undefined;
@@ -3870,6 +3890,26 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "settings.modelsPartialRecovering": "Some models unavailable, reconnecting automatically",
     "settings.modelsPartialUnavailable": "Some models need attention",
     "settings.openModelSettings": "Open settings to check model connections",
+    "settings.leaderModels": "Joi leader models",
+    "settings.leaderRouteHelp": "Joi uses the first available model in this list. An empty list uses the global order.",
+    "settings.leaderAddRoute": "Add a model",
+    "settings.leaderPromote": "Make first",
+    "settings.leaderSave": "Save model order",
+    "settings.leaderSaveFailed": "Could not save the model order.",
+    "settings.leaderFallback": "Fallback reason",
+    "settings.leaderFallbackPreferredSourceUnavailable": "Preferred model unavailable",
+    "settings.leaderFallbackSourceUnavailable": "Model source unavailable",
+    "settings.leaderFallbackTimeout": "Model request timed out",
+    "settings.leaderFallbackConnect": "Connection failed",
+    "settings.leaderFallbackRateLimited": "Rate limit reached",
+    "settings.leaderFallbackServerError": "Provider error",
+    "settings.leaderFallbackAccess": "Model access restricted",
+    "settings.leaderFallbackProtocol": "Invalid model response",
+    "settings.leaderFallbackAuth": "Model authentication failed",
+    "settings.leaderFallbackBalance": "Insufficient provider balance",
+    "settings.leaderFallbackConfiguration": "Invalid model configuration",
+    "settings.leaderFallbackSafetyRefusal": "Request declined by model safety rules",
+    "settings.leaderFallbackContentRefusal": "Model declined the content",
     "skills.skillCatalogRefreshedUnsavedSelectionsArePreserved": "Skill catalog refreshed. Unsaved selections are preserved.",
     "skills.couldNotLoadTheSkillCatalogTryAgain": "Could not load the skill catalog. Try again.",
     "skills.skillSelectionSavedItTakesEffectOnTheNext": "Skill selection saved. It takes effect on the next turn.",
@@ -5883,6 +5923,26 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "settings.modelsPartialRecovering": "部分模型暂时异常，正在自动恢复",
     "settings.modelsPartialUnavailable": "部分模型需要检查",
     "settings.openModelSettings": "打开设置检查模型连接",
+    "settings.leaderModels": "Joi 主控模型",
+    "settings.leaderRouteHelp": "Joi 优先使用列表中首个可用模型。留空时沿用全局顺序。",
+    "settings.leaderAddRoute": "添加模型",
+    "settings.leaderPromote": "设为首选",
+    "settings.leaderSave": "保存模型顺序",
+    "settings.leaderSaveFailed": "模型顺序保存失败。",
+    "settings.leaderFallback": "切换原因",
+    "settings.leaderFallbackPreferredSourceUnavailable": "首选模型暂不可用",
+    "settings.leaderFallbackSourceUnavailable": "模型来源暂不可用",
+    "settings.leaderFallbackTimeout": "模型请求超时",
+    "settings.leaderFallbackConnect": "模型连接失败",
+    "settings.leaderFallbackRateLimited": "模型请求受限流",
+    "settings.leaderFallbackServerError": "模型服务端错误",
+    "settings.leaderFallbackAccess": "模型访问受限",
+    "settings.leaderFallbackProtocol": "模型响应格式异常",
+    "settings.leaderFallbackAuth": "模型身份验证失败",
+    "settings.leaderFallbackBalance": "模型账户余额不足",
+    "settings.leaderFallbackConfiguration": "模型配置异常",
+    "settings.leaderFallbackSafetyRefusal": "模型因安全规则拒绝请求",
+    "settings.leaderFallbackContentRefusal": "模型拒绝处理该内容",
     "skills.skillCatalogRefreshedUnsavedSelectionsArePreserved": "技能目录已刷新，未保存的选择已保留。",
     "skills.couldNotLoadTheSkillCatalogTryAgain": "没能读取技能目录，请重试。",
     "skills.skillSelectionSavedItTakesEffectOnTheNext": "技能选择已保存，下次思考时生效。",
@@ -8722,7 +8782,7 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Local engine not ready": "partners.localEngineNotReady",
   "本地引擎未就绪": "partners.localEngineNotReady",
   "Model connection failed": "partners.modelConnectionFailed",
-  "模型连接失败": "partners.modelConnectionFailed",
+  "模型连接失败": "settings.leaderFallbackConnect",
   "Partner call failed": "partners.partnerCallFailed",
   "搭档调用失败": "partners.partnerCallFailed",
   "Testing the model…": "partners.testingTheModel",
@@ -9378,6 +9438,45 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "部分模型需要检查": "settings.modelsPartialUnavailable",
   "Open settings to check model connections": "settings.openModelSettings",
   "打开设置检查模型连接": "settings.openModelSettings",
+  "Joi leader models": "settings.leaderModels",
+  "Joi 主控模型": "settings.leaderModels",
+  "Joi uses the first available model in this list. An empty list uses the global order.": "settings.leaderRouteHelp",
+  "Joi 优先使用列表中首个可用模型。留空时沿用全局顺序。": "settings.leaderRouteHelp",
+  "Add a model": "settings.leaderAddRoute",
+  "添加模型": "settings.leaderAddRoute",
+  "Make first": "settings.leaderPromote",
+  "设为首选": "settings.leaderPromote",
+  "Save model order": "settings.leaderSave",
+  "保存模型顺序": "settings.leaderSave",
+  "Could not save the model order.": "settings.leaderSaveFailed",
+  "模型顺序保存失败。": "settings.leaderSaveFailed",
+  "Fallback reason": "settings.leaderFallback",
+  "切换原因": "settings.leaderFallback",
+  "Preferred model unavailable": "settings.leaderFallbackPreferredSourceUnavailable",
+  "首选模型暂不可用": "settings.leaderFallbackPreferredSourceUnavailable",
+  "Model source unavailable": "settings.leaderFallbackSourceUnavailable",
+  "模型来源暂不可用": "settings.leaderFallbackSourceUnavailable",
+  "Model request timed out": "settings.leaderFallbackTimeout",
+  "模型请求超时": "settings.leaderFallbackTimeout",
+  "Connection failed": "settings.leaderFallbackConnect",
+  "Rate limit reached": "settings.leaderFallbackRateLimited",
+  "模型请求受限流": "settings.leaderFallbackRateLimited",
+  "Provider error": "settings.leaderFallbackServerError",
+  "模型服务端错误": "settings.leaderFallbackServerError",
+  "Model access restricted": "settings.leaderFallbackAccess",
+  "模型访问受限": "settings.leaderFallbackAccess",
+  "Invalid model response": "settings.leaderFallbackProtocol",
+  "模型响应格式异常": "settings.leaderFallbackProtocol",
+  "Model authentication failed": "settings.leaderFallbackAuth",
+  "模型身份验证失败": "settings.leaderFallbackAuth",
+  "Insufficient provider balance": "settings.leaderFallbackBalance",
+  "模型账户余额不足": "settings.leaderFallbackBalance",
+  "Invalid model configuration": "settings.leaderFallbackConfiguration",
+  "模型配置异常": "settings.leaderFallbackConfiguration",
+  "Request declined by model safety rules": "settings.leaderFallbackSafetyRefusal",
+  "模型因安全规则拒绝请求": "settings.leaderFallbackSafetyRefusal",
+  "Model declined the content": "settings.leaderFallbackContentRefusal",
+  "模型拒绝处理该内容": "settings.leaderFallbackContentRefusal",
   "Skill catalog refreshed. Unsaved selections are preserved.": "skills.skillCatalogRefreshedUnsavedSelectionsArePreserved",
   "技能目录已刷新，未保存的选择已保留。": "skills.skillCatalogRefreshedUnsavedSelectionsArePreserved",
   "Could not load the skill catalog. Try again.": "skills.couldNotLoadTheSkillCatalogTryAgain",

@@ -1,5 +1,6 @@
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
+import { enqueueBranchReview } from "./sqlite-joi-leader-store.js";
 import type { DatabaseSync } from "node:sqlite";
 
 import type { JoiInboxRecord, JoiInboxRepository, JoiInboxStatus } from "../../application/ports/joi-inbox.js";
@@ -891,7 +892,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     const synthesisContext = isSynthesis && typeof row.workbench_id === "string"
       ? this.database.transaction(connection => loadGoalSynthesisContext(connection, String(row.goal_input_id), String(row.workbench_id), Number(row.result_revision), Number(row.requirements_revision ?? 0)))
       : undefined;
-    const goalContext = !isSynthesis && !inspection && reviewRevision === undefined && typeof row.workbench_id === "string"
+    const goalContext = !isSynthesis && !inputId.startsWith("joi_stability:branch:") && !inspection && reviewRevision === undefined && typeof row.workbench_id === "string"
       ? this.database.transaction((connection) => loadJoiGoalContext(connection,
         goalId, row.workbench_id as string, typeof row.automation_routine_id === "string" ? "settled-summary" : "with-bodies"))
       : undefined;
@@ -964,6 +965,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         if (typeof revisionRow?.revision !== "number") throw new Error("goal_result_revision_invalid");
         connection.prepare(`UPDATE joi_goal_result_members SET revision = ?
           WHERE original_input_id = ? AND event_id = ?`).run(revisionRow.revision, goalInputId, event.eventId);
+        if (event.status === "FAILED" || event.status === "UNKNOWN") enqueueBranchReview(connection,goalInputId,event.workbenchId,event.resultId,source.created_at);
       }
       return enqueueGoalResultSynthesis(connection, goalInputId, event.workbenchId, source.created_at);
     });
@@ -1128,6 +1130,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
   }
 
   async createTurn(input: {
+    selectionReason?: string;
     expectedGoalEpoch?: number;
     workbenchId: string;
     createdAt: string;
@@ -1144,10 +1147,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       rebaseRecoveryAtClaim(connection,input.inputId,input.createdAt,this.capacity);
       const automationRunId = admitAutomationRun(connection, input.inputId, input.workbenchId);
       connection.prepare(`INSERT INTO joi_turns
-        (turn_id, input_id, workbench_id, session_id, source_revision_id, model_revision_id, requirements_revision, status, created_at, updated_at, automation_run_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'RUNNING', ?, ?, ?)`).run(
+        (turn_id, input_id, workbench_id, session_id, source_revision_id, model_revision_id, requirements_revision, status, created_at, updated_at, automation_run_id, source_change_reason)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'RUNNING', ?, ?, ?, ?)`).run(
         input.turnId, input.inputId, input.workbenchId, input.sessionId, input.sourceRevisionId ?? null,
-        input.modelRevisionId ?? null, input.requirementsRevision ?? null, input.createdAt, input.createdAt, automationRunId,
+        input.modelRevisionId ?? null, input.requirementsRevision ?? null, input.createdAt, input.createdAt, automationRunId, input.selectionReason ?? null,
       );
       connection.prepare(`UPDATE joi_inbox_messages SET status = 'ROUTED', workbench_id = ?, updated_at = ?,
         session_generation=MAX(session_generation,?) WHERE input_id = ? AND status <> 'CONSUMED'`)
@@ -1557,10 +1560,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       .run(activity.sequence,observedAt,semanticAt,now,turnId,activity.sequence));
   }
 
-  async updateTurnSource(turnId: string, sourceRevisionId: string, modelRevisionId: string): Promise<void> {
+  async updateTurnSource(turnId: string, sourceRevisionId: string, modelRevisionId: string, reason?: string): Promise<void> {
     this.database.transaction((connection) => connection.prepare(`UPDATE joi_turns
-      SET source_revision_id = ?, model_revision_id = ?, updated_at = ? WHERE turn_id = ?`).run(
-      sourceRevisionId, modelRevisionId, this.#clock.now().toISOString(), turnId,
+      SET source_revision_id = ?, model_revision_id = ?, source_change_reason = ?, updated_at = ? WHERE turn_id = ?`).run(
+      sourceRevisionId, modelRevisionId, reason ?? null, this.#clock.now().toISOString(), turnId,
     ));
   }
 

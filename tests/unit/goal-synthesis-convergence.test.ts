@@ -43,3 +43,13 @@ it("does not reset a stalled mandatory gap when an optional preference or intern
     conflicts: [{ description: "Reviewer imposed an additional whitelist", requirementIds: [], resultIds: [] }],
   }, () => true, requirements)).toBe(true);
 });
+
+it("keeps an independently delivered mandatory capability moving once while another path is stalled", () => {
+  const requirements = [{ id: "report", mandatory: true }, { id: "installer", mandatory: true }];
+  const delivered: GoalSynthesisState = { ...current, claims: [...current.claims,
+    { statement: "Installer runs", requirementIds: ["installer"], resultIds: ["install-proof"], verification: "VERIFIED" }] };
+  const backed = (id: string, scope?: ReadonlySet<string>) => id === "install-proof" && scope?.has("installer") === true;
+  expect(hasRepeatedSynthesisGaps(previous, delivered, backed, requirements)).toBe(false);
+  expect(hasRepeatedSynthesisGaps({ ...delivered, resultRevision: 1 }, delivered, backed, requirements)).toBe(true);
+  expect(hasRepeatedSynthesisGaps(previous, delivered, () => false, requirements)).toBe(true);
+});

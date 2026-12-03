@@ -5,7 +5,7 @@ import { emitRuntimeDiagnostic, type RuntimeDiagnostics } from "../ports/runtime
 import type { Clock } from "../ports/runtime-store.js";
 import { classifyHttp403Detail, classifyPartnerRunFailure } from "../partners/partner-run-failure.js";
 
-type SourcePin = ReturnType<typeof pinModelSourceForTurn>;
+type SourcePin = ReturnType<typeof pinModelSourceForTurn> & { selectionReason?: "preferred_source_unavailable" };
 type SelectorRepository = Pick<ModelSourceRepository, "list"> & Partial<Pick<ModelSourceRepository, "get" | "recordToolProof" | "save" | "saveHealthIfCurrent">>;
 
 /** A route that rejected a run for lacking completion budget stays skipped for this window. */
@@ -27,11 +27,24 @@ export class ReasoningSourceSelector {
 
   constructor(
     private readonly repository: SelectorRepository,
-    private readonly options?: { clock?: Pick<Clock, "now">; freshnessMillis?: number; validator?: ModelSourceValidator; diagnostics?: RuntimeDiagnostics },
+    private readonly options?: { routeOrder?: () => Promise<readonly string[]>; clock?: Pick<Clock, "now">; freshnessMillis?: number; validator?: ModelSourceValidator; diagnostics?: RuntimeDiagnostics },
   ) {}
 
+  async hasReadySource(): Promise<boolean> {
+    try {
+      await this.selectInitial("joi:availability");
+      return true;
+    } catch (error) {
+      if (error instanceof DomainError && error.code === "model_source_not_ready") return false;
+      throw error;
+    }
+  }
+
   async selectInitial(turnId: string, options?: SelectInitialOptions): Promise<SourcePin> {
-    const ready = await this.#readySources();
+    const order = await this.options?.routeOrder?.() ?? [];
+    const ready = (await this.#orderedSources(order)).filter(record => record.source.status === "READY");
+    const selection = (pin: SourcePin): SourcePin => order[0] && pin.sourceId !== order[0]
+      ? { ...pin, selectionReason: "preferred_source_unavailable" } : pin;
     // A capacity-mismatched route stays reachable but unusable for large contexts, so prefer
     // routes without a recent budget failure; only fall back to avoided routes when no other
     // READY source exists, keeping the original not-ready error for a fully unusable pool.
@@ -47,14 +60,14 @@ export class ReasoningSourceSelector {
     if (options?.requireToolProof === true) {
       const proven = ready.filter((record) => record.source.activeModelRevision.capability === "release-tested" || record.source.toolProofAt !== undefined);
       const provenPin = proven.length > 0 ? await this.#firstReady(proven, turnId, freshOf) : null;
-      if (provenPin !== null) return provenPin;
+      if (provenPin !== null) return selection(provenPin);
       // Falling back to an unproven source is exactly how a caller with a strict tool-call contract
       // ends up rejecting responses; make that visible at the moment it happens.
       emitRuntimeDiagnostic(this.options?.diagnostics, "joi.model_source.tool_proof_fallback",
         { context: turnId, provenCount: proven.length, totalCount: ready.length });
     }
     const pin = await this.#firstReady(ready, turnId, freshOf);
-    if (pin !== null) return pin;
+    if (pin !== null) return selection(pin);
     throw new DomainError("model_source_not_ready", "No model source is ready.");
   }
 
@@ -139,7 +152,7 @@ export class ReasoningSourceSelector {
     const policy = classifySourceFailure(input.failure);
     if (input.sideEffectStarted || !(policy.fallbackAllowed || input.attemptedSourceIds !== undefined && policy.sourceNeedsAttention)) return null;
     if (input.formalOutputStarted && input.failure !== "protocol") return null;
-    const sources = (await this.repository.list()).sort((left, right) => left.order - right.order);
+    const sources = await this.#orderedSources(await this.options?.routeOrder?.());
     const currentIndex = sources.findIndex((record) => record.source.sourceId === input.currentSourceId);
     if (currentIndex < 0) return null;
     const later = sources.slice(currentIndex + 1);
@@ -168,9 +181,14 @@ export class ReasoningSourceSelector {
   }
 
   async #readySources(): Promise<ModelSourceRecord[]> {
-    return (await this.repository.list())
-      .filter((record) => record.source.status === "READY")
-      .sort((left, right) => left.order - right.order);
+    return (await this.#orderedSources(await this.options?.routeOrder?.())).filter(record => record.source.status === "READY");
+  }
+
+  async #orderedSources(order?: readonly string[]): Promise<ModelSourceRecord[]> {
+    const records = await this.repository.list();
+    if (!order?.length) return records.sort((left, right) => left.order - right.order);
+    const byId = new Map(records.map(record => [record.source.sourceId, record]));
+    return order.flatMap(id => byId.get(id) ?? []);
   }
 
   #nowMillis(): number {

@@ -1,5 +1,6 @@
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
+import { DomainError } from "../../domain/errors.js";
 import type { DatabaseSync } from "node:sqlite";
 
 import type { WorkbenchWorkspaceRepository, WorkbenchWorkspaceSummary } from "../../application/ports/workbench-context.js";
@@ -10,6 +11,11 @@ interface TransactionalDatabase {
 }
 
 type Row = Record<string, unknown>;
+
+function assertNoLeaderLease(db: DatabaseSync, ref: string, now: string): void {
+  if (db.prepare("SELECT 1 FROM joi_leader_leases WHERE workspace_ref=? AND expires_at>?").get(ref,now))
+    throw new DomainError("workbench_workspace_busy","Joi is using the bound workspace.");
+}
 
 function mapRow(row: Row | undefined): WorkbenchWorkspaceSummary | null {
   if (row === undefined) return null;
@@ -44,6 +50,7 @@ export class SqliteWorkbenchWorkspaceRepository implements WorkbenchWorkspaceRep
   async bindExisting(input: { workbenchId: string; displayName: string; rootPath: string; updatedAt: string }): Promise<WorkbenchWorkspaceSummary> {
     const ref = `workbench_workspace:${input.workbenchId}`;
     this.database.transaction((connection) => {
+      assertNoLeaderLease(connection,ref,input.updatedAt);
       connection.prepare(`INSERT INTO workbench_workspace_bindings
         (workbench_id, workspace_ref, kind, status, display_name, created_at, updated_at)
         VALUES (?, ?, 'BOUND', 'READY', ?, ?, ?)
@@ -63,6 +70,7 @@ export class SqliteWorkbenchWorkspaceRepository implements WorkbenchWorkspaceRep
   async requestManagedRebuild(input: { workbenchId: string; outboxId: string; updatedAt: string }): Promise<WorkbenchWorkspaceSummary> {
     const ref = `workbench_workspace:${input.workbenchId}`;
     this.database.transaction((connection) => {
+      assertNoLeaderLease(connection,ref,input.updatedAt);
       const workbench = connection.prepare("SELECT name, project_label, scope_summary FROM workbenches WHERE workbench_id = ? AND status = 'ACTIVE'").get(input.workbenchId) as { name?: unknown; project_label?: unknown; scope_summary?: unknown } | undefined;
       if (typeof workbench?.name !== "string" || typeof workbench.project_label !== "string" || typeof workbench.scope_summary !== "string") throw new Error("workbench_not_found");
       const displayName = workbenchWorkspaceDisplayName({ name: workbench.name, projectLabel: workbench.project_label, scopeSummary: workbench.scope_summary });

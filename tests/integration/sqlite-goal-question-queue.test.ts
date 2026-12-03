@@ -18,6 +18,7 @@ import { createModelSource } from "../../src/main/domain/model-sources/model-sou
 import type { PrimaryReasoningRuntime } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 import { SqliteModelSourceRepository } from "../../src/main/infrastructure/persistence/sqlite-model-source-repository.js";
 import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { SqliteJoiTaskReader } from "../../src/main/infrastructure/persistence/sqlite-joi-task-reader.js";
 import { transitionGoalControl } from "../../src/main/domain/work/goal-control-transition.js";
 
 async function setup() {
@@ -151,11 +152,24 @@ describe("goal question queue", () => {
     const s = await setupAnsweredDependency(true);
     const work = new WorkOrchestrationService({ clock:s.clock,ids:s.fixture.ids,partners:s.fixture.partners,repository:s.plans,
       reassignment:s.plans,goalGate:s.plans,policy:{ evaluate:() => Promise.resolve({ allowed:true }) } });
-    await work.resume({ actionId:"action-a",workId:"work-a",workbenchId:s.workbenchId,turnId:"answer-review",instructions:"Use the existing report." });
+    const attempt = await work.resume({ actionId:"action-a",workId:"work-a",workbenchId:s.workbenchId,turnId:"answer-review",instructions:"Use the existing report." });
     await s.finishAnswer();
+    const store = new SqliteGoalLivenessStore(s.database);
+    const reader = new SqliteJoiTaskReader({ database:s.database,failTurn:(id,turn) => s.repository.failTurn(id,turn),
+      park:async (id,failure) => { await s.repository.park(id,failure); } });
+    const synthesisId = `joi_result_input:goal:${s.goalId}:r21:q0`;
+    expect(await store.load(s.goalId,s.now)).toMatchObject({ policyClass:"WAITING_PARTNERS",detailedState:"ARRANGED",executionState:"QUEUED" });
+    expect((await reader.listPendingInputs()).some(input => input.inputId === synthesisId)).toBe(false);
+    s.database.transaction(db => {
+      db.prepare("UPDATE work_items SET status='RUNNING' WHERE work_id='work-a'").run();
+      db.prepare("UPDATE dispatch_attempts SET status='RUNNING' WHERE dispatch_attempt_id=?").run(attempt.dispatchAttemptId);
+      db.prepare(`INSERT INTO partner_runs(run_id,dispatch_attempt_id,action_id,workbench_id,work_id,partner_revision_id,kind,external_run_id,status,created_at,updated_at)
+        VALUES ('resumed-run',?,?,?,'work-a',?,'LOCAL_PI','local:resumed','RUNNING',?,?)`)
+        .run(attempt.dispatchAttemptId,attempt.actionId,s.workbenchId,attempt.partnerRevisionId,s.now,s.now);
+    });
     s.clock.advance(181_000);
     const at = s.clock.now().toISOString();
-    const store = new SqliteGoalLivenessStore(s.database);
+    expect(await store.load(s.goalId,at)).toMatchObject({ policyClass:"WAITING_PARTNERS",detailedState:"RUNNING",executionState:"EXECUTING" });
     const [identity] = await store.listDue({ now:at,limit:25 });
     if (!identity) throw new Error("Missing due check");
     const candidate = await store.loadCandidate(identity,at);
@@ -163,6 +177,14 @@ describe("goal question queue", () => {
     expect(candidate.hasPendingInput).toBe(true);
     expect(transitionGoalControl(candidate,{ kind:"CHECK_DUE",now:at,sourceReady:true }).intent).toBeUndefined();
     expect(s.reviews()).toHaveLength(0);
+    expect((await reader.listPendingInputs()).some(input => input.inputId === synthesisId)).toBe(false);
+    s.database.transaction(db => {
+      db.prepare("UPDATE partner_runs SET status='COMPLETED' WHERE run_id='resumed-run'").run();
+      db.prepare("UPDATE dispatch_attempts SET status='COMPLETED' WHERE dispatch_attempt_id=?").run(attempt.dispatchAttemptId);
+      db.prepare("UPDATE work_items SET status='COMPLETED' WHERE work_id IN ('work-a','work-b')").run();
+    });
+    expect(await store.load(s.goalId,at)).toMatchObject({ policyClass:"ORGANIZING",detailedState:"FINALIZING",executionState:"QUEUED" });
+    expect((await reader.listPendingInputs()).some(input => input.inputId === synthesisId)).toBe(true);
   });
 
   it("consumes a retired answer review before selecting a model", async () => {

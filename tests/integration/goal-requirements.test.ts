@@ -1,9 +1,10 @@
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
+import { SqliteJoiLeaderStore } from "../../src/main/infrastructure/persistence/sqlite-joi-leader-store.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository.js";
 import { Type } from "typebox";
-import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall, } from "@earendil-works/pi-ai";
+import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall, getCurrentSystemPrompt } from "@earendil-works/pi-ai";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
 import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
 import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-requirements-tools.js";
@@ -121,7 +122,19 @@ describe("effective goal requirements", () => {
         call("goal_update_requirements", { expectedRevision: 1, processedSourceRevision: 2, upserts: [], retirements: [] }),
         call("turn_complete", { outcome: "DIRECT_ANSWER", requirementsRevision: 1 }, "Requirements retained."),
         fauxAssistantMessage([fauxText("Requirements retained.")]),
-      ].map(message => context => { requests.push(JSON.stringify(context.messages)); return message; }));
+      ].map(message => async context => {
+        const prompt = getCurrentSystemPrompt(context.messages);
+        if (requests.length === 5) {
+          const turn = turns[0];
+          assert(turn);
+          await new SqliteJoiLeaderStore(fixture.database,fixture.clock).execute(
+            { workbenchId:wb.workbenchId,goalId:"goal",turnId:turn.turnId }, "proof","web_search",{}, "NONE",undefined,undefined,
+            () => Promise.resolve(),
+          );
+        }
+        requests.push(prompt);
+        return message;
+      }));
       const models = createModels(); models.setProvider(faux.provider);
       const snapshots = new Map<string, JoiReasoningSessionSnapshot>();
       const turns: { sessionId: string; turnId: string }[] = [];
@@ -148,11 +161,23 @@ describe("effective goal requirements", () => {
         sources: { selectInitial: turnId => Promise.resolve({ turnId, modelId: "fake", modelRevisionId: "fake", sourceId: "fake", sourceRevisionId: "fake" }) },
       });
       await coordinator.handle("goal");
+      const rules = Array.from({ length: 32 }, (_, i) => ({
+        id: "rule-" + String(i), kind: i === 31 ? "DELIVERABLE" : "CONSTRAINT",
+        text: "Required " + String(i) + " " + "x".repeat(305),
+      }));
+      const stored = await requirements.load("goal", wb.workbenchId);
+      assert(stored?.requirements[0]);
+      const template = stored.requirements[0];
+      fixture.database.transaction(db => db.prepare("UPDATE joi_goal_requirement_snapshots SET requirements_json=? WHERE goal_input_id='goal' AND revision=1")
+        .run(JSON.stringify([template, ...rules.map(item => ({ ...template, ...item })), { ...template, id: "optional", mandatory: false, text: "Optional background example" }])));
+      const nextRequest = requests.length;
       await inbox.retry("goal", { text: "Add another greeting without changing the boundaries." });
       await coordinator.handle("goal");
       expect((await requirements.load("goal", wb.workbenchId))?.requirements[0]?.text).toBe(rule);
       expect(requests.at(-1)).toContain("requirementsRevision=1");
       expect(requests.at(-1)).toContain(rule);
+      for (const item of rules) expect(requests[nextRequest]).toContain(item.text);
+      expect(requests[nextRequest]).not.toContain("Optional background example");
       expect(turns).toHaveLength(2);
       const sessionKeys = turns.map(({ sessionId, turnId }) => JSON.stringify([sessionId, turnId]));
       expect([...snapshots.keys()]).toEqual(sessionKeys);

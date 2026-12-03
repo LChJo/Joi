@@ -29,8 +29,9 @@ describe("main Joi selected Skills (AC-14/AC-33)", () => {
     try {
       const settings = new SystemSettingsService(options);
       expect((await settings.get()).joiSkills).toEqual([]);
-      await settings.update({ joiSkills: ["agents/lark-project"] });
+      await settings.update({ joiSkills: ["agents/lark-project"], joiModelSources: ["leader", "backup"] });
       await settings.update({ launchAtLogin: true });
+      expect((await new SystemSettingsService(options).get()).joiModelSources).toEqual(["leader", "backup"]);
       expect((await new SystemSettingsService(options).get()).joiSkills).toEqual(["agents/lark-project"]);
       await expect(settings.update({ joiSkills: ["missing"] })).rejects.toThrow("skill_missing");
       expect((await settings.get()).joiSkills).toEqual(["agents/lark-project"]);
@@ -43,12 +44,14 @@ describe("main Joi selected Skills (AC-14/AC-33)", () => {
     let selected = ["agents/lark-project"];
     const catalog = {
       listForEngine: () => [{ id: "agents/lark-project", displayName: "lark-project", description: "Project tools" }, { id: "agents/other", displayName: "other" }],
+      resolveForPi: () => ({environmentKeys:["FIXTURE_LOOKUP"],promptSection:"",skillCount:1,skillPaths:["/fixture/demo/SKILL.md"]}),
       readInstructions: vi.fn(() => "private skill instructions"),
       validateRefs: vi.fn(),
     };
     const runtime = new JoiSkillRuntime({ catalog, settings: { get: () => Promise.resolve({ joiSkills: selected }) } });
     const context = await runtime.prepare();
     expect(context.promptSection).toContain("agents/lark-project");
+    expect(context.promptSection).not.toContain("Main Joi has no shell");
     expect(context.promptSection).not.toContain("agents/other");
     expect(context.promptSection).not.toContain("private skill instructions");
     expect(context.tools.map((tool) => tool.name)).toEqual(["joi_read_skill"]);
@@ -56,7 +59,12 @@ describe("main Joi selected Skills (AC-14/AC-33)", () => {
     if (read === undefined) throw new Error("missing Skill reader");
     await expect(read.execute("call", { skillId: "agents/other" })).rejects.toThrow();
     expect(catalog.readInstructions).not.toHaveBeenCalled();
-    expect(await read.execute("call", { skillId: "agents/lark-project" })).toMatchObject({ content: [{ text: "private skill instructions" }] });
+    const resolved = await read.execute("call", { skillId: "agents/lark-project" });
+    const first = resolved.content[0];
+    assert(first?.type === "text");
+    expect(first.text).toContain("private skill instructions");
+    expect(first.text).toContain("/fixture/demo/SKILL.md");
+    expect(context.environmentKeys).toEqual(["FIXTURE_LOOKUP"]);
     selected = [];
     await expect(read.execute("call", { skillId: "agents/lark-project" })).rejects.toThrow();
     expect(await runtime.prepare()).toEqual({ promptSection: "", tools: [] });

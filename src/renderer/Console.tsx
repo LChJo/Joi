@@ -363,7 +363,7 @@ export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: Di
       role="tabpanel"
       tabIndex={0}
     >
-      {activeTab === "models" ? <ModelSourceManager api={api} /> : null}
+      {activeTab === "models" ? <ModelSourceManager api={api} {...(settings ? { leaderOrder:settings.joiModelSources ?? [],onLeaderSaved:(order:string[])=>setSettings(current=>current && ({...current,joiModelSources:order})) } : {})} /> : null}
       {activeTab === "skills" ? <JoiSkillSettings api={api} /> : null}
       {activeTab === "connections" ? <>
         <RemoteAccessSettings api={api} />

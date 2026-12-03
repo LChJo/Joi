@@ -20,7 +20,7 @@ describe("joi system prompt", () => {
     expect(prompt).toContain("Greetings, questions about your identity or capabilities, and questions answerable from the supplied context are direct replies");
     expect(prompt).toContain("Use no tools unless a lookup or a pending clarification gate is required");
     expect(prompt).toContain("Start a goal map only for requests that need a roadmap");
-    expect(prompt).toContain("Never use DIRECT_ANSWER for a request to analyze, research, create, change or otherwise perform work");
+    expect(prompt).toContain("Delegate sustained analysis, research, and implementation through work_dispatch");
   });
 
   it("orders implementation before review through explicit dependencies while independent work stays parallel", () => {
@@ -50,7 +50,8 @@ describe("joi system prompt", () => {
     expect(prompt).not.toContain("broader workspace access");
     expect(prompt).toContain("never rebind it");
     expect(prompt).toContain("never an absolute or external path");
-    expect(prompt).toContain("hold no shell or filesystem tools");
+    expect(prompt).toContain("inspect the workspace directly");
+    expect(prompt).not.toContain("Only advance to the next layer once");
   });
 
   it("requires actionable context for a continuation decision", () => {
@@ -73,7 +74,7 @@ describe("joi system prompt", () => {
 
   it("encodes the wayfinder orchestration method and injects the workbench context", () => {
     const prompt = buildJoiSystemPrompt(base);
-    expect(prompt).toContain("foreman, never a worker");
+    expect(prompt).toContain("project leader");
     expect(prompt).toContain("Name the destination first");
     expect(prompt).toContain("do not spin up a team for a one-person job");
     expect(prompt).toContain("AFK");
@@ -99,8 +100,8 @@ describe("joi system prompt", () => {
     expect(prompt).toContain("Use BODY_PRESENT for a textual answer");
     expect(prompt).toContain("always declare at least one acceptance check");
     expect(prompt).toContain("never an absolute or external path");
-    expect(prompt).toContain("Grill the spec before dispatch");
-    expect(prompt).toContain("one focused alignment question per turn");
+    expect(prompt).toContain("start every authorized independent branch");
+    expect(prompt).toContain("only when no useful authorized branch can advance");
     expect(prompt).toContain("Every dispatched work must carry the aligned spec");
     expect(prompt).toContain("Acceptance checks verify only this Work's own deliverable");
     expect(prompt).toContain("copy expectedText verbatim from its actual content");
@@ -117,8 +118,8 @@ describe("joi system prompt", () => {
     expect(prompt).toContain("harness_chart_path");
     expect(prompt).toContain("harness_record_decision");
     expect(prompt).toContain("harness_note_fog");
-    expect(prompt).toContain("Only advance to the next layer once the current layer's paths are complete");
-    expect(prompt).toContain("Harness review turns resolve at most one decision");
+    expect(prompt).toContain("Start dependency-ready deliverables across layers");
+    expect(prompt).toContain("Resolve related decisions together");
     expect(prompt).toContain("MAP_CLEARED");
     expect(prompt).not.toContain("harness_refine_workbench");
     expect(prompt).toContain("never broaden");

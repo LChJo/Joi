@@ -17,6 +17,7 @@ export interface LanSettings {
 export interface SystemSettings {
   uiLocale?: UiLocalePreference;
   lan: LanSettings;
+  joiModelSources?: string[];
   joiSkills?: string[];
   launchAtLogin: boolean;
 }
@@ -30,7 +31,7 @@ export interface SystemSettingsSnapshot extends SystemSettings {
 
 export interface SystemSettingsPort {
   get(): Promise<SystemSettingsSnapshot>;
-  update(input: { lan?: Partial<LanSettings>; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }>;
+  update(input: { lan?: Partial<LanSettings>; joiModelSources?: string[]; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }>;
 }
 
 export function isRfc1918Address(address: string): boolean {

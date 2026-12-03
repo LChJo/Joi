@@ -1,3 +1,4 @@
+import { LeaderModelOrder } from "./LeaderModelOrder";
 import { CardActionsMenu } from "./CardActionsMenu";
 import { localizeProductText, currentLocale, errorNotice, noticeMessage, t, translateNotice, useI18n, useNotice } from "./i18n";
 import { WorkbenchChoiceDialog, WorkbenchChoiceForm } from "./WorkbenchChoiceDialog.js";
@@ -155,6 +156,25 @@ export function ModelSourceSetup({ api, changed }: { api: DigitalLifeApi; change
   </section>;
 }
 
+function leaderFallbackReason(code: string): string {
+  switch (code) {
+    case "preferred_source_unavailable": return t("settings.leaderFallbackPreferredSourceUnavailable");
+    case "source_unavailable": return t("settings.leaderFallbackSourceUnavailable");
+    case "timeout": return t("settings.leaderFallbackTimeout");
+    case "connect": return t("settings.leaderFallbackConnect");
+    case "rate_limited": return t("settings.leaderFallbackRateLimited");
+    case "server_error": return t("settings.leaderFallbackServerError");
+    case "access": return t("settings.leaderFallbackAccess");
+    case "protocol": return t("settings.leaderFallbackProtocol");
+    case "auth": return t("settings.leaderFallbackAuth");
+    case "balance": return t("settings.leaderFallbackBalance");
+    case "configuration": return t("settings.leaderFallbackConfiguration");
+    case "safety_refusal": return t("settings.leaderFallbackSafetyRefusal");
+    case "content_refusal": return t("settings.leaderFallbackContentRefusal");
+    default: return t("settings.leaderFallbackSourceUnavailable");
+  }
+}
+
 function modelSourceReasonText(reasonCode: string | undefined, kind?: ModelSourceKindDto): string {
   if (kind === "antigravity") {
     if (reasonCode === "auth_failed") return t("home.antigravitySignInAgain");
@@ -306,7 +326,7 @@ function AntigravityDiagnosticsPanel({ data, onClose }: { data: AntigravityDiagn
   </details>;
 }
 
-export function ModelSourceManager({ api }: { api: DigitalLifeApi }) {
+export function ModelSourceManager({ api,leaderOrder,onLeaderSaved }: { api: DigitalLifeApi;leaderOrder?:string[];onLeaderSaved?:(order:string[])=>void }) {
   useI18n();
   const [sources, setSources] = useState<JoiSnapshotDto["modelSources"]>([]);
   const [partners, setPartners] = useState<PartnerDto[]>([]);
@@ -448,6 +468,7 @@ export function ModelSourceManager({ api }: { api: DigitalLifeApi }) {
   ];
   return <section className="model-source-manager">
     <header><div><h2>{t("home.modelConnections")}</h2><p>{t("home.primaryAndBackupConnectionsAreUsedInThisOrder")}</p></div><button className="button quiet" onClick={() => setAdding((value) => !value)} type="button">{adding ? t("home.collapse") : t("home.addConnection")}</button></header>
+    {leaderOrder && <LeaderModelOrder key={JSON.stringify(leaderOrder)} api={api} saved={leaderOrder} sources={sources} {...(onLeaderSaved ? { onSaved:onLeaderSaved } : {})} />}
     {adding ? <ModelSourceSetup api={api} changed={async () => { await load(); setAdding(false); }} /> : null}
     {notice === null ? null : <p className={noticeWarns ? "inline-notice warning" : "inline-notice info"} role={noticeWarns ? "alert" : "status"}>{notice}</p>}
     <datalist id={recommendationsId}>{ANTIGRAVITY_RECOMMENDED_MODELS.map(id => <option key={id} value={id} />)}</datalist>
@@ -1625,6 +1646,8 @@ function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef, initi
         <div className="joi-goal-detail-title">
           <p className="eyebrow">{goal.workbench.name}</p>
           <GoalTitle title={goal.title} {...(detailState.detail === undefined ? {} : { fullTitle: detailState.detail.fullTitle })} />
+          {detailState.detail?.leaderModel && <small>{t("settings.leaderModels")} · {detailState.detail.leaderModel.name} · {detailState.detail.leaderModel.model}
+            {detailState.detail.leaderModel.changeReason && ` · ${t("settings.leaderFallback")} ${leaderFallbackReason(detailState.detail.leaderModel.changeReason)}`}</small>}
           <span className="joi-goal-detail-meta"><GoalStatusBadge goal={goal} /><GoalProgress goal={goal} /></span>
         </div>
         <div className="joi-goal-detail-actions">

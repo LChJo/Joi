@@ -6,7 +6,7 @@ describe("composeReviewBody", () => {
     expect(body).toContain("goalInputId=goal-1 resultRevision=2");
     expect(body).toContain("work_read_evidence(mode=roadmap)");
     expect(body).toContain("work_read_result");
-    expect(body).toContain("Resolve at most ONE decision");
+    expect(body).toContain("prioritize every ready independent deliverable");
     expect(body).toContain("MAP_CLEARED only after");
   });
 

@@ -52,6 +52,7 @@ export class JoiTaskComponent implements ActorComponent {
   constructor(private readonly dependencies: {
     driver: JoiTurnDriver;
     gate: ModelSourceGate;
+    evolutionGate?: ModelSourceGate;
     inbox: JoiTaskInbox;
     maxConsecutiveFailures?: number;
     orphanScanEveryMillis?: number;
@@ -138,6 +139,10 @@ export class JoiTaskComponent implements ActorComponent {
         durationMs: Math.max(0, ctx.now.getTime() - turn.startedAt),
         inputId: turn.inputId,
       });
+    } else if (errorCode === "model_source_not_ready") {
+      // Admission can lose its route before a turn is created. The next traversal rechecks availability.
+      this.#inFlight.delete(turn.inputId);
+      return;
     } else if (outcome === "failed" && turn.abortController.signal.reason !== GOAL_SYNTHESIS_YIELD) {
       emitRuntimeDiagnostic(ctx.diagnostics, "joi.input.scheduler_failed", {
         errorCode: errorCode ?? "joi_task_turn_failed",
@@ -258,7 +263,7 @@ export class JoiTaskComponent implements ActorComponent {
         this.#backoffUntil.set(candidate.inputId, Date.parse(retryAt));
       }
     }
-    let ready: boolean | undefined;
+    const availability = new Map<ModelSourceGate, boolean>();
     for (const candidate of pending) {
       const goalInputId = candidate.goalInputId ?? candidate.inputId;
       if (activeGoals.has(goalInputId)) continue;
@@ -268,7 +273,12 @@ export class JoiTaskComponent implements ActorComponent {
       if (synthesis && resumingGoals.has(goalInputId)) continue;
       if (synthesis ? synthesisCount >= MAX_CONCURRENT_SYNTHESES : ordinaryRunning) continue;
       if (candidate.inputId.startsWith("evolution:") && this.#inFlight.size > 0) continue;
-      if (candidate.requiresModelSource !== false && !(ready ??= await this.dependencies.gate.hasReadySource())) continue;
+      if (candidate.requiresModelSource !== false) {
+        const gate = candidate.inputId.startsWith("evolution:") ? this.dependencies.evolutionGate ?? this.dependencies.gate : this.dependencies.gate;
+        const ready = availability.get(gate) ?? await gate.hasReadySource();
+        availability.set(gate, ready);
+        if (!ready) continue;
+      }
       this.#startTurn(ctx, candidate, goalInputId, synthesis);
       activeGoals.add(goalInputId);
       if (synthesis) synthesisCount += 1;

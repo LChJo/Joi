@@ -211,6 +211,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
   #userQuestions: PiUserQuestions | undefined;
   constructor(private readonly dependencies: {
     usage?: UsageRecorder; diagnostics?: RuntimeDiagnostics; maxWarmAgents?: number;
+    readLeaderDirection?: (actionId:string,workId:string)=>{ revision:number;instructions:string } | undefined;
     contexts: WorkbenchExecutionContextReader; prompts: Pick<PartnerPromptStore, "read">;
     resolver: PiConfiguredModelResolver;
     sources: Pick<ReasoningSourceSelector, "selectInitial"> & Partial<Pick<ReasoningSourceSelector, "reportRunFailure" | "selectById">>;
@@ -350,6 +351,14 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     const questionResults = new Map<string, { questionId: string; text: string; answer: UserQuestionAnswer }>();
     const uiAnswers = new Set<string>();
     const factories: ExtensionFactory[] = [];
+    if (this.dependencies.readLeaderDirection && request.conversationId === undefined) factories.push(pi => {
+      pi.on("context", event => {
+        const revision = this.dependencies.readLeaderDirection?.(request.actionId,request.workId);
+        if (!revision) return;
+        return { messages:[...event.messages,{role:"system" as const,content:"",timestamp:Date.now(),
+          sections:{ leader_direction:`Updated Work direction v${String(revision.revision)} within the existing user requirements and permissions:\n${revision.instructions}` } }] };
+      });
+    });
     if (userQuestions !== undefined && questionOwner !== undefined) factories.push(pi => {
       pi.registerTool({ name: "ask_user", label: "Ask the user", parameters: askUserParameters, executionMode: "sequential",
         description: "Ask one ordinary information or preference question, optionally with choices and a recommended answer. Wait for the answer, then continue this task. The returned text is the actual answer; the displayed default may be applied when the user does not respond. Use answers to guide ordinary work within existing permissions. This tool is not proof of a person's presence, signature or independent authorization and must never replace required confirmation or existing permission gates.",

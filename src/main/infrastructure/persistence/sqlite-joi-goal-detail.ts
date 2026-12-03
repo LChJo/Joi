@@ -15,6 +15,12 @@ export function queryJoiGoalDetail(db: DatabaseSync, goalId: string, page: Retur
       AND input_id NOT LIKE 'joi_result_input:%' AND input_id NOT LIKE 'joi_harness_review:%'`).get(goalId) as Row | undefined;
   if (goal === undefined) return null;
   const result: JoiGoalDetailDto = { goalId, fullTitle: display(goal.display_title) || "未命名目标" };
+  const route = db.prepare(`SELECT sr.display_name,mr.model_id,t.source_change_reason FROM joi_turns t
+    JOIN joi_inbox_messages i ON i.input_id=t.input_id JOIN model_source_revisions sr ON sr.source_revision_id=t.source_revision_id
+    JOIN model_source_model_revisions mr ON mr.model_revision_id=t.model_revision_id
+    WHERE t.workbench_id=? AND (i.input_id=? OR i.goal_input_id=?) ORDER BY t.created_at DESC,t.turn_id DESC LIMIT 1`).get(String(goal.workbench_id),goalId,goalId);
+  if (route) result.leaderModel = { name:String(route.display_name),model:String(route.model_id),
+    ...(typeof route.source_change_reason === "string" ? {changeReason:route.source_change_reason} : {}) };
   const map = db.prepare(`SELECT m.destination, m.status, m.revision, m.detail_revision, m.path_order_revision, m.desktop_retired_through_layer,
     (SELECT COALESCE(MAX(layer),0) FROM joi_harness_paths WHERE goal_input_id=m.goal_input_id AND layer>m.desktop_retired_through_layer) AS current_layer,
     (SELECT COUNT(*) FROM joi_harness_paths p WHERE p.goal_input_id=m.goal_input_id

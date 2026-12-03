@@ -18,8 +18,10 @@ it("polls the summary and leaves loaded map pages alone until their revision cha
   try {
     const api = new DigitalLifeApi("");
     let revision = 2;
+    let showLeader = true;
     const load = vi.spyOn(api, "joiGoalDetail").mockImplementation((_id, options) => {
       const result = page(options?.offset);
+      if (showLeader) result.leaderModel = options?.view === "summary" ? { name: "Backup", model: "m2", changeReason: "timeout" } : { name: "Primary", model: "m1" };
       if (result.harness !== undefined) {
         result.harness.revision = revision;
         if (options?.view === "summary") result.harness.paths = [];
@@ -33,6 +35,11 @@ it("polls the summary and leaves loaded map pages alone until their revision cha
     load.mockClear();
     await act(() => vi.advanceTimersByTimeAsync(1600));
     expect(load.mock.calls).toEqual([["g", { view: "summary" }]]);
+    expect(result.current.detail?.harness?.paths).toHaveLength(2);
+    expect(result.current.detail?.leaderModel).toEqual({ name: "Backup", model: "m2", changeReason: "timeout" });
+    showLeader = false;
+    await act(() => vi.advanceTimersByTimeAsync(1600));
+    expect(result.current.detail?.leaderModel).toBeUndefined();
     expect(result.current.detail?.harness?.paths).toHaveLength(2);
     revision++;
     await act(() => vi.advanceTimersByTimeAsync(8000));

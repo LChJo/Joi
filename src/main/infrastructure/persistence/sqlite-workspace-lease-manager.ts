@@ -47,7 +47,12 @@ export class SqliteWorkspaceLeaseManager {
     database: TransactionalDatabase;
     leaseMilliseconds?: number;
     owner?: string;
+    leader?: boolean;
   }) {}
+
+  private get leaseTable(): "workspace_leases" | "joi_leader_leases" {
+    return this.dependencies.leader ? "joi_leader_leases" : "workspace_leases";
+  }
 
   async acquire(input: LeaseRequest & { admit?: (connection: DatabaseSync) => (() => void) | null }): Promise<WorkspaceLease | null> {
     if (input.accessMode === "NONE") return null;
@@ -67,18 +72,21 @@ export class SqliteWorkspaceLeaseManager {
     const owner = this.dependencies.owner ?? `joi:${input.workId}`;
 
     connection.prepare("DELETE FROM workspace_leases WHERE expires_at <= ?").run(nowText);
+    const leaderLeases = connection.prepare("SELECT 1 FROM sqlite_master WHERE name='joi_leader_leases'").get() !== undefined;
+    if (leaderLeases) connection.prepare("DELETE FROM joi_leader_leases WHERE expires_at <= ?").run(nowText);
     const rootKey = this.#rootKey(connection, input);
     if (connection.prepare("SELECT 1 FROM sqlite_master WHERE name='partner_run_quarantines'").get() !== undefined
       && connection.prepare("SELECT root_key FROM partner_run_quarantines").all().some(row => rootsOverlap(String(row.root_key),rootKey))) return null;
     const hasRootKey = connection.prepare("PRAGMA table_info(workspace_leases)").all().some(row => row.name === "root_key");
-    const owned = connection.prepare("SELECT generation, access_mode FROM workspace_leases WHERE workspace_ref = ? AND work_id = ?")
+    const owned = connection.prepare(`SELECT generation, access_mode FROM ${this.leaseTable} WHERE workspace_ref = ? AND work_id = ?`)
       .get(input.workspaceRef, input.workId);
     if (owned !== undefined && (owned.access_mode === input.accessMode || owned.access_mode === "WRITE")) {
-      connection.prepare("UPDATE workspace_leases SET expires_at = ? WHERE workspace_ref = ? AND work_id = ?").run(expiresAt, input.workspaceRef, input.workId);
+      connection.prepare(`UPDATE ${this.leaseTable} SET expires_at = ? WHERE workspace_ref = ? AND work_id = ?`).run(expiresAt, input.workspaceRef, input.workId);
       return { accessMode: owned.access_mode, expiresAt, generation: Number(owned.generation), owner, workId: input.workId, workspaceRef: input.workspaceRef };
     }
-    const held = connection.prepare(`SELECT work_id, workspace_ref, access_mode, ${hasRootKey ? "root_key" : "NULL AS root_key"} FROM workspace_leases WHERE work_id <> ?`)
-      .all(input.workId).filter(row => rootsOverlap(typeof row.root_key === "string" ? row.root_key : this.#rootKey(connection, { workId: String(row.work_id), workspaceRef: String(row.workspace_ref) }),rootKey));
+    const held = connection.prepare(`SELECT work_id, workspace_ref, access_mode, ${hasRootKey ? "root_key" : "NULL AS root_key"} FROM workspace_leases WHERE work_id <> ?
+      ${leaderLeases ? "UNION ALL SELECT work_id,workspace_ref,access_mode,root_key FROM joi_leader_leases" : ""}`)
+      .all(input.workId).filter(row => row.work_id !== input.workId && rootsOverlap(typeof row.root_key === "string" ? row.root_key : this.#rootKey(connection, { workId: String(row.work_id), workspaceRef: String(row.workspace_ref) }),rootKey));
     const queueAvailable = connection.prepare("SELECT 1 FROM sqlite_master WHERE name = 'workspace_write_waiters'").get() !== undefined;
     if (queueAvailable && connection.prepare("SELECT 1 FROM sqlite_master WHERE name = 'work_items'").get() !== undefined) {
       connection.prepare(`DELETE FROM workspace_write_waiters WHERE work_id IN (SELECT work_id FROM work_items WHERE status IN ('CANCELED','FAILED','COMPLETED'))`).run();
@@ -110,13 +118,13 @@ export class SqliteWorkspaceLeaseManager {
       }
       return null;
     }
-    const current = connection.prepare("SELECT generation FROM workspace_leases WHERE workspace_ref = ? AND work_id = ?")
+    const current = connection.prepare(`SELECT generation FROM ${this.leaseTable} WHERE workspace_ref = ? AND work_id = ?`)
       .get(input.workspaceRef, input.workId) as { generation?: unknown } | undefined;
     const hasGenerations = connection.prepare("SELECT 1 FROM sqlite_master WHERE name = 'workspace_lease_generations'").get() !== undefined;
     const generation = this.#nextGeneration(connection,input.workId,current?.generation);
-    if (hasGenerations) connection.prepare(`INSERT INTO workspace_lease_generations VALUES (?, ?)
+    if (hasGenerations && !this.dependencies.leader) connection.prepare(`INSERT INTO workspace_lease_generations VALUES (?, ?)
       ON CONFLICT(work_id) DO UPDATE SET generation = excluded.generation`).run(input.workId, generation);
-    connection.prepare(`INSERT INTO workspace_leases
+    connection.prepare(`INSERT INTO ${this.leaseTable}
       (workspace_ref, work_id, access_mode, lease_owner, generation, expires_at)
       VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(workspace_ref, work_id) DO UPDATE SET
@@ -126,7 +134,7 @@ export class SqliteWorkspaceLeaseManager {
         expires_at = excluded.expires_at`).run(
       input.workspaceRef, input.workId, input.accessMode, owner, generation, expiresAt,
     );
-    if (hasRootKey) connection.prepare("UPDATE workspace_leases SET root_key = ? WHERE work_id = ? AND workspace_ref = ?").run(rootKey, input.workId, input.workspaceRef);
+    if (hasRootKey) connection.prepare(`UPDATE ${this.leaseTable} SET root_key = ? WHERE work_id = ? AND workspace_ref = ?`).run(rootKey, input.workId, input.workspaceRef);
     if (position >= 0 && !input.preserveQueue) connection.prepare("DELETE FROM workspace_write_waiters WHERE work_id = ?").run(input.workId);
     return { accessMode: input.accessMode, expiresAt, generation, owner, workId: input.workId, workspaceRef: input.workspaceRef };
   }
@@ -140,14 +148,14 @@ export class SqliteWorkspaceLeaseManager {
     const nowText = now.toISOString();
     const expiresAt = new Date(now.getTime() + (this.dependencies.leaseMilliseconds ?? 10 * 60_000)).toISOString();
     return this.dependencies.database.transaction((connection) => {
-      const updated = connection.prepare(`UPDATE workspace_leases
+      const updated = connection.prepare(`UPDATE ${this.leaseTable}
         SET expires_at = ?
       WHERE work_id = ? AND workspace_ref = ? AND expires_at > ? AND (? IS NULL OR generation = ?)`).run(
         expiresAt, input.workId, input.workspaceRef, nowText, input.generation ?? null, input.generation ?? null,
       );
       if (updated.changes === 0) return null;
       const row = connection.prepare(`SELECT access_mode, lease_owner, generation
-        FROM workspace_leases WHERE workspace_ref = ? AND work_id = ?`).get(
+        FROM ${this.leaseTable} WHERE workspace_ref = ? AND work_id = ?`).get(
         input.workspaceRef, input.workId,
       ) as { access_mode?: unknown; generation?: unknown; lease_owner?: unknown } | undefined;
       if (row === undefined) return null;
@@ -205,7 +213,7 @@ export class SqliteWorkspaceLeaseManager {
 
   async release(workId: string, generation?: number): Promise<void> {
     this.dependencies.database.transaction((connection) => {
-      const released = connection.prepare("DELETE FROM workspace_leases WHERE work_id = ? AND (? IS NULL OR generation = ?) RETURNING generation")
+      const released = connection.prepare(`DELETE FROM ${this.leaseTable} WHERE work_id = ? AND (? IS NULL OR generation = ?) RETURNING generation`)
         .all(workId,generation ?? null,generation ?? null);
       if (released.length > 0 && connection.prepare("SELECT 1 FROM sqlite_master WHERE name='workspace_write_waiters'").get() !== undefined) {
         const remove = connection.prepare("DELETE FROM workspace_write_waiters WHERE work_id=? AND generation<=?");

@@ -28,6 +28,7 @@ import type { GoalRequirementsRepository } from "../ports/goal-requirements.js";
 import { hasOnlyInitialRequirementSource, renderGoalRequirements } from "../../domain/work/goal-requirements.js";
 
 interface SourcePin {
+  selectionReason?: string;
   modelCapability?: "release-tested" | "custom-unverified-tools";
   modelId: string;
   modelRevisionId: string;
@@ -54,12 +55,14 @@ const COMMITTED_OUTCOME_TOOL_NAMES = new Set([
   "work_reassign",
   "work_resume",
   "work_update_brief",
+  "work_steer",
   "work_wait",
 ]);
 
 // A lookup does not make replay unsafe. Keep this classification at the coordinator
 // boundary so recovery can distinguish read-only inspection from durable mutations.
 const REPLAY_SAFE_TOOL_NAMES = new Set([
+  "read", "ls", "find", "grep", "git_read", "financial_calculate",
   "work_inspect_goal",
   "attachment_read",
   "model_list_sources",
@@ -85,7 +88,7 @@ const OUTCOME_REPAIR_PROMPT = [
   "[joi completion repair] Your preceding response used tools but did not commit an outcome.",
   "Continue the same persisted request now; do not repeat a lookup-only answer or merely describe future work.",
   "For executable AFK work, call work_dispatch. If user judgement is genuinely required, call user_ask.",
-  "Only when no execution is requested and the response is already complete may you call turn_complete with the matching outcome.",
+  "If the direct request or bounded leader check is already answered, call turn_complete with the matching outcome.",
 ].join(" ");
 
 // These tools persist map facts without scheduling Work or invoking external systems.
@@ -222,6 +225,7 @@ export class JoiCoordinator {
       recordToolProof?(input: { modelRevisionId: string; provenAt: string; sourceRevisionId: string }): Promise<void>;
       selectInitial(turnId: string): Promise<SourcePin>;
     };
+    leaderContext?: (workbenchId:string,goalId:string)=>string;
     store: JoiCoordinatorStore;
     work?: Pick<WorkOrchestrationService, "resume"> & Partial<Pick<WorkOrchestrationService, "readBrief">>;
   }) {}
@@ -301,18 +305,17 @@ export class JoiCoordinator {
     });
     if (input.automationRoutineId !== undefined && contract?.executionPrompt !== undefined) requestText = contract.executionPrompt;
     const requirementsStore = this.dependencies.requirements;
-    const evidenceTurn = isGoalSynthesis || inputId.startsWith("joi_harness_review:goal:") || inputId.startsWith("joi_recovery:goal:")
-      || input.intent!==undefined && ['INSPECT','RECOVER','RECONCILE'].includes(input.intent.kind);
     const renderTurnRequirements = (current: NonNullable<typeof contract>) =>
-      renderGoalRequirements(current, undefined, true, evidenceTurn ? 8_000 : undefined);
+      renderGoalRequirements(current, undefined, true, 8_000, !isGoalSynthesis);
     let turnStrategyInstructions = "";
     const refreshRequiredContext = requirementsStore === undefined ? undefined : async () => {
-      const current = await requirementsStore.load(goalId, workbenchId);
+      const current = await requirementsStore.load(goalId, workbenchId, turnId);
       if (current === null) return "";
       const strategy = this.dependencies.evolution?.strategyForGoal(workbenchId, goalId, pin,
         { requirementsReady: current.status === "READY", requirementCount: current.requirements.length });
       const addition = strategy !== undefined && strategy.instructions !== turnStrategyInstructions ? `\nRuntime method (subordinate to user requirements and fixed gates):\n${strategy.instructions}` : "";
-      return `${renderTurnRequirements(current)}${addition}`;
+      const project = this.dependencies.leaderContext?.(workbenchId,goalId);
+      return [renderTurnRequirements(current),addition,project && `Current project facts (private reference data):\n${project}`].filter(Boolean).join("\n\n");
     };
     // A poisoned session is part of why retries reproduce their own failure; bump the
     // generation after consecutive flops so the next attempt starts with clean history.
@@ -394,8 +397,6 @@ export class JoiCoordinator {
         // The session may not exist yet; the turn's catch block will retry the cleanup.
       }
     };
-    if (signal?.aborted) abortRuntime();
-    signal?.addEventListener("abort", abortRuntime, { once: true });
     let pin = await this.dependencies.sources.selectInitial(turnId);
     await this.dependencies.store.createTurn({
       ...(input.goalEpoch===undefined ? {} : { expectedGoalEpoch: input.goalEpoch }),
@@ -409,8 +410,11 @@ export class JoiCoordinator {
       sessionId,
       sessionGeneration,
       sourceRevisionId: pin.sourceRevisionId,
+      ...(pin.selectionReason ? { selectionReason: pin.selectionReason } : {}),
       turnId,
     });
+    if (signal?.aborted) abortRuntime();
+    signal?.addEventListener("abort", abortRuntime, { once: true });
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.turn.started", {
       workbenchId,
       inputId,
@@ -860,7 +864,7 @@ export class JoiCoordinator {
             turnId,
           });
           pin = fallback;
-          await this.dependencies.store.updateTurnSource?.(turnId, pin.sourceRevisionId, pin.modelRevisionId);
+          await this.dependencies.store.updateTurnSource?.(turnId, pin.sourceRevisionId, pin.modelRevisionId, failure ?? "source_unavailable");
         }
       }
       if (pin.modelCapability === "custom-unverified-tools" && pin.toolCapabilityProven !== true && observedToolCalls.size > 0) {

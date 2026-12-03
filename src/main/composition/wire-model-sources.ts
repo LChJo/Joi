@@ -62,6 +62,7 @@ export function wireModelSources(input: {
     modelSources,
     antigravityDiagnostics: loginDiagnostics,
     piCredentials,
+    leaderSources: (routeOrder: () => Promise<readonly string[]>) => new ReasoningSourceSelector(persistence.modelSourceRepository, { clock, validator, routeOrder }),
     reasoningSources: new ReasoningSourceSelector(persistence.modelSourceRepository, { clock, validator }),
   };
 }

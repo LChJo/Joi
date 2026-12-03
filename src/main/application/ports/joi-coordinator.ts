@@ -78,6 +78,7 @@ export interface JoiCoordinatorStore {
   completeResolvedAction?(input: { actionId: string; inputId: string; turnId: string }): Promise<void>;
   completeInput(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   createTurn(input: {
+    selectionReason?: string;
     expectedGoalEpoch?: number;
     workbenchId: string;
     createdAt: string;
@@ -109,7 +110,7 @@ export interface JoiCoordinatorStore {
   /** Apply an already-persisted queue answer; safe to retry after a failed callback. */
   applyAnsweredGoalQuestion?(questionId: string): Promise<JoiInboxRecord | null>;
   resumeGoal?(input: { inputId: string; turnId: string; requirementsRevision?: number }): Promise<{ status: "OPEN" }>;
-  updateTurnSource?(turnId: string, sourceRevisionId: string, modelRevisionId: string): Promise<void>;
+  updateTurnSource?(turnId: string, sourceRevisionId: string, modelRevisionId: string, reason?: string): Promise<void>;
 }
 
 export interface ReasoningFailureClassifier {
