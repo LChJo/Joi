@@ -189,6 +189,9 @@
     "message": "打开设置检查模型连接"
   },
   "leaderModels": "Joi 主控模型",
+  "leaderFollowOrder": "跟随配置顺序",
+  "leaderCustomOrder": "自定义顺序",
+  "leaderRestoreOrder": "恢复跟随配置顺序",
   "leaderRouteHelp": "Joi 优先使用列表中首个可用模型。留空时沿用全局顺序。",
   "leaderAddRoute": "添加模型",
   "leaderPromote": "设为首选",

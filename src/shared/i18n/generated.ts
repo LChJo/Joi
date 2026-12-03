@@ -1856,6 +1856,9 @@ export interface MessageParameters {
   "settings.modelsPartialUnavailable": undefined;
   "settings.openModelSettings": undefined;
   "settings.leaderModels": undefined;
+  "settings.leaderFollowOrder": undefined;
+  "settings.leaderCustomOrder": undefined;
+  "settings.leaderRestoreOrder": undefined;
   "settings.leaderRouteHelp": undefined;
   "settings.leaderAddRoute": undefined;
   "settings.leaderPromote": undefined;
@@ -3891,6 +3894,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "settings.modelsPartialUnavailable": "Some models need attention",
     "settings.openModelSettings": "Open settings to check model connections",
     "settings.leaderModels": "Joi leader models",
+    "settings.leaderFollowOrder": "Follow configured order",
+    "settings.leaderCustomOrder": "Custom order",
+    "settings.leaderRestoreOrder": "Restore configured order",
     "settings.leaderRouteHelp": "Joi uses the first available model in this list. An empty list uses the global order.",
     "settings.leaderAddRoute": "Add a model",
     "settings.leaderPromote": "Make first",
@@ -5924,6 +5930,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "settings.modelsPartialUnavailable": "部分模型需要检查",
     "settings.openModelSettings": "打开设置检查模型连接",
     "settings.leaderModels": "Joi 主控模型",
+    "settings.leaderFollowOrder": "跟随配置顺序",
+    "settings.leaderCustomOrder": "自定义顺序",
+    "settings.leaderRestoreOrder": "恢复跟随配置顺序",
     "settings.leaderRouteHelp": "Joi 优先使用列表中首个可用模型。留空时沿用全局顺序。",
     "settings.leaderAddRoute": "添加模型",
     "settings.leaderPromote": "设为首选",
@@ -9440,6 +9449,12 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "打开设置检查模型连接": "settings.openModelSettings",
   "Joi leader models": "settings.leaderModels",
   "Joi 主控模型": "settings.leaderModels",
+  "Follow configured order": "settings.leaderFollowOrder",
+  "跟随配置顺序": "settings.leaderFollowOrder",
+  "Custom order": "settings.leaderCustomOrder",
+  "自定义顺序": "settings.leaderCustomOrder",
+  "Restore configured order": "settings.leaderRestoreOrder",
+  "恢复跟随配置顺序": "settings.leaderRestoreOrder",
   "Joi uses the first available model in this list. An empty list uses the global order.": "settings.leaderRouteHelp",
   "Joi 优先使用列表中首个可用模型。留空时沿用全局顺序。": "settings.leaderRouteHelp",
   "Add a model": "settings.leaderAddRoute",

@@ -724,6 +724,22 @@ html:has(.joi-drawer-backdrop) { min-width: 0; }
 .model-source-manager { display: grid; gap: 16px; }
 .model-source-manager > header { display: flex; justify-content: space-between; gap: 16px; align-items: center; }
 .model-source-manager h2 { margin: 0; }
+.leader-model-order { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.leader-model-order-summary { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 10px 16px; border: 0; border-radius: var(--radius); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.leader-model-order-summary:hover { background: var(--wash); }
+.leader-model-order-summary:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.leader-model-order-summary strong { flex: 1 1 auto; min-width: 0; font-size: .9rem; }
+.leader-model-order-summary span { color: var(--muted); font-size: .8rem; text-align: right; }
+.leader-model-order-summary svg { flex: none; color: var(--muted); }
+.leader-model-order-summary[aria-expanded="true"] svg { transform: rotate(180deg); }
+.leader-model-order-editor { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 12px 16px 16px; border: 0; border-top: 1px solid var(--line); }
+.leader-model-order-editor[hidden] { display: none; }
+.leader-model-order-editor p { margin: 0; color: var(--muted); font-size: .8rem; }
+.leader-model-order-editor ol { display: grid; gap: 8px; margin: 0; padding-left: 24px; }
+.leader-model-order-editor li { padding: 6px 0; overflow-wrap: anywhere; }
+.leader-model-order-editor li > span { margin-right: 10px; }
+.leader-model-order-row-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; }
+.leader-model-order-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .model-source-groups { display: grid; gap: 24px; }
 .model-source-list { display: grid; gap: 8px; width: 100%; }
 .model-source-group-heading { margin: 0 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }

@@ -10038,6 +10038,21 @@
     "description": "Joi leader model selection",
     "placeholders": {}
   },
+  "settingsLeaderFollowOrder": "Follow configured order",
+  "@settingsLeaderFollowOrder": {
+    "description": "Summary of the default Joi leader model order",
+    "placeholders": {}
+  },
+  "settingsLeaderCustomOrder": "Custom order",
+  "@settingsLeaderCustomOrder": {
+    "description": "Summary of an explicit Joi leader model order",
+    "placeholders": {}
+  },
+  "settingsLeaderRestoreOrder": "Restore configured order",
+  "@settingsLeaderRestoreOrder": {
+    "description": "Clear the custom Joi leader model order before saving",
+    "placeholders": {}
+  },
   "settingsLeaderRouteHelp": "Joi uses the first available model in this list. An empty list uses the global order.",
   "@settingsLeaderRouteHelp": {
     "description": "Joi leader model selection",

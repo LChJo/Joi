@@ -922,6 +922,21 @@
     "description": "Joi leader model selection",
     "sourceText": "Joi 主控模型"
   },
+  "leaderFollowOrder": {
+    "message": "Follow configured order",
+    "description": "Summary of the default Joi leader model order",
+    "sourceText": "跟随配置顺序"
+  },
+  "leaderCustomOrder": {
+    "message": "Custom order",
+    "description": "Summary of an explicit Joi leader model order",
+    "sourceText": "自定义顺序"
+  },
+  "leaderRestoreOrder": {
+    "message": "Restore configured order",
+    "description": "Clear the custom Joi leader model order before saving",
+    "sourceText": "恢复跟随配置顺序"
+  },
   "leaderRouteHelp": {
     "message": "Joi uses the first available model in this list. An empty list uses the global order.",
     "description": "Joi leader model selection",
