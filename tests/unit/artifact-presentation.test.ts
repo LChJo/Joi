@@ -7,6 +7,15 @@ function file(name: string, directory?: string): WorkbenchArtifactDto {
 const identity = (item: WorkbenchArtifactDto) => item;
 
 describe("current-round artifact presentation", () => {
+  it("hides persisted compiler intermediates while keeping release deliverables", () => {
+    const cache = file("cache.lock", "target/debug/incremental/run");
+    const dependency = file("library.rlib", "native/target/release/deps");
+    const installer = file("app.msi", "target/release/bundle");
+    const lock = file("Cargo.lock");
+    expect(groupArtifactsForDisplay([cache, dependency, installer, lock], identity)).toEqual([
+      { kind: "SINGLE", item: installer }, { kind: "SINGLE", item: lock },
+    ]);
+  });
   it("uses the same individual eligibility for documents, images, code and data", () => {
     for (const name of ["report.md", "photo.png", "code.ts", "data.json"]) {
       expect(isIndividuallyRenderedArtifact(file(name))).toBe(true);

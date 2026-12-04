@@ -13,7 +13,7 @@
 - 删除 `@rd-efficiency/agentsdk`、Mana conversation store 代码与组合根接线；历史 025 表保留但不再读写。
 - Claude Code 由 `@anthropic-ai/claude-agent-sdk` 的 `query` 驱动，启用 partial messages，显式使用用户 PATH 中的 Claude 可执行文件。认证交由用户 CLI 按本机配置处理，保留 SDK 默认设置来源与进程环境（包括显式 `ANTHROPIC_API_KEY`）；Joi 不读取或复制登录凭据，也不以环境 API key 是否存在作为前置门禁；resident 通过官方 `resume` 恢复。
 - Codex 由 `@openai/codex-sdk` 的 `Codex/startThread/resumeThread/runStreamed` 驱动，模型名原样传递，系统提示词进入 `config.developer_instructions`。只使用用户安装的 Codex CLI；嵌套启动时继续移除四个上层 Codex 环境覆盖。
-- 应用层定义 Joi 自有、A2A 风格的安全事件：message、status、artifact、tool activity。基础设施必须先丢弃工具参数、命令、结果、reasoning、供应商错误正文和完整绝对路径，再越过端口；应用 projector 再转换为现有 Agent conversation DTO。tool activity 事件另携带不透明的 `toolCallId` 与一行 ≤200 字符的摘要——两者都不属于上述禁载荷类别；摘要里的绝对路径缩写为「盘符/根 + 末三层」。本机 pi 引擎还有一个显式、可选、**非事件**的工具轨迹通道用于本机调试：它在基础设施内先脱敏凭据、限定单条 ≤8 KB，只写本机 SQLite 并按需读取，因此事件层仍然"先丢弃工具参数、命令、结果"；Claude/Codex 适配器不接线。
+- 应用层定义 Joi 自有、A2A 风格的安全事件：message、status、artifact、tool activity。基础设施必须先丢弃工具参数、命令、结果、reasoning、供应商错误正文和完整绝对路径，再越过端口；应用 projector 再转换为现有 Agent conversation DTO。tool activity 事件另携带不透明的 `toolCallId` 与一行 ≤200 字符的摘要——两者都不属于上述禁载荷类别；摘要里的绝对路径缩写为「盘符/根 + 末三层」。本机 pi 引擎还有一个显式、可选、**非事件**的工具轨迹通道用于本机调试：它在基础设施内先脱敏凭据、限定单条 ≤8 KB，只写本机 SQLite 并按需读取，因此事件层仍然"先丢弃工具参数、命令、结果"；Claude/Codex 适配器同样接通此本机通道。
 - Codex 不再使用工具白名单 UI，改为显式 `sandboxMode`、network、web search 权限；approval 固定 `never`，禁止 `danger-full-access`。配置写入不可变 revision 的 `engine_config_json`。
 - 新 Codex revision 默认 workspace-write、network=true、web=live；approval 固定 `never`，不提供 `danger-full-access`（等效于 CLI 的 `--sandbox workspace-write -a never`，而非 `--dangerously-bypass-approvals-and-sandbox`）。旧空工具列表映射为兼容的 workspace-write/network=true/web=live；旧非空列表仅 shell/apply_patch 赋予 workspace-write，仅 web_search 赋予 network/live。
 - 官方会话引用格式固定为 `native-agent:v1:<claude|codex>:<id>`。旧无标签引用不恢复、不重放历史正文；成功 turn 后写入新引用。
@@ -51,3 +51,7 @@ Claude 与 Codex 能独立升级并按官方契约测试；用户 CLI 所有权�
 ## 2026-12-04 修订（Claude 搭档运行一律 acceptEdits）
 
 Claude 搭档运行（ephemeral/resident）此前按 `workspacePath` 分流：有工作区用 `acceptEdits`，无工作区用 `plan` 并限 `maxTurns=1`。现统一为 `acceptEdits`，与 Codex 的 workspace-write 默认对称；`plan` 仅保留给无工具 probe。无工作区运行的 `CLAUDE_WORKSPACE_TOOLS` 收窄（Bash/Edit/Write 等仅在有工作区时可用）不变，probe 仍为 `plan` + 空工具 + 单轮，gated Work 的 READ 上限仍由 PreToolUse hook 拦截（ADR 0028）。
+
+## 2026-12-04 修订（原生工具的本机可观测性）
+
+Claude/Codex 与 Pi 共用独立、可选的 `onToolTrace` 本机通道；本修订取代早期「Claude/Codex 适配器不接线」的限制。SDK 工具完成帧的参数、结果、退出码和错误只在基础设施映射，经凭据脱敏和大小限制后入本机私密轨迹表，不进入公共事件、SSE、远端或诊断。详情可用性由实际存储事实投影；没有轨迹的历史调用不提供详情入口。Claude 完整工具块补全流式开始帧的参数，进度帧可恢复关联身份，后台任务使用独立身份避免与启动调用的回执混淆。Codex 非致命错误投影为固定安全提示，回合终态仍由官方 turn 事件判断。原生运行失败后收集已产生的部分交付物，不把文件存在视为成功，也不放宽自动重放规则。当前仍使用官方 SDK，不迁移 App Server，不依赖新版本才有的字段。

@@ -3,6 +3,15 @@ import type { JoiGoalCardBaseDto, WorkbenchArtifactDto } from "../../../shared/j
 import { GOAL_ARTIFACT_PREVIEW_LIMIT, type GoalArtifactPage, type GoalArtifactPageDto } from "../../../shared/goal-artifacts.js";
 import { DomainError } from "../../domain/errors.js";
 import { workResultArtifactId } from "../../domain/work/workspace-artifact-reference.js";
+import { isWorkspaceArtifactCachePath } from "../../../shared/artifact-presentation.js";
+
+const configuredConnections = new WeakSet<DatabaseSync>();
+/** Filtering precedes aggregation and paging, using the same policy as live collection. */
+function configureArtifactPolicy(db: DatabaseSync): void {
+  if (configuredConnections.has(db)) return;
+  db.function("joi_artifact_visible", { deterministic: true }, value => typeof value === "string" && !isWorkspaceArtifactCachePath(value) ? 1 : 0);
+  configuredConnections.add(db);
+}
 
 interface ArtifactRow {
   result_id: string; artifact_index: number; relative_path: string; name: string;
@@ -20,10 +29,7 @@ const SCOPE = `w.input_id=? AND r.workbench_id=? AND r.is_authoritative=1 AND r.
   AND r.created_at>=COALESCE(goal.reopened_at,goal.created_at)`;
 const ELIGIBLE = `${SOURCES} JOIN work_result_artifact_index a ON a.result_id=r.result_id
   WHERE ${SCOPE} AND a.mime_type<>'inode/directory'
-    AND a.relative_path NOT GLOB '.*' AND a.relative_path NOT GLOB '*/.*'
-    AND instr('/'||a.relative_path||'/','/node_modules/')=0
-    AND instr('/'||a.relative_path||'/','/__pycache__/')=0
-    AND lower(a.relative_path) NOT GLOB '*.py[co]'`;
+    AND joi_artifact_visible(a.relative_path)=1`;
 
 // A file is identified inside its physical Work root; its newest authoritative observation supplies the metadata.
 const FILES = `WITH ranked AS (
@@ -59,6 +65,7 @@ function dto(row: ArtifactRow): WorkbenchArtifactDto {
 }
 
 export function readGoalArtifactPage(db: DatabaseSync, goalId: string, workbenchId: string, page: GoalArtifactPage): GoalArtifactPageDto {
+  configureArtifactPolicy(db);
   const limit = page.limit ?? GOAL_ARTIFACT_PREVIEW_LIMIT;
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) invalidPage();
   let anchor: { root_key: string; sort_path: string } | undefined;
@@ -78,6 +85,7 @@ export function readGoalArtifactPage(db: DatabaseSync, goalId: string, workbench
 }
 
 export function goalArtifactPreview(db: DatabaseSync, goalId: string, workbenchId: string): Pick<JoiGoalCardBaseDto, "artifacts" | "artifactCount" | "artifactNextCursor"> {
+  configureArtifactPolicy(db);
   const count = db.prepare(`${FILES} SELECT COUNT(*) AS total FROM files`).get(goalId, workbenchId) as { total: number };
   if (count.total === 0) return {};
   const page = readGoalArtifactPage(db, goalId, workbenchId, {});

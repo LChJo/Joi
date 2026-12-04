@@ -41,8 +41,9 @@ describe("AC-61 workbench agent tool traces", () => {
       const createdAt = fixture.clock.now().toISOString();
       await seeded.repository.appendToolTrace({agentId:seeded.agentId,runId:"other-run",createdAt,trace:trace()});
       expect((await page()).items[0]?.toolState).toBeUndefined();
+      expect((await page()).items[0]?.toolTraceAvailable).toBe(false);
       await seeded.repository.appendToolTrace({agentId:seeded.agentId,runId:seeded.runId,createdAt,trace:trace()});
-      expect((await page()).items[0]).toMatchObject({kind:"TOOL_CALL",toolState:"completed"});
+      expect((await page()).items[0]).toMatchObject({kind:"TOOL_CALL",toolState:"completed",toolTraceAvailable:true});
       expect(JSON.stringify(await page())).not.toContain("42 passing");
       expect((await seeded.repository.revealToolTrace({agentId:seeded.agentId,workbenchId:seeded.workbenchId,toolCallId:"toolu_1"})).result).toBe("42 passing");
       await seeded.repository.appendToolTrace({agentId:seeded.agentId,runId:seeded.runId,createdAt,trace:trace({isError:true})});

@@ -75,6 +75,9 @@
     }
   },
   "toolRunning": "Running",
+  "latestTool": "Latest",
+  "toolSuccessCount": { "message": "Succeeded {count}", "placeholders": { "count": "number" } },
+  "toolFailureCount": { "message": "Failed {count}", "placeholders": { "count": "number" } },
   "toolCompleted": "Completed",
   "toolFailed": "Failed",
   "toolParametersMissing": "Parameters not recorded",

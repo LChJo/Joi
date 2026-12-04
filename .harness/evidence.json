@@ -176,11 +176,11 @@
       "location": {
         "path": "src/shared/joi.ts"
       },
-      "hash": "ed7df9fc559f45b66ab09ee37f46e47d50da9c1eaa40c6358c1c72d09cc9f7ca",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "ed2772669912b4962ad35dc4a948815ead318700fc6a8f0ef7970aca26b1083d",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 959
+        "endLine": 962
       }
     },
     {
@@ -554,11 +554,11 @@
       "location": {
         "path": "src/renderer/ConversationOutput.tsx"
       },
-      "hash": "acb642b30908a8a80b5dd797db31cabf0d3b4b441adb0f918d6ebd21db6a8f23",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "5ca4433ba3e5ad66a7dd4361d079a0c52b53e603c25701a95ca32b1e275c2129",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 125
+        "endLine": 130
       }
     },
     {
@@ -582,11 +582,11 @@
         "path": "src/main/application/partners/native-agent-event-projector.ts"
       },
       "claim": "Native tool lifecycle events project safe parameter summaries and typed started/completed/failed states for conversation persistence. Canonical steering delivery creates a distinct USER entry between surrounding agent and tool entries.",
-      "hash": "ef26bbe7523dab02056883b74bb15c8e233ec975b9cbf36660d406c72804f80a",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "27f175895d54eb8d08814a083d816df4646655234820824cf10d38782e1327cb",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 65
+        "endLine": 70
       }
     },
     {
@@ -848,11 +848,11 @@
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "a52436cc470ef81a43a56873c429fde7d99a1e294c42cbb9dff97112f5b82d9a",
-      "observedAt": "2026-12-04T08:28:14.068923Z",
+      "hash": "2cacd87145c8b9670e3f210a734de2d0f30b13726c6a9343e125e5dc7e192093",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 850
+        "endLine": 853
       }
     },
     {
@@ -1618,11 +1618,11 @@
         "path": "src/renderer/JoiHome.tsx"
       },
       "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown follows the Agent/Work progress counts, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation. Model network settings partition the configured list by DISABLED status, keep original priority labels, and reorder only the neighboring visible source within the same partition while retaining all other slots. The goal menu and independent inline pending-count button after the countdown open one goal-scoped interjection dialog with focus restoration. The home progress row omits workspace read/write wait labels but retains execution/wait counts and capacity; the detail view retains the diagnostic labels. Mutations reject stale feed refreshes.",
-      "hash": "c971b2e9e6392dc6f6391cf2cc1243741ab9a5ccc34c48e89a009012df9dfbfc",
-      "observedAt": "2026-12-04T07:31:42.450Z",
+      "hash": "e6406a91cfb5607fd58d68dc3b9f96ec23b95b1331d0a5fb085888a553055ef0",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 2130
+        "endLine": 2131
       }
     },
     {
@@ -1632,11 +1632,11 @@
         "path": "tests/renderer/joi-home-single-entry.test.tsx"
       },
       "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable question-and-answer pairs without delivery receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression. Regresses terminal agent projection when stale active phase remains. Desktop renders an expired host deadline without client mutation and hides timer on older data. Model network regression verifies enabled-above-disabled grouping including degraded sources, in-group reorder payload and boundary controls, and membership changes on enable/disable without hidden order writes.",
-      "hash": "2f24b256b4d9a8ff49b8bd2290c53d99856c00cb33551dbc4de38747ebf7561b",
-      "observedAt": "2026-12-03T10:10:10.908Z",
+      "hash": "3d9d95be357f1831ed7a9703c1194f94124624cd1711e6194abbdc497dd21b3b",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 2770
+        "endLine": 2772
       }
     },
     {
@@ -1660,11 +1660,11 @@
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "b4840a4bc1d729f7f10e867b54aba7dd023a0cb4692ab861e91a69ccf3648694",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "7ea856f32977f21bf8b0909fe1ec79ace6a9bb5a6f5abbc8bf08f4f2bb225bbf",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 11264
+        "endLine": 11293
       }
     },
     {
@@ -1688,11 +1688,11 @@
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "228a8649b4573b8860a7b9f904c2f7be5597f5ee6596efec55cfec337db0d964",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "140c276cdcaf5647c2072ae90d49d344a3332c354c7bf3fb6ab4343ee1e5bb9d",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 7866
+        "endLine": 7879
       }
     },
     {
@@ -1772,11 +1772,11 @@
       "location": {
         "path": "resources/locales/en/chat.json"
       },
-      "hash": "ad3e12b1e6be100e91cc10bac67f1795fc085a0feb72e9d963983e0762637140",
-      "observedAt": "2026-12-04T02:42:57.532Z",
+      "hash": "ae31389faeafa186dd8696f25e09babde855f16e47ddaa6eb9ab016aa7628540",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 246
+        "endLine": 257
       }
     },
     {
@@ -1842,11 +1842,11 @@
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "09693c4f38890c82b88d6862023c9b039e8f29117dbe82188241889a3baba9f5",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "c7c7eee0efa9d3a314dadad22dda1fa9f035469a2adf7dfb6ff6b5763a6bb000",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 9933
+        "endLine": 9950
       }
     },
     {
@@ -2038,11 +2038,11 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-workbench-agent-repository.ts"
       },
-      "hash": "d25fe01080ce160e0f985681d918ab7b9993677d3178eec343543255d81609ef",
-      "observedAt": "2026-12-03T10:10:10.911Z",
+      "hash": "8676e93362781f0887c3134545a86934ba67295f4755a8393c594091f3d314ba",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 533
+        "endLine": 536
       }
     },
     {
@@ -2444,11 +2444,11 @@
       "location": {
         "path": "docs/10-requirements-traceability.md"
       },
-      "hash": "7df8727ee7fbb7ed97b457af764a46a3446059a385710b6dcf8e2194f4f9f163",
-      "observedAt": "2026-12-04T08:28:14.068923Z",
+      "hash": "d992b1257428bc23b7920ad5491c14466e63782fd2fbb9ce8305d042a4253e38",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 296
+        "endLine": 299
       }
     },
     {
@@ -5594,11 +5594,11 @@
       "location": {
         "path": "tests/integration/sqlite-workbench-agent-traces.test.ts"
       },
-      "hash": "18d693a847cd6c855fc91e7e84e0b07a6000311b0f2b56b0a473aae99a35466f",
-      "observedAt": "2026-11-28T06:21:02.276Z",
+      "hash": "1e1b1c11a81cbb19e272f5bb9dc8a594e6de555209ea5db3474c993d88f2ecc0",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 162
+        "endLine": 164
       }
     },
     {
@@ -5608,11 +5608,11 @@
       "location": {
         "path": "tests/renderer/conversation-output.test.tsx"
       },
-      "hash": "c9f96aaeccd911a5e0b12ed0f04299631f023202c0f1c2ca3defed37913a28f0",
-      "observedAt": "2026-11-28T06:21:02.277Z",
+      "hash": "9130eb1d047d3e4f7215ed0d4104b6ecebea1cf25fbe08e968f04c0756ce5be0",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 154
+        "endLine": 164
       }
     },
     {
@@ -6000,11 +6000,11 @@
       "location": {
         "path": "src/main/infrastructure/workspace/workspace-output-artifacts.ts"
       },
-      "hash": "3d27718e2eb079a6ee2dcc85774791e8e5fe3f469257ae021ce53351b2d44a93",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "8256840bab0094090884e3b3679cf4db54b41f3d4d49329228ff7b8a04965966",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 172
+        "endLine": 169
       }
     },
     {
@@ -6098,11 +6098,11 @@
       "location": {
         "path": "tests/unit/workspace-output-artifacts.test.ts"
       },
-      "hash": "780e7557972058287f889e26e9a426c84421bd83798bcf7b15b2bc651d0852c1",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "c36adbb7b8885e59e6d2d466c67c144c67228c9ef3f7f95ea2c988e8933d2dd1",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 104
+        "endLine": 118
       }
     },
     {
@@ -6126,11 +6126,11 @@
         "path": "src/main/application/ports/native-agent-events.ts"
       },
       "claim": "The optional steering event carries the verified supplemental turn identity and original user text for display projection.",
-      "hash": "a465416a27515dec5b9cf3e08c32eac04d8a67a43ef45ffa932c0d4a3e044c54",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "0c7f08b74920c050502f3acdebd1767018054022ddee71e7fd5a211405a6c001",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 31
+        "endLine": 33
       }
     },
     {
@@ -6168,11 +6168,11 @@
         "path": "apps/joi_mobile/l10n/app_zh.arb"
       },
       "claim": "Generated Chinese labels include enabled and disabled network groups. Generated messages include the leader model follow, custom and restore order states. Catalog includes the interjection entry, submission and history states.",
-      "hash": "13ea1c3c280b3f80d3a0f3ad7761f725fd36cf5f908bc915dadffc0eed5a6fde",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "dc3c4a9ce5c09ed14a86432bf74671284c64f2aa880815506c192673360f3ebd",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 2057
+        "endLine": 2062
       }
     },
     {
@@ -6182,11 +6182,11 @@
         "path": "apps/joi_mobile/l10n/app_zh_CN.arb"
       },
       "claim": "Generated Chinese regional labels include enabled and disabled network groups. Generated messages include the leader model follow, custom and restore order states. Catalog includes the interjection entry, submission and history states.",
-      "hash": "3d0fefa5101d814e8816a837cf6a896b4f69ff333306a0dafedaeb737365d76d",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "05e06acefaeb49b5e1af2ef1f60374b978c3ae317eb9ac9f0ace5ce5bf6b6115",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 2057
+        "endLine": 2062
       }
     },
     {
@@ -6196,11 +6196,11 @@
         "path": "resources/locales/en/home.json"
       },
       "claim": "Source English catalog defines the enabled and disabled model network section headings. Catalog includes the interjection entry, submission and history states.",
-      "hash": "1b4a51e178603d67e47cbb7bee002f12f585cbc2717f3fd381c9bb1cee051122",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "52d927fd41c95f3ddaa18aeaacb3e7bd521a4562d8a04c011ee977c308e6f61e",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 2687
+        "endLine": 2689
       }
     },
     {
@@ -6210,11 +6210,11 @@
         "path": "resources/locales/zh-CN/home.json"
       },
       "claim": "Source Chinese catalog defines the enabled and disabled model network section headings. Catalog includes the interjection entry, submission and history states.",
-      "hash": "7d70cf6001bd98f498e1456aea28c08418347e0fb97e462e1e333a8f24812529",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "12e97a899aa6d02ae8df9a5b12d73ef2a96e838081c919452d12bb527e33ac9c",
+      "observedAt": "2026-12-04T11:29:14.075Z",
       "range": {
         "startLine": 1,
-        "endLine": 585
+        "endLine": 587
       }
     },
     {
@@ -6466,6 +6466,146 @@
       },
       "hash": "67769c95cf66a13c0b29a1fdc4f11e8ca349d131a766d8e39123e2a833fe67dc",
       "observedAt": "2026-12-04T07:30:43.182Z"
+    },
+    {
+      "id": "73fbdc0f-080c-45fa-a8fe-9d7ce073b69f",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "src/main/infrastructure/mana/native-agent-output.ts"
+      },
+      "hash": "f174296ac7ab219f6249e35d8215f03c99918967dedc448686c1f13c04572640",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "ef77e0bd-7957-4a3c-82a5-e4fca88b3b24",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "src/main/infrastructure/mana/native-agent-runtime-support.ts"
+      },
+      "hash": "7345b3710f8533302a4abd5e97d7244c0432012413e7ab113b42f04611c20ee7",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "6c1e2530-7d4f-4af6-aea4-3ebd7450af37",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "src/main/infrastructure/mana/codex-agent-sdk-partner-engine-runtime.ts"
+      },
+      "hash": "d858452359473047b1f8fd5ba0ed90d2d7df10fd1157449eceb104db5fbebef7",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "be78cb13-97a9-4c5d-9662-534d7992d558",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "src/main/infrastructure/mana/claude-agent-sdk-partner-engine-runtime.ts"
+      },
+      "hash": "725b14f9e99efc37e4e66450537fa6e7e29964acd7fba57e38719bd3847cf94f",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "05f43a61-826c-4349-885b-68449ad42c81",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-artifacts.ts"
+      },
+      "hash": "2bd57d4feee08c9a283929bdb9495a329ef4a5d34d533b8418e60e2b85940b73",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "060bd55d-b711-4205-a488-df8a93e465ed",
+      "kind": "document",
+      "claim": "Current native SDK execution and private observability decision.",
+      "location": {
+        "path": "docs/adr/0014-native-agent-sdk-adapters.md"
+      },
+      "hash": "c6b4f1116af9480fd49a23abc2f3269472b853b6e7ff4560c4b74e5c5eaf3921",
+      "observedAt": "2026-12-04T11:30:54.833Z"
+    },
+    {
+      "id": "a2f60abc-9c13-4c64-8f60-58bd67f8cf9e",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "resources/locales/zh-CN/chat.json"
+      },
+      "hash": "d27a419379a453077d1f1f9ff051da5817d9409e830da0572efbbca8be4ffcba",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "6b30b28c-3913-4170-8cfa-472fb6e2c67e",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "src/shared/artifact-presentation.ts"
+      },
+      "hash": "773f78c7e246f6b00e9adc656944407470ec00817f3462e50e5a330ad36eb67c",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "4268f7f2-70eb-4da1-bba7-d10a0e431b14",
+      "kind": "source-code",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "location": {
+        "path": "src/main/application/partners/tool-trace-presentation.ts"
+      },
+      "hash": "d6f3b45f585854e0d73d18be5bba30b6b933cf98ab9f3fa5666a382ac85cd890",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "f307e2cc-7a5c-4fa4-bf9a-03b5cb988c82",
+      "kind": "source-code",
+      "claim": "Scoped native SDK observability and artifact visibility regression coverage.",
+      "location": {
+        "path": "tests/contract/native-sdk-observability.test.ts"
+      },
+      "hash": "39968dcf4742bbe69703dd689f04badfc2bd3cadbcb1e0f1c150140c3d9e3fec",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "2ce75723-5a21-46bd-a977-6aad2dcce048",
+      "kind": "source-code",
+      "claim": "Scoped native SDK observability and artifact visibility regression coverage.",
+      "location": {
+        "path": "tests/contract/native-agent-sdk-contract.test.ts"
+      },
+      "hash": "d7b3907632573590dd1a90ae4aa162f597627bed3de1675c4d8f048cae3f1510",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "26d063cd-e39b-4806-8d4c-a7cfb0572d19",
+      "kind": "source-code",
+      "claim": "Scoped native SDK observability and artifact visibility regression coverage.",
+      "location": {
+        "path": "tests/unit/artifact-presentation.test.ts"
+      },
+      "hash": "5ab1899a05ffa99cedf77c5aa78a63ae9ba8ac1f4c71e9f31ff47c8e2ab42573",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "34be8045-2fdb-45b5-9beb-09760eef5e82",
+      "kind": "source-code",
+      "claim": "Scoped native SDK observability and artifact visibility regression coverage.",
+      "location": {
+        "path": "tests/unit/tool-trace-presentation.test.ts"
+      },
+      "hash": "0e3ea79fcb422a94c82aaa4457b009373e1d790f25142f936b79c4db116dfb58",
+      "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "263ac568-a8d7-4201-909a-255bc26e32ab",
+      "kind": "source-code",
+      "claim": "Scoped native SDK observability and artifact visibility regression coverage.",
+      "location": {
+        "path": "tests/integration/goal-artifact-paging.test.ts"
+      },
+      "hash": "4e102d13da4cdab269073a30b0aaddbf0d8a6e2c1270824af8f073302eb8d176",
+      "observedAt": "2026-12-04T11:29:14.075Z"
     }
   ]
 }

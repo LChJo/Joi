@@ -11,6 +11,10 @@ export class NativeAgentEventProjector {
   }
 
   apply(event: NativeAgentEvent): void {
+    if (event.type === "notice") {
+      this.#drafts.push({ ...this.#stamp(), kind: "ERROR", role: "SYSTEM", text: "原生引擎报告可恢复错误，任务仍在继续。" });
+      return;
+    }
     if (event.type === "steering") {
       this.#drafts.push({ ...this.#stamp(),kind: "MARKDOWN",role: "USER",steeringTurnId: event.turnId,text: event.text });
       return;

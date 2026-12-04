@@ -19,6 +19,11 @@ export const TOOL_TRACE_TRUNCATION_NOTE = "\n[truncated: exceeded the 8 KB trace
 const SUMMARY_RAW_BUDGET_CHARS = 600;
 const JSON_MAX_DEPTH = 6;
 const JSON_MAX_KEYS = 40;
+const JSON_SECRET = /("(?:[a-z_-]*(?:token|secret|password|cookie)|api[_-]?key|csrf|authorization)"\s*:\s*)"(?:\\.|[^"\\])*"/giu;
+
+function maskToolBody(value: string): string {
+  return maskSecretText(value).replace(JSON_SECRET, '$1"[redacted]"');
+}
 
 export interface ToolTraceDraft {
   /** The tool's own command/arguments, credentials masked and paths kept, bounded. */
@@ -191,11 +196,11 @@ function resultText(result: unknown): string {
  * separate private channel rather than a display entry (ADR 0008).
  */
 export function toolCallCommand(toolName: string, args: unknown): BoundedToolBody {
-  return bound(maskSecretText(commandSource(toolName, args)));
+  return bound(maskToolBody(commandSource(toolName, args)));
 }
 
 export function toolCallResultBody(result: unknown): BoundedToolBody {
-  return bound(maskSecretText(resultText(result)));
+  return bound(maskToolBody(resultText(result)));
 }
 
 /**
@@ -207,8 +212,8 @@ export function toolCallResultBody(result: unknown): BoundedToolBody {
  * verb instead of the engine's internal tool name, which is the difference between a row that says
  * "apply_patch" and one a reader understands.
  *
- * pi derives its summary from arguments instead, because its arguments never came from a black box
- * the way a CLI's do. The two are deliberately not the same thing.
+ * Native arguments and results belong to the separate private trace channel. Timeline labels
+ * depend on tool names, so collecting a private trace cannot change public payload policy.
  */
 export function toolCallLabel(toolName: string): string {
   // The CLI engines capitalise their tool names (`Read`, `Write`) where pi does not, and the two
@@ -236,6 +241,9 @@ export function toolCallLabel(toolName: string): string {
       return "检索网络";
     case "ask_user":
       return "询问用户";
+    case "agent":
+    case "task":
+      return "运行子任务";
     default:
       // An unknown tool still gets a bounded label; its name is an identifier, not a payload.
       return toolName.slice(0, TOOL_CALL_SUMMARY_MAX_CHARS);

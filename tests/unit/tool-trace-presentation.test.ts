@@ -9,6 +9,15 @@ import {
 } from "../../src/main/application/partners/tool-trace-presentation.js";
 
 describe("tool trace presentation", () => {
+  it("masks credential fields in native JSON arguments and structured results", () => {
+    const args = { request: { api_key: "synthetic-key", accessToken: "synthetic-access", password: "synthetic-password", csrf: "synthetic-csrf-value", Authorization: "Basic synthetic-auth" }, query: "safe" };
+    const command = toolCallCommand("mcp", args).body;
+    const result = toolCallResultBody({ result: { csrf_token: "synthetic-csrf", cookie: "synthetic-cookie" } }).body;
+    expect(command).not.toMatch(/synthetic-key|synthetic-access|synthetic-password|synthetic-csrf-value|synthetic-auth/);
+    expect(result).not.toMatch(/synthetic-csrf|synthetic-cookie/);
+    expect(command).toContain("safe");
+    expect(result).toContain("[redacted]");
+  });
   describe("inline summary", () => {
     it("collapses a multi-line command into one readable line instead of keeping its first line", () => {
       const summary = toolCallSummary("bash", { command: "set -euo pipefail\ncd /repo && npm test\n" });

@@ -739,6 +739,8 @@ export interface AgentConversationEntryDto {
   toolName?: string;
   /** Safe lifecycle fact, independent of the private tool result body. */
   toolState?: "started" | "completed" | "failed";
+  /** True only when the private output has been stored and can be requested locally. */
+  toolTraceAvailable?: boolean;
 }
 
 /**

@@ -825,7 +825,7 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
       key={entry.entryId} source="AGENT" sourceId={agent.agentId} workbenchId={workbenchId} />;
     if (entry.kind === "ARTIFACT") return <div className="chat-artifact" key={entry.entryId}>{t("home.artifacts")}</div>;
     return <article className={entry.role === "USER" ? "chat-user markdown-body" : entry.kind === "ERROR" ? "chat-turn-failure markdown-body" : "markdown-body"}
-      key={entry.entryId} title={time}><time className="agent-entry-time" dateTime={entry.createdAt}>{time}</time><Markdown>{entry.text ?? ""}</Markdown></article>;
+      key={entry.entryId} title={time}><time className="agent-entry-time" dateTime={entry.createdAt}>{time}</time><Markdown>{entry.kind === "ERROR" ? localizeProductText(entry.text ?? "") : entry.text ?? ""}</Markdown></article>;
   };
   return <>
     {notice === null ? null : <p className="inline-notice danger" role="alert">{notice}</p>}

@@ -95,6 +95,15 @@ it("CHAT-23 hides standalone context metadata in completed replies",() => {
 });
 
 const tool = (id: string,name: string,kind: "TOOL_CALL" | "TOOL_RESULT",callId?: string): AgentConversationEntryDto => ({ entryId: id,toolName: name,kind,role: "TOOL",sequence: 1,createdAt: "2026-11-11",...(callId === undefined ? {} : { toolCallId: callId }),...(kind === "TOOL_RESULT" ? { text: "PRIVATE_TOOL_BODY" } : {}) });
+it("AC-61 summarizes mixed outcomes and hides trace actions without stored output", () => {
+  const entries = [tool("failed-call", "shell", "TOOL_CALL", "failed"), { ...tool("failed-result", "shell", "TOOL_RESULT", "failed"), toolState: "failed" as const },
+    tool("ok-call", "shell", "TOOL_CALL", "ok"), tool("ok-result", "shell", "TOOL_RESULT", "ok")];
+  const view = render(<ConversationOutput entries={entries} status="COMPLETED" renderToolDetails={(_result, id) => id === undefined ? null : <button>Trace {id}</button>} />);
+  expect(view.container.querySelector("summary")).toHaveTextContent("失败 1");
+  expect(view.container.querySelector("summary")).toHaveTextContent("成功 1");
+  expect(view.container.querySelector("summary .chat-tool-state")).toHaveTextContent("已完成");
+  expect(screen.queryByText("Trace failed")).not.toBeInTheDocument();
+});
 it("CHAT-16 collapses paired calls/results, shows the latest tool and expands calls in order", () => {
   const entries = [tool("one","ls","TOOL_CALL","1"),tool("one-done","ls","TOOL_RESULT","1"),tool("two","bash","TOOL_CALL","2"),tool("two-done","bash","TOOL_RESULT","2")];
   const { container } = render(<ConversationOutput entries={entries} status="COMPLETED" />);
@@ -144,7 +153,7 @@ it("CHAT-17 preserves recorded legacy failures and distinguishes missing paramet
   view.rerender(<ConversationOutput entries={[call]} status="COMPLETED" />);expect(view.container.querySelector("summary")).toHaveTextContent("未记录结果");
 });
 it("CHAT-17 exposes an authorized trace detail action for a completed call without a timeline result", () => {
-  const call = {...tool("trace-only","bash","TOOL_CALL","trace-only"),toolState:"completed" as const};
+  const call = {...tool("trace-only","bash","TOOL_CALL","trace-only"),toolState:"completed" as const,toolTraceAvailable:true};
   const view=render(<ConversationOutput entries={[call]} status="FAILED" renderToolDetails={(_result,callId)=>callId===undefined?null:<button>View trace {callId}</button>} />);
   expect(view.container.querySelector("summary")).toHaveTextContent("已完成");
   expect(screen.getByText("View trace trace-only")).toBeInTheDocument();

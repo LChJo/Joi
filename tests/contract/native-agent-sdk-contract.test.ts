@@ -244,9 +244,7 @@ describe("official native Agent SDK adapters", () => {
     const traces: unknown[] = [];
     const first = await runtime.runResidentTurn({ instanceId: "instance", knowledgeSection: "", onEvent: async (event) => { events.push(event); }, onToolTrace: async (trace) => { traces.push(trace); }, request, restoredMessages: null, revision: revision("claude-code"), skillEnvironmentKeys: [], skillSection: "" });
     expect(first.externalSessionRef).toBe("native-agent:v1:claude:claude-session");
-    // The private tool-body channel is pi-only this round; a half-wired adapter would be worse
-    // than none, so pin the absence explicitly.
-    expect(traces).toHaveLength(0);
+    expect(traces).toEqual([expect.objectContaining({ toolCallId: "tool-1", toolName: "Read", result: "PRIVATE_RESULT", isError: false })]);
     expect(first.messages).toBeUndefined();
     expect(calls[0]?.options).toMatchObject({ allowedTools: ["Read"], includePartialMessages: true, model: "claude-sonnet", pathToClaudeCodeExecutable: "user-claude", systemPrompt: expect.stringContaining("CUSTOM_SYSTEM"), tools: ["Read"] });
     expect(calls[0]?.options?.systemPrompt).toEqual(expect.stringContaining("Enabled tools: Read"));
@@ -347,7 +345,7 @@ describe("official native Agent SDK adapters", () => {
     expect(clientOptions[0]?.config?.developer_instructions).toEqual(expect.stringContaining("keep code comments clean and clear"));
     expect(JSON.stringify(events)).not.toContain("PRIVATE_COMMAND");
     expect(JSON.stringify(events)).not.toContain("PRIVATE_RESULT");
-    expect(traces).toHaveLength(0);
+    expect(traces).toEqual([expect.objectContaining({ toolCallId: "cmd", command: "PRIVATE_COMMAND", isError: false })]);
 
     await runtime.runResidentTurn({ ...(first.externalSessionRef === undefined ? {} : { externalSessionRef: first.externalSessionRef }), instanceId: "instance", knowledgeSection: "", request, restoredMessages: null, revision: revision("codex"), skillEnvironmentKeys: [], skillSection: "" });
     expect(resumes[0]?.id).toBe("thread-new");

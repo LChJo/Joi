@@ -2687,7 +2687,7 @@ describe("tool trace reveal", () => {
     lastActivityAt: "2026-09-26T10:00:00.000Z", partnerId: "partner-1", partnerName: "实现者",
     sessionPolicy: "RESIDENT", status: "RUNNING", transport: "LOCAL", workbenchId: "workbench-1",
   };
-  const runCall = { createdAt: "2026-09-26T10:00:00.000Z", entryId: "call-1", kind: "TOOL_CALL" as const, role: "TOOL" as const, sequence: 0, text: "npm test", toolCallId: "toolu_1", toolName: "bash" };
+  const runCall = { createdAt: "2026-09-26T10:00:00.000Z", entryId: "call-1", kind: "TOOL_CALL" as const, role: "TOOL" as const, sequence: 0, text: "npm test", toolCallId: "toolu_1", toolName: "bash",toolTraceAvailable: true };
   const runResult = { createdAt: "2026-09-26T10:00:01.000Z", entryId: "result-1", kind: "TOOL_RESULT" as const, role: "TOOL" as const, sequence: 1, text: "执行完成", toolCallId: "toolu_1", toolName: "bash" };
   const liveCall = { createdAt: "2026-09-26T10:00:02.000Z", entryId: "call-2", kind: "TOOL_CALL" as const, role: "TOOL" as const, sequence: 2, text: "npm run lint", toolCallId: "toolu_2", toolName: "bash" };
 

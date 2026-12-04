@@ -1,4 +1,5 @@
 {
+  "nativeRunWarning": { "message": "The native engine reported a recoverable error. The task is continuing.", "sourceText": "原生引擎报告可恢复错误，任务仍在继续。" },
   "supervisionStopping": "Stopping execution",
   "supervisionUnconfirmed": "Stop unconfirmed",
   "supervisionFacts": { "message": "Last activity: {activity} · Last progress: {progress} · Output received: {bytes} bytes", "description": "Safe execution supervision timestamps and output count", "placeholders": { "activity": "string", "progress": "string", "bytes": "string" } },

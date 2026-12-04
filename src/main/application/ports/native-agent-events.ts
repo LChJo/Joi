@@ -21,6 +21,7 @@ export type NativeAgentEvent =
   | { type: "message"; role: "agent" | "user"; parts: NativeAgentPart[] }
   | { type: "steering"; turnId: string; text: string }
   | { type: "status"; state: NativeAgentStatus }
+  | { type: "notice"; code: "native_run_warning" }
   | { type: "artifact"; artifact: { artifactRef?: string; mimeType: string; name: string; size: number } }
   /**
    * `toolCallId` is an opaque engine id, in the same class as `entryId`/`artifactRef`: it is a

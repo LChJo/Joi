@@ -1,6 +1,7 @@
 import type { Options as ClaudeOptions, SDKMessage, HookCallback } from "@anthropic-ai/claude-agent-sdk";
 import { LocalWriteGate, workAccessPrompt, WORKSPACE_WRITE_CONTINUATION } from "../../application/partners/local-write-gate.js";
 import { nativeCheckpointAvailable } from "./native-checkpoint-store.js";
+import { preserveNativeRunFailure, publishNativeProgress, publishNativeToolTrace } from "./native-agent-output.js";
 import { NATIVE_COMPLETION_INSTRUCTION, NATIVE_COMPLETION_SCHEMA, NATIVE_COMPLETION_TOOL_NAME, parseNativeCompletion } from "./native-completion-handoff.js";
 
 import { DomainError } from "../../domain/errors.js";
@@ -215,24 +216,24 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
           tools,
         }),
       });
-      consumed = await this.#consume(query, emit, () => guard?.onProgress(), usageCapture, true,journal,thinking);
+      consumed = await this.#consume(query, emit, () => { guard?.onProgress(); publishNativeProgress(context.onProgress); }, usageCapture, true,journal,thinking,context.onToolTrace);
       finishNativeUsage(usageCapture, "completed");
     } catch (error) {
       if (writeGate.suspended && checkpointSession !== undefined) {
         finishNativeUsage(usageCapture, "completed");
         return { conversation: [], externalRunId: `native_claude:${request.actionId}`, nativeSessionId: checkpointSession, output: { artifacts: [], body: "" }, status: "SUSPENDED" };
       }
-      if (writeGate.denied) { finishNativeUsage(usageCapture,"failed"); await emit({ type: "status",state: "failed" }); throw new DomainError("workspace_write_forbidden", "The Work ceiling forbids this tool."); }
+      if (writeGate.denied) { finishNativeUsage(usageCapture,"failed"); await emit({ type: "status",state: "failed" }); throw await preserveNativeRunFailure(new DomainError("workspace_write_forbidden", "The Work ceiling forbids this tool."), { workspacePath: collectArtifacts ? execution.workspacePath : undefined, before, emit, conversation: () => projector.snapshot() }); }
       finishNativeUsage(usageCapture, timedOut === undefined ? usageFailureStatus(signal) : "failed");
       if (timedOut !== undefined) {
         await emit({ type: "status", state: "failed" });
-        throw new DomainError(
+        throw await preserveNativeRunFailure(new DomainError(
           timedOut === "idle" ? "partner_run_idle_timed_out" : "partner_run_timed_out",
           "The native run exceeded its deadline and was terminated.",
-        );
+        ), { workspacePath: collectArtifacts ? execution.workspacePath : undefined, before, emit, conversation: () => projector.snapshot() });
       }
       await emit({ type: "status", state: classifyNativeCliFailure(error) === "partner_cli_auth_required" ? "auth-required" : "failed" });
-      throw error;
+      throw await preserveNativeRunFailure(error, { workspacePath: collectArtifacts ? execution.workspacePath : undefined, before, emit, conversation: () => projector.snapshot() });
     } finally {
       await thinking.interrupt();
       query?.close?.();
@@ -253,7 +254,7 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     return { conversation: projector.snapshot(), externalRunId: `native_claude:${request.actionId}`, ...(consumed.sessionId === undefined ? {} : { nativeSessionId: consumed.sessionId }), output: { artifacts, ...completion }, status: "COMPLETED" };
   }
 
-  async #consume(stream: AsyncIterable<SDKMessage>, emit?: (event: NativeAgentEvent) => Promise<void>, onProgress?: () => void, usage?: NativeUsageCapture, structuredCompletion = false,journal?: NativeConversationJournal,thinking?: ConversationThinking): Promise<{ body: string; sessionId?: string; structuredOutput?: unknown }> {
+  async #consume(stream: AsyncIterable<SDKMessage>, emit?: (event: NativeAgentEvent) => Promise<void>, onProgress?: () => void, usage?: NativeUsageCapture, structuredCompletion = false,journal?: NativeConversationJournal,thinking?: ConversationThinking,onToolTrace?: PartnerExecutionContext["onToolTrace"]): Promise<{ body: string; sessionId?: string; structuredOutput?: unknown }> {
     let body = "";
     let completed = false;
     let sessionId: string | undefined;
@@ -262,12 +263,34 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     const toolNames = new Map<string, string>();
     const started = new Set<string>();
     const ended = new Set<string>();
+    const toolInputs = new Map<string, unknown>();
+    const taskCalls = new Map<string, string>();
+    const startTool = async (id: string, name: string): Promise<void> => {
+      toolNames.set(id, name);
+      if (started.has(id)) return;
+      started.add(id);
+      await emit?.({ type: "tool_activity", toolCallId: id, toolName: name, state: "started", ...describedCall(name) });
+    };
     let messageIndex = 0,finalizedMessages = 0,hasThinkingFrames = false;
     const thinkingBlocks = new Set<number>();
     for await (const message of stream) {
       onProgress?.();
       const row = message as unknown as Record<string, unknown>;
       if (typeof row.session_id === "string") { sessionId = row.session_id;await journal?.reference(sessionId); }
+      if (row.type === "tool_progress" && typeof row.tool_use_id === "string" && typeof row.tool_name === "string") await startTool(row.tool_use_id, row.tool_name);
+      if (row.type === "system" && typeof row.task_id === "string") {
+        if (row.subtype === "task_started") {
+          const id = `native-task:${row.task_id}`;
+          taskCalls.set(row.task_id, id);
+          await startTool(id, "Agent");
+        } else if (row.subtype === "task_notification") {
+          const id = taskCalls.get(row.task_id) ?? `native-task:${row.task_id}`;
+          if (!ended.has(id) && (row.status === "completed" || row.status === "failed")) {
+            await startTool(id, "Agent"); ended.add(id);
+            await emit?.({ type: "tool_activity", toolCallId: id, toolName: "Agent", state: row.status });
+          }
+        }
+      }
       if (row.type === "stream_event" && row.event !== null && typeof row.event === "object") {
         const event = row.event as Record<string, unknown>;
         if (event.type === "message_start") { messageIndex++;hasThinkingFrames = false; }
@@ -281,10 +304,9 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
             hasThinkingFrames = true;thinkingBlocks.add(event.index);await thinking?.start(`${String(messageIndex)}:${String(event.index)}`);
           }
           if (block.type === "tool_use" && typeof block.name === "string" && block.name !== NATIVE_COMPLETION_TOOL_NAME && typeof block.id === "string") {
-            toolNames.set(block.id, block.name);
+            toolInputs.set(block.id, block.input);
             await journal?.tool(block.id,block.name,block.input);
-            started.add(block.id);
-            await emit?.({ type: "tool_activity", toolCallId: block.id, toolName: block.name, state: "started", ...describedCall(block.name) });
+            await startTool(block.id, block.name);
           }
         }
       }
@@ -306,16 +328,16 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
           for (const candidate of content) {
             if (candidate === null || typeof candidate !== "object") continue;
             const block = candidate as Record<string, unknown>;
-            if (block.type === "tool_use" && typeof block.id === "string" && typeof block.name === "string" && block.name !== NATIVE_COMPLETION_TOOL_NAME && !started.has(block.id)) {
-              toolNames.set(block.id, block.name);
+            if (block.type === "tool_use" && typeof block.id === "string" && typeof block.name === "string" && block.name !== NATIVE_COMPLETION_TOOL_NAME) {
+              toolInputs.set(block.id, block.input);
               await journal?.tool(block.id,block.name,block.input);
-              started.add(block.id);
-              // The whole block is present here, so this path always has arguments to describe.
-              await emit?.({ type: "tool_activity", toolCallId: block.id, toolName: block.name, state: "started", ...describedCall(block.name) });
+              await startTool(block.id, block.name);
             } else if (block.type === "tool_result" && typeof block.tool_use_id === "string" && !ended.has(block.tool_use_id)) {
               const name = toolNames.get(block.tool_use_id);
               await journal?.tool(block.tool_use_id,name ?? "native_tool",{},typeof block.content === "string" ? block.content : JSON.stringify(block.content),block.is_error === true);
               if (name !== undefined) {
+                await publishNativeToolTrace(onToolTrace, { toolCallId: block.tool_use_id, toolName: name, arguments: toolInputs.get(block.tool_use_id), result: { content: block.content }, isError: block.is_error === true });
+                toolInputs.delete(block.tool_use_id);
                 ended.add(block.tool_use_id);
                 await emit?.({ type: "tool_activity", toolCallId: block.tool_use_id, toolName: name, state: block.is_error === true ? "failed" : "completed" });
               }

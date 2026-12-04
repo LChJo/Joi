@@ -16,6 +16,23 @@ async function setup(count = 123) {
 }
 
 describe("bounded goal artifact projection (AC-PERF-01 / AC-37 / AC-57)", () => {
+  it("filters persisted compiler caches before counting and paging without rewriting manifests", async () => {
+    const fixture = await setup(0);
+    const paths = ["target/debug/incremental/run/cache.lock", "native/target/release/deps/lib.rlib", "target/.rustc_info.json", "build.tsbuildinfo", ".gitignore", "Cargo.lock", "reports/report.md", "target/release/bundle/app.msi"];
+    const manifest = JSON.stringify(paths.map(value => ({ artifactRef: `workspace:${value}`, name: value.split("/").at(-1), size: 1 })));
+    try {
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE work_results SET artifacts_json=? WHERE result_id='result-1'").run(manifest);
+        db.prepare("UPDATE work_results SET artifacts_json='[]' WHERE result_id='result-2'").run();
+      });
+      const goal = (await fixture.reader.load(fixture.clock.now())).goals.find(item => item.goalId === "goal");
+      expect(goal?.artifactCount).toBe(4);
+      const page = await fixture.reader.listGoalArtifacts("goal", {});
+      expect(page?.items.map(item => item.name).sort()).toEqual([".gitignore", "Cargo.lock", "app.msi", "report.md"]);
+      expect(page?.nextCursor).toBeUndefined();
+      expect(fixture.database.transaction(db => db.prepare("SELECT artifacts_json FROM work_results WHERE result_id='result-1'").get()?.artifacts_json)).toBe(manifest);
+    } finally { await fixture.close(); }
+  });
   it("seeks preview versions by Work instead of repeating workbench-wide result scans", async () => {
     const fixture = await setup(3);
     const probe = probeSqlReads(fixture.database);

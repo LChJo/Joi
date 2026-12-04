@@ -1,10 +1,26 @@
 import type { WorkbenchArtifactDto } from "./joi.js";
 
 const HIDDEN_DIRECTORIES = new Set(["node_modules", "__pycache__"]);
+const RUST_INTERMEDIATE_DIRECTORIES = new Set(["deps", "incremental", "build"]);
+
+/** Build intermediates are excluded; source lockfiles and release bundles remain deliverables. */
+export function isWorkspaceArtifactCachePath(relativePath: string, isDirectory = false): boolean {
+  const segments = relativePath.replaceAll("\\", "/").split("/");
+  const directories = isDirectory ? segments : segments.slice(0, -1);
+  if (directories.some(segment => segment.startsWith(".") || HIDDEN_DIRECTORIES.has(segment))) return true;
+  if (segments.at(-1)?.endsWith(".tsbuildinfo")) return true;
+  if (/\.py[co]$/iu.test(segments.at(-1) ?? "")) return true;
+  return segments.some((segment, index) => segment === "target" && (
+    segments[index + 1] === "CACHEDIR.TAG"
+    || segments[index + 1] === ".rustc_info.json"
+    || RUST_INTERMEDIATE_DIRECTORIES.has(segments[index + 2] ?? "")
+  ));
+}
 
 /** VCS/dependency metadata is never a deliverable; hidden from every artifact surface, including persisted rows. */
-export function isHiddenWorkspaceArtifact(artifact: Pick<WorkbenchArtifactDto, "directory">): boolean {
-  return artifact.directory?.split("/").some(segment => segment.startsWith(".") || HIDDEN_DIRECTORIES.has(segment)) ?? false;
+export function isHiddenWorkspaceArtifact(artifact: Pick<WorkbenchArtifactDto, "directory"> & Partial<Pick<WorkbenchArtifactDto, "name">>): boolean {
+  return isWorkspaceArtifactCachePath(artifact.directory ?? "", true)
+    || isWorkspaceArtifactCachePath([artifact.directory, artifact.name].filter(Boolean).join("/"));
 }
 
 /** Label for the folder group holding workspace-root or directory-unknown files. */

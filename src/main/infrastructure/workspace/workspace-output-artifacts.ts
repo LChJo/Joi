@@ -4,6 +4,7 @@ import path from "node:path";
 
 import type { PartnerRunOutput } from "../../application/ports/partner-execution.js";
 import { workspaceArtifactReference } from "../../domain/work/workspace-artifact-reference.js";
+import { isWorkspaceArtifactCachePath } from "../../../shared/artifact-presentation.js";
 
 interface WorkspaceFileState {
   kind: "DIRECTORY" | "FILE";
@@ -13,13 +14,6 @@ interface WorkspaceFileState {
 
 export type WorkspaceSnapshot = ReadonlyMap<string, WorkspaceFileState>;
 const snapshotCoverage = new WeakMap<WorkspaceSnapshot, { root: string | undefined; unreadable: Set<string>; excludedRootDirectories: ReadonlySet<string> }>();
-
-/**
- * Tooling and dependency trees are outside the deliverable set at every depth.
- */
-function isIgnoredDirectory(name: string): boolean {
-  return name === "node_modules" || name === "__pycache__" || name.startsWith(".");
-}
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   ".csv": "text/csv",
@@ -84,8 +78,10 @@ async function walk(root: string, directory: string, files: Map<string, Workspac
   const pending: Promise<void>[] = [];
   for (const entry of entries) {
     const candidate = path.join(directory, entry.name);
+    const relative = path.relative(root, candidate).replaceAll(path.sep, "/");
+    if (isWorkspaceArtifactCachePath(relative, entry.isDirectory())) continue;
     if (entry.isDirectory()) {
-      if (isIgnoredDirectory(entry.name) || (directory === root && excludedRootDirectories.has(entry.name))) continue;
+      if (directory === root && excludedRootDirectories.has(entry.name)) continue;
       pending.push((async () => {
         try {
           const facts = await limiter.run(() => lstat(candidate));

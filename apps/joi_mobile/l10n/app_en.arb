@@ -1250,6 +1250,29 @@
     "description": "chat.toolRunning",
     "placeholders": {}
   },
+  "chatLatestTool": "Latest",
+  "@chatLatestTool": {
+    "description": "chat.latestTool",
+    "placeholders": {}
+  },
+  "chatToolSuccessCount": "Succeeded {count}",
+  "@chatToolSuccessCount": {
+    "description": "chat.toolSuccessCount",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "chatToolFailureCount": "Failed {count}",
+  "@chatToolFailureCount": {
+    "description": "chat.toolFailureCount",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "chatToolCompleted": "Completed",
   "@chatToolCompleted": {
     "description": "chat.toolCompleted",
@@ -4000,6 +4023,11 @@
   "exportStateNone": "None",
   "@exportStateNone": {
     "description": "No diagnostic failure",
+    "placeholders": {}
+  },
+  "homeNativeRunWarning": "The native engine reported a recoverable error. The task is continuing.",
+  "@homeNativeRunWarning": {
+    "description": "home.nativeRunWarning",
     "placeholders": {}
   },
   "homeSupervisionStopping": "Stopping execution",

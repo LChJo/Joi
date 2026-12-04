@@ -1,4 +1,5 @@
 {
+  "nativeRunWarning": "原生引擎报告可恢复错误，任务仍在继续。",
   "supervisionStopping": "正在停止执行",
   "supervisionUnconfirmed": "停止未确认",
   "supervisionFacts": "最近活动：{activity} · 最近进度：{progress} · 已接收输出：{bytes} 字节",

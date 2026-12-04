@@ -5,6 +5,19 @@ import path from "node:path";
 import { captureWorkspaceSnapshot, collectChangedWorkspaceArtifacts } from "../../src/main/infrastructure/workspace/workspace-output-artifacts.js";
 
 describe("workspace output artifacts", () => {
+  it("excludes Rust intermediate trees while preserving locks, reports and release packages", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-workspace-artifacts-"));
+    try {
+      const before = await captureWorkspaceSnapshot(root);
+      for (const file of ["target/debug/incremental/task/cache.lock", "native/target/release/deps/library.rlib", "target/debug/build/tool/output", "target/.rustc_info.json", "target/CACHEDIR.TAG", "build.tsbuildinfo", ".gitignore", "Cargo.lock", "reports/result.md", "target/release/bundle/app.msi"]) {
+        await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+        await writeFile(path.join(root, file), "fixture");
+      }
+      expect((await collectChangedWorkspaceArtifacts(root, before)).map(item => item.artifactRef)).toEqual([
+        "workspace:.gitignore", "workspace:Cargo.lock", "workspace:reports/result.md", "workspace:target/release/bundle/app.msi",
+      ]);
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
   it("keeps autonomous managed run files out of a shared conversation's artifact attribution", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(),"joi-workspace-artifacts-"));
     try {

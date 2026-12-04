@@ -330,6 +330,7 @@ function readConversationMessages(connection: DatabaseSync, input: WorkbenchAgen
       ...(typeof row.tool_call_id === "string" ? { toolCallId: row.tool_call_id } : {}),
       ...(typeof row.tool_name === "string" ? { toolName: row.tool_name } : {}),
       ...(row.trace_error === 0 || row.trace_error === 1 ? { toolState: row.trace_error === 1 ? "failed" as const : "completed" as const } : {}),
+      ...(row.kind === "TOOL_CALL" || row.kind === "TOOL_RESULT" ? { toolTraceAvailable: row.trace_error === 0 || row.trace_error === 1 } : {}),
     };
   });
   const last = items.at(-1);

@@ -12,7 +12,7 @@ export type NativeCliProbeReasonCode =
 
 export class NativeCliRunError extends DomainError {
   constructor(readonly probeReasonCode: NativeCliProbeReasonCode) {
-    super("local_cli_run_failed", "Local CLI run failed.");
+    super(probeReasonCode, "Local CLI run failed.");
   }
 }
 
@@ -32,6 +32,7 @@ export function settleNativeProbe(
 }
 
 export function classifyNativeCliFailure(error: unknown): NativeCliProbeReasonCode {
+  if (error instanceof NativeCliRunError) return error.probeReasonCode;
   const signal = collectFailureSignal(error).toLowerCase();
   if (/model[^\n]{0,80}(?:does not exist|invalid|not found|not supported|unknown|unsupported)|(?:does not exist|invalid|not found|not supported|unknown|unsupported)[^\n]{0,80}model|model_not_found/u.test(signal)) return "partner_cli_model_unsupported";
   if (/not logged in|login required|authentication|authentication_failed|unauthenticated|unauthorized|invalid[^\n]{0,40}credential|\b401\b/u.test(signal)) return "partner_cli_auth_required";

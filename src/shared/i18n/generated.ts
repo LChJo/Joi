@@ -256,6 +256,9 @@ export interface MessageParameters {
   "chat.toolsCompleted": undefined;
   "chat.toolCount": { "count": number };
   "chat.toolRunning": undefined;
+  "chat.latestTool": undefined;
+  "chat.toolSuccessCount": { "count": number };
+  "chat.toolFailureCount": { "count": number };
   "chat.toolCompleted": undefined;
   "chat.toolFailed": undefined;
   "chat.toolParametersMissing": undefined;
@@ -752,6 +755,7 @@ export interface MessageParameters {
   "exportState.pair": undefined;
   "exportState.resume": undefined;
   "exportState.none": undefined;
+  "home.nativeRunWarning": undefined;
   "home.supervisionStopping": undefined;
   "home.supervisionUnconfirmed": undefined;
   "home.supervisionFacts": { "activity": string; "progress": string; "bytes": string };
@@ -2314,6 +2318,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.toolsCompleted": "Tool activity",
     "chat.toolCount": "{count, plural, one {{count} call} other {{count} calls}}",
     "chat.toolRunning": "Running",
+    "chat.latestTool": "Latest",
+    "chat.toolSuccessCount": "Succeeded {count}",
+    "chat.toolFailureCount": "Failed {count}",
     "chat.toolCompleted": "Completed",
     "chat.toolFailed": "Failed",
     "chat.toolParametersMissing": "Parameters not recorded",
@@ -2810,6 +2817,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "exportState.pair": "Initial pairing (pair)",
     "exportState.resume": "Resume connection (resume)",
     "exportState.none": "None",
+    "home.nativeRunWarning": "The native engine reported a recoverable error. The task is continuing.",
     "home.supervisionStopping": "Stopping execution",
     "home.supervisionUnconfirmed": "Stop unconfirmed",
     "home.supervisionFacts": "Last activity: {activity} · Last progress: {progress} · Output received: {bytes} bytes",
@@ -4370,6 +4378,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.toolsCompleted": "已完成工具",
     "chat.toolCount": "共 {count} 次",
     "chat.toolRunning": "执行中",
+    "chat.latestTool": "最近",
+    "chat.toolSuccessCount": "成功 {count}",
+    "chat.toolFailureCount": "失败 {count}",
     "chat.toolCompleted": "已完成",
     "chat.toolFailed": "执行失败",
     "chat.toolParametersMissing": "参数未记录",
@@ -4866,6 +4877,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "exportState.pair": "首次配对 pair",
     "exportState.resume": "恢复连接 resume",
     "exportState.none": "无",
+    "home.nativeRunWarning": "原生引擎报告可恢复错误，任务仍在继续。",
     "home.supervisionStopping": "正在停止执行",
     "home.supervisionUnconfirmed": "停止未确认",
     "home.supervisionFacts": "最近活动：{activity} · 最近进度：{progress} · 已接收输出：{bytes} 字节",
@@ -6654,6 +6666,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "已完成工具": "chat.toolsCompleted",
   "Running": "home.running",
   "执行中": "home.executing",
+  "Latest": "chat.latestTool",
+  "最近": "chat.latestTool",
   "Completed": "status.completed",
   "已完成": "status.completed",
   "Failed": "status.failed",
@@ -7552,6 +7566,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "恢复连接 resume": "exportState.resume",
   "None": "exportState.none",
   "无": "exportState.none",
+  "The native engine reported a recoverable error. The task is continuing.": "home.nativeRunWarning",
+  "原生引擎报告可恢复错误，任务仍在继续。": "home.nativeRunWarning",
   "Stopping execution": "home.supervisionStopping",
   "正在停止执行": "home.supervisionStopping",
   "Stop unconfirmed": "home.supervisionUnconfirmed",

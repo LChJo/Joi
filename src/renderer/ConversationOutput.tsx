@@ -11,7 +11,7 @@ import type { UserQuestionDto, AnswerUserQuestionInput } from "../shared/user-qu
 
 type ToolState = "started" | "completed" | "failed" | "stopped" | "interrupted" | "unknown";
 type OutputStatus = ConversationTurnStatus | "IDLE";
-interface ToolActivity { id: string;callId?: string;name: string;sequence: number;hasCall: boolean;completed: boolean;parameters?: string;result?: string;state?: AgentConversationEntryDto["toolState"]; }
+interface ToolActivity { id: string;callId?: string;name: string;sequence: number;hasCall: boolean;completed: boolean;traceAvailable: boolean;parameters?: string;result?: string;state?: AgentConversationEntryDto["toolState"]; }
 const stateLabels = { started: "chat.toolRunning",completed: "chat.toolCompleted",failed: "chat.toolFailed",stopped: "chat.stopped",interrupted: "chat.interrupted",unknown: "chat.toolResultMissing" } as const;
 function toolState(tool: ToolActivity,status: OutputStatus,activeSince: number): ToolState {
   if (tool.state === "completed" || tool.state === "failed") return tool.state;
@@ -68,12 +68,13 @@ function ToolGroup({ entries,status,context: fallbackContext,children = [],onCan
     if (paired !== undefined) {
       paired.completed ||= completed;
       paired.hasCall ||= entry.kind === "TOOL_CALL";
+      paired.traceAvailable ||= entry.toolTraceAvailable === true;
       if (parameters !== undefined) paired.parameters ??= parameters;
       if (entry.kind === "TOOL_RESULT" && entry.text !== undefined) paired.result = entry.text;
       if (state !== undefined && (completed || paired.state === undefined)) paired.state = state;
       continue;
     }
-    const tool = { id: entry.entryId,...(entry.toolCallId === undefined ? {} : { callId: entry.toolCallId }),name: entry.toolName ?? t("chat.tool"),sequence: entry.sequence,hasCall: entry.kind === "TOOL_CALL",completed,
+    const tool = { id: entry.entryId,...(entry.toolCallId === undefined ? {} : { callId: entry.toolCallId }),name: entry.toolName ?? t("chat.tool"),sequence: entry.sequence,hasCall: entry.kind === "TOOL_CALL",completed,traceAvailable: entry.toolTraceAvailable === true,
       ...(entry.kind === "TOOL_RESULT" && entry.text !== undefined ? { result: entry.text } : {}),
       ...(parameters === undefined ? {} : { parameters }),...(state === undefined ? {} : { state }) };
     tools.push(tool);
@@ -82,8 +83,11 @@ function ToolGroup({ entries,status,context: fallbackContext,children = [],onCan
   const latest = tools.at(-1);
   if (latest === undefined && brief === "") return null;
   const latestState = latest === undefined ? undefined : toolState(latest,status,activeSince);
-  return <details className="chat-tool-group"><summary data-tool-state={latestState}>{latest === undefined || latestState === undefined ? <BrainIcon /> : <><ToolStateIcon state={latestState} /><span className="chat-tool-summary-main"><strong>{latest.name}</strong><ToolParameters parameters={latest.parameters} /></span><span className="chat-tool-state">{t(stateLabels[latestState])}</span><small>{t("chat.toolCount",{ count: tools.length })}</small></>}{brief === "" ? null : <span className="chat-activity-brief">{brief}</span>}<CaretDownIcon className="chat-tool-chevron" /></summary>
-    {tools.length === 0 ? null : <ol>{tools.map(tool => { const state = toolState(tool,status,activeSince);return <li data-tool-state={state} key={tool.id}><ToolStateIcon state={state} /><div className="chat-tool-details"><div className="chat-tool-detail-heading"><strong>{tool.name}</strong><span className="chat-tool-state">{t(stateLabels[state])}</span></div><ToolParameters parameters={tool.parameters} />{renderToolDetails?.(tool.result,tool.completed && tool.hasCall ? tool.callId : undefined)}</div></li>; })}</ol>}
+  const states = tools.map(tool => toolState(tool,status,activeSince));
+  const succeeded = states.filter(state => state === "completed").length;
+  const failed = states.filter(state => state === "failed").length;
+  return <details className="chat-tool-group"><summary data-tool-state={latestState}>{latest === undefined || latestState === undefined ? <BrainIcon /> : <><ToolStateIcon state={latestState} /><span>{t("chat.latestTool")}</span><span className="chat-tool-summary-main"><strong>{latest.name}</strong><ToolParameters parameters={latest.parameters} /></span><span className="chat-tool-state">{t(stateLabels[latestState])}</span><small>{t("chat.toolCount",{ count: tools.length })}</small>{succeeded === 0 ? null : <small>{t("chat.toolSuccessCount",{ count: succeeded })}</small>}{failed === 0 ? null : <small>{t("chat.toolFailureCount",{ count: failed })}</small>}</>}{brief === "" ? null : <span className="chat-activity-brief">{brief}</span>}<CaretDownIcon className="chat-tool-chevron" /></summary>
+    {tools.length === 0 ? null : <ol>{tools.map(tool => { const state = toolState(tool,status,activeSince);return <li data-tool-state={state} key={tool.id}><ToolStateIcon state={state} /><div className="chat-tool-details"><div className="chat-tool-detail-heading"><strong>{tool.name}</strong><span className="chat-tool-state">{t(stateLabels[state])}</span></div><ToolParameters parameters={tool.parameters} />{renderToolDetails?.(tool.result,tool.completed && tool.hasCall && tool.traceAvailable ? tool.callId : undefined)}</div></li>; })}</ol>}
     <ConversationContext conversation={{ ...(context === undefined ? {} : { context }),children }} {...(onCancel === undefined ? {} : { onCancel })} />
     {thinkingSummary === "" ? null : <div className="chat-thinking"><p>{thinkingSummary}</p>{summaryTruncated ? <small>{t("chat.thinkingSummaryTruncated")}</small> : null}</div>}
   </details>;
