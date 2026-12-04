@@ -152,6 +152,7 @@
 
 .user-question-card .user-question-button-submit { border-color: var(--forest); color: var(--forest); }
 .user-question-card .user-question-button-default { background: var(--forest); border-color: var(--forest); color: var(--paper-strong); }
+.user-question-card .user-question-button-default:disabled { background: var(--line); border-color: var(--line); color: var(--muted); }
 
 @media (hover: hover) {
   .user-question-option:not(:has(input:disabled)):hover,

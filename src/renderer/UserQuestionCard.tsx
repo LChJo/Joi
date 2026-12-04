@@ -58,6 +58,7 @@ function ActiveQuestion({ question, onAnswer, compact = false }: UserQuestionCar
   const selectedOptionIds = question.options.filter(option => selected.includes(option.id)).map(option => option.id);
   const answerText = question.allowCustom ? text.trim() : "";
   const hasAnswer = (selectedOptionIds.length > 0 || answerText.length > 0) && answerText.length <= 8000;
+  const defaultDisabled = locked || answerText.length > 0;
 
   useEffect(() => {
     mounted.current = true;
@@ -78,7 +79,7 @@ function ActiveQuestion({ question, onAnswer, compact = false }: UserQuestionCar
 
   const send = async (useDefault: boolean) => {
     // Recheck wall time here: a sleeping renderer may not have ticked its timer yet.
-    if (inFlight.current || locked || Date.now() >= deadline || (!useDefault && !hasAnswer)) return;
+    if (inFlight.current || locked || Date.now() >= deadline || (useDefault ? defaultDisabled : !hasAnswer)) return;
     inFlight.current = true;
     setSubmission("pending");
     const input: AnswerUserQuestionInput = useDefault
@@ -147,7 +148,7 @@ function ActiveQuestion({ question, onAnswer, compact = false }: UserQuestionCar
     </div>
     <DefaultAnswer question={question} compact={compact} />
     <div className="user-question-actions">
-      <button className="user-question-button user-question-button-default" type="button" disabled={locked} onClick={() => { void send(true); }}>{t("chat.questionUseDefault")}</button>
+      <button className="user-question-button user-question-button-default" type="button" disabled={defaultDisabled} onClick={() => { void send(true); }}>{t("chat.questionUseDefault")}</button>
       <button className="user-question-button user-question-button-submit" type="submit" disabled={locked || !hasAnswer}>{t("chat.questionSubmit")}</button>
     </div>
     <div className="user-question-notice" role="status" aria-live="polite" aria-atomic="true">

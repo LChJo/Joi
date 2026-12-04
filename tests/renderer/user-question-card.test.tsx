@@ -110,10 +110,21 @@ it("supports a text-only question and does not submit blank text", async () => {
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ version: 1, text: "My answer", selectedOptionIds: [] });
 });
 
-it("adopts the server default without sending the local draft", async () => {
+it.each([false, true])("disables the recommended answer while custom text is present (compact: %s)", async (compact) => {
   const onAnswer = vi.fn().mockResolvedValue(undefined);
-  render(<UserQuestionCard question={question()} onAnswer={onAnswer} />);
-  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Unsubmitted draft" } });
+  render(<UserQuestionCard compact={compact} question={question()} onAnswer={onAnswer} />);
+  const textbox = screen.getByRole("textbox");
+  fireEvent.change(textbox, { target: { value: "Unsubmitted draft" } });
+  expect(useDefault()).toBeDisabled();
+  expect(submit()).toBeEnabled();
+  await settle(() => { fireEvent.click(useDefault()); });
+  expect(onAnswer).not.toHaveBeenCalled();
+  expect(textbox).toHaveValue("Unsubmitted draft");
+  fireEvent.change(textbox, { target: { value: "" } });
+  expect(useDefault()).toBeEnabled();
+  expect(submit()).toBeDisabled();
+  fireEvent.change(textbox, { target: { value: " \n " } });
+  expect(useDefault()).toBeEnabled();
   fireEvent.click(screen.getByRole("radio", { name: "Start fresh" }));
   await settle(() => { fireEvent.click(useDefault()); });
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ version: 1, useDefault: true });

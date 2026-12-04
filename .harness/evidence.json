@@ -4162,15 +4162,15 @@
     {
       "id": "ff21dcb3-2e6a-441d-b7e9-956c4678f044",
       "kind": "source-code",
-      "claim": "React inline question cards isolate drafts by scope/id/version, lock duplicate or expired writes, preserve failed drafts and use server DTOs as authority. Native single/multiple choices, custom text, explicit defaults, queued previews and answer/delivery receipts remain distinct. Interrupted recovery differentiates saved answers from explicitly choosing the displayed default; Ctrl/Cmd+Enter respects IME. Resume locks concurrent clicks while the request is in flight and allows an explicit attempt after execution failure. Compact conversation mode keeps active controls in a condensed form and answered receipts in an expandable one-line summary. Goal queues reuse the compact form for active or queued questions, and a read-only disclosure presents only answered question and answer pairs, omitting metadata and separately appended shell commands.",
+      "claim": "React inline question cards isolate drafts by scope/id/version, lock duplicate or expired writes, preserve failed drafts and use server DTOs as authority. Native single/multiple choices, custom text, explicit defaults, queued previews and answer/delivery receipts remain distinct. Nonblank custom text disables manual default submission until cleared; the server deadline remains authoritative. Interrupted recovery differentiates saved answers from explicitly choosing the displayed default; Ctrl/Cmd+Enter respects IME. Resume locks concurrent clicks while the request is in flight and allows an explicit attempt after execution failure. Compact conversation mode keeps active controls in a condensed form and answered receipts in an expandable one-line summary. Goal queues reuse the compact form for active or queued questions, and a read-only disclosure presents only answered question and answer pairs, omitting metadata and separately appended shell commands.",
       "location": {
         "path": "src/renderer/UserQuestionCard.tsx"
       },
-      "hash": "c6431eea94da78689424512524163226521fb552295aa8299b7082b00cbfa3d8",
-      "observedAt": "2026-12-03T10:10:10.929Z",
+      "hash": "3cf3f5956e71fc9c1c021f0127a92aa4a33362e3a4436cff2c0a514529ebcc58",
+      "observedAt": "2026-12-04T01:33:11.736Z",
       "range": {
         "startLine": 1,
-        "endLine": 279
+        "endLine": 268
       }
     },
     {
