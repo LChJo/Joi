@@ -300,7 +300,7 @@ describe("production method learning persistence", () => {
     expect(store.goalEvaluationEligible("g")).toBe(false);
     fixture.database.transaction(db=> {
       db.prepare("UPDATE work_results SET status='COMPLETED' WHERE result_id='r-two'").run();
-      db.prepare("INSERT INTO joi_goal_requirement_sources VALUES ('g',1,'USER','PRIVATE',7,NULL,0)").run();
+      db.prepare("INSERT INTO joi_goal_requirement_sources (goal_input_id,source_revision,kind,body,body_chars,source_key,read_offset) VALUES ('g',1,'USER','PRIVATE',7,NULL,0)").run();
     });
     expect(store.goalEvaluationEligible("g")).toBe(false);
     fixture.database.transaction(db=> {
@@ -393,7 +393,7 @@ describe("production method learning persistence", () => {
     expect(store.goalMetrics("g")).toEqual({calls:6,tokens:null});
     expect(store.goalRequirementCount("a","g")).toBe(2);
     expect(store.goalRequirementCount("b","g")).toBeNull();
-    fixture.database.transaction(db=>db.prepare("INSERT INTO joi_goal_requirement_sources VALUES ('g',1,'USER','PRIVATE',7,NULL,0)").run());
+    fixture.database.transaction(db=>db.prepare("INSERT INTO joi_goal_requirement_sources (goal_input_id,source_revision,kind,body,body_chars,source_key,read_offset) VALUES ('g',1,'USER','PRIVATE',7,NULL,0)").run());
     expect(store.goalRequirementCount("a","g")).toBeNull();
   });
   it("rejects unknown or fallback sources on either root or continuation Turns", () => {
