@@ -1,3 +1,7 @@
+import { goalInspectionTools } from "../../src/main/infrastructure/pi/joi-goal-inspection-tools.js";
+import { SqliteJoiTaskReader } from "../../src/main/infrastructure/persistence/sqlite-joi-task-reader.js";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component.js";
 import { createGoalEvidenceFixture } from "../support/goal-evidence-fixture.js";
 import { WorkResultService } from "../../src/main/application/work/work-result-service.js";
 import { SqliteGoalEvidenceRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-evidence-repository.js";
@@ -345,5 +349,110 @@ it("REV-05 reuses a durable read for clearance and rejects a subsequently invali
     expect(await harness.clearMap({ goalInputId: "goal",turnId: "review" })).toBe(false);
     fixture.database.transaction(db => db.prepare("UPDATE work_result_verifications SET status='PASSED' WHERE result_id='result-1'").run());
     expect(await harness.clearMap({ goalInputId: "goal",turnId: "review" })).toBe(true);
+  } finally { await fixture.close(); }
+});
+
+it.each(["recheck","exhaust","recheck-exhausted","park","missing-review"] as const)("ACT-STAB-15 hands an ownerless exhausted coverage review to Joi instead of waiting (%s)", async mode => {
+  const fixture = await createGoalEvidenceFixture([{}]);
+  try {
+    const now = fixture.clock.now().toISOString(), { workbenchId } = fixture;
+    const harness = new SqliteJoiHarnessRepository(fixture.database);
+    const liveness = new SqliteGoalLivenessStore(fixture.database);
+    fixture.database.transaction(db => {
+      db.prepare("INSERT INTO joi_goal_requirements (goal_input_id,workbench_id,revision,processed_source_revision) VALUES ('goal',?,1,0)").run(workbenchId);
+      db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',1,?)").run(JSON.stringify([{ id:"report",kind:"DELIVERABLE",mandatory:true,scope:"SCOPED",text:"Deliver report",source:{sourceRevision:1,start:0,end:1} }]));
+      db.prepare("UPDATE joi_goal_result_sets SET synthesized_revision=1,synthesized_requirements_revision=1 WHERE original_input_id='goal'").run();
+      db.prepare("UPDATE joi_turns SET status='COMPLETED' WHERE turn_id='synthesis-turn'").run();
+      db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(fixture.inputId);
+      db.prepare("UPDATE partner_runs SET requirements_revision=1,requirement_ids_json=?").run('["report"]');
+      db.prepare(`INSERT INTO joi_goal_outcomes (input_id,result_revision,requirements_revision,disposition,completion_summary,completed_at,updated_at)
+        VALUES ('goal',1,1,'COMPLETED','Synthetic incomplete evidence',?,?)`).run(now,now);
+      db.prepare("UPDATE joi_goal_liveness SET authority='LIVENESS',next_check_at=? WHERE goal_input_id='goal'").run(now);
+    });
+    await harness.createMap({goalInputId:"goal",workbenchId,now});
+    await harness.synchronizeWorkPaths({now});
+    const [digest] = await harness.listReviewDigests();
+    assert(digest);
+    if (mode==="missing-review") {
+      fixture.clock.advance(180_000);
+      await new GoalLivenessComponent({store:liveness,gate:{hasReadySource:()=>Promise.resolve(true)}}).update({now:fixture.clock.now(),clock:fixture.clock,tickId:1});
+      const id=String(fixture.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='goal' AND status='PENDING'").get()?.input_id));
+      expect((await fixture.inbox.loadInput(id))?.body).toContain("goal_review_not_admitted");
+      return;
+    }
+    expect(await harness.enqueueReview({digest,now})).toBeNull();
+    const coverageId="joi_result_input:goal:goal:r1:q1:coverage";
+    const tick=(ready:boolean)=>new GoalLivenessComponent({store:liveness,gate:{hasReadySource:()=>Promise.resolve(ready)}}).update({now:fixture.clock.now(),clock:fixture.clock,tickId:1});
+    fixture.clock.advance(180_000);
+    await tick(true);
+    expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM joi_goal_intents WHERE goal_input_id='goal'").get()?.n)).toBe(0);
+    fixture.database.transaction(db=>db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(coverageId));
+    expect(await harness.enqueueReview({digest,now:fixture.clock.now().toISOString()})).toBeNull();
+    expect(fixture.database.transaction(db=>db.prepare("SELECT failure_reason_code FROM joi_inbox_messages WHERE input_id=?").get(coverageId))).toMatchObject({failure_reason_code:"goal_synthesis_coverage_incomplete"});
+    fixture.clock.advance(180_000);
+    await tick(false);
+    expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM joi_goal_intents WHERE goal_input_id='goal'").get()?.n)).toBe(0);
+    fixture.clock.advance(180_000);
+    await tick(true);await tick(true);
+    const reader=new SqliteJoiTaskReader({database:fixture.database,failTurn:(id,turn)=>fixture.inbox.failTurn(id,turn),park:async(id,failure)=>{await fixture.inbox.park(id,failure);}});
+    const pending=await reader.listPendingInputs();
+    expect(pending).toHaveLength(1);
+    const recovery=pending[0];assert(recovery);
+    const input=await fixture.inbox.loadInput(recovery.inputId);
+    expect(input?.body).toContain("goal_synthesis_coverage_incomplete");
+    expect(fixture.database.transaction(db=>db.prepare("SELECT kind,status FROM joi_goal_intents WHERE input_id=?").get(recovery.inputId))).toMatchObject({kind:"RECONCILE",status:"PENDING"});
+    expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts").get()?.n)).toBe(1);
+    await fixture.inbox.createTurn({inputId:recovery.inputId,turnId:"reconcile",workbenchId,createdAt:fixture.clock.now().toISOString(),sessionId:"reconcile",requirementsRevision:1});
+    if (mode==="park") {
+      await fixture.inbox.failTurn(recovery.inputId,"reconcile",{reasonCode:"source_configuration"});
+      await fixture.inbox.park(recovery.inputId,{reasonCode:"source_configuration",failureCount:1});
+      fixture.clock.advance(180_000);await tick(true);
+      expect(await liveness.load("goal",fixture.clock.now().toISOString())).toMatchObject({policyClass:"PAUSED",reasonCode:"goal_recovery_exhausted"});
+      expect(await reader.listPendingInputs()).toEqual([]);
+      return;
+    }
+    if (mode==="recheck" || mode==="recheck-exhausted") {
+      const tool=goalInspectionTools({store:liveness,goalInputId:"goal",workbenchId,turnId:"reconcile",reconcileEnabled:true}).find(item=>item.name==="goal_recheck_coverage");
+      assert(tool);
+      await expect(tool.execute("stale",{resultRevision:2,requirementsRevision:1})).rejects.toMatchObject({code:"goal_recheck_coverage_unavailable"});
+      const receipt=await tool.execute("recheck",{resultRevision:1,requirementsRevision:1});
+      expect(receipt.content[0]?.type==="text" ? receipt.content[0].text : "").toContain("QUEUED");
+      await tool.execute("duplicate",{resultRevision:1,requirementsRevision:1});
+      await fixture.inbox.completeInput(recovery.inputId,"reconcile");
+      const fresh=(await reader.listPendingInputs())[0];assert(fresh);
+      expect(fresh.inputId).not.toBe(coverageId);
+      expect(fresh.inputId).toMatch(/:coverage$/u);
+      expect(await reader.listPendingInputs()).toHaveLength(1);
+      if (mode==="recheck-exhausted") {
+        fixture.database.transaction(db=>db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(fresh.inputId));
+        expect(await harness.enqueueReview({digest,now:fixture.clock.now().toISOString()})).toBeNull();
+        expect(fixture.database.transaction(db=>db.prepare("SELECT failure_reason_code FROM joi_inbox_messages WHERE input_id=?").get(fresh.inputId))).toMatchObject({failure_reason_code:"goal_synthesis_coverage_incomplete"});
+        fixture.clock.advance(180_000);await tick(true);
+        const next=(await reader.listPendingInputs())[0];assert(next);
+        await fixture.inbox.createTurn({inputId:next.inputId,turnId:"second-reconcile",workbenchId,createdAt:fixture.clock.now().toISOString(),sessionId:"second",requirementsRevision:1});
+        const again=goalInspectionTools({store:liveness,goalInputId:"goal",workbenchId,turnId:"second-reconcile",reconcileEnabled:true}).find(item=>item.name==="goal_recheck_coverage");assert(again);
+        await expect(again.execute("again",{resultRevision:1,requirementsRevision:1})).rejects.toMatchObject({code:"goal_recheck_coverage_exhausted"});
+        return;
+      }
+      await fixture.inbox.createTurn({inputId:fresh.inputId,turnId:"new-coverage",workbenchId,createdAt:fixture.clock.now().toISOString(),sessionId:"new-coverage",requirementsRevision:1});
+      const evidence=new WorkResultService(fixture.repository,new SqliteGoalEvidenceRepository(fixture.database));
+      await evidence.read({goalInputId:"goal",workbenchId,resultId:"result-1",receipt:{turnId:"new-coverage",toolCallId:"evidence"}});
+      await expect(fixture.inbox.completeInput(fresh.inputId,"new-coverage",{outcome:"RESULT_SYNTHESIZED",completionSummary:"Verified existing evidence",synthesisState:{version:1,claims:[{statement:"Report delivered",requirementIds:["report"],resultIds:["result-1"]}],unresolved:[],conflicts:[]}})).resolves.toMatchObject({goalOutcomePersisted:true});
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts").get()?.n)).toBe(1);
+      return;
+    }
+    await fixture.inbox.completeInput(recovery.inputId,"reconcile",{outcome:"DIRECT_ANSWER",completionSummary:"No durable action",committedByTool:true});
+    expect(fixture.database.transaction(db=>db.prepare("SELECT receipt_kind FROM joi_goal_intents WHERE input_id=?").get(recovery.inputId))).toMatchObject({receipt_kind:"NO_ACTION"});
+    for (let attempt=2;attempt<=3;attempt++) {
+      fixture.clock.advance(180_000);await tick(true);
+      const next=(await reader.listPendingInputs())[0];assert(next);
+      const turnId="reconcile-"+String(attempt);
+      await fixture.inbox.createTurn({inputId:next.inputId,turnId,workbenchId,createdAt:fixture.clock.now().toISOString(),sessionId:turnId,requirementsRevision:1});
+      await fixture.inbox.completeInput(next.inputId,turnId,{outcome:"DIRECT_ANSWER",completionSummary:"No durable action",committedByTool:true});
+    }
+    fixture.clock.advance(180_000);await tick(true);
+    expect(await liveness.load("goal",fixture.clock.now().toISOString())).toMatchObject({policyClass:"PAUSED",reasonCode:"goal_recovery_exhausted",noProgressCount:3});
+    expect(await reader.listPendingInputs()).toEqual([]);
+    expect(fixture.database.transaction(db=>db.prepare("SELECT status FROM joi_harness_maps WHERE goal_input_id='goal'").get())).toMatchObject({status:"ACTIVE"});
   } finally { await fixture.close(); }
 });

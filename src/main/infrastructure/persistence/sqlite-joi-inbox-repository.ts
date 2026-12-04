@@ -617,6 +617,11 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       if (result.changes === 0) return null;
       if(inputId.startsWith('joi_stability:interjections:'))connection.prepare(`UPDATE joi_goal_liveness SET paused_reason='goal_interjection_review_failed',next_check_at=NULL,updated_at=?
         WHERE goal_input_id=(SELECT goal_input_id FROM joi_inbox_messages WHERE input_id=?) AND epoch=(SELECT epoch FROM joi_goal_intents WHERE input_id=?)`).run(now,inputId,inputId);
+      if(inputId.startsWith("joi_stability:blocked-next-step:"))connection.prepare(`UPDATE joi_goal_liveness SET paused_reason='goal_recovery_exhausted',next_check_at=NULL,updated_at=?
+        WHERE goal_input_id=(SELECT goal_input_id FROM joi_inbox_messages WHERE input_id=?) AND epoch=(SELECT epoch FROM joi_goal_intents WHERE input_id=?)
+          AND NOT EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=joi_goal_liveness.goal_input_id AND w.status IN ('PLANNED','READY','RUNNING','WAITING'))
+          AND NOT EXISTS(SELECT 1 FROM joi_inbox_messages child WHERE child.goal_input_id=joi_goal_liveness.goal_input_id AND child.status IN ('PENDING','ROUTED','CLARIFICATION_REQUIRED') AND child.failed_at IS NULL AND child.canceled_at IS NULL)
+          AND NOT EXISTS(SELECT 1 FROM joi_goal_execution_gates gate WHERE gate.goal_input_id=joi_goal_liveness.goal_input_id AND gate.status<>'OPEN')`).run(now,inputId,inputId);
       finishAutomationRun(connection, inputId, "FAILED", now, failure.reasonCode);
       recoverInterruptedGoalReviews(connection, now);
       const updated = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;

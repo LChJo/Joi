@@ -80,7 +80,7 @@ export function consumeSupersededGoalSynthesis(connection: DatabaseSync, inputId
 }
 
 /** Enqueues current evidence once per revision pair and explicit retry epoch. */
-export function enqueueGoalResultSynthesis(connection: DatabaseSync, goalInputId: string, workbenchId: string, now: string, recoveryEpoch?: string, coverageRefresh = false): string | null {
+export function enqueueGoalResultSynthesis(connection: DatabaseSync, goalInputId: string, workbenchId: string, now: string, recoveryEpoch?: string, coverageRefresh = false, judgmentEpoch?: number): string | null {
   if(connection.prepare('SELECT 1 FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL LIMIT 1').get(goalInputId)!==undefined)return null;
   const source = connection.prepare("SELECT reopened_at,status FROM joi_inbox_messages WHERE input_id = ? AND canceled_at IS NULL AND dismissed_at IS NULL AND failed_at IS NULL").get(goalInputId);
   if (source === undefined) return null;
@@ -117,14 +117,16 @@ export function enqueueGoalResultSynthesis(connection: DatabaseSync, goalInputId
       .run(now,goalInputId);
     if (settled.changes !== 1) return null;
   }
-  const resumeSuffix = coverageRefresh ? ":coverage" : resumeEpoch === undefined ? "" : `:resume:${String(Date.parse(resumeEpoch))}`;
+  const resumeSuffix = coverageRefresh ? judgmentEpoch === undefined ? ":coverage" : `:judgment:e${String(judgmentEpoch)}:coverage` : resumeEpoch === undefined ? "" : `:resume:${String(Date.parse(resumeEpoch))}`;
   const inputId = (contract === null ? `joi_result_input:goal:${goalInputId}` : `joi_result_input:goal:${goalInputId}:r${String(resultSet.revision)}:q${String(contract.revision)}`) + resumeSuffix;
   if (coverageRefresh && connection.prepare("SELECT 1 FROM joi_inbox_messages WHERE input_id=?").get(inputId) !== undefined) {
+    if (judgmentEpoch !== undefined) return null;
     connection.prepare(`UPDATE joi_inbox_messages SET failed_at=?, failure_reason_code='goal_synthesis_coverage_incomplete',
         failure_count=MAX(COALESCE(failure_count,0),1),updated_at=?
-      WHERE input_id=? AND status='CONSUMED' AND failed_at IS NULL
+      WHERE goal_input_id=? AND result_revision=? AND COALESCE(requirements_revision,0)=?
+        AND status='CONSUMED' AND failed_at IS NULL AND ${coverageSynthesisSql("input_id")}
         AND EXISTS (SELECT 1 FROM joi_goal_result_sets rs WHERE rs.synthetic_input_id=joi_inbox_messages.input_id)`)
-      .run(now,now,inputId);
+      .run(now,now,goalInputId,resultSet.revision,contract?.revision ?? 0);
     return null;
   }
   const body = goalSynthesisInstruction(goalInputId, resultSet.revision, contract?.revision ?? 0);

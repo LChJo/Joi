@@ -13,6 +13,9 @@ import { raiseGoalContinuationDecision } from "./sqlite-goal-continuation-decisi
 import { INTERJECTION_INTENT_PREFIX, interjectionBatch, recordInterjectionInspection, reviewInterjections } from "./sqlite-goal-interjections.js";
 import { loadGoalRequirements } from './sqlite-goal-requirements.js';
 import { enqueueGoalRequirementsReview } from './sqlite-goal-requirements-review.js';
+import { assertGoalTurnCurrent } from "./sqlite-goal-execution-guard.js";
+import { DomainError } from "../../domain/errors.js";
+import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
 
 interface Database { transaction<T>(operation: (db: DatabaseSync) => T): T }
 
@@ -31,6 +34,36 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         ? recordInterjectionInspection(db,input.goalInputId,input.turnId) : interjectionBatch(db,input.turnId,input.goalInputId);
       const first=cutoff===undefined?undefined:db.prepare('SELECT MIN(source_revision) AS n FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL AND source_revision<=?').get(input.goalInputId,cutoff)?.n;
       return {...page,...(cutoff===undefined ? {} : {interjectionBatch:{cutoffSourceRevision:cutoff,firstSourceRevision:Number(first??cutoff)}})};
+    });
+  }
+
+  async recheckCoverage(input: { goalInputId: string; workbenchId: string; turnId: string; resultRevision: number; requirementsRevision: number; now: string }): Promise<{status:"QUEUED";inputId:string}> {
+    return this.database.transaction(db => {
+      assertGoalTurnCurrent(db,input.turnId);
+      const owner=db.prepare(`SELECT s.epoch,g.workbench_id,rs.revision,rs.synthetic_input_id,req.revision AS requirements_revision,intent.input_id
+        FROM joi_main_turn_supervision s JOIN joi_goal_intents intent ON intent.input_id=s.input_id AND intent.epoch=s.epoch
+        JOIN joi_goal_liveness l ON l.goal_input_id=s.goal_input_id AND l.epoch=s.epoch
+        JOIN joi_inbox_messages g ON g.input_id=s.goal_input_id
+        JOIN joi_goal_result_sets rs ON rs.original_input_id=g.input_id
+        JOIN joi_goal_requirements req ON req.goal_input_id=g.input_id
+        WHERE s.turn_id=? AND s.goal_input_id=? AND intent.kind='RECONCILE' AND intent.input_id GLOB 'joi_stability:blocked-next-step:*' AND s.state='RUNNING'
+          AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL AND g.status='CONSUMED'
+          AND l.user_paused=0 AND l.paused_reason IS NULL`).get(input.turnId,input.goalInputId);
+      if(owner?.workbench_id!==input.workbenchId||owner.revision!==input.resultRevision||owner.requirements_revision!==input.requirementsRevision)
+        throw new DomainError("goal_recheck_coverage_unavailable","Only a current reconciliation owner can recheck this exact evidence and requirements revision.");
+      const stableId=`joi_result_input:goal:${input.goalInputId}:r${String(input.resultRevision)}:q${String(input.requirementsRevision)}:judgment:e${String(owner.epoch)}:coverage`;
+      const previous=db.prepare("SELECT status,failed_at FROM joi_inbox_messages WHERE input_id=?").get(stableId);
+      if(previous!==undefined) {
+        if(previous.status==="PENDING"&&previous.failed_at===null&&owner.synthetic_input_id===stableId)return {status:"QUEUED",inputId:stableId};
+        throw new DomainError("goal_recheck_coverage_exhausted","A fresh synthesis judgment already ran for these versions in this epoch. Inspect its result; supplement a verified gap or ask for a real decision instead of repeating it.");
+      }
+      const candidate=loadGoalCheckCandidate(db,input.goalInputId,input.now,input.turnId,this.capacity);
+      if(candidate?.blockedNextStep?.reasonCode!=="goal_synthesis_coverage_incomplete"||candidate.hasPendingInput||candidate.facts.main!==undefined
+        ||candidate.facts.activeWorkCount>0||candidate.facts.waitingUser||candidate.facts.stopState||candidate.hasPendingInterjections||hasCurrentGoalSynthesisCoverage(db,input.goalInputId))
+        throw new DomainError("goal_recheck_coverage_unavailable","No current ownerless incomplete-coverage obligation permits a new synthesis judgment.");
+      const queued=enqueueGoalResultSynthesis(db,input.goalInputId,input.workbenchId,input.now,undefined,true,Number(owner.epoch));
+      if(queued!==stableId)throw new DomainError("goal_recheck_coverage_unavailable","The current synthesis admission gate did not allow a new judgment.");
+      return {status:"QUEUED",inputId:queued};
     });
   }
 
@@ -101,6 +134,10 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         candidate.businessChanged ? 1 : 0,candidate.businessSignature,candidate.businessChanged ? 1 : 0,now,now,now,candidate.goalInputId,candidate.epoch,candidate.checkVersion);
       if (changed.changes!==1) return false;
       if(current.invalidRetryInputId!==undefined) db.prepare("UPDATE joi_inbox_messages SET turn_retry_at=NULL WHERE input_id=? AND status='PENDING'").run(current.invalidRetryInputId);
+      if (decision.kind==='PAUSE') {
+        db.prepare("UPDATE joi_goal_liveness SET paused_reason=?,next_check_at=NULL WHERE goal_input_id=? AND epoch=?").run(decision.pausedReason,candidate.goalInputId,candidate.epoch);
+        return true;
+      }
       if (decision.kind==='REQUEST_CONTINUATION') return raiseGoalContinuationDecision(db,{ goalInputId:candidate.goalInputId, now, cause:'RECOVERY' });
       const interjectionInspection=decision.intent==='INSPECT' && candidate.hasPendingInterjections===true;
       if (decision.intent===undefined || candidate.hasPendingInput && !interjectionInspection || candidate.facts.main!==undefined) return true;
@@ -118,7 +155,8 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         intent='RECONCILE';
       }
       const sequence = db.prepare("SELECT next_intent_no FROM joi_goal_liveness WHERE goal_input_id=?").get(candidate.goalInputId)?.next_intent_no;
-      let inputId = `${interjectionInspection ? INTERJECTION_INTENT_PREFIX : 'joi_stability:goal:'}${candidate.goalInputId}:e${String(candidate.epoch)}:n${String(sequence)}`;
+      const prefix=interjectionInspection ? INTERJECTION_INTENT_PREFIX : candidate.blockedNextStep===undefined ? "joi_stability:goal:" : "joi_stability:blocked-next-step:";
+      let inputId = `${prefix}${candidate.goalInputId}:e${String(candidate.epoch)}:n${String(sequence)}`;
       let key = inputId;
       if (intent==="RECOVER") {
         const source = db.prepare(`SELECT w.work_id,${workRecoveryHighWaterSql("w.work_id","w.input_id")} AS ordinal
@@ -132,6 +170,7 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         }
       }
       const body = (interjectionInspection ? "[joi interjection inspection] Call work_inspect_goal first to get the claimed batch cutoff. Read every pending trusted input through that cutoff with goal_read_inputs, merge with goal_update_requirements using source spans, then call goal_review_interjections with the exact cutoff and returned requirements revision. Review current running and queued Work, evidence and acceptance; never interrupt, redirect or replay a running partner because of an interjection. Only after the receipt may you refresh queued Work or dispatch against current requirements. If another interjection arrived, finish the claimed batch and wait for the next inspection. " : "")
+        + (candidate.blockedNextStep===undefined ? "" : `[joi blocked-next-step] The planned ${candidate.blockedNextStep.kind} has no runnable input or live owner. reasonCode=${candidate.blockedNextStep.reasonCode}; resultRevision=${String(candidate.blockedNextStep.resultRevision)}; requirementsRevision=${String(candidate.blockedNextStep.requirementsRevision)}. This is not a resource wait or a completed goal. Read current requirements, work_inspect_goal, and current evidence. If the failed coverage can be repaired using existing evidence, call goal_recheck_coverage with the exact versions to schedule one fresh synthesis judgment. Otherwise decide on targeted supplemental Work or a real user decision. Keep all prior valid evidence, do not blindly repeat a failed action, and do not claim success from the previous summary. Commit a concrete next action or a justified user question. `)
         + `[joi ${intent.toLowerCase()}] Inspect the current goal facts and committed evidence. Reuse completed Work. `
         + "Read work_list_goal and work_read_evidence as needed. Check dependencies, partial deliverables and independent work that can run concurrently. "
         + "Never replay OBSERVED or UNKNOWN side effects; resource waits resume automatically. Supplement only verified remaining gaps. "

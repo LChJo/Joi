@@ -292,3 +292,5 @@ AC-63 continuation increment (2026-09-13): every non-dismissed home goal card ca
 ## 2026-12-04 执行中目标插句话（GI-01–10）
 
 - [Spec](goal-interjections-spec.md) 细化 AC-14/46/53/64/67。持久接收与批次巡检：`goal-interjections.test.ts`；不打断运行 Work 及新执行门禁：`goal-requirements-delivery.test.ts`；HTTP、分页及投影：`goal-interjections-http.test.ts`；菜单和多次输入：`joi-home-c2.test.tsx`。现有 goal liveness、需求、综合、DAG/取消/继续及首页详情回归保持原语义。真实供应商与发布验收不由本地合成测试替代。
+
+ACT-STAB-15（AC-46/53/64/67）：`joi-review-coverage.test.ts` 由真实 SQLite 综合、入队和巡检路径验证未入队义务及当前覆盖失败、来源不可用、重复 tick、旧双版本拒绝、Joi 选择一次新综合并重新验证、再次失败不重放、回合失败和真实无动作预算暂停。正常已排队综合不额外生成判断回合。

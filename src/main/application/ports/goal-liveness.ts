@@ -37,6 +37,7 @@ export interface GoalPartnerInspectionQuery {
 
 export interface GoalPartnerInspectionStore {
   inspectPartners(input: GoalPartnerInspectionQuery): Promise<JoiGoalInspectionPageDto>;
+  recheckCoverage?(input: { goalInputId: string; workbenchId: string; turnId: string; resultRevision: number; requirementsRevision: number; now: string }): Promise<{ status: "QUEUED"; inputId: string }>;
   reviewInterjections?(input: { goalInputId:string;workbenchId:string;turnId:string;cutoffSourceRevision:number;requirementsRevision:number;disposition:string;rationale:string;now:string }): Promise<{status:string;cutoffSourceRevision:number;requirementsRevision:number;pendingAfterBatch?:boolean}>;
 }
 

@@ -58,6 +58,7 @@ const COMMITTED_OUTCOME_TOOL_NAMES = new Set([
   "work_steer",
   "work_wait",
   "goal_review_interjections",
+  "goal_recheck_coverage",
 ]);
 
 // A lookup does not make replay unsafe. Keep this classification at the coordinator
@@ -82,6 +83,7 @@ const REPLAY_SAFE_TOOL_NAMES = new Set([
   "goal_read_inputs",
   "goal_update_requirements",
   "goal_review_interjections",
+  "goal_recheck_coverage",
   "work_list_goal",
   "work_read_brief",
 ]);

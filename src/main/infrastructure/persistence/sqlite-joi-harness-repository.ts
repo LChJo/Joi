@@ -246,6 +246,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
           JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
          WHERE m.status = 'ACTIVE'
            AND ${REVIEW_UNSEEN_SQL}
+           AND NOT EXISTS (SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND (l.user_paused=1 OR l.paused_reason IS NOT NULL))
            AND rs.synthesized_revision = rs.revision
            AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
            AND ${SYNTHESIS_IDLE_SQL}
@@ -626,6 +627,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
           JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
          WHERE m.goal_input_id = ? AND m.status = 'ACTIVE'
             AND ${REVIEW_UNSEEN_SQL}
+            AND NOT EXISTS (SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND (l.user_paused=1 OR l.paused_reason IS NOT NULL))
             AND rs.revision = ? AND m.review_recovery_epoch IS ?
             AND ${REVIEW_GATE_OPEN_SQL}
            AND rs.synthesized_revision = rs.revision

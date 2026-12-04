@@ -119,7 +119,7 @@ export function wireJoi(input: {
     }), turn.inputId),
     prepareTools: (turn, environmentKeys) => createJoiLeaderTools(persistence.leader,{
       workbenchId:turn.workbenchId,goalId:turn.goalInputId ?? turn.inputId,turnId:turn.turnId,
-    }, /^(?:joi_result_input|joi_recovery):goal:/u.test(turn.inputId)||turn.inputId.startsWith('joi_stability:interjections:'),environmentKeys),
+    }, /^(?:joi_result_input|joi_recovery):goal:/u.test(turn.inputId)||turn.inputId.startsWith('joi_stability:interjections:')||turn.inputId.startsWith("joi_stability:blocked-next-step:"),environmentKeys),
   });
   const leaderSources = modelSourceStack.leaderSources(async () => (await input.settings.get()).joiModelSources ?? []);
   const joiCoordinator = new JoiCoordinator({

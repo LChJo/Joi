@@ -116,12 +116,12 @@
     {
       "id": "8d9826b0-5e9d-43c8-b4c4-5e247ac56d15",
       "kind": "source-code",
-      "claim": "Primary Joi uses the same private native history adapter as partners while retaining its own business tool and scheduling boundary. The leader uses its own ordered routing policy and turn-scoped external tools. Interjection inspection turns receive read-oriented leader tools.",
+      "claim": "Primary Joi uses the same private native history adapter as partners while retaining its own business tool and scheduling boundary. The leader uses its own ordered routing policy and turn-scoped external tools. Interjection inspection turns receive read-oriented leader tools. Blocked-next-step reconciliation receives inspection-oriented leader tools while retaining the goal planning surface.",
       "location": {
         "path": "src/main/composition/wire-joi.ts"
       },
-      "hash": "3bffe5b6b42964b56c9bda8208305a87c8efdd4cc6ee03196c9d6ec888900930",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "a4f1ae466e48477e5a9d17a2cb4940aa36b3e66f4afc5e7dde0af62cd1e02e0d",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
         "endLine": 151
@@ -844,15 +844,15 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained. AC-24/55/65 group enabled networks above disabled networks while retaining each group's configured order and toggling membership on status changes. AC-35/46/51/53 require reusable global partner templates and Work-only concrete briefs; obvious project binding facts are rejected before registration with bounded correction. AC-43/48/52/53 specify that the leader routing editor starts collapsed, shows the saved order mode and only changes configuration on save. AC-37/44/48 and ASK-09 require source-backed historical splitting, goal-scoped unfinished reply recovery, independent mixed-reply provenance retention and Work failure recovery. Splitting requires the complete aggregate to match independently saved sources. AC-44/66 cover dispatch-time Work layers and independent continuation past open paths. AC-37/44/48 cover Markdown Work instructions, transcript spacing and read-time formatting of legacy task paragraphs. GI-01 through GI-10 refine trusted input, goal owner, scope review and dispatch/finalization policy. AC-35/41/43 permit one same-session transient model continuation following a canonical tool turn without Work replay, with provider retries and pre-tool retry disabled.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained. AC-24/55/65 group enabled networks above disabled networks while retaining each group's configured order and toggling membership on status changes. AC-35/46/51/53 require reusable global partner templates and Work-only concrete briefs; obvious project binding facts are rejected before registration with bounded correction. AC-43/48/52/53 specify that the leader routing editor starts collapsed, shows the saved order mode and only changes configuration on save. AC-37/44/48 and ASK-09 require source-backed historical splitting, goal-scoped unfinished reply recovery, independent mixed-reply provenance retention and Work failure recovery. Splitting requires the complete aggregate to match independently saved sources. AC-44/66 cover dispatch-time Work layers and independent continuation past open paths. AC-37/44/48 cover Markdown Work instructions, transcript spacing and read-time formatting of legacy task paragraphs. GI-01 through GI-10 refine trusted input, goal owner, scope review and dispatch/finalization policy. AC-35/41/43 permit one same-session transient model continuation following a canonical tool turn without Work replay, with provider retries and pre-tool retry disabled. ACT-STAB-15 separates actual next-step admission from an ownerless review obligation and links its bounded Joi judgment regression.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "12bf5f19c8e13f5019f7805a05a4bdffa89fe717ebb9a58689a5ec36150e6334",
-      "observedAt": "2026-12-04T06:18:31.521Z",
+      "hash": "a52436cc470ef81a43a56873c429fde7d99a1e294c42cbb9dff97112f5b82d9a",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 846
+        "endLine": 850
       }
     },
     {
@@ -1012,12 +1012,12 @@
     {
       "id": "16802d66-5c1a-4e9f-8db6-af5647932e94",
       "kind": "source-code",
-      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged.",
+      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged. Goal checks record the safe reason code of a blocked next-step obligation.",
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "c55a688364252651cdf04746140d403a46bd0397bfc74a80b6b373b180af23a3",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "22dd7be4c64f7ab0ec792160fd46e8158f5e83156e8f55e4c858645b4d27079d",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
         "endLine": 932
@@ -1348,12 +1348,12 @@
     {
       "id": "70cfe0d8-8277-4d50-a38e-99188dc3d467",
       "kind": "source-code",
-      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged.",
+      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged. Goal checks record the safe reason code of a blocked next-step obligation.",
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "c55a688364252651cdf04746140d403a46bd0397bfc74a80b6b373b180af23a3",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "22dd7be4c64f7ab0ec792160fd46e8158f5e83156e8f55e4c858645b4d27079d",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
         "endLine": 932
@@ -2076,15 +2076,15 @@
     {
       "id": "0423a1b2-bacf-4268-aacc-a5b27b920a66",
       "kind": "source-code",
-      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner.",
+      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner. Typed blocked-next-step reconciliation can use the scoped fresh-coverage judgment tool.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "b35ca1f45ce99f103e1f1995be26d43f5c8c50de53fdea547d3ee5d4edfff5c7",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "74bf5d8ffa4dce3199f0c5954cd37aeca567211f45f0d891acafbc1eb12f843c",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 1195
+        "endLine": 1196
       }
     },
     {
@@ -2384,15 +2384,15 @@
     {
       "id": "3fe19ae5-307a-42df-a06c-51a4f22df5f0",
       "kind": "source-code",
-      "claim": "Explicit roadmap tools or the presence of Work create a map. Review and feedback wait for current facts; idle cleanup clears only trivial maps. Explicit layers survive path synchronization. Unnumbered Work shares the inferred planning round and a newer round can advance over open paths. A new automatic continuation review consumes one durable allowance unit. An exhausted allowance or unchanged structured gap pauses continuation at the current result revision. The host scans due ordinary continuation actions, verifies current goal/result/gate facts and reuses the versioned clarification transaction exactly once before review.",
+      "claim": "Explicit roadmap tools or the presence of Work create a map. Review and feedback wait for current facts; idle cleanup clears only trivial maps. Explicit layers survive path synchronization. Unnumbered Work shares the inferred planning round and a newer round can advance over open paths. A new automatic continuation review consumes one durable allowance unit. An exhausted allowance or unchanged structured gap pauses continuation at the current result revision. The host scans due ordinary continuation actions, verifies current goal/result/gate facts and reuses the versioned clarification transaction exactly once before review. Review scans and atomic admission respect the existing goal pause gate.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-harness-repository.ts"
       },
-      "hash": "b1f5bcc5fd2b94105c9bda224e5f14d7f5d9c7c7fc850b443571bd773cc01ffa",
-      "observedAt": "2026-12-04T01:39:50.109Z",
+      "hash": "e1e01c58eb47d499d119fc045f0b7cbe272de974f35024b53d345b723fd6c55d",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 1338
+        "endLine": 1340
       }
     },
     {
@@ -2440,15 +2440,15 @@
     {
       "id": "0139295d-c933-4f90-8dbe-e817016f1e65",
       "kind": "document",
-      "claim": "AC-07/14/44/48/53 map Worker CLI detection, current-source dispatch admission, path identity and recovery projection to bounded regressions. AC-10 covers serial ordinary turns, same-goal exclusion and bounded synthesis concurrency. AC-55 maps model network selection and legacy model cleanup to renderer, application and HTTP checks. AC-63 specifies stable combined Routine name and prompt titles, legacy recovery and unchanged ordinary continuation titles. AC-63 also specifies ordered enabled/paused sections and per-row editor placement. GI-01 through GI-10 link the interjection implementation to scoped coordinator, dispatch, HTTP and renderer regressions. AC-31 omits the capability, Skill and knowledge-count summary from partner catalog cards while retaining editor fields.",
+      "claim": "AC-07/14/44/48/53 map Worker CLI detection, current-source dispatch admission, path identity and recovery projection to bounded regressions. AC-10 covers serial ordinary turns, same-goal exclusion and bounded synthesis concurrency. AC-55 maps model network selection and legacy model cleanup to renderer, application and HTTP checks. AC-63 specifies stable combined Routine name and prompt titles, legacy recovery and unchanged ordinary continuation titles. AC-63 also specifies ordered enabled/paused sections and per-row editor placement. GI-01 through GI-10 link the interjection implementation to scoped coordinator, dispatch, HTTP and renderer regressions. AC-31 omits the capability, Skill and knowledge-count summary from partner catalog cards while retaining editor fields. ACT-STAB-15 maps blocked coverage, missing admission, deduplicated model judgment and bounded exhaustion to disposable SQLite regressions.",
       "location": {
         "path": "docs/10-requirements-traceability.md"
       },
-      "hash": "57183edc473c3450cbbdb6804ea5a4748b515402a81c1c00c24abe826f85207b",
-      "observedAt": "2026-12-04T06:18:31.525Z",
+      "hash": "7df8727ee7fbb7ed97b457af764a46a3446059a385710b6dcf8e2194f4f9f163",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 294
+        "endLine": 296
       }
     },
     {
@@ -2678,15 +2678,15 @@
     {
       "id": "972b280a-98e7-48be-b81e-9086e58d83a3",
       "kind": "source-code",
-      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error. An exhausted partner template correction settles with its safe reason instead of a missing-outcome repair. Obsolete partner-answer reviews are consumed before selecting a model. Recovery requests reread classified reply sources and handle only unfinished one-time actions without reapplying lasting changes. A committed interjection review is a valid outcome; obsolete owners can hand off safely when a newer batch is pending.",
+      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error. An exhausted partner template correction settles with its safe reason instead of a missing-outcome repair. Obsolete partner-answer reviews are consumed before selecting a model. Recovery requests reread classified reply sources and handle only unfinished one-time actions without reapplying lasting changes. A committed interjection review is a valid outcome; obsolete owners can hand off safely when a newer batch is pending. The durably queued fresh coverage judgment is a recognized and replay-safe outcome tool.",
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "2dcb4ee20bd526478665e75a45e4a63b0e0b86d1f8b1afc9f303f60e28b1315d",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "c5ed47414156bde33aa2b993f6b4ded23473742ab36f2ca636ad87f5824e53e0",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 1040
+        "endLine": 1042
       }
     },
     {
@@ -2720,15 +2720,15 @@
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction. Settlement of a versioned answer review queues one reconciliation when a delivered answer still needs a disposition. Pending reply source revisions are selected for the goal across recovery inputs, ordered by source revision. Acceptance transaction records trusted source and idempotency, claim freezes review batch, and obsolete completion hands off without counting a failed Partner.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction. Settlement of a versioned answer review queues one reconciliation when a delivered answer still needs a disposition. Pending reply source revisions are selected for the goal across recovery inputs, ordered by source revision. Acceptance transaction records trusted source and idempotency, claim freezes review batch, and obsolete completion hands off without counting a failed Partner. An exhausted blocked-next-step model Turn pauses only the current still-ownerless goal, preserving actual Work and user gates.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "ccc7b52250f4b67bf08822d9c8782b1e7ccde8374a9ba45e4f3a757ec77bc695",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "12d7163085eff446c269a8afb4e1d1d56063fdddaa0725b409554c30460f4bb8",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 2181
+        "endLine": 2186
       }
     },
     {
@@ -4022,15 +4022,15 @@
     {
       "id": "b07645af-27aa-4934-aa33-38152d841901",
       "kind": "source-code",
-      "claim": "Disposable SQLite tests exercise coverage-only retry after restart without Work replay, optional and resolved conflicts, and real coordinator plain-text validation for current, missing and withdrawn evidence. Conflict resolution must cite a read result whose Run was scoped to the affected requirement. Cross-version tests reuse unchanged scopes, enforce reads for current support, retain valid support alongside invalid references and enqueue one review for a partial decision. Recovery may read an existing result and submit a verified full report; missing or withdrawn evidence still requires continuation or blockage. Advisory reviews cannot substitute for mandatory evidence or drive another automatic layer. Optional-only gaps and explicitly out-of-acceptance conflicts cannot commit continuation; material gaps and mandatory completion coverage remain enforced. Structured empty continuation is rejected at preflight and transaction, while draft-less and material continuation remain valid. Prior coverage requires current authoritative result metadata and a durable read receipt; historical body reads are denied by SQLite authorizer and withdrawn results cease supporting coverage.",
+      "claim": "Disposable SQLite tests exercise coverage-only retry after restart without Work replay, optional and resolved conflicts, and real coordinator plain-text validation for current, missing and withdrawn evidence. Conflict resolution must cite a read result whose Run was scoped to the affected requirement. Cross-version tests reuse unchanged scopes, enforce reads for current support, retain valid support alongside invalid references and enqueue one review for a partial decision. Recovery may read an existing result and submit a verified full report; missing or withdrawn evidence still requires continuation or blockage. Advisory reviews cannot substitute for mandatory evidence or drive another automatic layer. Optional-only gaps and explicitly out-of-acceptance conflicts cannot commit continuation; material gaps and mandatory completion coverage remain enforced. Structured empty continuation is rejected at preflight and transaction, while draft-less and material continuation remain valid. Prior coverage requires current authoritative result metadata and a durable read receipt; historical body reads are denied by SQLite authorizer and withdrawn results cease supporting coverage. ACT-STAB-15 reproduces an ownerless incomplete-coverage review, missing review queue, unavailable source, stale versions, same-epoch fresh synthesis decision and evidence verification, exhaustion and parked owner without Work replay.",
       "location": {
         "path": "tests/integration/joi-review-coverage.test.ts"
       },
-      "hash": "c429201ad26b247d79043b6347d0a4000c86f0273279a16cb7c2aa4b5b0d788d",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "2aa5ee3ba8411f5a504b2f5ca9e2d13dcfea76c02d75216a1defbce817ec3612",
+      "observedAt": "2026-12-04T08:45:31.660Z",
       "range": {
         "startLine": 1,
-        "endLine": 349
+        "endLine": 458
       }
     },
     {
@@ -5184,15 +5184,15 @@
     {
       "id": "f03bdcd3-de89-4335-95d5-b2f6e44b6115",
       "kind": "document",
-      "claim": "Retained Actor stability specification, eight policy mapping and acceptance requirements; current worktree implementation is linked to scoped validation, not a published release. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants.",
+      "claim": "Retained Actor stability specification, eight policy mapping and acceptance requirements; current worktree implementation is linked to scoped validation, not a published release. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. ACT-STAB-15 specifies ownerless review/synthesis admission detection and the bounded semantic recovery decision.",
       "location": {
         "path": "docs/joi-actor-stability-spec.md"
       },
-      "hash": "b9b3787578de9f9c2e4100ab7eaa020f541fe03060c1cca6684d84e1dfd43a0f",
-      "observedAt": "2026-11-28T14:23:17.916Z",
+      "hash": "9f7f0265624337b611410fa8b948f6159c0fb17fd5366d0409d4f59efa58547d",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 371
+        "endLine": 376
       }
     },
     {
@@ -5212,15 +5212,15 @@
     {
       "id": "8107fda0-a854-4738-b408-159de9fe32f9",
       "kind": "source-code",
-      "claim": "Root-tick bounded goal inspection, per-goal failure isolation, finite no-progress budgets and durable advancement through ports. Readiness is checked only for a necessary model intent; routine inspection and deterministic settlement do not call a model. Diagnostic check application and actual business change are distinct observed facts.",
+      "claim": "Root-tick bounded goal inspection, per-goal failure isolation, finite no-progress budgets and durable advancement through ports. Readiness is checked only for a necessary model intent; routine inspection and deterministic settlement do not call a model. Diagnostic check application and actual business change are distinct observed facts. Due check reports safe blocked obligation reason and explicit pause; it selects a model only when required.",
       "location": {
         "path": "src/main/application/actors/components/goal-liveness-component.ts"
       },
-      "hash": "bc3bfdd3859278d94767dd10ad963c3e004bfc49d0e2a3f31c9e05f70df023b7",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "ab18cd0671ee5f369a85b9588c1b002d73189935678a6f3ba0dbb39bc2a9d48b",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 36
+        "endLine": 37
       }
     },
     {
@@ -5240,29 +5240,29 @@
     {
       "id": "896dc993-96d6-4597-8e24-6a4dd5784533",
       "kind": "source-code",
-      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity. Checks user-goal root eligibility at enumeration and inside check transactions, preventing recurring activity for internal notifications. CAS commits facts-only inspection, preserves outbox and enqueues only missing action; result synthesis and partial settlement use durable facts. Actual business watermark change clears effective retry count and signature; old fingerprint format rebases without treating upgrade as progress; deterministic user decision is committed without a model. Inspection timestamp update cannot regress a newer transactional business timestamp. Due interjections force a single typed inspection; review tool commits batch receipt and re-enables current synthesis and requirement review.",
+      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity. Checks user-goal root eligibility at enumeration and inside check transactions, preventing recurring activity for internal notifications. CAS commits facts-only inspection, preserves outbox and enqueues only missing action; result synthesis and partial settlement use durable facts. Actual business watermark change clears effective retry count and signature; old fingerprint format rebases without treating upgrade as progress; deterministic user decision is committed without a model. Inspection timestamp update cannot regress a newer transactional business timestamp. Due interjections force a single typed inspection; review tool commits batch receipt and re-enables current synthesis and requirement review. Blocked next-step RECONCILE carries current reason and evidence versions; fresh coverage synthesis is scoped to a current owner and limited to one identity per epoch and version pair.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-store.ts"
       },
-      "hash": "a46aba56a0b7dc6dcc239969d5b55266e873e4662db7a051c3c7a932e78c9a6b",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "debb16b7837aa90a35ac3bc4c72533b2aa97dab3f6d4c9b325ed284c9ca693ab",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 159
+        "endLine": 198
       }
     },
     {
       "id": "61e62406-0b2a-402d-9468-d50d9cef09a8",
       "kind": "source-code",
-      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners. Checks real pending execution, queue owners, review and result availability before creating recovery. Versioned business watermark excludes mere timestamps and transient Work queue transitions; terminal Work identity, actual result/requirements, evidence coverage, and confirmed review/decision changes remain. Pending synthesis contributes an owner only when current and able to precede outstanding answer reconciliation. Pending source watermark participates in check CAS and prevents premature finalization.",
+      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners. Checks real pending execution, queue owners, review and result availability before creating recovery. Versioned business watermark excludes mere timestamps and transient Work queue transitions; terminal Work identity, actual result/requirements, evidence coverage, and confirmed review/decision changes remain. Pending synthesis contributes an owner only when current and able to precede outstanding answer reconciliation. Pending source watermark participates in check CAS and prevents premature finalization. Review obligations are not waiting witnesses. Current stopped synthesis and ownerless unadmitted review or continuation are explicit blocker facts; genuinely admissible continuation gates preserve their policy.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-lifecycle.ts"
       },
-      "hash": "5d48a3820ef845ec93010184f758ab452da0a9a8be0953dfd1cdd67e5f5cbc88",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "cdf943756e4a0bdc6d7e9cb95d677fde44a3f08951d98944e1f150c6df0d428f",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 208
+        "endLine": 219
       }
     },
     {
@@ -5296,15 +5296,15 @@
     {
       "id": "38f62bf7-4830-499f-911f-fb16b5e288a1",
       "kind": "source-code",
-      "claim": "Formal scope-bound work_inspect_goal tool pages safe partner facts without bulk reports. A scoped interjection tool records the inspected source cutoff, current requirements revision and explicit decision.",
+      "claim": "Formal scope-bound work_inspect_goal tool pages safe partner facts without bulk reports. A scoped interjection tool records the inspected source cutoff, current requirements revision and explicit decision. The blocked-next-step tool schedules a new evidence judgment only through the current goal storage gate.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-goal-inspection-tools.ts"
       },
-      "hash": "306feaa47524ca771ffa9a9c34871dfff649a1209dcee334e98dc83dd22a1d17",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "403f1aa9ead0b0a493418ece93586ca9d489b2c8590419f17cd0527f9b310281",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 25
+        "endLine": 34
       }
     },
     {
@@ -5380,15 +5380,15 @@
     {
       "id": "83dbedca-315c-45ce-a903-a01c4d3a8314",
       "kind": "source-code",
-      "claim": "Pure admission and goal-control reducers. Explicit check events produce mutually exclusive quiescent, schedule or pause commands; independent budgets and inspection acknowledgement are separate from execution ownership and eight-class projection. Pure idle-aware transition schedules facts-only checks, creates recovery only for contradictions or missing next action, and never charges passive wait. Actual exhausted recovery with continuing gaps produces deterministic REQUEST_CONTINUATION; normal known action retains precedence. Pending interjections precede a healthy execution wait or known next step when inspection is due.",
+      "claim": "Pure admission and goal-control reducers. Explicit check events produce mutually exclusive quiescent, schedule or pause commands; independent budgets and inspection acknowledgement are separate from execution ownership and eight-class projection. Pure idle-aware transition schedules facts-only checks, creates recovery only for contradictions or missing next action, and never charges passive wait. Actual exhausted recovery with continuing gaps produces deterministic REQUEST_CONTINUATION; normal known action retains precedence. Pending interjections precede a healthy execution wait or known next step when inspection is due. Blocked ownerless obligations schedule Joi RECONCILE rather than untouched WAIT; three actual ineffective recovery receipts allow an explicit pause.",
       "location": {
         "path": "src/main/domain/work/goal-control-transition.ts"
       },
-      "hash": "261af140b63d2998bea7daa9af30ef938af3761c4a33b79a23c48ba8f756fbef",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "5f2556f62656be5bacc1e3d298bb271e87f302cd125acc92d5a02f48002beafb",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 95
+        "endLine": 98
       }
     },
     {
@@ -5562,15 +5562,15 @@
     {
       "id": "0f390eba-79e7-44ea-8352-cd2e5a75e9ce",
       "kind": "source-code",
-      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable. Synthesis reads the saved goal body without inferring historical reply boundaries. Result synthesis waits for pending interjection review.",
+      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable. Synthesis reads the saved goal body without inferring historical reply boundaries. Result synthesis waits for pending interjection review. Fresh coverage judgments retain the coverage identity class with a distinct bounded epoch suffix; automatic review failure marks only the current consumed synthesis.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
-      "hash": "a18568119f704551c64d516242cc5fcded340fa9e12cf78acd8e7fc1de66db6c",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "2b9576aa7d6e5e91d894c651eef57496950aba4ca2ee5bc9f864b9fba44a33bf",
+      "observedAt": "2026-12-04T08:28:14.068923Z",
       "range": {
         "startLine": 1,
-        "endLine": 151
+        "endLine": 153
       }
     },
     {

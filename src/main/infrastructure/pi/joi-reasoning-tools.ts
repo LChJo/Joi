@@ -1186,6 +1186,7 @@ export function createJoiReasoningTools(input: {
     },
   });
   const available=input.inspection===undefined ? configured : [...configured,...goalInspectionTools({ store: input.inspection,goalInputId: goalContext(),workbenchId: input.workbenchId,turnId:input.turnId,
+    reconcileEnabled:input.inputId.startsWith('joi_stability:blocked-next-step:'),
     reviewEnabled:input.inputId.startsWith('joi_stability:interjections:')||input.inputId.startsWith('joi_goal_resume:goal:') })];
   if (input.assertTurnActive===undefined) return available;
   return available.map(tool => ({ ...tool,execute: async (...args: Parameters<typeof tool.execute>) => {

@@ -170,6 +170,17 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
       WHERE m.goal_input_id=? AND (rs.revision>m.reviewed_revision OR (m.review_recovery_epoch IS NOT NULL AND NOT EXISTS(
         SELECT 1 FROM joi_inbox_messages review WHERE review.input_id=${harnessReviewInputIdSql('m.goal_input_id','rs.revision')})))`).get(goalId)!==undefined;
   const canSynthesize = noExecution && n(goal,'result_revision')>0 && n(goal,'requirements_pending')===0 && !currentOutcome;
+  // An obligation without a runnable input or owner is not a witnessed next action.
+  const stoppedSynthesis = noExecution && n(goal,'result_revision')>0 ? db.prepare(`SELECT i.failure_reason_code
+    FROM joi_goal_result_sets rs JOIN joi_inbox_messages i ON i.input_id=rs.synthetic_input_id
+    WHERE rs.original_input_id=? AND i.result_revision=rs.revision AND COALESCE(i.requirements_revision,0)=?
+      AND i.status='CONSUMED' AND i.failed_at IS NOT NULL`).get(goalId,n(goal,'requirements_revision')) : undefined;
+  const blockedNextStep: GoalCheckCandidate["blockedNextStep"] = stoppedSynthesis!==undefined
+    ? { kind:"SYNTHESIS", reasonCode:typeof stoppedSynthesis.failure_reason_code==='string' && /^[a-z][a-z0-9_]{0,100}$/u.test(stoppedSynthesis.failure_reason_code)
+      ? stoppedSynthesis.failure_reason_code : "goal_synthesis_failed", resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision') }
+    : reviewOwed ? {kind:"REVIEW",reasonCode:"goal_review_not_admitted",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
+      : noExecution && currentOutcome && continuationExhausted && !continuationDecisionOwed
+        ? {kind:"CONTINUATION",reasonCode:"goal_continuation_not_admitted",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')} : undefined;
   const finishedReview = noExecution && currentOutcome && goal.disposition==='COMPLETED' && goal.map_status==='ACTIVE' && !reviewOwed
     && db.prepare(`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=? AND status='OPEN')
       AND NOT EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=? AND NOT EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id))`).get(goalId,goalId)!==undefined
@@ -177,12 +188,12 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
   const canFinalize = noExecution && goal.interjection_watermark===null && (currentOutcome && goal.disposition==='BLOCKED' || n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
   const queuedInterjections=typeof goal.interjection_watermark==='number'&&db.prepare(`SELECT 1 FROM joi_goal_intents x JOIN joi_inbox_messages i ON i.input_id=x.input_id WHERE x.goal_input_id=? AND x.epoch=?
     AND x.input_id GLOB 'joi_stability:interjections:*' AND i.status='PENDING' AND i.failed_at IS NULL AND i.canceled_at IS NULL LIMIT 1`).get(goalId,Number(goal.epoch))!==undefined;
-  return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,canSynthesize,canFinalize,continuationExhausted,continuationDecisionOwed,canRequestContinuation}), businessSignature,
+  return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,blockedNextStep,canSynthesize,canFinalize,continuationExhausted,continuationDecisionOwed,canRequestContinuation}), businessSignature,
     budgets: { noProgress: n(goal,"no_progress_count"),inspectionFailures: n(goal,"check_failure_count") },
     businessChanged: isCurrentGoalBusinessSignature(goal.business_signature) && goal.business_signature !== businessSignature,
     healthyExecution, partnerHealthyExecution, legitimateBackoff, ...(facts.idleSince===undefined ? {} : { idleSince:facts.idleSince }),
     ...(typeof pending?.turn_retry_at==='string' && pending.turn_retry_at>now && !legitimateBackoff && !isTerminalTurnFailure(text(pending.turn_failure_reason_code)??'') ? {invalidRetryInputId:String(pending.input_id)} : {}),
-    hasKnownNextStep:queuedWork || reviewOwed || continuationDecisionOwed,stateContradiction:n(work,'active')>activeWithOwner,canSynthesize,canFinalize,canRequestContinuation,
+    hasKnownNextStep:queuedWork || continuationDecisionOwed,...(blockedNextStep===undefined ? {} : {blockedNextStep}),stateContradiction:n(work,'active')>activeWithOwner,canSynthesize,canFinalize,canRequestContinuation,
     mustFinalize:canFinalize && (finishedReview || goal.disposition==='BLOCKED' && n(work,'unresolved')>0 && n(work,'recoverable')===0),
     hasPendingInput: hasQueue,hasPendingInterjections:typeof goal.interjection_watermark==='number',hasQueuedInterjectionInspection:queuedInterjections, needsInspection: n(work,"active")>0 && (typeof goal.pending_inspection_signature==='string'
       || typeof goal.business_signature==='string' && goal.business_signature!==businessSignature

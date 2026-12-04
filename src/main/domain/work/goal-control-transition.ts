@@ -44,6 +44,7 @@ export interface GoalControlSnapshot {
   /** The main Turn has settled; partner work and other goals do not reset this clock. */
   idleSince?: string;
   hasKnownNextStep?: boolean;
+  blockedNextStep?: { kind: "REVIEW" | "SYNTHESIS" | "CONTINUATION"; reasonCode: string; resultRevision: number; requirementsRevision: number };
   stateContradiction?: boolean;
   canSynthesize?: boolean;
   canFinalize?: boolean;
@@ -59,6 +60,7 @@ export type GoalControlTransition = {
   inspectionFailureCount: number;
 } & (
   | { kind: "QUIESCENT"; pausedReason?: never; intent?: never; nextCheckAt?: never }
+  | { kind: "PAUSE"; pausedReason: "goal_recovery_exhausted"; intent?: never; nextCheckAt?: never }
   | { kind: "REQUEST_CONTINUATION"; pausedReason?: never; intent?: never; nextCheckAt?: string }
   | { kind: "SCHEDULE"; nextCheckAt: string; intent?: GoalIntentKind; pausedReason?: never }
 );
@@ -88,8 +90,9 @@ export function transitionGoalControl(snapshot: GoalControlSnapshot, event: Goal
     || !snapshot.stateContradiction && (snapshot.hasKnownNextStep || snapshot.healthyExecution)) return checked;
   if (count >= GOAL_NO_PROGRESS_LIMIT && snapshot.canRequestContinuation) return { ...checked, kind: "REQUEST_CONTINUATION" };
   if (snapshot.mustFinalize || count >= GOAL_NO_PROGRESS_LIMIT && snapshot.canFinalize) return { ...checked, intent: "FINALIZE" };
+  if (snapshot.blockedNextStep !== undefined && count >= GOAL_NO_PROGRESS_LIMIT) return {kind:"PAUSE",pausedReason:"goal_recovery_exhausted",noProgressCount:count,inspectionFailureCount:0};
   if (!event.sourceReady) return checked;
   const lifecycle = reduceGoalLifecycle(snapshot.facts);
-  const intent:GoalIntentKind=snapshot.canSynthesize === true ? "SYNTHESIZE" : lifecycle.policyClass === "RECOVERING" ? "RECOVER" : "RECONCILE";
+  const intent:GoalIntentKind=snapshot.blockedNextStep !== undefined ? "RECONCILE" : snapshot.canSynthesize === true ? "SYNTHESIZE" : lifecycle.policyClass === "RECOVERING" ? "RECOVER" : "RECONCILE";
   return { ...checked, intent };
 }
