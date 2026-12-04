@@ -1,3 +1,4 @@
+import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { } from "@earendil-works/pi-ai";
@@ -25,7 +26,7 @@ export class JoiSkillRuntime {
     const items = this.dependencies.catalog.listForEngine("pi-core").filter((item) => selected.has(item.id));
     const environmentKeys: string[] = [];
     const tool: AgentTool = {
-      name: "joi_read_skill",
+      name: "joi_read_skill" satisfies JoiInternalToolName,
       label: "Read selected Joi Skill",
       description: "Read instructions for one explicitly selected main Joi Skill by its portable skillId. This does not execute scripts. Use available workbench tools for direct verification and delegate sustained implementation. Missing prerequisite Skills must be reported, never invented.",
       parameters: Type.Object({ skillId: Type.String() }),

@@ -1,6 +1,7 @@
 /* Test doubles resolve synchronously through Promise contracts. */
 /* eslint-disable @typescript-eslint/require-await */
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
+import type { JoiInputCompletion } from "../../src/main/application/ports/joi-coordinator.js";
 import type { PrimaryReasoningRuntime } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 import { createWorkbench } from "../../src/main/domain/workbench/workbench.js";
 import { TestClock, TestIds } from "../support/runtime-fixture.js";
@@ -18,14 +19,36 @@ interface ToolProofState {
 
 const unproven = (): ToolProofState => ({ proven: false, recorded: [] });
 
-function coordinator(mode: "lookup" | "none" | "outcome", completed: string[], failed: string[], diagnostics: string[] = [], proof: ToolProofState = unproven()) {
+function coordinator(mode: "lookup" | "none" | "outcome" | "failed-marker" | "unfinished-marker" | "mutation-marker" | "derived-marker" | "empty-marker" | "outcome-marker" | "repair-marker", completed: string[], failed: string[], diagnostics: string[] = [], proof: ToolProofState = unproven(), completions: (JoiInputCompletion | undefined)[] = []) {
+  let passes = 0;
   const runtime: PrimaryReasoningRuntime = {
     abort: () => undefined, followUp: () => undefined, isRunning: () => false, restore: async () => false, rollbackTurn: async () => false,
     startTurn: async (turn) => {
+      passes++;
       if (mode === "none") return;
-      const toolName = mode === "lookup" ? "partner_list_available" : "turn_complete";
+      if (mode === "empty-marker") {
+        turn.onEvent?.({type:"text_delta",turnId:turn.turnId,delta:"[joi direct outcome=DIRECT_ANSWER]"});
+        turn.onEvent?.({type:"turn_finished",turnId:turn.turnId});
+        return;
+      }
+      if (mode === "repair-marker") {
+        if (passes === 1) {
+          turn.onEvent?.({ toolCallId: "tool", toolName: "partner_list_available", turnId: turn.turnId, type: "tool_started" });
+          turn.onEvent?.({ isError: false, toolCallId: "tool", toolName: "partner_list_available", turnId: turn.turnId, type: "tool_finished" });
+        } else {
+          turn.onEvent?.({type:"text_delta",turnId:turn.turnId,delta:"[joi direct outcome=DIRECT_ANSWER]\nSynthetic answer"});
+        }
+        turn.onEvent?.({type:"turn_finished",turnId:turn.turnId});
+        return;
+      }
+      const toolName = mode === "outcome" || mode === "outcome-marker" ? "turn_complete" : mode === "mutation-marker" ? "partner_create" : "partner_list_available";
       turn.onEvent?.({ toolCallId: "tool", toolName, turnId: turn.turnId, type: "tool_started" });
-      turn.onEvent?.({ isError: false, toolCallId: "tool", toolName, turnId: turn.turnId, type: "tool_finished" });
+      if(mode!=="unfinished-marker")turn.onEvent?.({ isError: mode==="failed-marker", toolCallId: "tool", toolName, turnId: turn.turnId, type: "tool_finished",
+        ...(mode==="outcome-marker"?{outcome:"DIRECT_ANSWER" as const}:{}) });
+      if(mode.endsWith("-marker")){
+        turn.onEvent?.({type:"text_delta",turnId:turn.turnId,delta:"[joi direct outcome=DIRECT_ANSWER]\nSynthetic answer"});
+        turn.onEvent?.({type:"turn_finished",turnId:turn.turnId});
+      }
     },
     steer: () => undefined, waitForIdle: async () => undefined,
   };
@@ -42,15 +65,47 @@ function coordinator(mode: "lookup" | "none" | "outcome", completed: string[], f
       }),
     },
     store: {
-      completeInput: async (inputId) => { completed.push(inputId); }, createTurn: async () => undefined,
+      completeInput: async (inputId, _turnId, completion) => { completed.push(inputId); completions.push(completion); }, createTurn: async () => undefined,
       failTurn: async (inputId) => { failed.push(inputId); },
-      loadInput: async () => ({ workbenchId: "workbench", body: "do work", inputId: "input", status: "PENDING" }),
+      loadInput: async () => ({ workbenchId: "workbench", body: "do work", inputId: "input", status: "PENDING",
+        ...(mode==="derived-marker"?{goalInputId:"parent"}:{}) }),
       requireClarification: async () => undefined,
     },
   });
 }
 
 describe("custom model tool capability gate", () => {
+  it("CAP-05 cannot persist an answer marker without visible content",async()=>{
+    const completed:string[]=[];
+    const failed:string[]=[];
+    await expect(coordinator("empty-marker",completed,failed,[],{proven:true,recorded:[]}).handle("input")).rejects.toMatchObject({code:"joi_turn_completion_empty"});
+    expect(completed).toEqual([]);
+  });
+  it.each(["failed-marker","unfinished-marker","mutation-marker","derived-marker"] as const)("CAP-05 does not treat %s as an observation-only completion",async mode=>{
+    const completed:string[]=[];
+    const failed:string[]=[];
+    await expect(coordinator(mode,completed,failed).handle("input")).rejects.toMatchObject({code:"joi_turn_outcome_uncommitted"});
+    expect(completed).toEqual([]);
+    expect(failed).toEqual(["input"]);
+  });
+  it("CAP-05 keeps a committed outcome's visible answer free of the internal marker",async()=>{
+    const completed:string[]=[];
+    const failed:string[]=[];
+    const completions:(JoiInputCompletion|undefined)[]=[];
+    await coordinator("outcome-marker",completed,failed,[],{proven:true,recorded:[]},completions).handle("input");
+    expect(completed).toEqual(["input"]);
+    expect(failed).toEqual([]);
+    expect(completions[0]).toMatchObject({outcome:"DIRECT_ANSWER",committedByTool:true,completionSummary:"Synthetic answer"});
+  });
+  it("CAP-05 accepts the answer marker on the repair pass after successful observations",async()=>{
+    const completed:string[]=[];
+    const failed:string[]=[];
+    const completions:(JoiInputCompletion|undefined)[]=[];
+    await coordinator("repair-marker",completed,failed,[],unproven(),completions).handle("input");
+    expect(completed).toEqual(["input"]);
+    expect(failed).toEqual([]);
+    expect(completions[0]).toMatchObject({outcome:"DIRECT_ANSWER",completionSummary:"Synthetic answer"});
+  });
   it("fails closed until the first real Turn demonstrates a structured outcome tool call", async () => {
     const completed: string[] = [];
     const failed: string[] = [];

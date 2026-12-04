@@ -1,3 +1,4 @@
+import { JOI_INTERNAL_CAPABILITIES, isJoiInternalToolName, joiToolAllowedInPhase, joiToolCapability } from "../../domain/work/joi-tool-policy.js";
 import { isScopedLeaderTool } from "./joi-leader-tools.js";
 import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
 import type { Api, Model, Models, ModelThinkingLevel } from "@earendil-works/pi-ai";
@@ -21,65 +22,7 @@ import { JOI_MEMORY_OWNER, type HistoricalMemoryReader } from "../../application
 import { historicalMemoryTools } from "./pi-historical-memory-tools.js";
 import { assertPiRequestCapacity, PI_REQUEST_CAPACITY_ERROR } from "./pi-model-budget.js";
 
-export const JOI_REASONING_TOOL_NAMES = [
-  "context_read_history",
-  "workbench_read_history",
-  "goal_read_inputs", "goal_update_requirements", "work_list_goal", "work_read_brief", "work_update_brief",
-  "work_inspect_goal",
-  "goal_review_interjections",
-  "workbench_list_summaries",
-  "workbench_select",
-  "workbench_create",
-  "workbench_bind_workspace",
-  "workbench_suggest_merge",
-  "workbench_suggest_archive",
-  "model_list_sources",
-  "partner_list_skills",
-  "joi_read_skill",
-  "partner_list_available",
-  "partner_inspect_revision",
-  "partner_create",
-  "partner_set_model",
-  "partner_set_skills",
-  "partner_set_tools",
-  "partner_create_instance",
-  "partner_list_instances",
-  "partner_dispose_instance",
-  "work_create",
-  "work_add_dependency",
-  "work_dispatch",
-  "work_supplement",
-  "work_read_result",
-  "work_read_evidence",
-  "attachment_read",
-  "work_wait",
-  "work_cancel",
-  "work_reassign",
-  "work_resume",
-  "memory_search",
-  "memory_append_candidate",
-  "schedule_plan",
-  "create_automation",
-  "list_automations",
-  "get_automation",
-  "update_automation",
-  "delete_automation",
-  "run_automation_now",
-  "goal_resume",
-  "user_ask",
-  "turn_complete",
-  "harness_name_destination",
-  "harness_chart_path",
-  "harness_record_decision",
-  "harness_note_fog",
-] as const;
-
-
-const allowedToolNames = new Set<string>(JOI_REASONING_TOOL_NAMES);
-const SYNTHESIS_DISPOSITION_TOOLS = new Set([
-  "work_inspect_goal",
-  "goal_read_inputs", "work_list_goal", "work_read_brief", "work_read_evidence", "work_read_result", "turn_complete",
-]);
+export const JOI_REASONING_TOOL_NAMES = Object.keys(JOI_INTERNAL_CAPABILITIES);
 
 interface PiReasoningRuntimeOptions {
   recordEvidenceContext?: (turnId: string, toolCallIds: string[]) => void;
@@ -112,7 +55,7 @@ export function compactionHeadroom(contextWindow: number, compactAtPercent: numb
   return !Number.isFinite(contextWindow) || contextWindow <= 0 ? 4096 : Math.max(4096, Math.floor(contextWindow * (1 - compactAtPercent / 100)));
 }
 function validateToolNames(tools: AgentTool[]): void {
-  const unsafeTool = tools.find((tool) => !allowedToolNames.has(tool.name) && !isScopedLeaderTool(tool));
+  const unsafeTool = tools.find((tool) => !isJoiInternalToolName(tool.name) && !isScopedLeaderTool(tool));
   if (unsafeTool !== undefined) {
     throw Object.assign(new Error("A registered reasoning tool is not allowlisted."), { code: "unsafe_reasoning_tool" });
   }
@@ -213,7 +156,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
           return [...priorTurns, ...(oldSummary ? [{ kind: "legacy_summary",text: oldSummary }] : []),
             ...(old?.archivedMessages ?? []), ...oldMessages, ...current];
         },readTurn)]
-        .filter(tool => input.repair !== "synthesis-disposition" || SYNTHESIS_DISPOSITION_TOOLS.has(tool.name))
+        .filter(tool => input.repair !== "synthesis-disposition" || joiToolAllowedInPhase(tool.name, "CORRECTION"))
         .map((tool): AgentTool => {
           if (tool.name !== "goal_read_inputs") return tool;
           return { ...tool, execute: async (id, args, signal, onUpdate) => {
@@ -228,7 +171,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
               hint: "Page read. Reread with goal_read_inputs if this turn still needs its text." }) }] };
           } };
         })
-        .map(tool => tool.name === "user_ask" || tool.name === "turn_complete" || tool.name === "work_dispatch" ? { ...tool,executionMode: "sequential" as const } : tool);
+        .map(tool => joiToolCapability(tool.name).sequential === true ? { ...tool,executionMode: "sequential" as const } : tool);
       validateToolNames(tools);
       const memory = renderHistoricalContext("joi",this.options.memory?.entries("joi",JOI_MEMORY_OWNER) ?? []).text;
       const factories: ExtensionFactory[] = [pi => {

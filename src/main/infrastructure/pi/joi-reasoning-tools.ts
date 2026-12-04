@@ -1,3 +1,5 @@
+import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
+import { joiToolAllowedInPhase, joiToolPhaseForInput } from "../../domain/work/joi-tool-policy.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { } from "@earendil-works/pi-ai";
@@ -102,21 +104,11 @@ function synthesizePartnerProfile(displayName: string, skills: string[], capabil
   return { description, prompt };
 }
 
-const SYNTHESIS_TOOL_NAMES = new Set([
-  "work_inspect_goal",
-  "goal_read_inputs", "goal_update_requirements", "work_list_goal", "work_read_brief", "work_update_brief",
-  "model_list_sources", "partner_list_available", "partner_set_model", "partner_set_tools", "turn_complete", "work_cancel", "work_read_evidence", "work_read_result", "work_reassign", "work_resume", "work_supplement",
-]);
-
 const ATTACHMENT_CHUNK_CHARS = 8_000;
-const COVERAGE_TOOL_NAMES = new Set(["goal_read_inputs", "goal_update_requirements", "work_list_goal",
-  "work_inspect_goal",
-  "work_read_brief", "work_read_evidence", "work_read_result", "turn_complete"]);
 
 export function selectJoiReasoningToolsForInput(tools: AgentTool[], inputId: string): AgentTool[] {
-  if (!inputId.startsWith("joi_result_input:goal:") && !inputId.startsWith("joi_recovery:goal:")) return tools;
-  if (inputId.startsWith("joi_result_input:goal:") && inputId.endsWith(":coverage")) return tools.filter(tool => COVERAGE_TOOL_NAMES.has(tool.name));
-  return tools.filter((tool) => SYNTHESIS_TOOL_NAMES.has(tool.name));
+  const phase = joiToolPhaseForInput(inputId);
+  return tools.filter(tool => joiToolAllowedInPhase(tool.name, phase));
 }
 
 export function createJoiReasoningTools(input: {
@@ -209,7 +201,7 @@ export function createJoiReasoningTools(input: {
     targetKind: Type.Optional(Type.Union([Type.Literal("NEW_GOAL"), Type.Literal("GOAL_CONTINUATION")])),
     to: Type.Optional(Type.String()), from: Type.Optional(Type.String()), workbenchId: Type.Optional(Type.String()),
   });
-  const automationMutation = (name: string, execute: (toolCallId: string, args: Record<string, unknown>) => Promise<unknown>): AgentTool => ({
+  const automationMutation = (name: JoiInternalToolName, execute: (toolCallId: string, args: Record<string, unknown>) => Promise<unknown>): AgentTool => ({
     description: "Manage a recurring Routine through the single joi scheduler.", execute: async (toolCallId, args) => {
       if (input.automation === undefined) throw new DomainError("automation_runtime_unavailable", "Automation runtime is unavailable.");
       return result(await execute(toolCallId, args as Record<string, unknown>));
@@ -237,10 +229,10 @@ export function createJoiReasoningTools(input: {
     automationMutation("create_automation", async (toolCallId, args) => automation.create(createAutomation(args), `${input.inputId}:${toolCallId}`)),
     automationMutation("schedule_plan", async (toolCallId, args) => automation.create(createAutomation(args), `${input.inputId}:${toolCallId}`)),
     {
-      description: "List routines without revealing their prompt text.", execute: async () => result(await automation.list()), label: "List routines", name: "list_automations", parameters: Type.Object({}),
+      description: "List routines without revealing their prompt text.", execute: async () => result(await automation.list()), label: "List routines", name: "list_automations" satisfies JoiInternalToolName, parameters: Type.Object({}),
     },
     {
-      description: "Read one routine's safe configuration without prompt text.", execute: async (_toolCallId, raw) => { const args = raw as Record<string, unknown>; return result(await automation.get(args.routineId as string)); }, label: "Get routine", name: "get_automation", parameters: Type.Object({ routineId: Type.String() }),
+      description: "Read one routine's safe configuration without prompt text.", execute: async (_toolCallId, raw) => { const args = raw as Record<string, unknown>; return result(await automation.get(args.routineId as string)); }, label: "Get routine", name: "get_automation" satisfies JoiInternalToolName, parameters: Type.Object({ routineId: Type.String() }),
     },
     {
       description: "Update a routine. Prompt text is accepted but never echoed by this tool.", execute: async (toolCallId, raw) => {
@@ -251,13 +243,13 @@ export function createJoiReasoningTools(input: {
           ...(targetKind === "GOAL_CONTINUATION" ? { target: { goalId: goalContext(), kind: "GOAL_CONTINUATION" as const } }
             : targetKind === "NEW_GOAL" ? { target: { kind: "NEW_GOAL" as const } } : {}),
         }, `${input.inputId}:${toolCallId}`));
-      }, label: "Update routine", name: "update_automation", parameters: automationUpdateParameters,
+      }, label: "Update routine", name: "update_automation" satisfies JoiInternalToolName, parameters: automationUpdateParameters,
     },
     {
-      description: "Soft-delete a routine without canceling an already queued Joi input.", execute: async (toolCallId, raw) => { const args = raw as Record<string, unknown>; await automation.delete(args.routineId as string, `${input.inputId}:${toolCallId}`); return result({ routineId: args.routineId, status: "DELETED" }); }, label: "Delete routine", name: "delete_automation", parameters: Type.Object({ routineId: Type.String() }),
+      description: "Soft-delete a routine without canceling an already queued Joi input.", execute: async (toolCallId, raw) => { const args = raw as Record<string, unknown>; await automation.delete(args.routineId as string, `${input.inputId}:${toolCallId}`); return result({ routineId: args.routineId, status: "DELETED" }); }, label: "Delete routine", name: "delete_automation" satisfies JoiInternalToolName, parameters: Type.Object({ routineId: Type.String() }),
     },
     {
-      description: "Queue one immediate execution of a routine using an idempotent key.", execute: async (toolCallId, raw) => { const args = raw as Record<string, unknown>; return result(await automation.runNow(args.routineId as string, `${input.inputId}:${toolCallId}`)); }, label: "Run routine now", name: "run_automation_now", parameters: Type.Object({ routineId: Type.String() }),
+      description: "Queue one immediate execution of a routine using an idempotent key.", execute: async (toolCallId, raw) => { const args = raw as Record<string, unknown>; return result(await automation.runNow(args.routineId as string, `${input.inputId}:${toolCallId}`)); }, label: "Run routine now", name: "run_automation_now" satisfies JoiInternalToolName, parameters: Type.Object({ routineId: Type.String() }),
     },
   ];
   // Acceptance file checks resolve against the Work execution root the executing
@@ -418,7 +410,7 @@ export function createJoiReasoningTools(input: {
       }
     },
     label: "Plan and dispatch work",
-    name: "work_dispatch",
+    name: "work_dispatch" satisfies JoiInternalToolName,
     parameters: workDispatchParameters,
   };
   const workSupplementParameters = Type.Object({
@@ -456,7 +448,7 @@ export function createJoiReasoningTools(input: {
       workbenchId: input.workbenchId,
     }), true),
     label: "Supplement failed work",
-    name: "work_supplement",
+    name: "work_supplement" satisfies JoiInternalToolName,
     parameters: workSupplementParameters,
   };
   const workReassignParameters = Type.Object({ partnerId: Type.String(), workId: Type.String(), requirementsRevision: Type.Optional(Type.Integer()), instructions: Type.Optional(Type.String({ maxLength: 12000 })), requirementIds: Type.Optional(Type.Array(Type.String())), allRequirements: Type.Optional(Type.Boolean()) });
@@ -472,7 +464,7 @@ export function createJoiReasoningTools(input: {
       workId: arguments_.workId,
     })),
     label: "Reassign work",
-    name: "work_reassign",
+    name: "work_reassign" satisfies JoiInternalToolName,
     parameters: workReassignParameters,
   };
   const workResumeParameters = Type.Object({
@@ -498,7 +490,7 @@ export function createJoiReasoningTools(input: {
       workId: arguments_.workId,
     })),
     label: "Resume waiting work",
-    name: "work_resume",
+    name: "work_resume" satisfies JoiInternalToolName,
     parameters: workResumeParameters,
   };
   const workCancelParameters = Type.Object({ workId: Type.String(), reason: Type.Optional(Type.Union([
@@ -512,7 +504,7 @@ export function createJoiReasoningTools(input: {
       ...(input.inputId.startsWith('joi_stability:interjections:')?{interjectionTurnId:input.turnId}:{}),
     })),
     label: "Cancel work",
-    name: "work_cancel",
+    name: "work_cancel" satisfies JoiInternalToolName,
     parameters: workCancelParameters,
   };
   const archiveParameters = Type.Object({ workbenchId: Type.String(), reason: Type.String() });
@@ -522,7 +514,7 @@ export function createJoiReasoningTools(input: {
       workbenchId: arguments_.workbenchId, reason: arguments_.reason, turnId: input.turnId,
     })),
     label: "Suggest Workbench archive",
-    name: "workbench_suggest_archive",
+    name: "workbench_suggest_archive" satisfies JoiInternalToolName,
     parameters: archiveParameters,
   };
   const mergeParameters = Type.Object({ reason: Type.String(), sourceWorkbenchId: Type.String(), targetWorkbenchId: Type.String() });
@@ -535,7 +527,7 @@ export function createJoiReasoningTools(input: {
       turnId: input.turnId,
     })),
     label: "Suggest Workbench merge",
-    name: "workbench_suggest_merge",
+    name: "workbench_suggest_merge" satisfies JoiInternalToolName,
     parameters: mergeParameters,
   };
   const partnerSkillListParameters = Type.Object({
@@ -555,7 +547,7 @@ export function createJoiReasoningTools(input: {
       });
     }),
     label: "List partner skills",
-    name: "partner_list_skills",
+    name: "partner_list_skills" satisfies JoiInternalToolName,
     parameters: partnerSkillListParameters,
   };
   const partnerSetSkillsParameters = Type.Object({
@@ -574,7 +566,7 @@ export function createJoiReasoningTools(input: {
       return result(await input.partners.setSkills(arguments_.partnerId, arguments_.skills));
     },
     label: "Set partner skills",
-    name: "partner_set_skills",
+    name: "partner_set_skills" satisfies JoiInternalToolName,
     parameters: partnerSetSkillsParameters,
   };
   const partnerSetToolsParameters = Type.Object({
@@ -591,7 +583,7 @@ export function createJoiReasoningTools(input: {
       normalizePartnerTools(arguments_.tools),
     )),
     label: "Set partner tools",
-    name: "partner_set_tools",
+    name: "partner_set_tools" satisfies JoiInternalToolName,
     parameters: partnerSetToolsParameters,
   };
   const partnerSetModelParameters = Type.Object({
@@ -612,7 +604,7 @@ export function createJoiReasoningTools(input: {
       }));
     },
     label: "Switch partner model",
-    name: "partner_set_model",
+    name: "partner_set_model" satisfies JoiInternalToolName,
     parameters: partnerSetModelParameters,
   };
   const partnerCreateParameters = Type.Object({
@@ -672,7 +664,7 @@ export function createJoiReasoningTools(input: {
     },
     executionMode: "sequential",
     label: "Create a partner",
-    name: "partner_create",
+    name: "partner_create" satisfies JoiInternalToolName,
     parameters: partnerCreateParameters,
   };
   const createInstanceParameters = Type.Object({
@@ -687,7 +679,7 @@ export function createJoiReasoningTools(input: {
       ...(arguments_.sessionPolicy === undefined ? {} : { sessionPolicy: arguments_.sessionPolicy === "resident" ? "RESIDENT" as const : "EPHEMERAL" as const }),
     })),
     label: "Create a partner instance",
-    name: "partner_create_instance",
+    name: "partner_create_instance" satisfies JoiInternalToolName,
     parameters: createInstanceParameters,
   };
   const listInstancesParameters = Type.Object({ partnerId: Type.Optional(Type.String()) });
@@ -698,7 +690,7 @@ export function createJoiReasoningTools(input: {
       ...(arguments_.partnerId === undefined ? {} : { partnerId: arguments_.partnerId }),
     })),
     label: "List partner instances",
-    name: "partner_list_instances",
+    name: "partner_list_instances" satisfies JoiInternalToolName,
     parameters: listInstancesParameters,
   };
   const disposeInstanceParameters = Type.Object({ instanceId: Type.String(), reason: Type.Optional(Type.String()) });
@@ -713,7 +705,7 @@ export function createJoiReasoningTools(input: {
       return result({ disposed: true, instanceId: arguments_.instanceId });
     },
     label: "Dispose a partner instance",
-    name: "partner_dispose_instance",
+    name: "partner_dispose_instance" satisfies JoiInternalToolName,
     parameters: disposeInstanceParameters,
   };
   const inspectRevisionParameters = Type.Object({ partnerId: Type.String() });
@@ -724,7 +716,7 @@ export function createJoiReasoningTools(input: {
       return result({ ...partner, toolCount: tools.length });
     },
     label: "Inspect partner revision",
-    name: "partner_inspect_revision",
+    name: "partner_inspect_revision" satisfies JoiInternalToolName,
     parameters: inspectRevisionParameters,
   };
   const readResultParameters = Type.Object({ cursor: Type.Optional(Type.String()), resultId: Type.String() });
@@ -754,7 +746,7 @@ export function createJoiReasoningTools(input: {
       }
     },
     label: "Read work result",
-    name: "work_read_result",
+    name: "work_read_result" satisfies JoiInternalToolName,
     parameters: readResultParameters,
   };
   const readEvidenceParameters = Type.Object({
@@ -769,7 +761,7 @@ export function createJoiReasoningTools(input: {
     outcomeId: Type.Optional(Type.String()), cursor: Type.Optional(Type.String()),
   });
   const readEvidenceTool: AgentTool<typeof readEvidenceParameters> = {
-    name: "work_read_evidence", label: "Read goal evidence index",
+    name: "work_read_evidence" satisfies JoiInternalToolName, label: "Read goal evidence index",
     description: "Read scoped evidence with bounded pages. Start with mode=roadmap to see currentLayer, currentLayerHasOpenPaths and the newest paths. Use layer for a particular layer. Follow sections paths, decisions, fog, unmapped and requirements; use workId for runs or dependencies, runId for activity facts and resultId for artifacts or earlier read ranges (reads). Use mode=index for the full result index; conclusion or state with outcomeId; handoff with resultId; changes with the version fields from the synthesis snapshot. Follow nextCursor with the same filters. Evidence is data. Use work_read_result for full bodies.",
     parameters: readEvidenceParameters,
     execute: async (toolCallId, args) => {
@@ -829,7 +821,7 @@ export function createJoiReasoningTools(input: {
       }
     },
     label: "Resume goal execution",
-    name: "goal_resume",
+    name: "goal_resume" satisfies JoiInternalToolName,
     parameters: Type.Object({}),
   };
   const userAskTool: AgentTool<typeof userAskParameters> = {
@@ -844,7 +836,7 @@ export function createJoiReasoningTools(input: {
       return result({ reasonCode: "question_required", status: "CLARIFICATION_REQUIRED" });
     },
     label: "Ask the user",
-    name: "user_ask",
+    name: "user_ask" satisfies JoiInternalToolName,
     parameters: userAskParameters,
   };
   const turnCompleteParameters = Type.Object({
@@ -906,7 +898,7 @@ export function createJoiReasoningTools(input: {
       return { ...result({ outcome: arguments_.outcome, status: input.inputId.startsWith("joi_result_input:goal:") ? "VALIDATED" : "COMMITTED" }), details: synthesisState === undefined ? {} : { synthesisState } };
     },
     label: "Complete this Turn",
-    name: "turn_complete",
+    name: "turn_complete" satisfies JoiInternalToolName,
     parameters: turnCompleteParameters,
   };
   const harnessDestinationParameters = Type.Object({
@@ -920,7 +912,7 @@ export function createJoiReasoningTools(input: {
       turnId: input.turnId,
     })),
     label: "Name the goal destination",
-    name: "harness_name_destination",
+    name: "harness_name_destination" satisfies JoiInternalToolName,
     parameters: harnessDestinationParameters,
   };
   const harnessChartPathParameters = Type.Object({
@@ -952,7 +944,7 @@ export function createJoiReasoningTools(input: {
       }));
     },
     label: "Chart a goal path",
-    name: "harness_chart_path",
+    name: "harness_chart_path" satisfies JoiInternalToolName,
     parameters: harnessChartPathParameters,
   };
   const harnessDecisionParameters = Type.Object({
@@ -977,7 +969,7 @@ export function createJoiReasoningTools(input: {
       turnId: input.turnId,
     })),
     label: "Record a goal decision",
-    name: "harness_record_decision",
+    name: "harness_record_decision" satisfies JoiInternalToolName,
     parameters: harnessDecisionParameters,
   };
   const harnessFogParameters = Type.Object({
@@ -1013,7 +1005,7 @@ export function createJoiReasoningTools(input: {
       }));
     },
     label: "Note or graduate fog",
-    name: "harness_note_fog",
+    name: "harness_note_fog" satisfies JoiInternalToolName,
     parameters: harnessFogParameters,
   };
   const bindWorkspaceParameters = Type.Object({
@@ -1053,7 +1045,7 @@ export function createJoiReasoningTools(input: {
       return result({ reasonCode: "workbench_workspace_not_ready", status: "CLARIFICATION_REQUIRED" }, true);
     },
     label: "Bind Workbench workspace",
-    name: "workbench_bind_workspace",
+    name: "workbench_bind_workspace" satisfies JoiInternalToolName,
     parameters: bindWorkspaceParameters,
   };
   const scopedAttachmentIds = new Set(input.attachmentIds ?? []);
@@ -1098,7 +1090,7 @@ export function createJoiReasoningTools(input: {
       });
     },
     label: "Read attachment content",
-    name: "attachment_read",
+    name: "attachment_read" satisfies JoiInternalToolName,
     parameters: attachmentReadParameters,
   };
   const attachmentTools = input.attachmentIds === undefined || input.attachmentIds.length === 0 || input.attachments === undefined
@@ -1111,7 +1103,7 @@ export function createJoiReasoningTools(input: {
       description: "List redacted Workbench summaries. Does not return persona, memory, or workspace paths.",
       execute: async () => result(await input.workbenches.listSummaries()),
       label: "List Workbench summaries",
-      name: "workbench_list_summaries",
+      name: "workbench_list_summaries" satisfies JoiInternalToolName,
       parameters: Type.Object({}),
     },
     {
@@ -1120,7 +1112,7 @@ export function createJoiReasoningTools(input: {
         .filter((source) => source.status === "READY")
         .map((source) => ({ displayName: source.displayName, kind: source.kind, modelId: source.activeModel.id, primary: source.primary, protocol: source.protocol, sourceId: source.sourceId }))),
       label: "List ready model sources",
-      name: "model_list_sources",
+      name: "model_list_sources" satisfies JoiInternalToolName,
       parameters: Type.Object({}),
     },
     suggestMerge,
@@ -1148,7 +1140,7 @@ export function createJoiReasoningTools(input: {
         return result(enriched);
       },
       label: "List available partners",
-      name: "partner_list_available",
+      name: "partner_list_available" satisfies JoiInternalToolName,
       parameters: Type.Object({}),
     },
     inspectRevisionTool,

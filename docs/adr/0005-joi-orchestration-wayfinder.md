@@ -24,6 +24,8 @@
 
 **编排提示词整体重写**：把系统提示词抽成可测纯函数 `src/main/application/joi/joi-system-prompt.ts` 的 `buildJoiSystemPrompt`，编入 wayfinder 方法论——工头不是工人；destination-first 且"目标很小就别建队、直接答或反问"（逃生舱）；HITL/AFK 分类（仅 AFK 可派发、可并行，绝不代用户回答 HITL）；组建团队时先 `partner_list_available` 复用、不合适时才 `partner_create`，并用 Agent-Brief 骨架为每位搭档写自包含提示词（贴进其所需一切）；经 `model_list_sources` 选 READY 源；ephemeral 默认、resident 仅用于续话、复用 IDLE、claim-before-work、失败先读记忆摘要再 reassign；结果聚合为一个有主见的答复。原有功能教学（Turn 边界、模板/实例、失败重派）与 custom-unverified-tools 的 fail-closed 指令、工作台上下文注入语义全部保留。
 
+CAP-01–05 细化本 ADR 的自定义模型工具能力规则：实际结构化执行及内部继续回合仍要求真实工具/结算；普通首轮已完成的文本回复不必额外证明能力。可信工具的效果、阶段和结算分类来自统一目录，执行权限与所有权由原处理器验证。详见[能力准入规格](../joi-capability-admission-spec.md)。
+
 **明确不做**：不引入 wayfinder 的 issue-tracker / 共享 map 落库（"claim-before-work / 共享索引"以提示词纪律近似，不加新存储）；场景不做用户可编辑/落库、不做多语言。`user_ask` 的历史限制已由 ADR 0007 取代。
 
 **后记（2026-08-06）**：上条「不加新存储」不做项已被 ADR 0010 推翻，范围限 harness 目标地图四表（maps/paths/decisions/fog）；wayfinder 的 ticket/blocking/claim 图仍不引入。

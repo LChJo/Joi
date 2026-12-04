@@ -1,3 +1,4 @@
+import { joiLeaderInspectionOnly } from "../domain/work/joi-tool-policy.js";
 import { createJoiLeaderTools } from "../infrastructure/pi/joi-leader-tools.js";
 import path from "node:path";
 import { MethodLearningService } from "../application/evolution/method-learning-service.js";
@@ -119,7 +120,7 @@ export function wireJoi(input: {
     }), turn.inputId),
     prepareTools: (turn, environmentKeys) => createJoiLeaderTools(persistence.leader,{
       workbenchId:turn.workbenchId,goalId:turn.goalInputId ?? turn.inputId,turnId:turn.turnId,
-    }, /^(?:joi_result_input|joi_recovery):goal:/u.test(turn.inputId)||turn.inputId.startsWith('joi_stability:interjections:')||turn.inputId.startsWith("joi_stability:blocked-next-step:"),environmentKeys),
+    }, joiLeaderInspectionOnly(turn.inputId),environmentKeys),
   });
   const leaderSources = modelSourceStack.leaderSources(async () => (await input.settings.get()).joiModelSources ?? []);
   const joiCoordinator = new JoiCoordinator({

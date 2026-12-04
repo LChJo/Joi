@@ -44,7 +44,7 @@ function fixture(tools: { name: string; finished?: boolean; isError?: boolean; r
 }
 
 describe("settled review replay safety", () => {
-  it.each(["partner_list_available", "harness_record_decision", "harness_note_fog"])(
+  it.each(["partner_list_available", "research_audit", "harness_record_decision", "harness_note_fog"])(
     "permits a bounded fresh review after the settled internal tool %s", async name => {
       const { coordinator, failTurn } = fixture([{ name }]);
       await expect(coordinator.handle(reviewInputId)).rejects.toMatchObject({ code: "joi_turn_outcome_uncommitted" });

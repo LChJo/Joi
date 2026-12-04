@@ -12,6 +12,13 @@ import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/
 import { openRuntimeDatabase } from "../../src/main/infrastructure/persistence/runtime-database.js";
 import path from "node:path";
 import { constants } from "node:sqlite";
+import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
+import { SqlitePiReasoningSessionStore } from "../../src/main/infrastructure/persistence/sqlite-pi-reasoning-session-store.js";
+import { selectJoiReasoningToolsForInput } from "../../src/main/infrastructure/pi/joi-reasoning-tools.js";
+import { createModelSource } from "../../src/main/domain/model-sources/model-source.js";
+import { SqliteModelSourceRepository } from "../../src/main/infrastructure/persistence/sqlite-model-source-repository.js";
+import { JoiTaskComponent } from "../../src/main/application/actors/components/joi-task-component.js";
 
 it("projects prior validated mandatory coverage from receipts without reopening unchanged evidence bodies", async () => {
   const fixture = await createGoalEvidenceFixture([{}, {}]);
@@ -352,7 +359,7 @@ it("REV-05 reuses a durable read for clearance and rejects a subsequently invali
   } finally { await fixture.close(); }
 });
 
-it.each(["recheck","exhaust","recheck-exhausted","park","missing-review"] as const)("ACT-STAB-15 hands an ownerless exhausted coverage review to Joi instead of waiting (%s)", async mode => {
+it.each(["runtime","runtime-invalid-tool","recheck","exhaust","recheck-exhausted","park","missing-review"] as const)("ACT-STAB-15 hands an ownerless exhausted coverage review to Joi instead of waiting (%s)", async mode => {
   const fixture = await createGoalEvidenceFixture([{}]);
   try {
     const now = fixture.clock.now().toISOString(), { workbenchId } = fixture;
@@ -402,6 +409,66 @@ it.each(["recheck","exhaust","recheck-exhausted","park","missing-review"] as con
     expect(input?.body).toContain("goal_synthesis_coverage_incomplete");
     expect(fixture.database.transaction(db=>db.prepare("SELECT kind,status FROM joi_goal_intents WHERE input_id=?").get(recovery.inputId))).toMatchObject({kind:"RECONCILE",status:"PENDING"});
     expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts").get()?.n)).toBe(1);
+    if(mode==="runtime" || mode==="runtime-invalid-tool") {
+      fixture.database.transaction(db=>{
+        db.prepare("INSERT INTO model_source_credentials(provider_id,credential_type,encrypted_blob,credential_version,updated_at) VALUES ('fake-credential','api_key',?,1,?)").run(new Uint8Array([1]),now);
+        db.prepare("INSERT INTO joi_goal_requirement_sources (goal_input_id,source_revision,kind,body,body_chars,read_offset) VALUES ('goal',1,'USER','Deliver report',14,14)").run();
+        db.prepare("UPDATE joi_goal_requirements SET processed_source_revision=1 WHERE goal_input_id='goal'").run();
+      });
+      await new SqliteModelSourceRepository(fixture.database).create({local:false,order:0,primary:true,
+        source:{...createModelSource({createdAt:now,credentialRef:"fake-credential",credentialVersion:1,displayName:"Synthetic",kind:"deepseek",modelCapability:"release-tested",modelId:"fake",modelRevisionId:"fake-model",sourceId:"fake",sourceRevisionId:"fake-revision"}),status:"READY"},
+      });
+      const faux=fauxProvider({provider:"coverage-reconciliation"});
+      faux.setResponses([
+        fauxAssistantMessage([fauxToolCall("work_inspect_goal",{})],{stopReason:"toolUse"}),
+        fauxAssistantMessage([fauxToolCall("goal_recheck_coverage",{resultRevision:1,requirementsRevision:1})],{stopReason:"toolUse"}),
+        fauxAssistantMessage([fauxText("Scheduled evidence recheck.")]),
+      ]);
+      const models=createModels();models.setProvider(faux.provider);
+      let invalidRegistration=mode==="runtime-invalid-tool";
+      const runtime=new PiReasoningRuntime({model:{...faux.getModel(),contextWindow:200000},models,thinkingLevel:"off",
+        sessionStore:new SqlitePiReasoningSessionStore(fixture.database),
+        tools:turn=>selectJoiReasoningToolsForInput(goalInspectionTools({store:liveness,goalInputId:turn.goalInputId ?? turn.inputId,workbenchId:turn.workbenchId,turnId:turn.turnId,
+          reconcileEnabled:turn.inputId.startsWith("joi_stability:blocked-next-step:")}).map(tool=>invalidRegistration && tool.name==="goal_recheck_coverage"
+            ? {...tool,name:"unregistered_test_tool"} : tool),turn.inputId),
+      });
+      const coordinator=new JoiCoordinator({requirements:new SqliteGoalRequirementsRepository(fixture.database),clock:fixture.clock,ids:fixture.ids,runtime,workbenches:fixture.workbenches,
+        store:fixture.inbox,router:{decide:()=>Promise.reject(new Error("bound goal"))},
+        sources:{selectInitial:turnId=>Promise.resolve({turnId,modelId:"fake",modelRevisionId:"fake-model",sourceId:"fake",sourceRevisionId:"fake-revision"})},
+      });
+      if(mode==="runtime-invalid-tool") {
+        const calls:string[]=[];
+        let handled:Promise<void>|undefined;
+        const actor=new JoiTaskComponent({driver:{handle:(id,signal)=>{
+          calls.push(id);handled=coordinator.handle(id,signal);return handled;
+        }},gate:{hasReadySource:()=>Promise.resolve(true)},inbox:reader});
+        const step=()=>actor.update({now:fixture.clock.now(),clock:fixture.clock,tickId:1});
+        await step();
+        await expect(handled).rejects.toMatchObject({code:"unsafe_reasoning_tool"});
+        fixture.clock.advance(1000);await step();
+        fixture.clock.advance(180_000);await tick(true);await step();
+        expect(calls).toEqual([recovery.inputId]);
+        expect(await reader.listPendingInputs()).toEqual([]);
+        expect(await liveness.load("goal",fixture.clock.now().toISOString())).toMatchObject({policyClass:"PAUSED",reasonCode:"goal_recovery_exhausted"});
+        expect(fixture.database.transaction(db=>db.prepare("SELECT failure_count,failure_reason_code FROM joi_inbox_messages WHERE input_id=?").get(recovery.inputId))).toMatchObject({failure_count:1,failure_reason_code:"unsafe_reasoning_tool"});
+        invalidRegistration=false;
+        await fixture.inbox.retry("goal",{});
+        fixture.clock.advance(180_000);await tick(true);
+        const resumed=(await reader.listPendingInputs())[0];assert(resumed);
+        expect(resumed.inputId).not.toBe(recovery.inputId);
+        await coordinator.handle(resumed.inputId);
+        expect((await reader.listPendingInputs()).map(item=>item.inputId)).toEqual([expect.stringMatching(/:judgment:e\d+:coverage$/u)]);
+        expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts").get()?.n)).toBe(1);
+        return;
+      }
+      await coordinator.handle(recovery.inputId);
+      const fresh=await reader.listPendingInputs();
+      expect(fresh.map(item=>item.inputId)).toEqual([expect.stringMatching(/:judgment:e\d+:coverage$/u)]);
+      expect((await fixture.inbox.loadInput(recovery.inputId))?.status).toBe("CONSUMED");
+      expect(fixture.database.transaction(db=>db.prepare("SELECT turn_failure_count FROM joi_inbox_messages WHERE input_id=?").get(recovery.inputId))).toMatchObject({turn_failure_count:0});
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts").get()?.n)).toBe(1);
+      return;
+    }
     await fixture.inbox.createTurn({inputId:recovery.inputId,turnId:"reconcile",workbenchId,createdAt:fixture.clock.now().toISOString(),sessionId:"reconcile",requirementsRevision:1});
     if (mode==="park") {
       await fixture.inbox.failTurn(recovery.inputId,"reconcile",{reasonCode:"source_configuration"});

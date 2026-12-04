@@ -77,7 +77,7 @@ AC-57 的 2026-09-07 首页增量证据：`remote-home-queries.test.ts` 覆盖�
 | AC-23 | 首次精确文案、7 个厂商入口、接入方案与协议 | 已自动证实：精确文案、恰好七个厂商入口、API/Coding Plan/Token Plan 与 OpenAI/Anthropic 分层选择；百炼两类套餐 endpoint 独立且无转发平台 |
 | AC-24 | 固定 endpoint 与通用 URL 网络策略 | 已自动证实：官方 endpoint、localhost 例外、显式 RFC1918 IPv4 的 HTTP/HTTPS 自定义来源（仍须 API Key）、DNS 私网/metadata/redirect 拒绝与安全中英错误提示；`model-source-network-policy.test.ts`、`model-source-service.test.ts`、`i18n.test.tsx` |
 | AC-25 | 多来源、主备顺序、revision/credential 边界 | 已自动证实：多源排序、不可变 revision、Turn pin 与 safeStorage reference |
-| AC-26 | 版本化模型 preset 与自定义模型 fail closed | preset contract 已证实；custom 首 Turn 未观察到 tool call 时 fail closed |
+| AC-26 | 版本化模型 preset 与按需验证自定义模型结构化工具能力 | preset contract；CAP-04 首次完整直接回答无需额外证明调用，结构化执行与续跑仍需实际动作及正式结算 |
 | AC-27 | 首次验证和 composer 门禁 | 已自动证实：draft/验证/门禁、最小文本检查、不做 onboarding tool probe |
 | AC-28 | 确定性 fallback 分类 | 已自动证实：仅 timeout/connect/429/5xx；auth/balance/config/refusal 不切换 |
 | AC-29 | Turn 固定 revision 与安全切源 | 已自动证实：output/tool flag 持久化，副作用前才更新 source/model pin |
@@ -296,3 +296,5 @@ AC-63 continuation increment (2026-09-13): every non-dismissed home goal card ca
 - [Spec](goal-interjections-spec.md) 细化 AC-14/46/53/64/67。持久接收与批次巡检：`goal-interjections.test.ts`；不打断运行 Work 及新执行门禁：`goal-requirements-delivery.test.ts`；HTTP、分页及投影：`goal-interjections-http.test.ts`；菜单和多次输入：`joi-home-c2.test.tsx`。现有 goal liveness、需求、综合、DAG/取消/继续及首页详情回归保持原语义。真实供应商与发布验收不由本地合成测试替代。
 
 ACT-STAB-15（AC-46/53/64/67）：`joi-review-coverage.test.ts` 由真实 SQLite 综合、入队和巡检路径验证未入队义务及当前覆盖失败、来源不可用、重复 tick、旧双版本拒绝、Joi 选择一次新综合并重新验证、再次失败不重放、回合失败和真实无动作预算暂停。正常已排队综合不额外生成判断回合。
+
+CAP-01–05（AC-26/43/46/48/53/67）：[能力准入规格](joi-capability-admission-spec.md)。`pi-runtime-contract.test.ts`、`joi-reasoning-tools.test.ts`、`joi-leader.test.ts` 验证单一能力目录、真实 SDK 工具声明及既有执行范围；`bounded-goal-queries.test.ts`、`goal-requirements-delivery.test.ts` 验证当前任务独立推进与过期项仍被保护；`sqlite-joi-turn-completion.test.ts`、`custom-model-tool-gate.test.ts`、`joi-turn-prerequisite-repair.test.ts`、`joi-review-replay.test.ts` 验证普通答复/观察结算、实际能力证明和未知效果保护。

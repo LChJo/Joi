@@ -135,18 +135,23 @@ describe("joi system prompt", () => {
     expect(prompt).not.toContain("Attachments:");
   });
 
-  it("adds the fail-closed instruction and attachment list only when present", () => {
+  it("adds the demand-driven capability instruction and attachment list only when present", () => {
     const prompt = buildJoiSystemPrompt({
       ...base,
       attachments: [{ attachmentId: "att_1", filename: "brief.txt", mimeType: "text/plain", size: 5 }],
       modelCapability: "custom-unverified-tools",
     });
-    expect(prompt).toContain("must demonstrate one real structured tool call");
-    expect(prompt).toContain("For a direct reply, commit DIRECT_ANSWER");
+    expect(prompt).toContain("must demonstrate real structured tool calling when an actual execution or persisted outcome is required");
+    expect(prompt).toContain("A finished fresh ordinary direct reply needs no demonstration call");
     expect(prompt).toContain("Attachments: att_1 brief.txt text/plain 5 bytes");
     expect(prompt).toContain("Attachment delivery: text attachments are inlined in the user message");
     expect(prompt).toContain("attachment_read");
     expect(prompt).toContain("Never invent attachment content");
+  });
+
+  it("CAP-05 offers text settlement only for an eligible fresh ordinary input",()=>{
+    expect(buildJoiSystemPrompt({...base,directAnswerTextAllowed:true})).toContain("[joi direct outcome=DIRECT_ANSWER]");
+    expect(buildJoiSystemPrompt(base)).not.toContain("[joi direct outcome=DIRECT_ANSWER]");
   });
 
   it("reports the current workspace binding so a bound directory is never re-asked", () => {

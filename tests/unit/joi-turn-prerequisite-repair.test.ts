@@ -27,7 +27,8 @@ function setup(kind:"requirements"|"capability",corrected:boolean,fallback=false
     ...(kind==="requirements"?{requirements:{ensure:async()=>contract(),load:async()=>contract()} as unknown as GoalRequirementsRepository}:{}),
     router:{decide:async()=>{throw new Error("Synthetic bound goal");}},
     sources:{avoidSource,selectFallback,selectInitial:async turnId=>({turnId,modelId:"synthetic",modelRevisionId:"model",sourceId:"source",sourceRevisionId:"revision",modelCapability:kind==="capability"?"custom-unverified-tools" as const:"release-tested" as const})},
-    store:{loadInput:async()=>({inputId:"goal",body:initial?"你是谁":"Synthetic work",status:"PENDING" as const,workbenchId:"bench",...(retryState===undefined?{}:{retryState})}),createTurn,completeInput:complete,failTurn:fail,requireClarification:async()=>undefined},
+    store:{loadInput:async()=>({inputId:"goal",body:initial?"你是谁":"Synthetic work",status:"PENDING" as const,workbenchId:"bench",
+      ...(kind==="capability"&&!initial?{continuationPrompt:"Continue existing executable goal"}:{}),...(retryState===undefined?{}:{retryState})}),createTurn,completeInput:complete,failTurn:fail,requireClarification:async()=>undefined},
     runtime:{abort:()=>undefined,followUp:()=>undefined,isRunning:()=>false,restore:async()=>false,rollbackTurn:async()=>true,steer:()=>undefined,waitForIdle:async()=>undefined,
       startTurn:async turn=>{
         calls++;prompts.push(turn.prompt);

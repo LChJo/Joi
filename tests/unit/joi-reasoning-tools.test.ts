@@ -10,6 +10,7 @@ import type { ModelSourceDto, PartnerDto } from "../../src/shared/joi.js";
 import type { GoalRequirementsRepository } from "../../src/main/application/ports/goal-requirements.js";
 import type { GoalWorkListPage,GoalWorkListQuery } from "../../src/main/application/ports/work-orchestration.js";
 import type { MethodEvidenceRead } from "../../src/main/application/ports/method-learning.js";
+import type { GoalPartnerInspectionStore } from "../../src/main/application/ports/goal-liveness.js";
 import { GoalSynthesisCoverageError, type GoalSynthesisDraft } from "../../src/main/domain/work/goal-synthesis-state.js";
 
 const partnerDto: PartnerDto = {
@@ -53,6 +54,7 @@ interface HarnessRecorder {
 
 function makeTools(options: {
   assertTurnActive?: () => Promise<void>;
+  inspection?: GoalPartnerInspectionStore;
   requirements?: GoalRequirementsRepository;
   workPage?: (query: GoalWorkListQuery) => Promise<GoalWorkListPage>;
   automationCalls?: { input: Record<string, unknown>; key?: string; method: string }[];
@@ -95,6 +97,7 @@ function makeTools(options: {
   const push = (method: string, args: Record<string, unknown>): void => { harnessCalls.push({ args, method }); };
   const tools = createJoiReasoningTools({
     ...(options.assertTurnActive===undefined ? {} : { assertTurnActive: options.assertTurnActive }),
+    ...(options.inspection===undefined ? {} : { inspection: options.inspection }),
     ...(options.recordEvidenceRead === undefined ? {} : { recordEvidenceRead: options.recordEvidenceRead }),
     ...(options.requirements === undefined ? {} : { requirements: options.requirements }),
     ...(options.automationCalls === undefined ? {} : { automation: {
@@ -345,9 +348,22 @@ describe("joi reasoning tools", () => {
     expect(harness.clarificationCalls).toEqual([]);
   });
 
-  it("keeps every registered reasoning tool inside the runtime allowlist", () => {
+  it.each([
+    ["goal", []],
+    ["joi_stability:blocked-next-step:goal:e1:n1", ["goal_recheck_coverage"]],
+    ["joi_stability:interjections:goal:e1:n1", ["goal_review_interjections"]],
+    ["joi_goal_resume:goal:goal:v1", ["goal_review_interjections"]],
+    ["joi_result_input:goal:goal:r1:q1:coverage", []],
+  ] as const)("keeps every registered reasoning tool inside the runtime allowlist (%s)", (inputId, scopedTools) => {
+    const inspection: GoalPartnerInspectionStore = {
+      inspectPartners: () => Promise.reject(new Error("Registration only")),
+      recheckCoverage: () => Promise.reject(new Error("Registration only")),
+      reviewInterjections: () => Promise.reject(new Error("Registration only")),
+    };
     const allowed = new Set<string>(JOI_REASONING_TOOL_NAMES);
-    expect(makeTools().tools.map((tool) => tool.name).filter((name) => !allowed.has(name))).toEqual([]);
+    const names = selectJoiReasoningToolsForInput(makeTools({ inputId, goalInputId: "goal", inspection }).tools, inputId).map(tool => tool.name);
+    expect(names.filter(name => !allowed.has(name))).toEqual([]);
+    expect(names.filter(name => name === "goal_recheck_coverage" || name === "goal_review_interjections")).toEqual(scopedTools);
   });
 
   it("can schedule a fixed continuation against the current goal context", async () => {
@@ -376,6 +392,14 @@ describe("joi reasoning tools", () => {
     expect(tools.map((tool) => tool.name)).toEqual(expect.arrayContaining([
       "model_list_sources", "partner_list_available", "partner_set_model", "work_read_result", "work_reassign", "turn_complete",
     ]));
+  });
+
+  it("CAP-02 keeps already-bound attachment reads in coverage while withholding dispatch and partner mutations", () => {
+    const inputId="joi_result_input:goal:goal:r1:q1:coverage";
+    const names=selectJoiReasoningToolsForInput(makeTools({inputId,goalInputId:"goal",attachmentIds:["attachment"],attachments:{read:()=>Promise.reject(new Error("Registration only"))}}).tools,inputId).map(tool=>tool.name);
+    expect(names).toContain("attachment_read");
+    expect(names).not.toContain("work_dispatch");
+    expect(names).not.toContain("partner_set_tools");
   });
 
   it("turns a missing Workbench workspace into a visible clarification instead of opening the picker", async () => {

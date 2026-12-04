@@ -5,6 +5,7 @@ import { Type } from "typebox";
 import {
   createModels,
   getCurrentSystemPrompt,
+  getCurrentTools,
   fauxAssistantMessage,
   fauxProvider,
   fauxText,
@@ -63,6 +64,25 @@ class MemoryCredentialStore implements CredentialStore {
 }
 
 describe("Pi reasoning runtime contract", () => {
+  it("CAP-02 keeps scoped observations in an actual evidence-only correction request", async () => {
+    const faux = fauxProvider({provider:"capability-correction"});
+    let offered: string[] = [];
+    faux.setResponses([context => {
+      offered=getCurrentTools(context.messages).map(tool=>tool.name);
+      return fauxAssistantMessage([fauxText("Synthetic evidence decision")]);
+    }]);
+    const models=createModels();models.setProvider(faux.provider);
+    const runtime=new PiReasoningRuntime({model:faux.getModel(),models,sessionStore:new MemorySessionStore(),thinkingLevel:"off",
+      tools:["attachment_read","work_read_result","goal_update_requirements","work_dispatch"].map(name=>({
+        name,label:name,description:"Synthetic",parameters:Type.Object({}),
+        execute:async()=>({content:[{type:"text" as const,text:"Synthetic"}],details:{}})
+      }))});
+    await runtime.startTurn({inputId:"joi_result_input:goal:g:r1:q1:coverage",goalInputId:"g",workbenchId:"wb",sessionId:"capability-correction",turnId:"correction",
+      modelId:"fake",modelRevisionId:"fake",sourceId:"fake",sourceRevisionId:"fake",systemPrompt:"POLICY",prompt:"Synthetic",repair:"synthesis-disposition"});
+    expect(offered).toEqual(expect.arrayContaining(["attachment_read","work_read_result","context_read_history"]));
+    expect(offered).not.toContain("goal_update_requirements");
+    expect(offered).not.toContain("work_dispatch");
+  });
   it("reports safe live data activity without replaying cached transcript activity", async () => {
     const faux = fauxProvider({ provider: "joi-live-activity" });
     faux.setResponses([fauxAssistantMessage([fauxToolCall("goal_read_inputs", { offset: 0 })], { stopReason: "toolUse" }),
@@ -247,7 +267,7 @@ describe("Pi reasoning runtime contract", () => {
     faux.setResponses([
       fauxAssistantMessage([
         fauxToolCall(terminatingTool, {}),
-        fauxToolCall("memory_search", { query: "unreached" }),
+        fauxToolCall("workbench_read_history", { query: "unreached" }),
       ], { stopReason: "toolUse" }),
       fauxAssistantMessage([fauxText("done")]),
     ]);
@@ -256,7 +276,7 @@ describe("Pi reasoning runtime contract", () => {
       { name: terminatingTool, label: "Complete", description: "commits and ends the turn",
         parameters: Type.Object({ value: Type.Optional(Type.String()) }),
         execute: async () => ({ content: [{ type: "text" as const, text: "committed" }], details: {}, terminate: true }) },
-      { name: "memory_search", label: "Search", description: "the call behind it",
+      { name: "workbench_read_history", label: "Search", description: "the call behind it",
         parameters: Type.Object({ query: Type.String() }),
         execute: runLaterTool },
     ];
@@ -268,7 +288,7 @@ describe("Pi reasoning runtime contract", () => {
     expect(runLaterTool).not.toHaveBeenCalled();
     expect(faux.state.callCount).toBe(1);
     expect(store.snapshots.get("dangling")?.messages).toContainEqual(expect.objectContaining({
-      role: "toolResult", toolName: "memory_search", isError: true,
+      role: "toolResult", toolName: "workbench_read_history", isError: true,
     }));
     expect(events.some(entry => entry.event === "joi.turn.dangling_tool_call")).toBe(false);
   });
@@ -640,9 +660,9 @@ describe("Pi reasoning runtime contract", () => {
       "workbench_read_history",
       "goal_read_inputs", "goal_update_requirements", "work_list_goal", "work_read_brief", "work_update_brief",
       "work_inspect_goal",
+      "goal_review_interjections",
+      "goal_recheck_coverage",
       "workbench_list_summaries",
-      "workbench_select",
-      "workbench_create",
       "workbench_bind_workspace",
       "workbench_suggest_merge",
       "workbench_suggest_archive",
@@ -658,19 +678,14 @@ describe("Pi reasoning runtime contract", () => {
       "partner_create_instance",
       "partner_list_instances",
       "partner_dispose_instance",
-      "work_create",
-      "work_add_dependency",
       "work_dispatch",
       "work_supplement",
       "work_read_result",
       "work_read_evidence",
       "attachment_read",
-      "work_wait",
       "work_cancel",
       "work_reassign",
       "work_resume",
-      "memory_search",
-      "memory_append_candidate",
       "schedule_plan",
       "create_automation",
       "list_automations",
@@ -688,9 +703,8 @@ describe("Pi reasoning runtime contract", () => {
     ]);
     expect(JOI_REASONING_TOOL_NAMES).not.toEqual(expect.arrayContaining(["bash", "read", "write", "edit", "find", "grep", "ls"]));
 
-    let unsafeRegistration: unknown;
-    try {
-      new PiReasoningRuntime({
+    for (const name of ["bash", "read", "research_audit"]) {
+      expect(()=>new PiReasoningRuntime({
         model: fauxProvider({ provider: "unsafe-registration" }).getModel(),
         thinkingLevel: "off" as const,
         models: createModels(),
@@ -699,14 +713,11 @@ describe("Pi reasoning runtime contract", () => {
           description: "must be rejected",
           execute: async () => ({ content: [{ type: "text" as const, text: "" }], details: {} }),
           label: "unsafe",
-          name: "bash",
+          name,
           parameters: Type.Object({}),
         }],
-      });
-    } catch (error) {
-      unsafeRegistration = error;
+      })).toThrow(expect.objectContaining({code:"unsafe_reasoning_tool"}));
     }
-    expect(unsafeRegistration).toMatchObject({ code: "unsafe_reasoning_tool" });
 
     const faux = fauxProvider({ provider: "joi-abort", tokensPerSecond: 10 });
     faux.setResponses([fauxAssistantMessage([fauxText("这是一段会持续输出很久的内容".repeat(30))])]);

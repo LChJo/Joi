@@ -9,8 +9,46 @@ import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persi
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { SqliteModelSourceRepository } from "../../src/main/infrastructure/persistence/sqlite-model-source-repository.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
+import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { Type } from "typebox";
+import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
+import { SqlitePiReasoningSessionStore } from "../../src/main/infrastructure/persistence/sqlite-pi-reasoning-session-store.js";
 
 describe("persisted joi Turn completions", () => {
+  it.each(["plain","lookup"] as const)("CAP-04/05 settles a fresh ordinary %s answer on an unproven source without a redundant model repair", async mode => {
+    const f=await createRuntimeFixture();
+    try {
+      const wb=await f.workbenchRegistry.create({name:"Synthetic",personaSummary:"fixture",projectLabel:"fixture",scopeSummary:"fixture"});
+      const inbox=new SqliteJoiInboxRepository(f.database,f.clock);
+      const inputs=new JoiInboxService({repository:inbox,clock:f.clock,ids:f.ids});
+      const goal=await inputs.accept({text:mode==="plain"?"Hello":"List available Workbenches",idempotencyKey:"capability-answer",workbenchId:wb.workbenchId});
+      const now=f.clock.now().toISOString();
+      f.database.transaction(db=>db.prepare("INSERT INTO model_source_credentials(provider_id,credential_type,encrypted_blob,credential_version,updated_at) VALUES ('fixture-ref','api_key',?,1,?)").run(new Uint8Array([1]),now));
+      await new SqliteModelSourceRepository(f.database).create({local:false,order:0,primary:true,
+        source:createModelSource({createdAt:now,credentialRef:"fixture-ref",credentialVersion:1,displayName:"Fixture",kind:"deepseek",modelCapability:"custom-unverified-tools",modelId:"fixture-model",modelRevisionId:"fixture-model-revision",sourceId:"fixture-source",sourceRevisionId:"fixture-source-revision"})});
+      const faux=fauxProvider({provider:"direct-capability-"+mode});
+      let requests=0;
+      faux.setResponses(mode==="plain"?[()=>{requests++;return fauxAssistantMessage([fauxText("Hello there.")]);}]:[
+        ()=>{requests++;return fauxAssistantMessage([fauxToolCall("workbench_list_summaries",{})],{stopReason:"toolUse"});},
+        ()=>{requests++;return fauxAssistantMessage([fauxText("[joi direct outcome=DIRECT_ANSWER]\nThe current Workbench is Synthetic.")]);}
+      ]);
+      const models=createModels();models.setProvider(faux.provider);
+      const runtime=new PiReasoningRuntime({model:{...faux.getModel(),contextWindow:200000},models,sessionStore:new SqlitePiReasoningSessionStore(f.database),thinkingLevel:"off",
+        tools:[{name:"workbench_list_summaries",label:"List",description:"List Workbench summaries",parameters:Type.Object({}),
+          execute:async()=>({content:[{type:"text" as const,text:JSON.stringify(await f.workbenches.listSummaries())}],details:{}})}]});
+      const proof=vi.fn(()=>Promise.resolve());
+      const coordinator=new JoiCoordinator({clock:f.clock,ids:f.ids,store:inbox,requirements:new SqliteGoalRequirementsRepository(f.database),workbenches:f.workbenches,
+        router:{decide:()=>Promise.reject(new Error("Bound Workbench"))},runtime,sources:{
+          selectInitial:turnId=>Promise.resolve({turnId,sourceId:"fixture-source",sourceRevisionId:"fixture-source-revision",modelId:"fixture-model",modelRevisionId:"fixture-model-revision",modelCapability:"custom-unverified-tools"}),
+          recordToolProof:proof
+        }});
+      await coordinator.handle(goal.inputId);
+      expect(requests).toBe(mode==="plain"?1:2);
+      expect(proof).toHaveBeenCalledTimes(mode==="plain"?0:1);
+      expect((await new SqliteJoiHomeFeedRepository(f.database).load(f.clock.now())).goals[0]).toMatchObject({status:"COMPLETED",work:{total:0},
+        completionSummary:mode==="plain"?"Hello there.":"The current Workbench is Synthetic."});
+    } finally { await f.close(); }
+  });
   it.each(["first assignment", "recovery"])("publishes a greeting on the original goal after %s", async (mode) => {
     const fixture = await createRuntimeFixture();
     const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);

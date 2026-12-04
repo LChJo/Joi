@@ -1,3 +1,4 @@
+import { joiToolCapability } from "../../domain/work/joi-tool-policy.js";
 import { DomainError } from "../../domain/errors.js";
 import { isSynthesisStateCorrection } from "../../domain/work/joi-turn-recovery.js";
 import { GoalSynthesisCoverageError, isGoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
@@ -38,67 +39,12 @@ interface SourcePin {
   turnId: string;
 }
 
-const COMMITTED_OUTCOME_TOOL_NAMES = new Set([
-  "workbench_suggest_archive",
-  "workbench_suggest_merge",
-  "schedule_plan",
-  "create_automation",
-  "update_automation",
-  "delete_automation",
-  "run_automation_now",
-  "goal_resume",
-  "turn_complete",
-  "user_ask",
-  "work_cancel",
-  "work_dispatch",
-  "work_supplement",
-  "work_reassign",
-  "work_resume",
-  "work_update_brief",
-  "work_steer",
-  "work_wait",
-  "goal_review_interjections",
-  "goal_recheck_coverage",
-]);
-
-// A lookup does not make replay unsafe. Keep this classification at the coordinator
-// boundary so recovery can distinguish read-only inspection from durable mutations.
-const REPLAY_SAFE_TOOL_NAMES = new Set([
-  "read", "ls", "find", "grep", "git_read", "financial_calculate",
-  "work_inspect_goal",
-  "attachment_read",
-  "model_list_sources",
-  "partner_inspect_revision",
-  "partner_list_available",
-  "partner_list_instances",
-  "partner_list_skills",
-  "joi_read_skill",
-  "work_read_result",
-  "work_read_evidence",
-  "context_read_history",
-  "workbench_read_history",
-  "workbench_list_summaries",
-  "list_automations",
-  "get_automation",
-  "goal_read_inputs",
-  "goal_update_requirements",
-  "goal_review_interjections",
-  "goal_recheck_coverage",
-  "work_list_goal",
-  "work_read_brief",
-]);
-
 const OUTCOME_REPAIR_PROMPT = [
   "[joi completion repair] Your preceding response used tools but did not commit an outcome.",
   "Continue the same persisted request now; do not repeat a lookup-only answer or merely describe future work.",
   "For executable AFK work, call work_dispatch. If user judgement is genuinely required, call user_ask.",
   "If the direct request or bounded leader check is already answered, call turn_complete with the matching outcome.",
 ].join(" ");
-
-// These tools persist map facts without scheduling Work or invoking external systems.
-const INTERNAL_REVIEW_TOOL_NAMES = new Set([
-  "harness_name_destination", "harness_chart_path", "harness_record_decision", "harness_note_fog",
-]);
 
 const SYNTHESIS_OUTCOME_REPAIR_PROMPT = [
   "[joi completion repair] This goal-result synthesis did not commit an outcome.",
@@ -120,12 +66,32 @@ const SYNTHESIS_DISPOSITION_PROMPT = [
 
 const SYNTHESIS_BLOCKED_SUMMARY = "Final synthesis could not verify all required evidence. The completed Work results remain available in the task details.";
 
-function synthesisTextDecision(text: string): { outcome: "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED"; body: string } | undefined {
-  const match = /^\[joi synthesis outcome=(RESULT_SYNTHESIZED|RESULT_CONTINUE|RESULT_BLOCKED)\]\r?\n([\s\S]+)$/u.exec(text.trim());
+const JOI_OUTCOME_MARKER = /^\[joi (synthesis|direct) outcome=([A-Z_]+)\]\r?\n([\s\S]+)$/u;
+
+function parseJoiOutcomeMarker(text: string): { kind: "synthesis" | "direct"; outcome: string; body: string } | undefined {
+  const match = JOI_OUTCOME_MARKER.exec(text.trim());
   if (match === null || containsLeakedToolCallMarkup(text)) return undefined;
-  const body = match[2]?.trim() ?? "";
-  if (body === "") return undefined;
-  return { outcome: match[1] as "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED", body };
+  const kind = match[1], outcome = match[2];
+  const body = match[3]?.trim() ?? "";
+  if (body === "" || (kind !== "synthesis" && kind !== "direct") || outcome === undefined) return undefined;
+  return { kind, outcome, body };
+}
+
+function synthesisTextDecision(text: string): { outcome: "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED"; body: string } | undefined {
+  const marker = parseJoiOutcomeMarker(text);
+  if (marker?.kind !== "synthesis") return undefined;
+  return marker.outcome === "RESULT_SYNTHESIZED" || marker.outcome === "RESULT_CONTINUE" || marker.outcome === "RESULT_BLOCKED"
+    ? { outcome: marker.outcome, body: marker.body } : undefined;
+}
+
+function directTextDecision(text: string): string | undefined {
+  const marker = parseJoiOutcomeMarker(text);
+  return marker?.kind === "direct" && marker.outcome === "DIRECT_ANSWER" ? marker.body : undefined;
+}
+
+// The marker line is internal protocol; a committed outcome keeps only the visible body.
+function stripDirectOutcomeMarker(text: string): string {
+  return text.trim().replace(/^\[joi direct outcome=[A-Z_]+\]\r?\n?/u, "").trim();
 }
 
 const EMPTY_COMPLETION_REPAIR_PROMPT = [
@@ -442,10 +408,13 @@ export class JoiCoordinator {
     const unsafeToReplayToolCalls = new Set<string>();
     const replayState = { uncertain: false, rejected: false };
     const sideEffectStarted = () => replayState.uncertain || unsafeToReplayToolCalls.size > 0;
-    const replaySafeTool = (name: string) => REPLAY_SAFE_TOOL_NAMES.has(name) || isGoalSynthesis && name === "turn_complete";
+    const replaySafeTool = (name: string) => joiToolCapability(name).effect !== "ACTION" || isGoalSynthesis && name === "turn_complete";
     const pendingReviewEffects = new Map<string, string>();
     const reviewEffects = { unsafe: false };
     const observedToolCalls = new Set<string>();
+    const observationCalls = new Map<string, string>();
+    const completedObservations = new Set<string>();
+    const observationState = { only: true, answerCommitted: false };
     const toolStartedAt = new Map<string, number>();
     const committedOutcomeTools = new Set<string>();
     let committedTurnOutcome: JoiReasoningOutcome | undefined;
@@ -465,12 +434,18 @@ export class JoiCoordinator {
     let synthesisRecovery: { code: string; coverageReady: boolean } | undefined;
     const evidenceRead = { inactive: false };
     let completionText = "";
+    // Text-only settlement is limited to a fresh ordinary input, not a continuation
+    // or a typed internal obligation. Final admission still belongs to persistence.
+    const freshOrdinaryInput = input.goalInputId === undefined && input.goalContext === undefined
+      && input.automationRoutineId === undefined && input.continuationPrompt === undefined
+      && input.intent === undefined && input.resolvedAction === undefined && input.partnerQuestionReview === undefined
+      && !input.pendingReplySources?.length && (contract === undefined || hasOnlyInitialRequirementSource(contract));
     const directOutcomeForTurn = () => {
       if (isGoalSynthesis) return undefined;
       const explicit = committedTurnOutcome === "DIRECT_ANSWER" || committedTurnOutcome === "TEAM_READY"
         ? committedTurnOutcome : undefined;
       if (input.goalInputId !== undefined) return inputId.startsWith("joi_goal_resume:goal:") ? explicit : undefined;
-      return explicit ?? (committedOutcomeTools.has("turn_complete") || observedToolCalls.size === 0 ? "DIRECT_ANSWER" : undefined);
+      return explicit ?? (committedOutcomeTools.has("turn_complete") || (observedToolCalls.size === 0 && observationState.only) || observationState.answerCommitted ? "DIRECT_ANSWER" : undefined);
     };
     let persistingOutcome = false;
     let dispatchFailureReason: string | undefined;
@@ -555,6 +530,8 @@ export class JoiCoordinator {
                 attemptCompletionText += event.delta;
               }
               if (event.type === "tool_started") {
+                if (joiToolCapability(event.toolName).effect !== "OBSERVATION" || observedToolCalls.has(event.toolCallId)) observationState.only = false;
+                else observationCalls.set(event.toolCallId, event.toolName);
                 if (!replaySafeTool(event.toolName)) {
                   if (pendingReviewEffects.has(event.toolCallId)) reviewEffects.unsafe = true;
                   if (unsafeToReplayToolCalls.has(event.toolCallId)) replayState.uncertain = true;
@@ -574,6 +551,9 @@ export class JoiCoordinator {
                 });
               }
               if (event.type === "tool_finished") {
+                if (observationCalls.get(event.toolCallId) !== event.toolName || event.isError || event.replaySafeRejection === true
+                  || event.reasonCode !== undefined || completedObservations.has(event.toolCallId)) observationState.only = false;
+                else completedObservations.add(event.toolCallId);
                 if (event.toolName === "work_read_result" && event.reasonCode === "goal_evidence_turn_inactive") evidenceRead.inactive = true;
                 if (!replaySafeTool(event.toolName)) {
                   const startedTool = pendingReviewEffects.get(event.toolCallId);
@@ -585,7 +565,7 @@ export class JoiCoordinator {
                     replayState.rejected = true;
                   }
                   if (startedTool !== event.toolName || !(rejected
-                    || !event.isError && INTERNAL_REVIEW_TOOL_NAMES.has(event.toolName))) reviewEffects.unsafe = true;
+                    || !event.isError && joiToolCapability(event.toolName).reviewFact === true)) reviewEffects.unsafe = true;
                 }
                 const finishedAt = this.dependencies.clock.now().getTime();
                 const startedAt = toolStartedAt.get(event.toolCallId) ?? finishedAt;
@@ -623,7 +603,7 @@ export class JoiCoordinator {
                   dispatchFailureReason = event.reasonCode;
                 }
               }
-              if (event.type === "tool_finished" && !event.isError && event.replaySafeRejection !== true && COMMITTED_OUTCOME_TOOL_NAMES.has(event.toolName)) {
+              if (event.type === "tool_finished" && !event.isError && event.replaySafeRejection !== true && joiToolCapability(event.toolName).outcome === true) {
                 committedOutcomeTools.add(event.toolName);
                 pass.committedOutcome = true;
                 if (event.outcome !== undefined) committedTurnOutcome = event.outcome;
@@ -647,6 +627,7 @@ export class JoiCoordinator {
             sourceId: pin.sourceId,
             sourceRevisionId: pin.sourceRevisionId,
             systemPrompt: buildJoiSystemPrompt({
+              directAnswerTextAllowed: freshOrdinaryInput,
               ...(isGoalSynthesis ? { synthesisInstructions: SYNTHESIS_TEXT_DECISION_INSTRUCTIONS } : {}),
               ...(input.attachments === undefined ? {} : { attachments: input.attachments }),
               workbenchName: workbench.profile.name,
@@ -687,9 +668,23 @@ export class JoiCoordinator {
             await this.dependencies.events?.emit("joi.turn.completed", turnId, { workbenchId, inputId, turnId });
             return;
           }
-          // AC-26 gates the FIRST Turn of an unproven custom model only: once any Turn of the
-          // pinned revision pair demonstrated structured tool calling, a later direct answer
-          // (zero tool calls) is a valid outcome instead of a capability failure.
+          // A proper direct answer needs no artificial tool-capability demonstration.
+          // After observations the model must explicitly choose a direct decision,
+          // and every observed call must have a matching successful receipt.
+          const markedDirect = attemptCompletionText.trimStart().startsWith("[joi direct outcome=");
+          const direct = markedDirect ? directTextDecision(attemptCompletionText) : undefined;
+          const markerAllowed = freshOrdinaryInput && !pass.committedOutcome && observationState.only
+            && completedObservations.size === observedToolCalls.size && observationCalls.size === observedToolCalls.size;
+          const finishedVisibleAnswer = finishedTurnIds.has(turnId) && !containsLeakedToolCallMarkup(attemptCompletionText)
+            && (markedDirect ? markerAllowed && direct !== undefined && normalizeCompletionSummary(direct) !== ""
+              : normalizeCompletionSummary(attemptCompletionText) !== "");
+          if (markedDirect) {
+            if (finishedVisibleAnswer && direct !== undefined) {
+              observationState.answerCommitted = true;
+              completionText = direct;
+            } else if (!pass.committedOutcome) completionText = "";
+            else completionText = stripDirectOutcomeMarker(attemptCompletionText);
+          }
           const textDecision = isGoalSynthesis && synthesisRejection === undefined && shouldRollbackTurn(sideEffectStarted(), signal) && !pass.committedOutcome
             ? synthesisTextDecision(attemptCompletionText) : undefined;
           if (textDecision !== undefined) {
@@ -727,7 +722,8 @@ export class JoiCoordinator {
               continue;
             }
           }
-          if (!isGoalSynthesis && pin.modelCapability === "custom-unverified-tools" && pin.toolCapabilityProven !== true && observedToolCalls.size === 0) {
+          if (!isGoalSynthesis && pin.modelCapability === "custom-unverified-tools" && pin.toolCapabilityProven !== true && observedToolCalls.size === 0
+            && !(freshOrdinaryInput && finishedVisibleAnswer && observationState.only) && !containsLeakedToolCallMarkup(attemptCompletionText)) {
             if (toolCapabilityRepairAttempted) throw new DomainError("custom_model_tool_capability_unverified", "Custom model did not demonstrate structured tool calling.");
             toolCapabilityRepairAttempted = true;
             emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.turn.repair_requested", { workbenchId, inputId, observedToolCount: 0, turnId });
@@ -756,7 +752,7 @@ export class JoiCoordinator {
             continue;
           }
           const synthesisOutcomeCommitted = isGoalSynthesisOutcome(committedTurnOutcome);
-          if (observedToolCalls.size > 0 && committedOutcomeTools.size === 0 || isGoalSynthesis && !synthesisOutcomeCommitted) {
+          if (((observedToolCalls.size > 0 || !observationState.only) && committedOutcomeTools.size === 0 && !observationState.answerCommitted) || (isGoalSynthesis && !synthesisOutcomeCommitted)) {
             if (completionRepairAttempted) {
               throw new DomainError("joi_turn_outcome_uncommitted", "The reasoning Turn ended without a committed outcome.");
             }

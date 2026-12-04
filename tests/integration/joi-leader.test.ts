@@ -214,6 +214,16 @@ it.each(["retire", "wait", "steer"] as const)("settles a failed branch inspectio
   expect(intent()).toMatchObject({ receipt_kind: "SUPERSEDED" });
 });
 
+it("CAP-02 permits deterministic research validation in scoped inspection without exposing execution actions", async () => {
+  const f=await createGoalEvidenceFixture([{}]);
+  onTestFinished(()=>f.close());
+  const scoped=createJoiLeaderTools(new SqliteJoiLeaderStore(f.database,f.clock),{workbenchId:f.workbenchId,goalId:"goal",turnId:"synthesis-turn"},true);
+  onTestFinished(scoped.close);
+  const names=scoped.tools.map(tool=>tool.name);
+  expect(names).toEqual(expect.arrayContaining(["financial_calculate","research_audit","read"]));
+  for(const name of ["bash","write","edit","work_steer","web_search","fetch_content"])expect(names).not.toContain(name);
+});
+
 it("keeps concurrently fetched web pages private to each leader turn", async () => {
   const f = await createGoalEvidenceFixture([{}]);
   onTestFinished(() => f.close());

@@ -1,3 +1,4 @@
+import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 
@@ -16,7 +17,7 @@ export function createContextHistoryTool(messages: () => readonly unknown[] | Pr
     return { cursor: String(generation), turnId, chunks, ends, totalChars };
   };
   return {
-    name: "context_read_history",
+    name: "context_read_history" satisfies JoiInternalToolName,
     label: "Read retained context history",
     description: "Read this task's retained private history in stable serialized character pages. Earlier messages may be omitted from the current request or represented by a checkpoint. Start at offset 0 without cursor; reuse the returned cursor and nextOffset until null. A new read from offset 0 opens a fresh view. Never infer that omitted history does not exist."
       + (readTurn === undefined ? "" : " The default history lists prior_turn records. Start a fresh read with one listed turnId to read that earlier execution."),

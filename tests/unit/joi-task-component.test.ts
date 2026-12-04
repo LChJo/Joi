@@ -197,7 +197,7 @@ describe("JoiTaskComponent traversal scheduling", () => {
     expect(harness.calls).toEqual([synthesis.inputId, "resume"]);
   });
 
-  it.each(["source_auth", "source_balance", "source_configuration", "source_access", "source_safety_refusal"])("parks %s without repeating an unchanged request", async failureCode => {
+  it.each(["source_auth", "source_balance", "source_configuration", "source_access", "source_safety_refusal", "unsafe_reasoning_tool"])("parks %s without repeating an unchanged request", async failureCode => {
     const harness = makeHarness({ failureCode });
     const inputId = "goal";
     harness.state.pending = [{ createdAt: BASE, inputId }];

@@ -67,7 +67,7 @@ describe("AC-43/48/53/67 bounded goal queries",() => {
       }
     } finally { f.connection.close(); }
   });
-  it("keeps scoped guarded tools and stale-brief checks bounded while excluding only a reassigned target",async () => {
+  it("CAP-03 keeps unrelated stale Work from blocking current execution while preserving final completion and scope gates",async () => {
     const f = fixture(0);
     try {
       f.connection.exec(`INSERT INTO work_items VALUES ('target','goal','bench','Target','{"requirementsRevision":1}','READY','0'),
@@ -81,7 +81,7 @@ describe("AC-43/48/53/67 bounded goal queries",() => {
       vi.spyOn(requirements,"load").mockResolvedValue(null);
       const fullList = vi.fn(() => Promise.reject(new Error("Full Work lists must not be read by guards.")));
       const executed = vi.fn(() => Promise.resolve({ content: [{ type: "text" as const,text: '{"status":"DONE"}' }],details: {} }));
-      const build = () => withGoalRequirementsTools(["turn_complete","work_reassign"].map(name => ({ name,label: name,description: name,parameters: Type.Object({}),execute: executed })),{
+      const build = () => withGoalRequirementsTools(["turn_complete","work_reassign","work_dispatch"].map(name => ({ name,label: name,description: name,parameters: Type.Object({}),execute: executed })),{
         requirements,goalInputId: "goal",workbenchId: "bench",turnId: "turn",work: {
           listForGoal: fullList,listGoalPage: query => repository.listGoalPage(query),readBrief: () => Promise.resolve(null),refreshBrief: () => Promise.resolve(),
         },
@@ -91,12 +91,14 @@ describe("AC-43/48/53/67 bounded goal queries",() => {
         const result = await tool?.execute("call",args);
         return JSON.parse((result?.content[0] as { text: string }).text) as { status: string; reasonCode?: string };
       };
-      expect(await invoke("turn_complete",{ requirementsRevision: 2 })).toMatchObject({ reasonCode: "goal_requirements_work_stale" });
-      expect(await invoke("work_reassign",{ workId: "target",requirementsRevision: 2 })).toMatchObject({ reasonCode: "goal_requirements_work_stale" });
+      expect(await invoke("turn_complete",{ outcome:"RESULT_SYNTHESIZED",requirementsRevision: 2 })).toMatchObject({ reasonCode: "goal_requirements_work_stale" });
+      expect(await invoke("work_reassign",{ workId: "target",requirementsRevision: 2 })).toEqual({ status: "DONE" });
+      expect(await invoke("work_dispatch",{ requirementsRevision: 2 })).toEqual({ status: "DONE" });
+      expect(await invoke("turn_complete",{ outcome:"RESULT_CONTINUE",requirementsRevision: 2 })).toEqual({ status:"DONE" });
       f.connection.exec("UPDATE work_items SET intent_json='{\"requirementsRevision\":2}' WHERE work_id='stale'");
       expect(await invoke("work_reassign",{ workId: "target",requirementsRevision: 2 })).toEqual({ status: "DONE" });
       for (const workId of ["foreign","foreign-bench","missing"]) expect(await invoke("work_reassign",{ workId,requirementsRevision: 2 })).toMatchObject({ reasonCode: "goal_requirements_scope_invalid" });
-      expect(executed).toHaveBeenCalledTimes(1);
+      expect(executed).toHaveBeenCalledTimes(4);
       expect(fullList).not.toHaveBeenCalled();
       expect(Math.max(...f.materialized)).toBeLessThanOrEqual(2);
       expect(f.fields).not.toContain("intent_json");

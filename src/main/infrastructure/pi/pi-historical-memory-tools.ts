@@ -1,3 +1,4 @@
+import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import type { HistoricalMemoryReader } from "../../application/ports/historical-memory.js";
@@ -18,7 +19,7 @@ export function historicalMemoryTools(memory: HistoricalMemoryReader, workbenchI
     part: Type.Optional(Type.Union([Type.Literal("input"),Type.Literal("conclusion")])),
   });
   const tool: AgentTool<typeof parameters> = {
-    name: WORKBENCH_HISTORY_TOOL,
+    name: WORKBENCH_HISTORY_TOOL satisfies JoiInternalToolName,
     label: "Read Workbench history",
     description: "List published conclusions for the current Workbench, newest first, when source is omitted. Use a listed source and part=conclusion to read its saved result. Follow nextOffset until it is null."
       + (includeSummary ? " The first list also includes the historical summary." : ""),

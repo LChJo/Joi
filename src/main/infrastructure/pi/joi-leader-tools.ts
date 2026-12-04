@@ -1,3 +1,4 @@
+import { joiToolAllowedInPhase } from "../../domain/work/joi-tool-policy.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { DomainError } from "../../domain/errors.js";
 import path from "node:path";
@@ -24,8 +25,7 @@ export function createJoiLeaderTools(
   const browser = createAgentBrowserTools(new Set(inspectionOnly ? [] : PI_AGENT_BROWSER_TOOLS));
   const temporaryFiles = new Set<string>();
   const fileTools = new Set<string>(PI_CODING_TOOL_NAMES);
-  const inspectionNames = new Set(["read", "ls", "find", "grep", "git_read", "financial_calculate"]);
-  const names = factory.names.filter((name) => !inspectionOnly || inspectionNames.has(name));
+  const names = factory.names.filter((name) => !inspectionOnly || joiToolAllowedInPhase(name, "CORRECTION"));
   const options = {
     environmentKeys,
     registerTemporaryFile(file: string) {

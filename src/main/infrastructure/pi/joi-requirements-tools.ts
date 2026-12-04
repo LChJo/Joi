@@ -1,3 +1,4 @@
+import { joiToolCapability, type JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
 import type { GoalRequirements, RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
@@ -38,8 +39,6 @@ const requirementUpdateDescription = [
   "Empty semantic changes may leave revision unchanged; never infer an increment.",
 ].join(" ");
 
-const versionedTools = new Set(["work_dispatch", "work_supplement", "work_resume", "work_reassign", "work_update_brief", "goal_resume", "turn_complete"]);
-
 /** A private tool checkpoint shares the existing reasoning turn and never asks users for internal versions. */
 export function withGoalRequirementsTools(tools: AgentTool[], input: {
   requirements?: GoalRequirementsRepository;
@@ -78,9 +77,9 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
     expiredExecutionRepairs: Type.Optional(Type.Array(Type.Object({ id: Type.String(), source, explicitOccurrenceScope: Type.Literal(true) }))),
   });
   const extra: AgentTool[] = [
-    { name: "goal_read_inputs", label: "Read trusted user inputs", description: "Read all pages of a trusted user source, including the middle of long inputs. Read offsets sequentially and use nextOffset. assignedWork gives the exact spans and current Work state for delegated actions, including UNASSIGNED. On recovery reuse the owning Work and check the actual target states. Interjection epoch metadata distinguishes earlier occurrences: never replay an older occurrence's one-time actions unless explicitly applicable to the current execution. Source revisions and processedSourceRevision are in the current requirements context.", parameters: readParameters,
+    { name: "goal_read_inputs" satisfies JoiInternalToolName, label: "Read trusted user inputs", description: "Read all pages of a trusted user source, including the middle of long inputs. Read offsets sequentially and use nextOffset. assignedWork gives the exact spans and current Work state for delegated actions, including UNASSIGNED. On recovery reuse the owning Work and check the actual target states. Interjection epoch metadata distinguishes earlier occurrences: never replay an older occurrence's one-time actions unless explicitly applicable to the current execution. Source revisions and processedSourceRevision are in the current requirements context.", parameters: readParameters,
       execute: async (_id, raw) => { const args = raw as { sourceRevision: number; offset?: number }; return result(await store.readSource({ ...args, offset: args.offset ?? 0, goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId })); } },
-    { name: "goal_update_requirements", label: "Merge effective requirements", description: requirementUpdateDescription, parameters: updateParameters,
+    { name: "goal_update_requirements" satisfies JoiInternalToolName, label: "Merge effective requirements", description: requirementUpdateDescription, parameters: updateParameters,
       execute: async (_id, raw) => {
         const args = raw as Omit<RequirementsUpdate, "goalInputId" | "workbenchId">;
         const resolve = async <T extends { source: RequirementsUpdate["upserts"][number]["source"] }>(change: T): Promise<T> => {
@@ -97,16 +96,16 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
           goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId, requireReplyImpact: true });
         return result({ ...projectContract(saved), ...(delegatedActions.length ? { delegatedActions } : {}) });
       } },
-    { name: "work_list_goal", label: "List goal work", description: "Page this goal's Work identifiers, status, executionPhase, waitReason and pinned requirements revision. READ_QUEUED/WRITE_QUEUED and CAPACITY/WORKSPACE_READ/WORKSPACE_WRITE mean internal resource waits, even when status is RUNNING; they resume automatically, require no work_resume and are not failures. Follow nextCursor. Filter statuses and requirementsRevision/requirementsRevisionNot to find queued outdated Work without rereading completed history. Refresh queued outdated Work before executing or finishing.",
+    { name: "work_list_goal" satisfies JoiInternalToolName, label: "List goal work", description: "Page this goal's Work identifiers, status, executionPhase, waitReason and pinned requirements revision. READ_QUEUED/WRITE_QUEUED and CAPACITY/WORKSPACE_READ/WORKSPACE_WRITE mean internal resource waits, even when status is RUNNING; they resume automatically, require no work_resume and are not failures. Follow nextCursor. Filter statuses and requirementsRevision/requirementsRevisionNot to find queued outdated Work without rereading completed history. Refresh queued outdated Work before executing or finishing.",
       parameters: Type.Object({ statuses: Type.Optional(Type.Array(Type.Union(["PLANNED","READY","RUNNING","WAITING","COMPLETED","FAILED","CANCELED"].map(value => Type.Literal(value))),{ uniqueItems: true })),
         requirementsRevision: Type.Optional(Type.Integer({ minimum: 0 })),requirementsRevisionNot: Type.Optional(Type.Integer({ minimum: 0 })),
         limit: Type.Optional(Type.Integer({ minimum: 1,maximum: 50 })),cursor: Type.Optional(Type.String()) }),
       execute: async (_id,raw) => result(input.work.listGoalPage === undefined ? { items: await input.work.listForGoal(input.goalInputId,input.workbenchId) }
         : await input.work.listGoalPage({ ...raw as Omit<GoalWorkListQuery,"goalInputId" | "workbenchId">,goalInputId: input.goalInputId,workbenchId: input.workbenchId })) },
-    { name: "work_read_brief", label: "Read goal Work instructions", description: "Read this goal's bounded private Work instructions before rewriting a queued or paused task. Returns only that task's existing instructions, without broadcasting cumulative user history.", parameters: Type.Object({ workId: Type.String() }),
+    { name: "work_read_brief" satisfies JoiInternalToolName, label: "Read goal Work instructions", description: "Read this goal's bounded private Work instructions before rewriting a queued or paused task. Returns only that task's existing instructions, without broadcasting cumulative user history.", parameters: Type.Object({ workId: Type.String() }),
       execute: async (_id, raw) => { const args = raw as { workId: string }; const brief = await input.work.readBrief(input.goalInputId, input.workbenchId, args.workId);
         if (brief === null) throw new DomainError("goal_requirements_scope_invalid", "The Work is unavailable in this goal."); return result(brief); } },
-    { name: "work_update_brief", label: "Refresh unstarted Work", description: "Replace instructions and applicable requirement selections for a PLANNED/READY Work whose latest attempt has not started, preserving its outbox, dependencies, checks and permissions. Call goal_resume first in a recovery turn. Existing run snapshots are immutable.",
+    { name: "work_update_brief" satisfies JoiInternalToolName, label: "Refresh unstarted Work", description: "Replace instructions and applicable requirement selections for a PLANNED/READY Work whose latest attempt has not started, preserving its outbox, dependencies, checks and permissions. Call goal_resume first in a recovery turn. Existing run snapshots are immutable.",
       parameters: Type.Object({ replyActionSources: Type.Optional(Type.Array(Type.Object({ sourceRevision: Type.Integer({ minimum: 2 }), start: Type.Integer({ minimum: 0 }), end: Type.Integer({ minimum: 1 }) }), { minItems: 1, maxItems: 16 })), executionNeeds: Type.Optional(Type.Array(Type.Union([Type.Literal("SHELL"),Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2 })), requirementsRevision: Type.Optional(Type.Integer()), workId: Type.String(), instructions: Type.String({ minLength: 1, maxLength: 12000 }),
         requirementIds: Type.Optional(Type.Array(Type.String())), allRequirements: Type.Optional(Type.Boolean()) }),
       execute: async (id, raw) => { const args = raw as { executionNeeds?: WorkExecutionNeed[]; requirementsRevision: number; workId: string; instructions: string; requirementIds?: string[]; allRequirements?: boolean }; await input.work.refreshBrief({ ...args, goalInputId: input.goalInputId,
@@ -116,15 +115,16 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
   // Prerequisite processing and parameter correction have separate per-tool, per-Turn budgets.
   const prerequisiteOffered = new Set<string>();
   return [...tools, ...extra].map(tool => {
-    const versioned = versionedTools.has(tool.name);
-    const guarded = versioned || tool.name === "work_cancel" || tool.name === "goal_update_requirements" || tool.name === "goal_read_inputs";
+    const requirements = joiToolCapability(tool.name).requirements;
+    const versioned = requirements === "VERSIONED";
+    const guarded = requirements !== undefined;
     if (!guarded) return tool;
     return { ...tool, ...(versioned ? { parameters: Type.Object({ ...(tool.parameters as { properties: Record<string, ReturnType<typeof Type.String>> }).properties, requirementsRevision: Type.Optional(Type.Integer({ minimum: 0 })) }) } : {}),
       execute: async (id, args, signal, onUpdate) => {
         try {
           const revision = (args as { requirementsRevision?: number }).requirementsRevision;
           if (versioned) await store.assertReady(input.goalInputId, revision);
-          const argsRecord = args as { workId?: string; sourceWorkId?: string; reason?: string };
+          const argsRecord = args as { workId?: string; sourceWorkId?: string; reason?: string; outcome?: string };
           const targetId = argsRecord.workId ?? argsRecord.sourceWorkId;
           if (targetId !== undefined && tool.name.startsWith("work_")) {
             const target = (await matchingWork({ workId: targetId }))[0];
@@ -136,9 +136,10 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
                 automaticResume: true, hint: "Keep this Work: the runtime resumes it automatically when resources are available. End this turn without polling or replacement dispatch. Cancel only for an actual user request, changed requirements or superseded work, stating the corresponding reason." });
             }
           }
-          if (versioned && tool.name !== "goal_resume" && tool.name !== "work_update_brief") {
-            if (await hasWork({ statuses: ["PLANNED","READY"],requirementsRevisionNot: revision ?? null,
-              ...(tool.name === "work_reassign" && targetId !== undefined ? { excludeWorkId: targetId } : {}) })) {
+          // Dispatch admission checks the actual Work's brief. Other stale queued
+          // Work cannot obstruct a new/current operation or a partial disposition.
+          if (tool.name === "turn_complete" && argsRecord.outcome !== "RESULT_CONTINUE" && argsRecord.outcome !== "RESULT_BLOCKED") {
+            if (await hasWork({ statuses: ["PLANNED","READY"],requirementsRevisionNot: revision ?? null })) {
               throw new DomainError("goal_requirements_work_stale", "Refresh or cancel outdated queued Work before execution or completion.");
             }
           }

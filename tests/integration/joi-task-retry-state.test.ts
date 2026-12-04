@@ -21,7 +21,7 @@ async function setup() {
 }
 
 describe("durable JOI retry ownership (AC-10/46/53/67)",()=>{
-  it.each(["source_auth", "source_configuration", "source_access", "source_safety_refusal"])("parks persisted %s before starting a restarted actor", async reasonCode => {
+  it.each(["source_auth", "source_configuration", "source_access", "source_safety_refusal", "unsafe_reasoning_tool"])("parks persisted %s before starting a restarted actor", async reasonCode => {
     const { fixture, inbox, workbench, reader } = await setup();
     try {
       await inbox.createTurn({ inputId: "retry-goal", turnId: "deterministic", sessionId: "s", workbenchId: workbench.workbenchId, createdAt: fixture.clock.now().toISOString() });
