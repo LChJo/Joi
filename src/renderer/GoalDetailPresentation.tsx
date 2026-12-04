@@ -3,6 +3,7 @@ import { ArrowUpRightIcon, CaretDownIcon, CheckCircleIcon, CircleIcon, CopyIcon,
 import type { JoiGoalMapDetailDto, JoiGoalMapPathDto } from "../shared/joi.js";
 import { t, useI18n } from "./i18n";
 import { JoiGoalProgress } from "./JoiGoalProgress.js";
+import { WorkspaceWait } from "./WorkspaceWait.js";
 
 export function GoalDrawerResizeHandle({ drawerId, preferredWidthRef }: {
   drawerId: string;
@@ -177,6 +178,9 @@ export function GoalMap({ harness, hasMore = false, busy = false, failed = false
   harness: JoiGoalMapDetailDto; hasMore?: boolean; busy?: boolean; failed?: boolean; onLoadMore?: () => void; onRetry?: () => void;
 }) {
   useI18n();
+  const workspaceWait = (path: JoiGoalMapPathDto) => harness.progress?.workspaceWaits === undefined ? path.workspaceWait
+    : harness.progress.workspaceWaits.find(wait => wait.workId === path.workId)
+      ?? (harness.progress.workspaceWaitsComplete === false ? path.workspaceWait : undefined);
   const [expanded, setExpanded] = useState(false);
   const [visited, setVisited] = useState(false);
   const [selectedPathId, setSelectedPathId] = useState<string | null>(null);
@@ -190,6 +194,7 @@ export function GoalMap({ harness, hasMore = false, busy = false, failed = false
   const detailsId = useId();
   const toggle = useRef<HTMLButtonElement>(null);
   const selected = harness.paths.find((path) => path.pathId === selectedPathId);
+  const selectedWait = selected === undefined ? undefined : workspaceWait(selected);
   const decision = harness.decisions.find((item) => item.decisionId === selected?.resolvedDecisionId);
   const loadedCount = harness[tab].length;
   const totalCount = tab === "paths" ? harness.pathCount : tab === "decisions" ? harness.decisionCount : harness.fogCount;
@@ -250,7 +255,9 @@ export function GoalMap({ harness, hasMore = false, busy = false, failed = false
           setLayerOverrides((previous) => ({ ...previous, [layer]: !open }));
         }}><span aria-hidden="true" className="joi-route-layer-number">{layer}</span><strong>{t("home.routeLayer", { layer: String(layer) })}</strong>{layer === harness.currentLayer ? <small>{t("home.routeLatestLayer")}</small> : null}</summary>
         {open ? <>
-        <div className="joi-route-nodes">{paths.map((path) => <button
+        <div className="joi-route-nodes">{paths.map((path) => {
+          const wait = workspaceWait(path);
+          return <button
           className={`joi-route-node ${path.status.toLowerCase()} ${path.workStatus === "FAILED" ? "work-failed" : ""}`} key={path.pathId} data-path-id={path.pathId}
           aria-pressed={path.pathId === selectedPathId} aria-controls={selected === undefined ? undefined : pathId} onClick={() => {
             setSelectedPathId((value) => value === path.pathId ? null : path.pathId);
@@ -258,10 +265,12 @@ export function GoalMap({ harness, hasMore = false, busy = false, failed = false
           }} type="button">
           <span className="joi-route-node-state">{path.status === "OPEN" ? <CircleIcon aria-hidden /> : path.status === "CLOSED" ? <CheckCircleIcon aria-hidden /> : <ProhibitIcon aria-hidden />}{pathStatus(path)}</span>
           <strong>{path.title}</strong>
-          {path.workStatus === undefined ? null : <span className={`joi-route-work-status ${path.workStatus.toLowerCase()}`}>{path.workStatus === "FAILED" ? <WarningCircleIcon aria-hidden /> : null}{workStatus(path.workStatus)}</span>}
-        </button>)}</div>
+          {path.workStatus === undefined ? null : <span className={`joi-route-work-status ${path.workStatus.toLowerCase()}`}>{path.workStatus === "FAILED" ? <WarningCircleIcon aria-hidden /> : null}{wait === undefined ? workStatus(path.workStatus) : <WorkspaceWait wait={wait} />}</span>}
+        </button>;
+        })}</div>
         {selected?.layer !== layer ? null : <section ref={pathDetail} className="joi-route-path-detail" id={pathId} aria-label={t("home.routePathDetails")}>
           <h3>{selected.title}</h3><p>{pathStatus(selected)}{selected.workStatus === undefined ? "" : ` · ${workStatus(selected.workStatus)}`}</p>
+          {selectedWait === undefined ? null : <p><WorkspaceWait wait={selectedWait} detailed /></p>}
           {decision === undefined ? selected.resolvedDecisionId === undefined ? null : <p>{t("home.routeRelatedNotLoaded")}</p> : <div><strong>{decision.summary}</strong>{decision.detail === "" ? null : <p>{decision.detail}</p>}</div>}
           {harness.fog.filter((fog) => fog.graduatedPathId === selected.pathId).map((fog) => <p key={fog.fogId}>{t("home.routePromotedFromFog", { note: fog.note })}</p>)}
         </section>}

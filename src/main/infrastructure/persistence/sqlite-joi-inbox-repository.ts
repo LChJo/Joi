@@ -694,7 +694,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           FROM joi_goal_outcomes o JOIN joi_goal_result_sets rs ON rs.original_input_id=o.input_id
           JOIN joi_inbox_messages goal ON goal.input_id=o.input_id
           LEFT JOIN joi_inbox_messages owner ON owner.input_id=rs.synthetic_input_id
-          WHERE o.input_id=? AND o.disposition IN ('BLOCKED','CONTINUE') AND o.result_revision=rs.revision
+          WHERE o.input_id=? AND o.disposition='CONTINUE' AND o.result_revision=rs.revision
             AND rs.synthesized_revision=rs.revision AND ${goalRequirementsCurrentSql("o.input_id", "o.requirements_revision")}
             AND NOT EXISTS (SELECT 1 FROM joi_goal_execution_gates gate WHERE gate.goal_input_id=o.input_id AND gate.status<>'OPEN')`)
           .get(inputId);
@@ -1997,7 +1997,7 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
         JOIN joi_current_goal_outcomes o ON o.input_id = rs.original_input_id AND o.result_revision = rs.revision
         JOIN joi_harness_maps m ON m.goal_input_id = rs.original_input_id
         WHERE rs.original_input_id = ? AND rs.revision = ? AND rs.synthesized_revision = rs.revision
-          AND o.disposition = 'CONTINUE' AND m.status = 'ACTIVE'
+          AND o.disposition IN ('CONTINUE','BLOCKED') AND m.status = 'ACTIVE'
           AND COALESCE(o.requirements_revision, -1) = ?
           AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.input_id = rs.original_input_id
                             AND w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED'))`).get(inputId, action.result_revision, typeof action.requirements_revision === "number" ? action.requirements_revision : -1);
@@ -2016,7 +2016,7 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
         const acceptedAt = typeof currentOutcome.completed_at === "string" && currentOutcome.completed_at > reopenedAt ? currentOutcome.completed_at : reopenedAt;
         const accepted = connection.prepare(`UPDATE joi_goal_outcomes
           SET disposition = 'ACCEPTED_WITH_GAPS', completed_at = ?, updated_at = ?, completion_key = ?
-          WHERE input_id = ? AND result_revision = ? AND disposition = 'CONTINUE'`).run(acceptedAt, now, `action:${action.action_id}`, inputId, action.result_revision);
+          WHERE input_id = ? AND result_revision = ? AND disposition IN ('CONTINUE','BLOCKED')`).run(acceptedAt, now, `action:${action.action_id}`, inputId, action.result_revision);
         if (accepted.changes !== 1) throw new Error("joi_goal_continuation_conflict");
         const cleared = connection.prepare(`UPDATE joi_harness_maps
           SET status = 'CLEARED', cleared_at = ?, revision = revision + 1, updated_at = ?
@@ -2028,9 +2028,14 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
         WHERE action_id = ? AND status = 'OPEN'`).run(patch.actionChoice, now, now, now, action.action_id);
       if (applied.changes !== 1) throw new Error("joi_goal_continuation_conflict");
       if (!supplementedContinuation) {
+        const resumeBlocked = patch.actionChoice === "CONTINUE" && currentOutcome.disposition === "BLOCKED";
         const consumed = connection.prepare(`UPDATE joi_inbox_messages
-          SET status = 'CONSUMED', clarification_reason_code = NULL, clarification_prompt = NULL, updated_at = ?, last_opened_at = ?
-          WHERE input_id = ? AND status = 'CLARIFICATION_REQUIRED'`).run(now, now, inputId);
+          SET status = ?, clarification_reason_code = NULL, clarification_prompt = NULL, updated_at = ?, last_opened_at = ?,
+            reopened_at = CASE WHEN ? THEN ? ELSE reopened_at END,
+            continuation_prompt = CASE WHEN ? THEN ? ELSE continuation_prompt END
+          WHERE input_id = ? AND status = 'CLARIFICATION_REQUIRED'`).run(resumeBlocked ? "PENDING" : "CONSUMED", now, now,
+            resumeBlocked ? 1 : 0, resumeBlocked ? nextGoalReopenTime(connection,inputId,now) : null,
+            resumeBlocked ? 1 : 0, "Inspect the current state after any interrupted action, then arrange only the remaining gaps. Preserve completed Work and never replay unknown effects.", inputId);
         if (consumed.changes !== 1) throw new Error("joi_goal_continuation_conflict");
         connection.prepare(`UPDATE joi_goal_execution_gates SET status = 'OPEN', resume_input_id = NULL,
           answered_at = COALESCE(answered_at, ?), updated_at = ? WHERE goal_input_id = ?`).run(now, now, goalInputId);

@@ -4,6 +4,34 @@ import { GoalTitle, GoalMap } from "../../src/renderer/GoalDetailPresentation.js
 import type { JoiGoalMapDetailDto } from "../../src/shared/joi.js";
 import { configureLocale } from "../../src/renderer/i18n.js";
 
+it("explains a workspace wait and refreshes it from summary polling without retaining a released blocker", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-04T14:55:00.000Z"));
+  try {
+    const wait = { reason: "WORKSPACE_WRITE" as const, waitingSince: "2026-12-04T14:23:00.000Z", queuePosition: 2,
+      blockerCount: 1, lastProgressAt: "2026-12-04T14:54:00.000Z",
+      blockers: [{ workId: "writer", title: "模块验证", kind: "LEASE" as const, lastProgressAt: "2026-12-04T14:54:00.000Z" }] };
+    const harness: JoiGoalMapDetailDto = { mapStatus: "ACTIVE", currentLayer: 204, revision: 1, pathCount: 1, decisionCount: 0, fogCount: 0,
+      paths: [{ pathId: "p", layer: 204, title: "增量检查", status: "OPEN", workId: "queued", workStatus: "PLANNED", workspaceWait: wait }], decisions: [], fog: [],
+      progress: { state: "WAITING_PARTNERS", startedAt: wait.waitingSince, updatedAt: wait.waitingSince, turnCount: 1, reviewCount: 0,
+        work: { active: 1, completed: 0, failed: 0, total: 1 }, recentTurns: [], workspaceWaits: [{ workId: "queued", ...wait }] } };
+    const view = render(<GoalMap harness={harness} />);
+    fireEvent.click(screen.getByRole("button", { name: "展开路线图" }));
+    const path = screen.getByRole("button", { name: /增量检查/u });
+    expect(path).toHaveTextContent("已等待 32 分钟");
+    expect(path).toHaveTextContent("队列第 2 位");
+    expect(path).not.toHaveTextContent("任务待安排");
+    fireEvent.click(path);
+    expect(screen.getByRole("region", { name: "路径详情" })).toHaveTextContent("正在等待：模块验证");
+    if (harness.progress === undefined) throw new Error("Synthetic progress is missing");
+    view.rerender(<GoalMap harness={{ ...harness, progress: { ...harness.progress, workspaceWaits: [], workspaceWaitsComplete: false } }} />);
+    expect(screen.getByRole("button", { name: /增量检查/u })).toHaveTextContent("已等待 32 分钟");
+    view.rerender(<GoalMap harness={{ ...harness, progress: { ...harness.progress, workspaceWaits: [], workspaceWaitsComplete: true } }} />);
+    expect(screen.queryByText(/已等待 32 分钟/u)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /增量检查/u })).toHaveTextContent("任务待安排");
+  } finally { vi.useRealTimers(); }
+});
+
 function titleRoot(trigger: HTMLElement): HTMLElement {
   const root = trigger.closest(".joi-full-title");
   if (!(root instanceof HTMLElement)) throw new Error("Title container is missing");

@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
 import { GOAL_NO_PROGRESS_LIMIT } from "../../domain/work/goal-lifecycle.js";
 
-/** Finalize only the current summarized partial evidence; a user gate or owner retains its authority. */
+/** A remaining gap requires explicit user acceptance; historical deliverables do not close it. */
 export function finalizeGoalWithAvailableEvidence(db: DatabaseSync, goalId: string, now: string): boolean {
   if(db.prepare('SELECT 1 FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL LIMIT 1').get(goalId)!==undefined)return false;
   const outcome=db.prepare(`SELECT o.result_revision,o.requirements_revision,o.disposition,l.epoch
@@ -39,16 +39,5 @@ export function finalizeGoalWithAvailableEvidence(db: DatabaseSync, goalId: stri
     db.prepare("UPDATE joi_goal_liveness SET paused_reason=NULL,next_check_at=NULL WHERE goal_input_id=?").run(goalId);
     return true;
   }
-  const deliverable=db.prepare(`SELECT 1 FROM work_items w JOIN work_results r ON r.work_id=w.work_id
-    WHERE w.input_id=? AND w.status='COMPLETED' AND r.status='COMPLETED' AND r.is_authoritative=1 AND r.is_late=0 LIMIT 1`).get(goalId);
-  if (deliverable!==undefined) {
-    db.prepare(`UPDATE joi_goal_outcomes SET disposition='ACCEPTED_WITH_GAPS',updated_at=?,completed_at=?,completion_key=? WHERE input_id=?`)
-      .run(now,now,`auto_gaps:e${String(outcome.epoch)}:r${String(outcome.result_revision)}:q${String(outcome.requirements_revision??0)}`,goalId);
-  } else {
-    db.prepare(`UPDATE joi_inbox_messages SET failed_at=?,failure_reason_code='goal_recovery_exhausted',updated_at=? WHERE input_id=?`).run(now,now,goalId);
-  }
-  db.prepare(`UPDATE joi_harness_maps SET status='CLEARED',cleared_at=COALESCE(cleared_at,?),revision=revision+1,updated_at=? WHERE goal_input_id=? AND status='ACTIVE'`).run(now,now,goalId);
-  db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED',updated_at=? WHERE input_id=? AND status='ROUTED'").run(now,goalId);
-  db.prepare(`UPDATE joi_goal_liveness SET paused_reason=NULL,next_check_at=NULL WHERE goal_input_id=?`).run(goalId);
-  return true;
+  return false;
 }

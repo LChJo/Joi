@@ -44,7 +44,7 @@ export interface GoalControlSnapshot {
   /** The main Turn has settled; partner work and other goals do not reset this clock. */
   idleSince?: string;
   hasKnownNextStep?: boolean;
-  blockedNextStep?: { kind: "REVIEW" | "SYNTHESIS" | "CONTINUATION"; reasonCode: string; resultRevision: number; requirementsRevision: number };
+  blockedNextStep?: { kind: "REVIEW" | "SYNTHESIS" | "CONTINUATION" | "DISPATCH"; reasonCode: string; resultRevision: number; requirementsRevision: number };
   stateContradiction?: boolean;
   canSynthesize?: boolean;
   canFinalize?: boolean;

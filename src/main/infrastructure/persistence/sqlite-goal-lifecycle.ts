@@ -127,7 +127,7 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
   const observation=loadGoalObservation(db,goalId,now,settlingTurnId);
   if (observation===undefined) return undefined;
   const {goal,work,main,pending,partners,stopState,facts,hasQueue,currentOutcome,noExecution}=observation;
-  const resourceProgress=n(work,"active")>0 ? goalResourceProgress(db,goalId,now,capacity) : undefined;
+  const resourceProgress=n(work,"active")>0 ? goalResourceProgress(db,goalId,now,capacity) : [];
   const coverage = db.prepare(`WITH ranges AS (
       SELECT DISTINCT result_id,source_ref,start_offset,end_offset FROM joi_goal_evidence_reads WHERE goal_input_id=?
     ), ordered AS (
@@ -146,8 +146,9 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     inspection: [goal.pending_inspection_signature,goal.inspected_business_signature],
     stopped: stopState, canceled: goal.canceled_at, paused: goal.paused_reason, question: goal.clarification_reason_code });
   const fresh = (at: unknown, window: number): boolean => typeof at === "string" && Date.parse(now)-Date.parse(at)<window;
-  const partnerHealthyExecution = stopState === undefined && n(work,"active")>0 && (fresh(partners.last_progress_at,32*60_000)
-    || fresh(resourceProgress,32*60_000));
+  const unwitnessedResource = resourceProgress.some(at => !fresh(at,32*60_000));
+  const partnerHealthyExecution = stopState === undefined && n(work,"active")>0 && !unwitnessedResource && (fresh(partners.last_progress_at,32*60_000)
+    || resourceProgress.length>0);
   const healthyExecution = stopState === undefined && (main !== undefined && fresh(main.last_data_at ?? main.created_at,600_000) || partnerHealthyExecution);
   const legitimateBackoff=typeof pending?.turn_retry_at==='string' && pending.turn_retry_at>now
     && n(pending,'turn_failure_count')>0 && n(pending,'turn_failure_count')<JOI_TURN_FAILURE_LIMIT
@@ -160,10 +161,10 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
       WHERE a.work_id=w.work_id AND a.dispatch_attempt_id=(SELECT latest.dispatch_attempt_id FROM dispatch_attempts latest
         WHERE latest.work_id=w.work_id ORDER BY latest.created_at DESC,latest.rowid DESC LIMIT 1)
       AND (a.status IN ('PENDING','DISPATCHED','ACCEPTED','RUNNING') AND o.status IN ('PENDING','CLAIMED') OR r.status='RUNNING'))`).get(goalId)?.n ?? 0);
-  const queuedWork = n(work,"active")>0 && activeWithOwner===n(work,"active");
+  const unwitnessedDispatch = stopState === undefined && (unwitnessedResource || n(work,'active')>activeWithOwner);
   const continuationExhausted = goal.disposition==='CONTINUE' && (n(goal,'continuation_used')>=n(goal,'continuation_allowance') || goal.continuation_stalled_revision===goal.result_revision);
   const continuationDecisionOwed = noExecution && currentOutcome && continuationExhausted && hasGoalContinuationDecision(db,goalId);
-  const canRequestContinuation = noExecution && currentOutcome && goal.disposition==='CONTINUE' && n(goal,'no_progress_count')>=GOAL_NO_PROGRESS_LIMIT
+  const canRequestContinuation = noExecution && currentOutcome && ['CONTINUE','BLOCKED'].includes(String(goal.disposition)) && n(goal,'no_progress_count')>=GOAL_NO_PROGRESS_LIMIT
     && hasGoalContinuationDecision(db,goalId,'RECOVERY');
   const reviewOwed = noExecution && currentOutcome && goal.map_status==='ACTIVE' && !continuationExhausted
     && ['COMPLETED','CONTINUE'].includes(String(goal.disposition)) && db.prepare(`SELECT 1 FROM joi_harness_maps m JOIN joi_goal_result_sets rs ON rs.original_input_id=m.goal_input_id
@@ -180,12 +181,15 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
       ? stoppedSynthesis.failure_reason_code : "goal_synthesis_failed", resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision') }
     : reviewOwed ? {kind:"REVIEW",reasonCode:"goal_review_not_admitted",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
       : noExecution && currentOutcome && continuationExhausted && !continuationDecisionOwed
-        ? {kind:"CONTINUATION",reasonCode:"goal_continuation_not_admitted",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')} : undefined;
+        ? {kind:"CONTINUATION",reasonCode:"goal_continuation_not_admitted",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
+        : unwitnessedDispatch ? {kind:"DISPATCH",reasonCode:"goal_dispatch_no_progress",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
+          : noExecution && currentOutcome && goal.disposition==='BLOCKED' && n(work,'recoverable')===0
+            ? {kind:"CONTINUATION",reasonCode:"goal_gaps_need_action",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')} : undefined;
   const finishedReview = noExecution && currentOutcome && goal.disposition==='COMPLETED' && goal.map_status==='ACTIVE' && !reviewOwed
     && db.prepare(`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=? AND status='OPEN')
       AND NOT EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=? AND NOT EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id))`).get(goalId,goalId)!==undefined
     && hasCurrentGoalSynthesisCoverage(db,goalId);
-  const canFinalize = noExecution && goal.interjection_watermark===null && (currentOutcome && goal.disposition==='BLOCKED' || n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
+  const canFinalize = noExecution && goal.interjection_watermark===null && (n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
   const queuedInterjections=typeof goal.interjection_watermark==='number'&&db.prepare(`SELECT 1 FROM joi_goal_intents x JOIN joi_inbox_messages i ON i.input_id=x.input_id WHERE x.goal_input_id=? AND x.epoch=?
     AND x.input_id GLOB 'joi_stability:interjections:*' AND i.status='PENDING' AND i.failed_at IS NULL AND i.canceled_at IS NULL LIMIT 1`).get(goalId,Number(goal.epoch))!==undefined;
   return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,blockedNextStep,canSynthesize,canFinalize,continuationExhausted,continuationDecisionOwed,canRequestContinuation}), businessSignature,
@@ -193,8 +197,8 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     businessChanged: isCurrentGoalBusinessSignature(goal.business_signature) && goal.business_signature !== businessSignature,
     healthyExecution, partnerHealthyExecution, legitimateBackoff, ...(facts.idleSince===undefined ? {} : { idleSince:facts.idleSince }),
     ...(typeof pending?.turn_retry_at==='string' && pending.turn_retry_at>now && !legitimateBackoff && !isTerminalTurnFailure(text(pending.turn_failure_reason_code)??'') ? {invalidRetryInputId:String(pending.input_id)} : {}),
-    hasKnownNextStep:queuedWork || continuationDecisionOwed,...(blockedNextStep===undefined ? {} : {blockedNextStep}),stateContradiction:n(work,'active')>activeWithOwner,canSynthesize,canFinalize,canRequestContinuation,
-    mustFinalize:canFinalize && (finishedReview || goal.disposition==='BLOCKED' && n(work,'unresolved')>0 && n(work,'recoverable')===0),
+    hasKnownNextStep:continuationDecisionOwed,...(blockedNextStep===undefined ? {} : {blockedNextStep}),stateContradiction:unwitnessedDispatch,canSynthesize,canFinalize,canRequestContinuation,
+    mustFinalize:canFinalize && finishedReview,
     hasPendingInput: hasQueue,hasPendingInterjections:typeof goal.interjection_watermark==='number',hasQueuedInterjectionInspection:queuedInterjections, needsInspection: n(work,"active")>0 && (typeof goal.pending_inspection_signature==='string'
       || typeof goal.business_signature==='string' && goal.business_signature!==businessSignature
       || goal.business_signature===null && n(work,'failed')>0 && goal.inspected_business_signature!==businessSignature),

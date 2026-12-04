@@ -26,7 +26,7 @@ export const CONTINUATION_DECISION_FROM_SQL = `FROM joi_harness_maps m
   JOIN joi_inbox_messages g ON g.input_id=m.goal_input_id`;
 
 const CONTINUATION_DECISION_IDLE_SQL = `m.status='ACTIVE'
-  AND rs.synthesized_revision=rs.revision AND o.disposition='CONTINUE'
+  AND rs.synthesized_revision=rs.revision AND o.disposition IN ('CONTINUE','BLOCKED')
   AND o.completed_at>=COALESCE(g.reopened_at,g.created_at)
   AND ${joiUserGoalRootSql("g")}
   AND g.status='CONSUMED' AND g.clarification_reason_code IS NULL
@@ -47,7 +47,7 @@ const CONTINUATION_DECISION_IDLE_SQL = `m.status='ACTIVE'
       AND i.status='PENDING' AND i.failed_at IS NULL AND i.canceled_at IS NULL AND i.dismissed_at IS NULL
       AND (intent.input_id IS NULL OR intent.epoch=l.epoch))`;
 
-export const CONTINUATION_DECISION_READY_SQL = `${CONTINUATION_DECISION_IDLE_SQL} AND ${CONTINUATION_PAUSED_SQL}`;
+export const CONTINUATION_DECISION_READY_SQL = `${CONTINUATION_DECISION_IDLE_SQL} AND o.disposition='CONTINUE' AND ${CONTINUATION_PAUSED_SQL}`;
 const RECOVERY_DECISION_READY_SQL = `${CONTINUATION_DECISION_IDLE_SQL} AND EXISTS(SELECT 1 FROM joi_goal_liveness l
   WHERE l.goal_input_id=m.goal_input_id AND l.no_progress_count>=${String(GOAL_NO_PROGRESS_LIMIT)})`;
 

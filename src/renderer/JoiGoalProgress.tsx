@@ -4,6 +4,7 @@ import { ClockIcon, PulseIcon, XIcon } from "@phosphor-icons/react";
 import type { JoiGoalProgressDto, JoiGoalTurnProgressDto } from "../shared/joi.js";
 import { t, useI18n } from "./i18n.js";
 import { goalLifecycleLabel, goalLifecycleExecutionLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
+import { WorkspaceWait } from "./WorkspaceWait.js";
 
 const STATE_KEYS = {
   QUEUED: "home.joiProgressQueued", RUNNING: "home.joiProgressRunning", WAITING_PARTNERS: "home.joiProgressPartners",
@@ -121,6 +122,7 @@ function ProgressFacts({ progress, time }: { progress: JoiGoalProgressDto; time:
     {!terminal && now - Date.parse(progress.updatedAt) >= 60_000 ? <p className="joi-progress-quiet">{t("home.joiProgressQuiet", { duration: duration(progress.updatedAt, now) })}</p> : null}
     <div className="joi-progress-counts"><p>{t("home.joiProgressCounts", { turns: String(progress.turnCount), reviews: String(progress.reviewCount) })}</p>
       <p>{t("home.joiProgressWork", { completed: String(progress.work.completed), active: String(progress.work.active), failed: String(progress.work.failed), total: String(progress.work.total) })}</p></div>
+    {progress.workspaceWaits?.map(wait => <p key={wait.workId}><WorkspaceWait wait={wait} detailed /></p>)}
     <section className="joi-progress-history" aria-label={t("home.joiProgressRecent")}>
       <h3>{t("home.joiProgressRecent")}</h3><p>{t("home.joiProgressRecentLimit")}</p>
       {progress.recentTurns.length === 0 ? <p className="plain-empty">{t("home.joiProgressNoTurns")}</p> : <ol>

@@ -9,6 +9,13 @@ const base = {
 };
 
 describe("joi system prompt", () => {
+  it("plans bounded shared-workspace writes and preserves read-only inspection without changing a bound directory", () => {
+    const prompt = buildJoiSystemPrompt(base);
+    expect(prompt).toContain("A WRITE Work holds its workspace lease for the whole SDK execution");
+    expect(prompt).toContain("Use READ with built-in read, find, grep, ls and git_read for observational work");
+    expect(prompt).toContain("Reuse passing checks for the same code state");
+    expect(prompt).toContain("Never move a bound workspace or invent a narrower write root to claim concurrency");
+  });
   it("NSDK-01 plans native authorized writers at their initial access rather than a speculative READ stage", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt).toContain("New local WRITE Work acquires WRITE before the SDK starts");

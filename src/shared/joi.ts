@@ -422,6 +422,7 @@ export interface JoiGoalMapPathDto {
   status: "CLOSED" | "OPEN" | "OUT_OF_SCOPE";
   workId?: string;
   workStatus?: "PLANNED" | "READY" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "CANCELED";
+  workspaceWait?: WorkspaceWaitDto;
   resolvedDecisionId?: string;
 }
 
@@ -486,6 +487,7 @@ export interface JoiGoalPartnerInspectionDto {
   ownerHeartbeatAt?: string;
   executionPhase?: LocalExecutionPhaseDto;
   waitReason?: ExecutionWaitReasonDto;
+  workspaceWait?: WorkspaceWaitDto;
   generation?: number;
   supervisionAvailable: boolean;
   supervision?: {
@@ -530,6 +532,8 @@ export interface JoiGoalTurnProgressDto {
 /** Safe execution facts only; private reasoning and tool bodies never enter this projection. */
 export interface JoiGoalProgressDto {
   lifecycle?: JoiGoalLifecycleDto;
+  workspaceWaits?: (WorkspaceWaitDto & { workId: string })[];
+  workspaceWaitsComplete?: boolean;
   recoveryBlock?: { workId: string; reason: "STOPPING" | "STOP_UNCONFIRMED" | "ACTIVE_WORK" };
   state: "QUEUED" | "RUNNING" | "WAITING_PARTNERS" | "WAITING_USER" | "RECOVERING" | "IDLE" | "COMPLETED" | "FAILED" | "CANCELED";
   stage?: JoiGoalProgressStageDto;
@@ -674,6 +678,15 @@ export interface JoiHomeFeedDto {
 export type WorkbenchAgentStatusDto = "IDLE" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "CANCELED" | "UNKNOWN";
 export type LocalExecutionPhaseDto = "READ_QUEUED" | "READ_RUNNING" | "WRITE_QUEUED" | "WRITE_RUNNING";
 export type ExecutionWaitReasonDto = "CAPACITY" | "WORKSPACE_READ" | "WORKSPACE_WRITE";
+
+export interface WorkspaceWaitDto {
+  reason: "WORKSPACE_READ" | "WORKSPACE_WRITE";
+  waitingSince: string;
+  queuePosition?: number;
+  lastProgressAt?: string;
+  blockerCount: number;
+  blockers: { workId: string; title?: string; kind: "LEASE" | "QUEUE" | "QUARANTINE"; lastProgressAt?: string }[];
+}
 
 export interface WorkbenchAgentCardDto {
   supervision?: {

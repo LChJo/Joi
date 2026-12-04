@@ -4,6 +4,7 @@ import type { JoiGoalInspectionPageDto, JoiGoalPartnerInspectionDto } from "../.
 import { DomainError } from "../../domain/errors.js";
 import { reduceGoalLifecycle } from "../../domain/work/goal-lifecycle.js";
 import { goalLifecycleDto, loadGoalCheckCandidate } from "./sqlite-goal-lifecycle.js";
+import { queryWorkspaceWaits } from "./sqlite-workspace-waits.js";
 
 const str=(value: unknown): string | undefined => typeof value==='string' ? value : undefined;
 
@@ -59,13 +60,17 @@ export function queryGoalPartnerInspection(db: DatabaseSync, input: GoalPartnerI
     LEFT JOIN work_recovery_attempts recovery ON recovery.replacement_work_id=w.work_id
     WHERE w.input_id=? AND w.workbench_id=? AND w.work_id>? AND (? IS NULL OR w.work_id=?)
     ORDER BY w.work_id LIMIT ?`).all(input.goalInputId,input.workbenchId,after ?? '',input.workId ?? null,input.workId ?? null,limit+1);
-  page.items=rows.slice(0,limit).map(row => {
+  const visible = rows.slice(0,limit);
+  const waits = queryWorkspaceWaits(db, visible.filter(row => row.phase === 'READ_QUEUED' || row.phase === 'WRITE_QUEUED').map(row => String(row.work_id)), now);
+  page.items=visible.map(row => {
     const item: JoiGoalPartnerInspectionDto={ workId: String(row.work_id),status: String(row.status),accessMode: String(row.access_mode),
       supervisionAvailable: typeof row.state==='string',quarantined: row.quarantined===1,dependencies: { total: 0,completed: 0,failed: 0,waiting: 0 } };
     for (const [field,column] of [['attemptId','dispatch_attempt_id'],['partnerRevisionId','partner_revision_id'],['partnerId','partner_id'],['runId','run_id'],['runStatus','run_status'],
       ['startedAt','started_at'],['ownerHeartbeatAt','heartbeat_at']] as const) if (str(row[column])!==undefined) item[field]=String(row[column]);
     if (str(row.phase)!==undefined) item.executionPhase=row.phase as JoiGoalPartnerInspectionDto['executionPhase'] & string;
     if (str(row.wait_reason)!==undefined) item.waitReason=row.wait_reason as JoiGoalPartnerInspectionDto['waitReason'] & string;
+    const workspaceWait = waits.get(item.workId);
+    if (workspaceWait !== undefined) item.workspaceWait = workspaceWait;
     if (typeof row.generation==='number') item.generation=row.generation;
     if (typeof row.state==='string') item.supervision={ state: row.state as NonNullable<JoiGoalPartnerInspectionDto['supervision']>['state'],
       lastProgressAt: String(row.last_progress_at),lastActivityAt: String(row.last_activity_at),outputBytes: Number(row.output_bytes),

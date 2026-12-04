@@ -619,7 +619,7 @@ describe("SqliteJoiHarnessRepository", () => {
     else expect(await store.load(goalInputId, now)).toMatchObject({ policyClass: "FINISHED", detailedState: "COMPLETED_WITH_GAPS" });
   });
 
-  it("can still settle a blocked result with authoritative partial delivery after effective recovery is exhausted", async () => {
+  it("preserves a blocked partial delivery for the user's decision after effective recovery is exhausted", async () => {
     const goalInputId = "goal-blocked-partial-settlement";
     const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
     await repository.createMap({ workbenchId, goalInputId, now: NOW });
@@ -633,7 +633,9 @@ describe("SqliteJoiHarnessRepository", () => {
     const now = new Date(Date.parse(NOW)+180_000);
     await new GoalLivenessComponent({ store, gate: { hasReadySource } }).update({ clock: fixture.clock, now, tickId: 1 });
     expect(hasReadySource).not.toHaveBeenCalled();
-    expect(await store.load(goalInputId, now.toISOString())).toMatchObject({ policyClass: "FINISHED", detailedState: "COMPLETED_WITH_GAPS" });
+    expect(await store.load(goalInputId, now.toISOString())).toMatchObject({ policyClass: "WAITING_USER", detailedState: "NEEDS_SUPPLEMENT" });
+    expect(fixture.database.transaction(db => db.prepare("SELECT disposition FROM joi_goal_outcomes WHERE input_id=?").get(goalInputId)))
+      .toEqual({ disposition: "BLOCKED" });
     expect(await repository.listContinuationDecisionSeeds()).toEqual([]);
   });
 

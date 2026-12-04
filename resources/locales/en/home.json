@@ -1,4 +1,12 @@
 {
+  "workspaceWaitElapsed": { "message": "Waiting {minutes} min", "placeholders": { "minutes": "string" } },
+  "workspaceWaitPosition": { "message": "Queue position {position}", "placeholders": { "position": "string" } },
+  "workspaceBlockedBy": { "message": "Waiting for: {title}", "placeholders": { "title": "string" } },
+  "workspaceAnotherTask": "Another task",
+  "workspaceQuarantined": "Waiting for execution to stop safely",
+  "workspaceMoreBlockers": { "message": "{count} more blocking tasks", "placeholders": { "count": "string" } },
+  "workspaceProgressUnavailable": "No progress from the blocker has been confirmed; the queue will be checked.",
+  "workspaceLastProgress": { "message": "Blocker's last progress: {time}", "placeholders": { "time": "string" } },
   "nativeRunWarning": { "message": "The native engine reported a recoverable error. The task is continuing.", "sourceText": "原生引擎报告可恢复错误，任务仍在继续。" },
   "supervisionStopping": "Stopping execution",
   "supervisionUnconfirmed": "Stop unconfirmed",

@@ -755,6 +755,14 @@ export interface MessageParameters {
   "exportState.pair": undefined;
   "exportState.resume": undefined;
   "exportState.none": undefined;
+  "home.workspaceWaitElapsed": { "minutes": string };
+  "home.workspaceWaitPosition": { "position": string };
+  "home.workspaceBlockedBy": { "title": string };
+  "home.workspaceAnotherTask": undefined;
+  "home.workspaceQuarantined": undefined;
+  "home.workspaceMoreBlockers": { "count": string };
+  "home.workspaceProgressUnavailable": undefined;
+  "home.workspaceLastProgress": { "time": string };
   "home.nativeRunWarning": undefined;
   "home.supervisionStopping": undefined;
   "home.supervisionUnconfirmed": undefined;
@@ -2817,6 +2825,14 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "exportState.pair": "Initial pairing (pair)",
     "exportState.resume": "Resume connection (resume)",
     "exportState.none": "None",
+    "home.workspaceWaitElapsed": "Waiting {minutes} min",
+    "home.workspaceWaitPosition": "Queue position {position}",
+    "home.workspaceBlockedBy": "Waiting for: {title}",
+    "home.workspaceAnotherTask": "Another task",
+    "home.workspaceQuarantined": "Waiting for execution to stop safely",
+    "home.workspaceMoreBlockers": "{count} more blocking tasks",
+    "home.workspaceProgressUnavailable": "No progress from the blocker has been confirmed; the queue will be checked.",
+    "home.workspaceLastProgress": "Blocker's last progress: {time}",
     "home.nativeRunWarning": "The native engine reported a recoverable error. The task is continuing.",
     "home.supervisionStopping": "Stopping execution",
     "home.supervisionUnconfirmed": "Stop unconfirmed",
@@ -4877,6 +4893,14 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "exportState.pair": "首次配对 pair",
     "exportState.resume": "恢复连接 resume",
     "exportState.none": "无",
+    "home.workspaceWaitElapsed": "已等待 {minutes} 分钟",
+    "home.workspaceWaitPosition": "队列第 {position} 位",
+    "home.workspaceBlockedBy": "正在等待：{title}",
+    "home.workspaceAnotherTask": "其他任务",
+    "home.workspaceQuarantined": "等待执行安全停止",
+    "home.workspaceMoreBlockers": "另有 {count} 项阻塞任务",
+    "home.workspaceProgressUnavailable": "尚未确认阻塞任务的执行进展，将核查队列。",
+    "home.workspaceLastProgress": "阻塞任务最近进展：{time}",
     "home.nativeRunWarning": "原生引擎报告可恢复错误，任务仍在继续。",
     "home.supervisionStopping": "正在停止执行",
     "home.supervisionUnconfirmed": "停止未确认",
@@ -7566,6 +7590,12 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "恢复连接 resume": "exportState.resume",
   "None": "exportState.none",
   "无": "exportState.none",
+  "Another task": "home.workspaceAnotherTask",
+  "其他任务": "home.workspaceAnotherTask",
+  "Waiting for execution to stop safely": "home.workspaceQuarantined",
+  "等待执行安全停止": "home.workspaceQuarantined",
+  "No progress from the blocker has been confirmed; the queue will be checked.": "home.workspaceProgressUnavailable",
+  "尚未确认阻塞任务的执行进展，将核查队列。": "home.workspaceProgressUnavailable",
   "The native engine reported a recoverable error. The task is continuing.": "home.nativeRunWarning",
   "原生引擎报告可恢复错误，任务仍在继续。": "home.nativeRunWarning",
   "Stopping execution": "home.supervisionStopping",

@@ -4025,6 +4025,66 @@
     "description": "No diagnostic failure",
     "placeholders": {}
   },
+  "homeWorkspaceWaitElapsed": "Waiting {minutes} min",
+  "@homeWorkspaceWaitElapsed": {
+    "description": "home.workspaceWaitElapsed",
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWorkspaceWaitPosition": "Queue position {position}",
+  "@homeWorkspaceWaitPosition": {
+    "description": "home.workspaceWaitPosition",
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWorkspaceBlockedBy": "Waiting for: {title}",
+  "@homeWorkspaceBlockedBy": {
+    "description": "home.workspaceBlockedBy",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWorkspaceAnotherTask": "Another task",
+  "@homeWorkspaceAnotherTask": {
+    "description": "home.workspaceAnotherTask",
+    "placeholders": {}
+  },
+  "homeWorkspaceQuarantined": "Waiting for execution to stop safely",
+  "@homeWorkspaceQuarantined": {
+    "description": "home.workspaceQuarantined",
+    "placeholders": {}
+  },
+  "homeWorkspaceMoreBlockers": "{count} more blocking tasks",
+  "@homeWorkspaceMoreBlockers": {
+    "description": "home.workspaceMoreBlockers",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "homeWorkspaceProgressUnavailable": "No progress from the blocker has been confirmed; the queue will be checked.",
+  "@homeWorkspaceProgressUnavailable": {
+    "description": "home.workspaceProgressUnavailable",
+    "placeholders": {}
+  },
+  "homeWorkspaceLastProgress": "Blocker''s last progress: {time}",
+  "@homeWorkspaceLastProgress": {
+    "description": "home.workspaceLastProgress",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "homeNativeRunWarning": "The native engine reported a recoverable error. The task is continuing.",
   "@homeNativeRunWarning": {
     "description": "home.nativeRunWarning",

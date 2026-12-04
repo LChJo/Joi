@@ -30,7 +30,7 @@ interface LeaseRequest {
 }
 
 /** Canonical sibling paths are independent; a parent covers all of its descendants. */
-function rootsOverlap(left: string,right: string): boolean {
+export function rootsOverlap(left: string,right: string): boolean {
   if (left === right) return true;
   const api = path.win32.isAbsolute(left) && path.win32.isAbsolute(right) ? path.win32 : path.posix;
   if (!api.isAbsolute(left) || !api.isAbsolute(right)) return false;

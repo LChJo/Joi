@@ -4,6 +4,7 @@ import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 import { coverageSynthesisSql } from "./sqlite-goal-result-synthesis.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { goalLifecycleDto, queryActiveGoalLifecycle } from "./sqlite-goal-lifecycle.js";
+import { queryWorkspaceWaits } from "./sqlite-workspace-waits.js";
 
 type Row = Record<string, string | number | null>;
 const LIVE = new Set(["PENDING", "RUNNING", "WAITING"]);
@@ -97,16 +98,26 @@ export function queryJoiGoalProgress(db: DatabaseSync, goalId: string): JoiGoalP
   else if (recentTurns[0]?.stage === "PLANNING" && ["FAILED","ABORTED"].includes(recentTurns[0].status)
     && recentTurns[0].startedAt >= String(goal.reopened_at ?? goal.created_at)) state = "FAILED";
   else state = "IDLE";
-  const lifecycle = queryActiveGoalLifecycle(db,goalId,new Date().toISOString());
+  const now = new Date().toISOString();
+  const lifecycle = queryActiveGoalLifecycle(db,goalId,now);
   if (lifecycle !== undefined) state=lifecycle.progressState;
   const currentStage = lifecycle?.stage ?? (["COMPLETED", "FAILED", "CANCELED"].includes(state) ? undefined
     : live?.stage ?? (pending === undefined ? undefined : stage(String(pending.input_id))));
   const timestamps = [goal.updated_at, goal.map_updated_at, goal.gate_updated_at, goal.outcome_updated_at,
     goal.canceled_at, goal.failed_at, work.updated_at, counts.updated_at, pending?.updated_at]
     .filter((value): value is string => typeof value === "string").sort();
+  const waiting = active === 0 ? [] : db.prepare(`SELECT w.work_id FROM work_items w
+    JOIN dispatch_attempts a ON a.rowid=(SELECT MAX(latest.rowid) FROM dispatch_attempts latest WHERE latest.work_id=w.work_id)
+    JOIN local_work_execution e ON e.dispatch_attempt_id=a.dispatch_attempt_id
+    WHERE w.input_id=? AND w.status IN ('PLANNED','READY','RUNNING','WAITING')
+      AND e.phase IN ('READ_QUEUED','WRITE_QUEUED') AND e.wait_reason IN ('WORKSPACE_READ','WORKSPACE_WRITE')
+    ORDER BY e.updated_at,w.work_id LIMIT 21`).all(goalId);
+  const workspaceWaits = Array.from(queryWorkspaceWaits(db, waiting.slice(0,20).map(row => String(row.work_id)), now), ([workId, wait]) => ({ workId, ...wait }));
   return {
     ...(lifecycle === undefined ? {} : { lifecycle: goalLifecycleDto(lifecycle) }),
     ...(recoveryBlock === undefined ? {} : { recoveryBlock }),
+    workspaceWaits,
+    workspaceWaitsComplete: waiting.length <= 20,
     state, ...(currentStage === undefined ? {} : { stage: currentStage }),
     startedAt: String(goal.created_at), updatedAt: timestamps.at(-1) ?? String(goal.updated_at),
     turnCount: Number(counts.turns), reviewCount: Number(counts.reviews),

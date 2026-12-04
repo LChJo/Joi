@@ -1,5 +1,7 @@
 # README 实现追踪矩阵
 
+工作区排队进展与长占锁控制（AC-14/33/44/46/48/53/64/67、[QP-01–07](workspace-queue-progress-spec.md)）：`goal-queue-progress.test.ts` 覆盖逐项进展证明、目录重叠、续跑/租约代次、容量、恢复额度和公共等待投影；`sqlite-workspace-lease.test.ts` 保留物理互斥与独立目录并行；`goal-detail-presentation.test.tsx` 验证等待解释及摘要刷新清除旧等待；`joi-system-prompt.test.ts` 保留读取权限、定向验证与用户绑定边界。所有回归使用合成数据。
+
 原生 SDK 工具详情、部分产物和工具组结果（AC-60/61/62、CHAT-17）：`native-sdk-observability.test.ts` 覆盖两引擎的私密轨迹、脱敏/截断、完成帧补全、进度关联、可恢复错误和失败后的部分交付；`sqlite-workbench-agent-traces.test.ts` 覆盖实际详情可用性且正文不进入公共投影；`conversation-output.test.tsx` 覆盖组内成功/失败和无轨迹不提供入口；`goal-artifact-paging.test.ts`、`workspace-output-artifacts.test.ts`、`artifact-presentation.test.ts` 覆盖新采集、历史计数/分页和展示使用相同缓存过滤且保留发布交付物。本地模拟协议验证不替代真实供应商与发布验收。
 
 AC-07/14/44/48/53 搭档就绪与路径事实一致性：Windows Worker 的大小写环境变量与本机 CLI 解析对应 `mana-executable-resolver.test.ts`；模型源禁用、移除、恢复、读取失败及原生引擎隔离对应 `partner-registry-service.test.ts`；路径身份复用、终态关闭、恢复重开、决策/排除/清图保护及历史重复分页对应 `sqlite-joi-harness-repository.test.ts`，详情与契约兼容对应 `joi-goal-detail.test.ts` / `joi-goal-detail-http.test.ts`。验收条款见 [搭档就绪与路径事实一致性](07-roadmap-and-acceptance.md#2026-11-15-搭档就绪与路径事实一致性ac-0714444853)。

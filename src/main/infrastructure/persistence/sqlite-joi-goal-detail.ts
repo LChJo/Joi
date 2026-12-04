@@ -7,6 +7,7 @@ import { fullGoalDisplayText, readGoalReplyHistory } from "./sqlite-goal-require
 import { visibleHarnessPathSql } from "./sqlite-joi-harness-paths.js";
 import { interjectionProjection } from "./sqlite-goal-interjections.js";
 import { queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
+import { queryWorkspaceWaits } from "./sqlite-workspace-waits.js";
 
 type Row = Record<string, string | number | null>;
 const display = (value: string | number | null | undefined): string => sanitizeAgentConversationText(String(value ?? "")).replace(/\r\n?/gu, "\n").trim();
@@ -63,11 +64,16 @@ export function queryJoiGoalDetail(db: DatabaseSync, goalId: string, page: Retur
     LEFT JOIN joi_harness_paths p ON p.path_id=f.graduated_path_id AND p.goal_input_id=f.goal_input_id
       AND p.layer>? AND ${visibleHarnessPathSql("p")}
     WHERE f.goal_input_id=? ORDER BY f.created_at DESC,f.fog_id DESC LIMIT ? OFFSET ?`).all(retiredThrough, goalId, page.limit, page.offset) as Row[];
-  harness.paths = paths.map((row) => ({
+  const waits = queryWorkspaceWaits(db, paths.filter(row => row.work_id !== null && ['PLANNED','READY','RUNNING','WAITING'].includes(String(row.work_status))).map(row => String(row.work_id)), new Date().toISOString());
+  harness.paths = paths.map((row) => {
+    const workspaceWait = waits.get(String(row.work_id));
+    return {
       pathId: String(row.path_id), layer: Number(row.layer), title: display(row.title), status: row.status as JoiGoalMapPathDto["status"],
       ...(row.work_id === null ? {} : { workId: String(row.work_id), workStatus: row.work_status as NonNullable<JoiGoalMapPathDto["workStatus"]> }),
       ...(row.decision_id === null ? {} : { resolvedDecisionId: String(row.decision_id) }),
-  }));
+      ...(workspaceWait === undefined ? {} : { workspaceWait }),
+    };
+  });
   harness.decisions = decisions.map((row) => ({ decisionId: String(row.decision_id), kind: row.kind as JoiGoalMapDetailDto["decisions"][number]["kind"],
     summary: display(row.summary), detail: display(row.detail), createdAt: String(row.created_at) }));
   harness.fog = fog.map((row) => ({ fogId: String(row.fog_id), note: display(row.note), status: row.status as JoiGoalMapDetailDto["fog"][number]["status"],
