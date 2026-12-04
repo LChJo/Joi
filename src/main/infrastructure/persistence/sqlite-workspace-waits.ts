@@ -19,7 +19,14 @@ export function queryWorkspaceWaits(db: DatabaseSync, workIds: readonly string[]
     WHERE w.work_id IN (SELECT value FROM json_each(?)) AND w.status IN ('PLANNED','READY','RUNNING','WAITING')
       AND e.phase IN ('READ_QUEUED','WRITE_QUEUED') AND e.wait_reason IN ('WORKSPACE_READ','WORKSPACE_WRITE')`).all(JSON.stringify(workIds));
   if (targets.length === 0) return result;
-  const queues = db.prepare(`SELECT q.*,w.title,w.workbench_id,COALESCE(generation.generation,0)+1 AS expected_generation FROM workspace_write_waiters q
+  const queues = db.prepare(`SELECT q.*,w.title,w.workbench_id,COALESCE(generation.generation,0)+1 AS expected_generation,
+      EXISTS(SELECT 1 FROM dispatch_attempts a JOIN local_work_execution e ON e.dispatch_attempt_id=a.dispatch_attempt_id
+        LEFT JOIN outbox o ON o.outbox_id=a.outbox_id LEFT JOIN partner_runs r ON r.dispatch_attempt_id=a.dispatch_attempt_id
+        WHERE a.rowid=(SELECT MAX(latest.rowid) FROM dispatch_attempts latest WHERE latest.work_id=q.work_id)
+          AND e.phase IN ('READ_QUEUED','WRITE_QUEUED') AND e.wait_reason IN ('WORKSPACE_READ','WORKSPACE_WRITE')
+          AND (a.status IN ('PENDING','DISPATCHED','ACCEPTED','RUNNING') AND o.status IN ('PENDING','CLAIMED')
+            OR a.status='RUNNING' AND r.status='RUNNING')) AS has_dispatch_owner
+    FROM workspace_write_waiters q
     JOIN work_items w ON w.work_id=q.work_id JOIN joi_inbox_messages i ON i.input_id=w.input_id
     LEFT JOIN workspace_lease_generations generation ON generation.work_id=w.work_id
     LEFT JOIN joi_goal_execution_gates g ON g.goal_input_id=COALESCE(i.goal_input_id,i.input_id)
@@ -63,7 +70,7 @@ export function queryWorkspaceWaits(db: DatabaseSync, workIds: readonly string[]
       && rootsOverlap(String(other.root_key), String(queue.root_key)) && incompatible(queue.access_mode, other.access_mode));
     const quarantined = quarantines.filter(other => rootsOverlap(String(other.root_key), String(queue.root_key)));
     const dates = [...holders.map(other => other.progress_at), ...earlier.map(other => progress.get(String(other.work_id)))];
-    progress.set(String(queue.work_id), queue.generation === queue.expected_generation && quarantined.length === 0 && dates.length > 0 && dates.every((at): at is string => typeof at === "string")
+    progress.set(String(queue.work_id), queue.has_dispatch_owner === 1 && queue.generation === queue.expected_generation && quarantined.length === 0 && dates.length > 0 && dates.every((at): at is string => typeof at === "string")
       ? oldest(dates) : undefined);
     observations.set(String(queue.work_id), { earlier, holders, quarantined });
   }

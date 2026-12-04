@@ -31,7 +31,7 @@ export function goalResourceProgress(db: DatabaseSync, goalId: string, now: stri
     const globalFull = snapshot.globalAvailable === 0 && ['CAPACITY','local_dispatch_global_capacity'].includes(String(owner.wait_reason));
     const partnerFull = snapshot.partners[String(owner.partner_id)]?.available === 0 && ['CAPACITY','local_dispatch_partner_capacity'].includes(String(owner.wait_reason));
     if (!globalFull && !partnerFull) return undefined;
-    return capacityOwners.filter(holder => holder.work_id !== owner.work_id && (globalFull || holder.partner_id === owner.partner_id))
+    return capacityOwners.filter(holder => holder.work_id !== owner.work_id && (!partnerFull || holder.partner_id === owner.partner_id))
       .map(holder => String(holder.last_progress_at)).sort().at(-1);
   });
 }

@@ -5408,12 +5408,12 @@
     {
       "id": "a1198776-1d36-4039-9121-898ff03c5b6c",
       "kind": "source-code",
-      "claim": "Queue witnesses bind live workspace holders and root quarantine or saturated global/per-partner capacity from the actual controller. Queued metadata and unrelated partner progress cannot substitute for the awaited resource. Observes every current queued attempt separately. Shared workspace observation follows conflicting FIFO chains and parent roots using lease generations. CAPACITY uses actual global or matching partner saturation with progressing owners; missing observations remain unknown.",
+      "claim": "Queue witnesses bind live workspace holders and root quarantine or saturated global/per-partner capacity from the actual controller. Queued metadata and unrelated partner progress cannot substitute for the awaited resource. Observes every current queued attempt separately. Shared workspace observation follows conflicting FIFO chains and parent roots using lease generations. CAPACITY uses actual global or matching partner saturation with progressing owners; missing observations remain unknown. When global and partner capacity are both full, progress must come from the constrained partner; another partner cannot mask a stale matching owner.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-resource-witness.ts"
       },
-      "hash": "cc1399db9f49368ffda7f427f50f30c70316411bba5d758f5e6711de476ac44a",
-      "observedAt": "2026-12-04T15:39:15.296Z",
+      "hash": "6ce152fd488a62b3ff5c8f5ae8916337c4f498edb2bf7895afd5ae973dea1921",
+      "observedAt": "2026-12-04T16:36:16.908Z",
       "range": {
         "startLine": 1,
         "endLine": 37
@@ -6824,15 +6824,15 @@
     {
       "id": "d4b822c3-93d5-4b13-8114-05b59652f490",
       "kind": "source-code",
-      "claim": "One read-only snapshot binds current waiters to persisted lease generations, physical-root overlap, earlier conflicting FIFO requests, live owners and quarantine. Public metadata excludes root keys and private bodies; same-workbench titles are sanitized and blocker lists are bounded.",
+      "claim": "One read-only snapshot binds current waiters to persisted lease generations, physical-root overlap, earlier conflicting FIFO requests, live owners and quarantine. Public metadata excludes root keys and private bodies; same-workbench titles are sanitized and blocker lists are bounded. Every FIFO predecessor needs a current queued execution with a durable dispatch outbox or running owner before it can relay progress. Ownerless predecessors remain visible blockers without inheriting sibling lease progress.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-workspace-waits.ts"
       },
-      "hash": "0f2d5aa5effa5b06f69c55cc5a38690097042250e3cd9fa28d1c9ecf288c9683",
-      "observedAt": "2026-12-04T15:39:15.296Z",
+      "hash": "4c31a6e5533661ead5f3abca9e115f82489fe846b3730bca69bf2627984ea070",
+      "observedAt": "2026-12-04T16:36:16.909Z",
       "range": {
         "startLine": 1,
-        "endLine": 95
+        "endLine": 102
       }
     },
     {
@@ -6852,29 +6852,29 @@
     {
       "id": "7e1ab87b-0def-4ef4-8846-82a5cbbf8169",
       "kind": "source-code",
-      "claim": "Disposable SQLite covers stalled pending dispatch, healthy hour-long waits, root overlap and sibling independence, FIFO chains, continuation and later lease generations, quarantine, expiry, saturated capacity, unrelated healthy siblings, true recovery exhaustion, preserved dispatch identity and user continuation, plus safe inspection and route projections.",
+      "claim": "Disposable SQLite covers stalled pending dispatch, healthy hour-long waits, root overlap and sibling independence, FIFO chains, continuation and later lease generations, quarantine, expiry, saturated capacity, unrelated healthy siblings, true recovery exhaustion, preserved dispatch identity and user continuation, plus safe inspection and route projections. Counterexamples cover stale versus healthy matching partner under simultaneous capacity limits, and owned versus ownerless parent FIFO writers blocking sibling readers.",
       "location": {
         "path": "tests/integration/goal-queue-progress.test.ts"
       },
-      "hash": "655d8c110459b0a3fca3710c4de97522a8e13f416cd7f8a8187f87d6675c9106",
-      "observedAt": "2026-12-04T15:39:15.296Z",
+      "hash": "2c700f14a22806b8f76cf9df5abfd3d1808d1e53a3a60d05ba9b6746bc69d714",
+      "observedAt": "2026-12-04T16:36:16.910Z",
       "range": {
         "startLine": 1,
-        "endLine": 289
+        "endLine": 320
       }
     },
     {
       "id": "b2ccc42f-f736-49dc-8a15-ad89c079a0a4",
       "kind": "document",
-      "claim": "QP-01 through QP-07 define witnessed queues, preserved mutual exclusion, bounded effective recovery, safe wait projections and scoped Work planning; production rollout and provider performance remain separate.",
+      "claim": "QP-01 through QP-07 define witnessed queues, preserved mutual exclusion, bounded effective recovery, safe wait projections and scoped Work planning; production rollout and provider performance remain separate. QP-02 and QP-03 explicitly require owned FIFO chains and progress from the constrained partner when both capacity limits apply.",
       "location": {
         "path": "docs/workspace-queue-progress-spec.md"
       },
-      "hash": "f043fb4ec8a772ab60f9ab3f1ab7ef530a63f38407bcb75a8b2895fb7a909363",
-      "observedAt": "2026-12-04T15:39:15.296Z",
+      "hash": "5f2a8cafdcee58ebc027fa7a1cf1111649bef2360779e7b74b27ef842b2b66c7",
+      "observedAt": "2026-12-04T16:36:16.910Z",
       "range": {
         "startLine": 1,
-        "endLine": 17
+        "endLine": 19
       }
     },
     {
