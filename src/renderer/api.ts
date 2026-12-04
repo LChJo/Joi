@@ -332,6 +332,10 @@ export class DigitalLifeApi {
       method: "POST",
     });
   }
+  moveReplyToExecution(goalId: string, sequence: number) {
+    return this.request<{ placement: "EXECUTION" }>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/history/${String(sequence)}/execution`, { method: "POST" });
+  }
+
   archiveJoiMessage(inputId: string) {
     return this.request<JoiAcceptedMessageDto>(`/api/v1/joi/messages/${encodeURIComponent(inputId)}/archive`, {
       method: "POST",

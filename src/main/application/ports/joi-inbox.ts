@@ -27,6 +27,7 @@ export interface JoiInboxRecord {
 }
 
 export interface JoiInboxRepository {
+  moveReplyToExecution?(inputId: string, sequence: number): Promise<void>;
   /** Files a finished goal out of the home feed. Reversible, unlike {@link dismiss}. */
   archive(inputId: string): Promise<JoiInboxRecord | null>;
   cancel(inputId: string): Promise<JoiInboxRecord | null>;

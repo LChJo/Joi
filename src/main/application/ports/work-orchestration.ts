@@ -1,3 +1,4 @@
+import type { RequirementSource } from "../../domain/work/goal-requirements.js";
 import type { WorkAccessMode, WorkDependency, WorkItem } from "../../domain/work/work.js";
 import type { WorkItemDto } from "../../../shared/joi.js";
 import type { LocalExecutionCapabilities, WorkExecutionNeed } from "../../domain/work/work-execution-needs.js";
@@ -36,6 +37,8 @@ export type WorkAcceptanceCheck =
   | { kind: "FILE_EXISTS"; relativePath: string };
 
 export interface WorkBrief {
+  replyActionSources?: RequirementSource[];
+  plannedLayer?: number;
   executionNeeds?: WorkExecutionNeed[];
   acceptanceChecks: WorkAcceptanceCheck[];
   briefVersion?: 2 | 3;
@@ -89,7 +92,7 @@ export interface GoalWorkListPage { items: GoalWorkListItem[]; nextCursor?: stri
 export interface WorkPlanRepository {
   // eslint-disable-next-line @typescript-eslint/no-invalid-void-type -- Ordinary commits have no result; duplicate supplements return their persisted reference.
   commit(plan: CommittedWorkPlan): Promise<void | SupplementReference>;
-  refreshBrief?(input: { executionNeeds?: WorkExecutionNeed[]; goalInputId: string; workbenchId: string; workId: string; turnId: string; actionId: string; instructions: string; requirementsRevision: number; requirementIds: string[]; allRequirements: boolean }): Promise<void>;
+  refreshBrief?(input: { replyActionSources?: RequirementSource[]; executionNeeds?: WorkExecutionNeed[]; goalInputId: string; workbenchId: string; workId: string; turnId: string; actionId: string; instructions: string; requirementsRevision: number; requirementIds: string[]; allRequirements: boolean }): Promise<void>;
   listForGoal?(goalInputId: string, workbenchId: string): Promise<GoalWorkListItem[]>;
   listGoalPage?(input: GoalWorkListQuery): Promise<GoalWorkListPage>;
   readBrief?(goalInputId: string, workbenchId: string, workId: string): Promise<{ workId: string; title: string; instructions: string; accessMode?: WorkAccessMode; executionNeeds?: WorkExecutionNeed[] | null; requirementsRevision?: number } | null>;

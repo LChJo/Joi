@@ -696,6 +696,19 @@ describe("joi reasoning tools", () => {
     expect(harness.clarificationCalls).toEqual([]);
   });
 
+  it("passes each Work's roadmap layer through validated dispatch", async () => {
+    const harness = makeTools();
+    const work = { title: "Verify output", partnerId: "partner_1", accessMode: "READ", executionNeeds: [],
+      instructions: "Verify the assigned output.", acceptanceChecks: [{ kind: "BODY_PRESENT" }] };
+    const args = { work: [{ ...work, key: "first", layer: 23 }, { ...work, key: "second", layer: 31 }] };
+    const validated = await harness.validate("work_dispatch", args);
+    await harness.call("work_dispatch", validated as typeof args);
+    expect(harness.planCalls[0]).toMatchObject({ work: [{ layer: 23 }, { layer: 31 }] });
+    for (const layer of [0, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      await expect(harness.validate("work_dispatch", { work: [{ ...work, key: "invalid", layer }] })).rejects.toThrow();
+    }
+  });
+
   it("tolerates omitted dependencies when a model dispatches an edge-free DAG", async () => {
     // glm-style models drop empty required arrays; a failed argument validation
     // aborts the whole Turn (pi-ai validateToolArguments throws), so both the

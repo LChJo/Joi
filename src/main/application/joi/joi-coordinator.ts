@@ -473,7 +473,7 @@ export class JoiCoordinator {
     let prompt = backgroundContext === undefined ? requestText : `Current continuation request:\n${requestText}`;
     if (input.pendingReplySources?.length) {
       prompt += "\nReread the previously classified user replies from goal_read_inputs at source revisions " + input.pendingReplySources.join(", ")
-        + ". Their lasting requirements were already classified. Check saved work and handle only unfinished one-time actions before ending this turn; do not reapply the lasting changes.";
+        + ". Their lasting requirements were already classified. Read assignedWork for the cited spans, inspect each owning Work and its result, and handle only unfinished one-time actions before ending this turn; do not reapply the lasting changes.";
     }
     let repair: ReasoningRepair | undefined;
     let partnerReviewContext: string | undefined;

@@ -119,6 +119,8 @@ describe("joi system prompt", () => {
     expect(prompt).toContain("harness_record_decision");
     expect(prompt).toContain("harness_note_fog");
     expect(prompt).toContain("Start dependency-ready deliverables across layers");
+    expect(prompt).toContain("work_dispatch.work[].layer");
+    expect(prompt).toContain("Write long Work instructions in Markdown");
     expect(prompt).toContain("Resolve related decisions together");
     expect(prompt).toContain("MAP_CLEARED");
     expect(prompt).not.toContain("harness_refine_workbench");

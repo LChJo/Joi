@@ -536,7 +536,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
   async synchronizeWorkPaths(input: { now: string }): Promise<{ closed: number; created: number }> {
     return this.database.transaction((connection) => {
       const missing = connection.prepare(`WITH missing AS MATERIALIZED (
-        SELECT w.work_id, w.input_id AS goal_input_id, w.title, w.status, w.created_at, w.planned_by_turn_id
+        SELECT w.work_id, w.input_id AS goal_input_id, w.title, w.status, w.created_at, w.planned_by_turn_id, w.planned_layer
         FROM work_items w JOIN joi_harness_maps m ON m.goal_input_id=w.input_id AND m.status='ACTIVE'
         WHERE NOT EXISTS (SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id)
         ORDER BY w.created_at, w.work_id LIMIT 100
@@ -557,13 +557,9 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
         WHERE w.input_id=? AND w.planned_by_turn_id=?`);
       const existingLegacyRound = connection.prepare(`SELECT MAX(p.layer) AS layer FROM joi_harness_paths p
         WHERE p.goal_input_id=? AND p.work_id IS NOT NULL AND p.created_at>=? AND p.created_at<=?`);
-      const latestAtWork = connection.prepare(`WITH latest AS (
+      const latestAtWork = connection.prepare(`
         SELECT layer,created_at FROM joi_harness_paths WHERE goal_input_id=$goal AND created_at<=$workAt
-        ORDER BY layer DESC,created_at DESC LIMIT 1
-      ) SELECT layer,created_at,EXISTS (SELECT 1 FROM joi_harness_paths p
-        WHERE p.goal_input_id=$goal AND p.layer=latest.layer AND p.status='OPEN' AND p.created_at<=$workAt
-          AND ${visibleHarnessPathSql("p")}
-      ) AS has_open_path FROM latest`);
+        ORDER BY layer DESC,created_at DESC LIMIT 1`);
       const insert = connection.prepare(`INSERT OR IGNORE INTO joi_harness_paths
         (path_id, goal_input_id, layer, title, status, work_id, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -577,7 +573,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
         const roundAt = typeof row.round_at === "string" ? row.round_at : undefined;
         const turnId = typeof row.planned_by_turn_id === "string" ? row.planned_by_turn_id : undefined;
         const cohort = JSON.stringify([goalId, turnId ?? null, turnId === undefined ? roundAt ?? workAt : null]);
-        let layer = assignedLayers.get(cohort);
+        let layer = typeof row.planned_layer === "number" ? row.planned_layer : assignedLayers.get(cohort);
         if (layer === undefined) {
           const existing = turnId === undefined
             ? existingLegacyRound.get(goalId, roundAt ?? workAt, workAt)
@@ -587,7 +583,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
             const latest = latestAtWork.get({ goal: goalId, workAt });
             layer = typeof latest?.layer === "number" ? latest.layer : LAYER_MIN;
             if (roundAt !== undefined && typeof latest?.created_at === "string" && latest.created_at < roundAt
-              && latest.has_open_path === 0 && layer < Number.MAX_SAFE_INTEGER) layer += 1;
+              && layer < Number.MAX_SAFE_INTEGER) layer += 1;
           }
           assignedLayers.set(cohort, layer);
         }

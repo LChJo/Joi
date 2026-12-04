@@ -882,6 +882,36 @@
     "description": "chat.questionQueueLabel",
     "placeholders": {}
   },
+  "chatGoalAddition": "Addition",
+  "@chatGoalAddition": {
+    "description": "chat.goalAddition",
+    "placeholders": {}
+  },
+  "chatGoalRevision": "Revision",
+  "@chatGoalRevision": {
+    "description": "chat.goalRevision",
+    "placeholders": {}
+  },
+  "chatGoalLesson": "Lesson",
+  "@chatGoalLesson": {
+    "description": "chat.goalLesson",
+    "placeholders": {}
+  },
+  "chatMoveToExecutionHistory": "Move to execution history",
+  "@chatMoveToExecutionHistory": {
+    "description": "chat.moveToExecutionHistory",
+    "placeholders": {}
+  },
+  "chatGoalExecutionHistory": "Execution history",
+  "@chatGoalExecutionHistory": {
+    "description": "chat.goalExecutionHistory",
+    "placeholders": {}
+  },
+  "chatHistoryMoveFailed": "Could not move this entry. Try again.",
+  "@chatHistoryMoveFailed": {
+    "description": "chat.historyMoveFailed",
+    "placeholders": {}
+  },
   "chatGoalRequirementHistory": "Requirement changes",
   "@chatGoalRequirementHistory": {
     "description": "chat.goalRequirementHistory",

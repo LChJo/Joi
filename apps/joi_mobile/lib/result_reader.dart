@@ -196,6 +196,7 @@ class _ResultReaderPageState extends State<ResultReaderPage> {
                   MessageBody(_body!),
                 if (!widget.fromHistory)
                   GoalRequirementHistory(entries: widget.goal.requirementHistory),
+                  GoalRequirementHistory(title: Msg.chatGoalExecutionHistory, entries: widget.goal.executionHistory),
               ],
             ),
             if (_menu)

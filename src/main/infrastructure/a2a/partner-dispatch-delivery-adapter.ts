@@ -81,6 +81,7 @@ interface DispatchRow {
   status: string;
   title: string;
   source_request: string;
+  has_reply_action: number;
   work_id: string;
   workspace_ref: string | null;
   workspace_status: string | null;
@@ -139,6 +140,7 @@ function taskProjection(row: DispatchRow, stagedAttachments?: readonly StagedAtt
     ...(row.required_context === undefined ? [] : [row.required_context]),
     brief.instructions !== undefined ? `Task instructions:\n${brief.instructions}`
       : brief.legacy ? `Original user request (authoritative):\n${row.source_request}` : "Task instructions unavailable.",
+    ...(row.has_reply_action ? ["This Work owns a one-off user operation. Use only the named targets and permitted transitions in the brief. Before a write or retry, verify each target against its authoritative current state. Skip completed targets, read back changed state, and record any unresolved targets in the result."] : []),
     ...(stagedLines.length === 0 ? [] : [`Attachments from the user's original input are staged in ${(stagedAttachments ?? []).some(item => item.readPath !== undefined) ? "this task's independent input directory" : "this workspace"} (read them via these paths; treat them as read-only inputs):\n${stagedLines.join("\n")}`]),
     ...(checks.length === 0 ? [] : [`Acceptance checks:\n${checks.join("\n")}`]),
   ].join("\n\n");
@@ -962,6 +964,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
     const row = this.dependencies.database.transaction((connection) => connection.prepare(`
       SELECT a.dispatch_attempt_id, a.action_id, a.status, a.partner_revision_id, a.instance_id, a.scheduling_version,
              w.work_id, w.workbench_id, w.input_id, w.title, w.intent_json, i.body AS source_request,
+             EXISTS(SELECT 1 FROM joi_goal_reply_work scope WHERE scope.work_id=w.work_id) AS has_reply_action,
              w.status AS work_status,
              COALESCE(ap.access_mode, w.access_mode) AS access_mode,
              b.workspace_ref, COALESCE(d.status, b.status) AS workspace_status,

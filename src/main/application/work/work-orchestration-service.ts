@@ -1,3 +1,4 @@
+import type { RequirementSource } from "../../domain/work/goal-requirements.js";
 import type { GoalEvidenceRepository } from "../ports/goal-evidence.js";
 import { DomainError } from "../../domain/errors.js";
 import { buildWorkExecutionWaves, createWorkItem, type WorkAccessMode, type WorkDependency } from "../../domain/work/work.js";
@@ -22,6 +23,7 @@ import type {
 } from "../ports/work-orchestration.js";
 
 interface WorkRequest {
+  replyActionSources?: RequirementSource[];
   evidenceResultIds?: string[];
   executionNeeds?: WorkExecutionNeed[];
   requirementIds?: string[];
@@ -31,6 +33,7 @@ interface WorkRequest {
   instructions?: string;
   instanceId?: string;
   key: string;
+  layer?: number;
   partnerId: string;
   sessionPolicy?: "EPHEMERAL" | "RESIDENT";
   title: string;
@@ -120,9 +123,16 @@ export class WorkOrchestrationService {
     await this.dependencies.goalGate?.assertOpen(input.inputId);
     const contract = await this.dependencies.requirements?.assertReady(input.inputId, input.requirementsRevision);
     const byKey = new Map<string, WorkRequest>();
+    let lowestPlannedLayer: number | undefined;
     for (const request of input.work) {
       if (request.workspaceRef !== undefined) throw new DomainError("work_workspace_forbidden", "Work uses its Workbench workspace automatically.");
       if (byKey.has(request.key)) throw new DomainError("work_key_duplicate", "Work keys must be unique.");
+      if (request.layer !== undefined) {
+        if (!Number.isSafeInteger(request.layer) || request.layer < 1) {
+          throw new DomainError("harness_path_invalid", "Work layer must be a positive safe integer.");
+        }
+        lowestPlannedLayer = Math.min(lowestPlannedLayer ?? request.layer, request.layer);
+      }
       validateAcceptanceChecks(request.acceptanceChecks);
       // Authoritative backstop for the schema's minItems: a Work with no acceptance check
       // cannot be verified, so it must not be dispatched (BODY_PRESENT is the natural floor
@@ -176,7 +186,10 @@ export class WorkOrchestrationService {
     const briefs = items.map((item, index) => {
       const request = input.work[index];
       if (request === undefined) throw new Error("work_request_missing");
+      const plannedLayer = request.layer ?? lowestPlannedLayer;
       return {
+        ...(plannedLayer === undefined ? {} : { plannedLayer }),
+        ...(request.replyActionSources === undefined ? {} : { replyActionSources: request.replyActionSources }),
         acceptanceChecks: (request.acceptanceChecks ?? []).map((check) => ({ ...check })),
         ...(request.executionNeeds === undefined ? {} : { executionNeeds: readExecutionNeeds(request.executionNeeds) ?? [] }),
         briefVersion: contract == null ? 2 as const : 3 as const,
@@ -366,7 +379,7 @@ export class WorkOrchestrationService {
     return await this.dependencies.repository.readBrief?.(goalInputId, workbenchId, workId) ?? null;
   }
 
-  async refreshBrief(input: { executionNeeds?: WorkExecutionNeed[]; goalInputId: string; workbenchId: string; workId: string; turnId: string; actionId: string; instructions: string; requirementsRevision: number; requirementIds?: string[]; allRequirements?: boolean }): Promise<void> {
+  async refreshBrief(input: { replyActionSources?: RequirementSource[]; executionNeeds?: WorkExecutionNeed[]; goalInputId: string; workbenchId: string; workId: string; turnId: string; actionId: string; instructions: string; requirementsRevision: number; requirementIds?: string[]; allRequirements?: boolean }): Promise<void> {
     const contract = await this.dependencies.requirements?.assertReady(input.goalInputId, input.requirementsRevision);
     if (contract == null || this.dependencies.repository.refreshBrief === undefined) throw new DomainError("goal_requirements_unavailable", "Versioned task refresh is unavailable.");
     requireWorkInstructions(input.instructions);

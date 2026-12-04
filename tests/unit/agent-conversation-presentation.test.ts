@@ -1,6 +1,19 @@
 import { draftAgentConversation, maskSecretText, normalizeAgentConversationEntries, normalizeCompletionSummary, sanitizeAgentConversationText, stripPathRedactions } from "../../src/main/application/partners/agent-conversation-presentation.js";
+import { readableWorkAssignment } from "../../src/main/application/partners/work-assignment-presentation.js";
 
 describe("Agent conversation presentation", () => {
+  it("paragraphs a dense assignment at sentence boundaries and preserves authored Markdown", () => {
+    const sentence = "逐项检查用户选择的设置及其保存结果，保留每轮验证时使用的输入和步骤。";
+    const dense = sentence.repeat(8);
+    const envelope = (body: string) => "Work title: 示例\n\nTask instructions:\n" + body;
+    const display = readableWorkAssignment(envelope(dense));
+    expect(display.split("\n\n").length).toBeGreaterThan(2);
+    expect(display.replace("**示例**\n\n","").replaceAll("\n\n","")).toBe(dense);
+    expect(readableWorkAssignment(display)).toBe(display);
+    const authored = "### 交付\n\n1. 检查 `v1.7.0`。\n2. 核对以下原文。\n\n```text\nfirst\n\nAcceptance checks:\nBODY_PRESENT\n\n1) literal; 2) literal\n```";
+    expect(readableWorkAssignment(envelope(authored))).toBe("**示例**\n\n" + authored);
+    expect(readableWorkAssignment(dense)).toBe(dense);
+  });
   it("redacts private values, preserves display kinds and splits large markdown", () => {
     const entries = normalizeAgentConversationEntries({
       agentId: "agent-1",

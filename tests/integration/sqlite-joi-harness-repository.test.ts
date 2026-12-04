@@ -3,6 +3,8 @@ import path from "node:path";
 import { DomainError } from "../../src/main/domain/errors";
 import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-repository";
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository";
+import { SqliteWorkPlanRepository } from "../../src/main/infrastructure/persistence/sqlite-work-plan-repository";
+import { WorkOrchestrationService } from "../../src/main/application/work/work-orchestration-service";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
 import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store";
 import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component";
@@ -2373,13 +2375,48 @@ describe("SqliteJoiHarnessRepository", () => {
   });
 
   describe("wayfinder-driven goal lifecycle", () => {
-    it.each(["review", "follow-up", "bound review"])("automatically groups deep %s Work in the next layer without replaying old review depth", async (origin) => {
+    it("keeps dispatched roadmap layers across synchronization while layer 22 is open", async () => {
+      const goalInputId = "goal-cross-layer";
+      const { workbenchId } = seedGoal(fixture, { goalInputId, turn: true, turnStatus: "RUNNING" });
+      const turnId = `turn-${goalInputId}`;
+      const partner = await fixture.partners.add({ displayName: "Reader", kind: "local-pi", capabilities: [], skills: [], tools: [] });
+      const service = new WorkOrchestrationService({ clock: fixture.clock, ids: fixture.ids, partners: fixture.partners,
+        repository: new SqliteWorkPlanRepository(fixture.database), policy: { evaluate: () => Promise.resolve({ allowed: true }) } });
+      const work = { acceptanceChecks: [{ kind: "BODY_PRESENT" as const }], accessMode: "READ" as const,
+        instructions: "Check the assigned output.", partnerId: partner.partnerId };
+      const plan = { inputId: goalInputId, workbenchId, turnId, dependencies: [] };
+      await repository.createMap({ workbenchId, goalInputId, now: NOW });
+      fixture.database.transaction(db => db.prepare(`INSERT INTO joi_harness_paths
+        (path_id, goal_input_id, layer, title, status, created_at, updated_at)
+        VALUES ('prior-path', ?, 22, 'Old branch', 'OPEN', ?, ?)`).run(goalInputId,NOW,NOW));
+      fixture.clock.advance(Date.parse(NOW) - fixture.clock.now().getTime() + 1_000);
+      await service.plan({ ...plan, work: [
+        { ...work, key: "later", title: "第28层：标题仅为描述", layer: 31 },
+        { ...work, key: "peer", title: "Same batch" },
+        { ...work, key: "earlier", title: "Independent branch", layer: 23 },
+        { ...work, key: "related", title: "Related branch", layer: 23 },
+      ] });
+      const now = fixture.clock.now().toISOString();
+      await expect(repository.synchronizeWorkPaths({ now })).resolves.toEqual({ created: 4, closed: 0 });
+      await expect(repository.synchronizeWorkPaths({ now })).resolves.toEqual({ created: 0, closed: 0 });
+      const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      const map = (await feed.loadGoalDetail(goalInputId, { offset: 0, limit: 10 }))?.harness;
+      expect(map).toMatchObject({ currentLayer: 31, pathCount: 5 });
+      expect(Object.fromEntries(map?.paths.map(path => [path.title, path.layer]) ?? [])).toEqual({
+        "Old branch": 22, "第28层：标题仅为描述": 31, "Same batch": 23, "Independent branch": 23, "Related branch": 23,
+      });
+      expect(map?.paths).toContainEqual(expect.objectContaining({ pathId: "prior-path", status: "OPEN" }));
+      await expect(service.plan({ ...plan, work: [{ ...work, key: "invalid", title: "Invalid", layer: 1.5 }] }))
+        .rejects.toMatchObject({ code: "harness_path_invalid" });
+    });
+
+    it.each(["review", "follow-up", "bound review", "open layer"])("automatically groups deep %s Work in the next layer without replaying old review depth", async (origin) => {
       const goalInputId = "goal-deep-review";
       const { workbenchId } = seedGoal(fixture, { goalInputId, status: "CONSUMED", turn: true });
       const legacyPathAt = "2026-08-06T10:00:01.000Z";
       const nextTurnAt = "2026-08-06T10:00:02.000Z";
       const workCreatedAt = "2026-08-06T10:00:03.000Z";
-      const turnId = origin === "bound review" ? "deep-review-turn" : null;
+      const turnId = origin === "bound review" || origin === "open layer" ? "deep-review-turn" : null;
       await repository.createMap({ workbenchId, goalInputId, now: NOW });
       fixture.database.transaction(db => {
         const review = db.prepare(`INSERT INTO joi_inbox_messages
@@ -2397,7 +2434,7 @@ describe("SqliteJoiHarnessRepository", () => {
             VALUES (?,?,?,'deep-review-session','COMPLETED',?,?)`).run(turnId,nextReview,workbenchId,nextTurnAt,nextTurnAt);
         }
         db.prepare(`INSERT INTO joi_harness_paths (path_id,goal_input_id,layer,title,status,created_at,updated_at)
-          VALUES ('legacy-path',?,32,'Settled path','CLOSED',?,?)`).run(goalInputId,legacyPathAt,legacyPathAt);
+          VALUES ('legacy-path',?,32,'Prior path',?,?,?)`).run(goalInputId,origin === "open layer" ? "OPEN" : "CLOSED",legacyPathAt,legacyPathAt);
       });
       if (origin === "follow-up") {
         fixture.clock.advance(Date.parse(nextTurnAt) - fixture.clock.now().getTime());

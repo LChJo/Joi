@@ -155,6 +155,12 @@ export class JoiInboxService {
       : this.dependencies.repository.cancelQueued();
   }
 
+  async moveReplyToExecution(inputId: string, sequence: number): Promise<void> {
+    if (!Number.isSafeInteger(sequence) || sequence < 1) throw new DomainError("goal_history_entry_missing", "Select an existing history entry.");
+    if (!this.dependencies.repository.moveReplyToExecution) throw new DomainError("goal_history_unavailable", "History corrections are unavailable.");
+    await this.dependencies.repository.moveReplyToExecution(inputId, sequence);
+  }
+
   async archive(input: { inputId: string }): Promise<JoiAcceptedMessageDto> {
     const inputId = input.inputId.trim();
     if (inputId.length === 0 || inputId.length > 160) throw new DomainError("joi_input_invalid", "joi input is invalid.");

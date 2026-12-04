@@ -1,3 +1,5 @@
+import type { RequirementSource } from "../../domain/work/goal-requirements.js";
+import { assertGoalReplyActionsAssigned, bindGoalReplyWork } from "./sqlite-goal-reply-work.js";
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
@@ -175,8 +177,8 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       if (binding === undefined) throw new Error("work_plan_goal_binding_invalid");
       for (const brief of plan.briefs) assertGoalEvidenceReferences(connection, { goalInputId: plan.inputId, workbenchId, resultIds: brief.evidenceResultIds ?? [] });
       const insertWork = connection.prepare(`INSERT INTO work_items
-        (work_id, workbench_id, input_id, title, intent_json, access_mode, workspace_ref, status, created_at, updated_at, planned_by_turn_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+        (work_id, workbench_id, input_id, title, intent_json, access_mode, workspace_ref, status, created_at, updated_at, planned_by_turn_id, planned_layer)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
       const briefs = new Map(plan.briefs.map((brief) => [brief.workId, brief]));
       for (const item of plan.items) {
         const brief = briefs.get(item.workId);
@@ -198,9 +200,13 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
           ...(brief.executionNeeds === undefined ? {} : { executionNeeds: readExecutionNeeds(brief.executionNeeds) }),
           ...(brief.requirementsRevision === undefined ? {} : { requirementsRevision: brief.requirementsRevision, requirementIds: brief.requirementIds ?? [], allRequirements: brief.allRequirements ?? false }),
         }), item.accessMode === "NONE" ? "READ" : item.accessMode, null,
-        item.status, item.createdAt, item.updatedAt, plan.turnId,
+        item.status, item.createdAt, item.updatedAt, plan.turnId, brief.plannedLayer ?? null,
       );
       }
+      for (const brief of plan.briefs) {
+        for (const source of brief.replyActionSources ?? []) bindGoalReplyWork(connection, plan.inputId, brief.workId, source);
+      }
+      assertGoalReplyActionsAssigned(connection, plan.inputId);
       const insertAccess = connection.prepare("INSERT INTO work_access_policies (work_id, access_mode) VALUES (?, ?)");
       for (const item of plan.items) insertAccess.run(item.workId, item.accessMode);
       const insertDependency = connection.prepare("INSERT INTO work_dependencies (work_id, depends_on_work_id) VALUES (?, ?)");
@@ -352,7 +358,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
     });
   }
 
-  async refreshBrief(input: { executionNeeds?: WorkExecutionNeed[]; goalInputId: string; workbenchId: string; workId: string; turnId: string; actionId: string; instructions: string; requirementsRevision: number; requirementIds: string[]; allRequirements: boolean }): Promise<void> {
+  async refreshBrief(input: { replyActionSources?: RequirementSource[]; executionNeeds?: WorkExecutionNeed[]; goalInputId: string; workbenchId: string; workId: string; turnId: string; actionId: string; instructions: string; requirementsRevision: number; requirementIds: string[]; allRequirements: boolean }): Promise<void> {
     this.database.transaction(db => {
       const duplicate = db.prepare("SELECT work_id FROM joi_work_brief_updates WHERE action_id = ?").get(input.actionId);
       if (duplicate !== undefined) {
@@ -383,7 +389,8 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       const orderedIds=(value:unknown): unknown=>Array.isArray(value) ? value.filter((id):id is string=>typeof id==='string').sort() : value;
       const effect=(value:Record<string,unknown>)=>JSON.stringify([typeof value.instructions==='string' ? value.instructions.trim() : value.instructions,
         value.requirementsRevision,orderedIds(value.requirementIds),value.allRequirements,orderedIds(value.executionNeeds)]);
-      const effective=effect(brief)!==effect(refreshed);
+      for (const source of input.replyActionSources ?? []) bindGoalReplyWork(db, input.goalInputId, input.workId, source);
+      const effective=effect(brief)!==effect(refreshed) || Boolean(input.replyActionSources?.length);
       db.prepare("UPDATE work_items SET intent_json = ? WHERE work_id = ?").run(JSON.stringify(refreshed),input.workId);
       db.prepare("INSERT INTO joi_work_brief_updates (action_id, work_id, effective) VALUES (?, ?, ?)").run(input.actionId,input.workId,effective ? 1 : 0);
       const turn = db.prepare("SELECT updated_at FROM joi_turns WHERE turn_id = ?").get(input.turnId);

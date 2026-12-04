@@ -16,6 +16,7 @@ import { SqlitePartnerDispatchDelivery } from "../../src/main/infrastructure/a2a
 import type { PartnerRunRequest } from "../../src/main/application/ports/partner-execution.js";
 import { enqueueGoalResultSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-result-synthesis.js";
 import { AgentDispatchComponent } from "../../src/main/application/actors/components/agent-dispatch-component.js";
+import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-requirements-tools.js";
 import { createJoiReasoningTools } from "../../src/main/infrastructure/pi/joi-reasoning-tools.js";
 import { wrapPartnerRunFailure } from "../../src/main/application/partners/partner-run-failure.js";
 
@@ -47,10 +48,7 @@ async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-
     partners: fixture.partners, policy: { evaluate: async () => ({ allowed: true }) } });
   const item = { key: "run", title: "reply", partnerId: partner.partnerId, accessMode: kind === "a2a" ? "NONE" as const : "READ" as const,
     instructions: "Reply to the assigned conversation.", acceptanceChecks: [{ kind: "BODY_PRESENT" as const }], executionNeeds: [] };
-  let waves: string[][];
-  if (selection === undefined) {
-    waves = (await work.plan({ requirementsRevision: 1, inputId: "goal", turnId: "turn", workbenchId: wb.workbenchId, dependencies: [], work: [item] })).waves;
-  } else {
+  function dispatchTool() {
     const tool = createJoiReasoningTools({ workbenchId: wb.workbenchId, inputId: "goal", turnId: "turn", work,
       partners: fixture.partners, instances: fixture.instances, memory: fixture.memory, workbenches: fixture.workbenches,
       workbenchWorkspaces: fixture.workbenchWorkspaces, directoryPicker: async () => null, skills: fixture.skills,
@@ -58,6 +56,13 @@ async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-
       workbenchChanges: { suggestArchive: async () => { throw new Error("unused"); }, suggestMerge: async () => { throw new Error("unused"); } }, clarifications: inbox,
     }).find(candidate => candidate.name === "work_dispatch");
     if (tool === undefined) throw new Error("Missing dispatch tool");
+    return tool;
+  }
+  let waves: string[][];
+  if (selection === undefined) {
+    waves = (await work.plan({ requirementsRevision: 1, inputId: "goal", turnId: "turn", workbenchId: wb.workbenchId, dependencies: [], work: [item] })).waves;
+  } else {
+    const tool = dispatchTool();
     const result = await tool.execute("dispatch", { requirementsRevision: 1, work: [{ ...item,
       ...(selection === "scoped" ? { requirementIds: ["local"] } : { allRequirements: true }) }] });
     const content = result.content[0];
@@ -70,7 +75,7 @@ async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-
   if (outbox === undefined) throw new Error("fixture outbox missing");
   const claim = { outboxId: String(outbox.outbox_id), payload: JSON.parse(String(outbox.payload_json)) as { actionId: string; dispatchAttemptId: string; workId: string },
     kind: "partner.dispatch", status: "CLAIMED" as const, attemptCount: 0, availableAt: now, createdAt: now };
-  return { wb, inbox, requirements, work, repo, workId, claim };
+  return { wb, inbox, requirements, work, repo, workId, claim, item, dispatchTool };
 }
 
 function queueControllerInput(fixture: RuntimeFixture, workbenchId: string, inputId: string): void {
@@ -92,6 +97,75 @@ function delivery(fixture: RuntimeFixture, capture: (text: string, request?: Par
 }
 
 describe("requirements dispatch and start gates", () => {
+  it("allows a newer explicit correction to withdraw an unassigned batch without dispatch", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const scope = { goalInputId: "goal", workbenchId: ctx.wb.workbenchId, turnId: "turn" };
+      const source = { sourceRevision: 2, start: 0, end: 10 };
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", "Close case A"));
+      await ctx.requirements.readSource({ ...scope, sourceRevision: 2, offset: 0 });
+      await ctx.requirements.update({ ...scope, expectedRevision: 1, processedSourceRevision: 2, upserts: [], retirements: [], delegatedActions: [source] });
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", "Leave case A open"));
+      await ctx.requirements.readSource({ ...scope, sourceRevision: 3, offset: 0 });
+      await ctx.requirements.update({ ...scope, expectedRevision: 1, processedSourceRevision: 3, upserts: [], retirements: [],
+        withdrawDelegations: [{ action: source, source: { sourceRevision: 3, start: 0, end: 17 }, explicitUserCorrection: true }] });
+      expect(await ctx.requirements.readSource({ ...scope, sourceRevision: 2, offset: 0 })).toMatchObject({ assignedWork: [{ status: "CANCELED" }] });
+    } finally { await fixture.close(); }
+  });
+
+  it("binds a mixed reply's batch once while retaining only the final report in the goal", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const scope = { goalInputId: "goal", workbenchId: ctx.wb.workbenchId };
+      const operation = "Handle only cases A and B. Read their state before any retry.";
+      const report = "Deliver a final table of all cases.";
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", operation + " " + report));
+      await ctx.requirements.readSource({ ...scope, sourceRevision: 2, offset: 0, turnId: "turn" });
+      const source = { sourceRevision: 2, start: 0, end: operation.length };
+      const update = withGoalRequirementsTools([], { ...scope, turnId: "turn", requirements: ctx.requirements, work: ctx.work })
+        .find(tool => tool.name === "goal_update_requirements");
+      if (!update) throw new Error("Missing requirements tool");
+      const receipt = (raw: unknown) => update.execute("update", raw);
+      const base = { expectedRevision: 1, processedSourceRevision: 2, retirements: [] };
+      const batch = { id: "batch", text: operation, kind: "OBJECTIVE", mandatory: true, scope: "GLOBAL", source };
+      const rejected = (await receipt({ ...base, upserts: [batch] })).content[0];
+      expect(rejected?.type === "text" && rejected.text).toContain("goal_requirements_reply_impact");
+      const final = { ...batch, id: "final", text: report, kind: "DELIVERABLE", goalImpact: "FINAL_ACCEPTANCE",
+        source: { sourceRevision: 2, start: operation.length + 1, end: operation.length + 1 + report.length } };
+      await receipt({ ...base, upserts: [final], delegatedActions: [source] });
+      const display = await ctx.inbox.readDisplayText("goal");
+      expect(display).toContain(report);
+      expect(display).not.toContain(operation);
+      const plan = { inputId: "goal", turnId: "turn", workbenchId: ctx.wb.workbenchId, requirementsRevision: 2, dependencies: [] };
+      const assigned = { ...ctx.item, key: "batch", instructions: operation, replyActionSources: [source] };
+      await expect(ctx.work.plan({ ...plan, work: [ctx.item] })).rejects.toMatchObject({ code: "goal_requirements_reply_unassigned" });
+      await ctx.work.refreshBrief({ ...scope, workId: ctx.workId, turnId: "turn", actionId: "refresh", requirementsRevision: 2, instructions: ctx.item.instructions });
+      const dispatch = withGoalRequirementsTools([ctx.dispatchTool()], { ...scope, turnId: "turn", requirements: ctx.requirements, work: ctx.work })[0];
+      if (!dispatch) throw new Error("Missing dispatch tool");
+      const content = (await dispatch.execute("mixed-dispatch", { requirementsRevision: 2, work: [assigned, { ...ctx.item, key: "report", instructions: report }] })).content[0];
+      if (content?.type !== "text") throw new Error("Missing dispatch receipt");
+      const result = JSON.parse(content.text) as { waves: string[][] };
+      const owner = result.waves.flat().find(id => id !== ctx.workId && fixture.database.transaction(db =>
+        db.prepare("SELECT 1 FROM joi_goal_reply_work WHERE work_id=?").get(id)));
+      expect(owner).toBeTruthy();
+      for (const id of result.waves.flat()) {
+        const claim = fixture.database.transaction(db => db.prepare("SELECT outbox_id,payload_json FROM outbox WHERE kind='partner.dispatch' AND json_extract(payload_json,'$.workId')=?").get(id));
+        if (!claim) throw new Error("Missing dispatch claim");
+        let context = "";
+        await delivery(fixture, text => { context = text; }).handle({ ...ctx.claim, outboxId: String(claim.outbox_id), payload: JSON.parse(String(claim.payload_json)) as typeof ctx.claim.payload });
+        expect(context).toContain(report);
+        expect(context.includes(operation)).toBe(id === owner);
+        expect(context.includes("verify each target")).toBe(id === owner);
+      }
+      const before = fixture.database.transaction(db => db.prepare("SELECT count(*) AS n FROM work_items").get());
+      await expect(ctx.work.plan({ ...plan, work: [assigned] })).rejects.toMatchObject({ code: "goal_requirements_reply_already_assigned" });
+      expect(fixture.database.transaction(db => db.prepare("SELECT count(*) AS n FROM work_items").get())).toEqual(before);
+      const restored = await new SqliteGoalRequirementsRepository(fixture.database).readSource({ ...scope, sourceRevision: 2, offset: 0 });
+      expect(restored).toMatchObject({ assignedWork: [{ workId: owner, status: "COMPLETED", start: 0, end: operation.length }] });
+    } finally { await fixture.close(); }
+  });
   it.each(["NONE", "OBSERVED", "UNKNOWN"] as const)("only reassigns an interrupted stream with proven safe side effects: %s", async sideEffectState => {
     const fixture = await createRuntimeFixture();
     try {

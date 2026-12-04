@@ -13,6 +13,24 @@ for (const locale of ["en", "zh-CN"] as const) {
   Object.assign(catalogs[locale], Object.fromEntries(Object.entries(source).map(([key, value]) => [`chat.${key}`, typeof value === "string" ? value : value.message])));
 }
 
+it("moves only the chosen reply into execution history", async () => {
+  configureLocale({ preference: "en" });
+  const move = vi.fn(() => Promise.resolve());
+  const { container } = render(<GoalRequirementHistory
+    history={[{ sequence: 35, kind: "ADDITION", text: "Check batch A", placement: "REQUIREMENT" },
+      { sequence: 36, kind: "ADDITION", text: "Final report", placement: "REQUIREMENT" }]} onMove={move} />);
+  const summary = container.querySelector("summary");
+  const row = screen.getByText(/Check batch A/).closest("li");
+  if (!summary || !row) throw new Error("Missing history entry");
+  fireEvent.click(summary);
+  await act(async () => {
+    fireEvent.click(within(row).getByRole("button"));
+    await Promise.resolve();
+  });
+  expect(move).toHaveBeenCalledWith(35);
+  expect(screen.getByText(/Final report/)).toBeTruthy();
+});
+
 function question(overrides: Partial<UserQuestionDto> = {}): UserQuestionDto {
   return {
     questionId: "question-1", version: 1, scope: { kind: "CONVERSATION", id: "chat-1" },

@@ -21,6 +21,23 @@ function result(value: unknown, terminate = false) {
   return { content: [{ type: "text" as const, text: JSON.stringify(value) }], details: {}, ...(terminate ? { terminate: true } : {}) };
 }
 
+const requirementUpdateDescription = [
+  "Merge effective user requirements after reading every new input page. Keep unmentioned requirements. Replacement/retirement requires a new explicit user correction cited by sourceRevision and an exact quote (preferred) or UTF-16 start/end offsets.",
+  "Mark explicitUserCorrection=true only for a clear user correction; checkpoint requirements from long sources page by page. Split durable rules from corrections limited to a named edition, draft or occurrence.",
+  "Use lifetime=EXECUTION only when the cited input explicitly limits the requirement to the occurrence or recovery in which it was given; omit it for durable, future-directed or ambiguous scope.",
+  "For an older requirement accidentally stored as durable, expiredExecutionRepairs may remove it only if a newer scheduled occurrence exists and you have reread its entire exact original source span in this Turn (all pages it crosses) and confirmed the entire requirement was explicitly limited to the ended occurrence.",
+  "Prior Turn read receipts are not sufficient. Set explicitOccurrenceScope=true; never repair based on age or a model's prior interpretation alone. Record objective, delivery requirements, all mandatory constraints and preferences; do not turn your own verification methods or quality thresholds into mandatory requirements.",
+  "Classify each reply by meaning in the current goal. Handle one-off questions, status checks, resume nudges and individual task choices in this turn or its assigned Work; omit them from durable upserts and history.",
+  "After the named operation completes, what still changes final acceptance, continuing permissions or future conduct? Only upsert that part with goalImpact. A final issue table is FINAL_ACCEPTANCE even if delivered once.",
+  "A batch state transition, conditional close, explanation or correction of a branch fact belongs to its Work or direct reply. Time needed, multiple turns and an output from an intermediate Work do not establish goal impact. Split a standing manual-only permission from a batch exception.",
+  "Register delegatedActions in this update. Pass the resolved spans as replyActionSources when dispatching or refreshing the owning Work. Include the authorized targets, conditions and read-back in its instructions.",
+  "When the user accepts a pending proposal to have a partner inspect or change named items, register the short confirmation itself in delegatedActions in this call, even when it contains no identifiers. Resolve the authorized targets from the proposal into the Work brief.",
+  "An empty update is appropriate only for this action if it is already assigned or fully handled. On retry read assignedWork from goal_read_inputs and check per-target state before continuing the same Work. Preserve continuing permission restrictions. For mixed replies act on the temporary part and keep only the lasting change.",
+  "Write each lasting change as a concise standalone requirement in the user's language preserving scope, limits and exceptions. Reuse existing ids for revisions. Set historyKind=LESSON only for user-provided lessons applicable to future work on this goal. For retirements supply a short human-readable summary of what was withdrawn.",
+  "Empty changes acknowledge a one-off, unrelated or repeated reply without creating history. Use expectedRevision and acknowledge the latest source revision. Copy the returned revision into requirementsRevision for execution/completion; sourceRevision and processedSourceRevision are not contract versions.",
+  "Empty semantic changes may leave revision unchanged; never infer an increment.",
+].join(" ");
+
 const versionedTools = new Set(["work_dispatch", "work_supplement", "work_resume", "work_reassign", "work_update_brief", "goal_resume", "turn_complete"]);
 
 /** A private tool checkpoint shares the existing reasoning turn and never asks users for internal versions. */
@@ -49,15 +66,20 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
     upserts: Type.Array(Type.Object({ id: Type.String({ minLength: 1, maxLength: 120 }), text: Type.String({ minLength: 1 }),
       kind: Type.Union([Type.Literal("OBJECTIVE"), Type.Literal("DELIVERABLE"), Type.Literal("CONSTRAINT"), Type.Literal("PREFERENCE")]),
       mandatory: Type.Boolean(), scope: Type.Union([Type.Literal("GLOBAL"), Type.Literal("SCOPED")]),
-      lifetime: Type.Optional(Type.Literal("EXECUTION")), historyKind: Type.Optional(Type.Literal("LESSON")), source,
+      lifetime: Type.Optional(Type.Literal("EXECUTION")), historyKind: Type.Optional(Type.Literal("LESSON")),
+      goalImpact: Type.Optional(Type.Union([Type.Literal("FINAL_ACCEPTANCE"), Type.Literal("CONTINUING_RULE"), Type.Literal("CONTINUING_PREFERENCE")],
+        { description: "Required for durable changes from user replies: what remains applicable after the named operation finishes?" })), source,
       explicitUserCorrection: Type.Optional(Type.Literal(true)) })),
     retirements: Type.Array(Type.Object({ id: Type.String(), summary: Type.Optional(Type.String({ minLength: 1, maxLength: 500 })), source, explicitUserCorrection: Type.Literal(true) })),
+    withdrawDelegations: Type.Optional(Type.Array(Type.Object({ action: source, source, explicitUserCorrection: Type.Literal(true) }),
+      { description: "Withdraw an unassigned action only when a later user reply explicitly cancels it. Cite that correction in source and the original span in action. For assigned operations inspect and cancel the owning Work." })),
+    delegatedActions: Type.Optional(Type.Array(source, { maxItems: 16, description: "One cited user span per independent operation assigned to Work. A whole named batch can share one span. A short confirmation of an offered batch is a new delegated action: cite the confirmation itself, even if all target names occur in the preceding proposal. An existing assigned Work needs no new binding. Keep direct replies and corrected facts outside this list." })),
     expiredExecutionRepairs: Type.Optional(Type.Array(Type.Object({ id: Type.String(), source, explicitOccurrenceScope: Type.Literal(true) }))),
   });
   const extra: AgentTool[] = [
-    { name: "goal_read_inputs", label: "Read trusted user inputs", description: "Read all pages of a trusted user source, including the middle of long inputs. Read offsets sequentially and use nextOffset. Source revisions and processedSourceRevision are in the current requirements context.", parameters: readParameters,
+    { name: "goal_read_inputs", label: "Read trusted user inputs", description: "Read all pages of a trusted user source, including the middle of long inputs. Read offsets sequentially and use nextOffset. assignedWork gives the exact spans and current Work state for delegated actions, including UNASSIGNED. On recovery reuse the owning Work and check the actual target states. Source revisions and processedSourceRevision are in the current requirements context.", parameters: readParameters,
       execute: async (_id, raw) => { const args = raw as { sourceRevision: number; offset?: number }; return result(await store.readSource({ ...args, offset: args.offset ?? 0, goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId })); } },
-    { name: "goal_update_requirements", label: "Merge effective requirements", description: "Merge effective user requirements after reading every new input page. Keep unmentioned requirements. Replacement/retirement requires a new explicit user correction cited by sourceRevision and an exact quote (preferred) or UTF-16 start/end offsets. Mark explicitUserCorrection=true only for a clear user correction; checkpoint requirements from long sources page by page. Split durable rules from corrections limited to a named edition, draft or occurrence. Use lifetime=EXECUTION only when the cited input explicitly limits the requirement to the occurrence or recovery in which it was given; omit it for durable, future-directed or ambiguous scope. For an older requirement accidentally stored as durable, expiredExecutionRepairs may remove it only if a newer scheduled occurrence exists and you have reread its entire exact original source span in this Turn (all pages it crosses) and confirmed the entire requirement was explicitly limited to the ended occurrence. Prior Turn read receipts are not sufficient. Set explicitOccurrenceScope=true; never repair based on age or a model's prior interpretation alone. Record objective, delivery requirements, all mandatory constraints and preferences; do not turn your own verification methods or quality thresholds into mandatory requirements. Classify each reply by meaning in the current goal. Handle one-off questions, status checks, resume nudges and individual task choices in this turn or its assigned Work; omit them from durable upserts and history. A newly requested deliverable that still needs future work remains a requirement even for a single issue; a reminder to continue that work is temporary. Preserve continuing permission restrictions. For mixed replies act on the temporary part and keep only the lasting change. Write each lasting change as a concise standalone requirement in the user's language preserving scope, limits and exceptions. Reuse existing ids for revisions. Set historyKind=LESSON only for user-provided lessons applicable to future work on this goal. For retirements supply a short human-readable summary of what was withdrawn. Empty changes acknowledge a one-off, unrelated or repeated reply without creating history. Use expectedRevision and acknowledge the latest source revision. Copy the returned revision into requirementsRevision for execution/completion; sourceRevision and processedSourceRevision are not contract versions. Empty semantic changes may leave revision unchanged; never infer an increment.", parameters: updateParameters,
+    { name: "goal_update_requirements", label: "Merge effective requirements", description: requirementUpdateDescription, parameters: updateParameters,
       execute: async (_id, raw) => {
         const args = raw as Omit<RequirementsUpdate, "goalInputId" | "workbenchId">;
         const resolve = async <T extends { source: RequirementsUpdate["upserts"][number]["source"] }>(change: T): Promise<T> => {
@@ -65,9 +87,14 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
           return candidate.quote === undefined ? change : { ...change, source: await store.resolveSource({ goalInputId: input.goalInputId, workbenchId: input.workbenchId,
             sourceRevision: candidate.sourceRevision, quote: candidate.quote, ...(candidate.start === undefined ? {} : { start: candidate.start }) }) };
         };
-        return result(projectContract(await store.update({ ...args, upserts: await Promise.all(args.upserts.map(resolve)), retirements: await Promise.all(args.retirements.map(resolve)),
+        const delegatedActions = await Promise.all((args.delegatedActions ?? []).map(async source => (await resolve({ source })).source));
+        const saved = await store.update({ ...args, delegatedActions, upserts: await Promise.all(args.upserts.map(resolve)), retirements: await Promise.all(args.retirements.map(resolve)),
+          ...(args.withdrawDelegations === undefined ? {} : { withdrawDelegations: await Promise.all(args.withdrawDelegations.map(async item => ({
+            ...await resolve(item), action: (await resolve({ source: item.action })).source,
+          }))) }),
           ...(args.expiredExecutionRepairs === undefined ? {} : { expiredExecutionRepairs: await Promise.all(args.expiredExecutionRepairs.map(resolve)) }),
-          goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId })));
+          goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId, requireReplyImpact: true });
+        return result({ ...projectContract(saved), ...(delegatedActions.length ? { delegatedActions } : {}) });
       } },
     { name: "work_list_goal", label: "List goal work", description: "Page this goal's Work identifiers, status, executionPhase, waitReason and pinned requirements revision. READ_QUEUED/WRITE_QUEUED and CAPACITY/WORKSPACE_READ/WORKSPACE_WRITE mean internal resource waits, even when status is RUNNING; they resume automatically, require no work_resume and are not failures. Follow nextCursor. Filter statuses and requirementsRevision/requirementsRevisionNot to find queued outdated Work without rereading completed history. Refresh queued outdated Work before executing or finishing.",
       parameters: Type.Object({ statuses: Type.Optional(Type.Array(Type.Union(["PLANNED","READY","RUNNING","WAITING","COMPLETED","FAILED","CANCELED"].map(value => Type.Literal(value))),{ uniqueItems: true })),
@@ -79,7 +106,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
       execute: async (_id, raw) => { const args = raw as { workId: string }; const brief = await input.work.readBrief(input.goalInputId, input.workbenchId, args.workId);
         if (brief === null) throw new DomainError("goal_requirements_scope_invalid", "The Work is unavailable in this goal."); return result(brief); } },
     { name: "work_update_brief", label: "Refresh unstarted Work", description: "Replace instructions and applicable requirement selections for a PLANNED/READY Work whose latest attempt has not started, preserving its outbox, dependencies, checks and permissions. Call goal_resume first in a recovery turn. Existing run snapshots are immutable.",
-      parameters: Type.Object({ executionNeeds: Type.Optional(Type.Array(Type.Union([Type.Literal("SHELL"),Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2 })), requirementsRevision: Type.Optional(Type.Integer()), workId: Type.String(), instructions: Type.String({ minLength: 1, maxLength: 12000 }),
+      parameters: Type.Object({ replyActionSources: Type.Optional(Type.Array(Type.Object({ sourceRevision: Type.Integer({ minimum: 2 }), start: Type.Integer({ minimum: 0 }), end: Type.Integer({ minimum: 1 }) }), { minItems: 1, maxItems: 16 })), executionNeeds: Type.Optional(Type.Array(Type.Union([Type.Literal("SHELL"),Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2 })), requirementsRevision: Type.Optional(Type.Integer()), workId: Type.String(), instructions: Type.String({ minLength: 1, maxLength: 12000 }),
         requirementIds: Type.Optional(Type.Array(Type.String())), allRequirements: Type.Optional(Type.Boolean()) }),
       execute: async (id, raw) => { const args = raw as { executionNeeds?: WorkExecutionNeed[]; requirementsRevision: number; workId: string; instructions: string; requirementIds?: string[]; allRequirements?: boolean }; await input.work.refreshBrief({ ...args, goalInputId: input.goalInputId,
         workbenchId: input.workbenchId, turnId: input.turnId, actionId: `${input.turnId}:${id}` }); return result({ status: "UPDATED", workId: args.workId }); } },
@@ -122,7 +149,13 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
           if (budget.has(tool.name)) return result({ status: "FAILED", reasonCode: error.code }, true);
           budget.add(tool.name);
           return result({ status: "RETRY_REQUIRED", reasonCode: error.code, contract: projectContract(await store.load(input.goalInputId, input.workbenchId)),
-            hint: error.code === "goal_requirements_repair_source_unread"
+            hint: error.code === "goal_requirements_reply_impact"
+              ? "Use goalImpact only for a final acceptance condition, continuing rule or preference. Send a specific batch operation to its owning Work, answer questions in this turn, and acknowledge the reply even if upserts is empty."
+              : error.code === "goal_requirements_reply_unassigned"
+              ? "Read assignedWork and attach the remaining delegatedActions to their owning Work before completing the reply."
+              : error.code === "goal_requirements_reply_already_assigned"
+              ? "Read assignedWork for the cited reply. Reuse its Work and inspect its result or remaining targets before recovery. A completed batch is already handled."
+              : error.code === "goal_requirements_repair_source_unread"
               ? "Reread the entire cited original source span using goal_read_inputs in this Turn, including every page it crosses. Then retry the repair, or leave the requirement unchanged if its expired scope is uncertain. Do not ask the user to supply internal fields."
               : "Read remaining trusted source pages, incrementally merge requirements, refresh outdated queued Work using work_list_goal/work_read_brief/work_update_brief, then retry with requirementsRevision copied exactly from contract.revision or goal_update_requirements' returned revision. Do not use sourceRevision or processedSourceRevision and do not infer an increment. Do not ask the user to supply internal fields." });
         }

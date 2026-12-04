@@ -26,7 +26,7 @@ import { consumeSatisfiedRequirementsReviews, enqueueGoalRequirementsReview } fr
 import { loadJoiGoalContext } from "./sqlite-joi-goal-context.js";
 import { coverageSynthesisSql, goalSynthesisInstruction, loadGoalSynthesisContext } from "./sqlite-goal-result-synthesis.js";
 import { appendGoalRequirementSource, assertGoalRequirementsReady, goalRequirementsCurrentSql } from "./sqlite-goal-requirements-repository.js";
-import { consumeGoalReplyInput, fullGoalDisplayText } from "./sqlite-goal-requirement-history.js";
+import { applyReplyHistoryCorrections, markReplyAsExecution, consumeGoalReplyInput, fullGoalDisplayText } from "./sqlite-goal-requirement-history.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
 import { clearJoiTurnRetryState, joiTurnRetryState } from "./sqlite-joi-turn-retry-state.js";
 import { settleInterruptedJoiPlanning } from "./sqlite-joi-planning-failure.js";
@@ -242,6 +242,7 @@ function revokeGoalChildInputs(connection: DatabaseSync, goalInputId: string, ca
 }
 
 function cancelQueuedWork(connection: DatabaseSync, inputId: string, now: string): void {
+  connection.prepare("UPDATE joi_goal_reply_work SET withdrawn=1 WHERE goal_input_id=? AND work_id IS NULL").run(inputId);
   retireGoalQuestions(connection, inputId, "CANCELED");
   connection.prepare(`UPDATE joi_user_action_requests
     SET status = 'CANCELED', updated_at = ? WHERE input_id = ? AND status IN ('OPEN', 'RESOLVED')`).run(now, inputId);
@@ -756,6 +757,14 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL`).run(now, now, inputId);
       const updated = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
       return updated === undefined ? null : mapRow(updated);
+    });
+  }
+
+  async moveReplyToExecution(inputId: string, sequence: number): Promise<void> {
+    this.database.transaction(db => {
+      if (!markReplyAsExecution(db, inputId, sequence)) return;
+      const now = this.#clock.now().toISOString();
+      applyReplyHistoryCorrections(db, inputId, now);
     });
   }
 

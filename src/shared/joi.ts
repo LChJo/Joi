@@ -541,7 +541,15 @@ export interface JoiGoalProgressDto {
 }
 
 /** Each map collection is paged with the same offset and limit, independently of the feed. */
+export interface GoalReplyHistoryEntry {
+  sequence: number;
+  kind: "ADDITION" | "REVISION" | "LESSON";
+  text: string;
+  placement: "REQUIREMENT" | "EXECUTION";
+}
+
 export interface JoiGoalDetailDto {
+  replyHistory?: GoalReplyHistoryEntry[];
   leaderModel?: { name:string; model:string; changeReason?:string };
   goalId: string;
   fullTitle: string;
@@ -572,6 +580,7 @@ export interface JoiGoalWorkDto {
 
 export interface JoiGoalCardBaseDto {
   requirementHistory?: string[];
+  executionHistory?: string[];
   lifecycle?: JoiGoalLifecycleDto;
   agentCount: number;
   questions?: UserQuestionDto[];

@@ -14,7 +14,7 @@ import { GoalArtifactPreviewCache, queryGoalArtifacts } from "./sqlite-goal-arti
 import { queryHarnessGoalProjections } from "./sqlite-joi-harness-repository.js";
 import type { JoiGoalDetailDto, JoiGoalDetailPage } from "../../../shared/joi.js";
 import { goalDetailPage } from "../../application/joi/goal-detail-page.js";
-import { goalRequirementHistory } from "./sqlite-goal-requirement-history.js";
+import { goalExecutionHistory, goalRequirementHistory } from "./sqlite-goal-requirement-history.js";
 import { queryJoiGoalDetail } from "./sqlite-joi-goal-detail.js";
 import type { GoalResultDto, GoalResultPage, GoalResultPageDto } from "../../../shared/goal-results.js";
 import { queryGoalResult, queryGoalResults } from "./sqlite-goal-result-history.js";
@@ -449,8 +449,10 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
           ? this.#artifactPreviews.read(connection, goalId, row.workbench_id)
           : {};
         const questions = projectedGoalQuestions(connection, goalId);
+        const executionHistory = goalExecutionHistory(connection, goalId, 24);
         const history = goalRequirementHistory(connection, goalId, 24);
         const base: JoiGoalCardBaseDto = {
+          ...(executionHistory.length ? { executionHistory } : {}),
           ...(history.length === 0 ? {} : { requirementHistory: history }),
           ...(lifecycle === undefined ? {} : { lifecycle: goalLifecycleDto(lifecycle) }),
           agentCount: number(row, "agent_count"),

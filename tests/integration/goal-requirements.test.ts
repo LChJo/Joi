@@ -2,7 +2,7 @@ import { createRuntimeFixture } from "../support/runtime-fixture.js";
 import { SqliteJoiLeaderStore } from "../../src/main/infrastructure/persistence/sqlite-joi-leader-store.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
-import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository.js";
+import { appendGoalRequirementSource, SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository.js";
 import { Type } from "typebox";
 import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall, getCurrentSystemPrompt } from "@earendil-works/pi-ai";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
@@ -13,6 +13,40 @@ import type { JoiReasoningSessionSnapshot } from "../../src/main/application/por
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 
 describe("goal reply history", () => {
+  it.each([false, true])("moves a confirmed history entry without replaying it (closed=%s)", async closed => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "History", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      const store = new SqliteGoalRequirementsRepository(fixture.database);
+      const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      const scope = { goalInputId: "goal", workbenchId: wb.workbenchId };
+      const now = fixture.clock.now().toISOString();
+      await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "Final table", status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+      await store.ensure(scope);
+      const item = { id: "report", kind: "DELIVERABLE" as const, scope: "GLOBAL" as const, mandatory: true, text: "Final table", source: { sourceRevision: 1, start: 0, end: 11 } };
+      await store.readSource({ ...scope, sourceRevision: 1, offset: 0 });
+      await store.update({ ...scope, expectedRevision: 0, processedSourceRevision: 1, upserts: [item], retirements: [] });
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", "Close these cases"));
+      await store.readSource({ ...scope, sourceRevision: 2, offset: 0 });
+      await store.update({ ...scope, expectedRevision: 1, processedSourceRevision: 2, upserts: [{ ...item, id: "batch", text: "Close these cases", source: { ...item.source, sourceRevision: 2 } }], retirements: [] });
+      if (closed) fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED',canceled_at=? WHERE input_id='goal'").run(now));
+      await inbox.moveReplyToExecution("goal", 1);
+      await inbox.moveReplyToExecution("goal", 1);
+      expect(await inbox.readDisplayText("goal")).toBe("Final table");
+      expect(await feed.loadGoalDetail("goal", { view: "summary" })).toMatchObject({ replyHistory: [{ sequence: 1, text: "Close these cases", placement: "EXECUTION" }] });
+      expect((await store.load("goal"))?.revision).toBe(closed ? 2 : 3);
+      if (closed) {
+        expect(fixture.database.transaction(db => db.prepare("SELECT count(*) AS n FROM joi_turns").get()?.n)).toBe(0);
+        await store.ensure(scope);
+        expect((await store.load("goal"))?.revision).toBe(2);
+        expect(await inbox.retry("goal", { text: "Continue the report" })).not.toBeNull();
+        await store.ensure(scope);
+      }
+      expect((await store.load("goal"))?.requirements.map(r => r.id)).toEqual(["report"]);
+      expect(fixture.database.transaction(db => db.prepare("SELECT json_array_length(requirements_json) AS n FROM joi_goal_requirement_snapshots WHERE goal_input_id='goal' AND revision=2").get()?.n)).toBe(2);
+    } finally { await fixture.close(); }
+  });
   it("processes a one-off once and numbers only substantive model summaries across corrections and retries", async () => {
     const fixture = await createRuntimeFixture();
     try {

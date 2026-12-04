@@ -102,6 +102,8 @@ export function useGoalDetail(api: DigitalLifeApi, goalId: string) {
           const staleMap = mapVersion(summary) !== mapVersion(current) || requestedPages > loadedPages;
           refreshDelay = SUMMARY_REFRESH_MS;
           const next = { ...current, fullTitle: summary.fullTitle };
+          if (summary.replyHistory === undefined) delete next.replyHistory;
+          else next.replyHistory = summary.replyHistory;
           if (summary.leaderModel === undefined) delete next.leaderModel;
           else next.leaderModel = summary.leaderModel;
           if (current.harness !== undefined && summary.harness?.progress !== undefined)

@@ -6,7 +6,8 @@ import { mergeGoalRequirements, type GoalRequirements, type RequirementSource, t
 import { DomainError } from "../../domain/errors.js";
 
 import { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady } from "./sqlite-goal-requirements.js";
-import { recordGoalReplyChanges } from "./sqlite-goal-requirement-history.js";
+import { assignedGoalReplyWork, registerGoalReplyAction, withdrawGoalReplyAction } from "./sqlite-goal-reply-work.js";
+import { applyReplyHistoryCorrections, recordGoalReplyChanges } from "./sqlite-goal-requirement-history.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { enqueueGoalRequirementsReview } from "./sqlite-goal-requirements-review.js";
 import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
@@ -40,7 +41,7 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
 
   async ensure(input: { goalInputId: string; workbenchId: string; executionPrompt?: string; executionKey?: string }): Promise<GoalRequirements> {
     return this.database.transaction(db => {
-      const goal = db.prepare("SELECT body, workbench_id, automation_routine_id FROM joi_inbox_messages WHERE input_id = ?").get(input.goalInputId) as { body: string; workbench_id: string | null; automation_routine_id: string | null } | undefined;
+      const goal = db.prepare("SELECT body, workbench_id, automation_routine_id, updated_at FROM joi_inbox_messages WHERE input_id = ?").get(input.goalInputId) as { body: string; workbench_id: string | null; automation_routine_id: string | null; updated_at: string } | undefined;
       if (goal === undefined || (goal.workbench_id !== null && goal.workbench_id !== input.workbenchId)) throw new DomainError("goal_requirements_scope_invalid", "The goal is unavailable in this workbench.");
       // A goal can legitimately move between workbenches — archiving one asks the user to pick
       // another — so the contract follows the goal instead of pinning a workbench it has left,
@@ -57,6 +58,7 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       }
       if (input.executionKey !== undefined && input.executionPrompt !== undefined) appendGoalRequirementSource(db, input.goalInputId, input.executionPrompt, "ROUTINE", input.executionKey);
       if (existing !== null) {
+        applyReplyHistoryCorrections(db, input.goalInputId, goal.updated_at);
         const refreshed = loadGoalRequirements(db, input.goalInputId, input.workbenchId, input.executionKey);
         if (refreshed === null) throw new DomainError("goal_requirements_snapshot_missing", "The goal's requirements snapshot is missing.");
         return refreshed;
@@ -116,24 +118,36 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       if (input.turnId !== undefined && next > input.offset) db.prepare(`INSERT OR IGNORE INTO joi_goal_requirement_source_reads
         (turn_id,goal_input_id,source_revision,start_offset,end_offset) VALUES (?,?,?,?,?)`)
         .run(input.turnId, input.goalInputId, input.sourceRevision, input.offset, next);
-      return { text: row.body.slice(input.offset, next), sourceRevision: input.sourceRevision, totalChars: row.body.length,
+      const assignedWork = assignedGoalReplyWork(db, input.goalInputId, input.sourceRevision);
+      return { ...(assignedWork.length ? { assignedWork } : {}), text: row.body.slice(input.offset, next), sourceRevision: input.sourceRevision, totalChars: row.body.length,
         ...(next < row.body.length ? { nextOffset: next } : {}) };
     });
   }
 
-  async update(input: RequirementsUpdate & { turnId?: string }): Promise<GoalRequirements> {
+  async update(input: RequirementsUpdate & { turnId?: string; requireReplyImpact?: boolean }): Promise<GoalRequirements> {
     return this.database.transaction(db => {
       const current = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
       if (current === null) throw new DomainError("goal_requirements_unavailable", "Initialize this goal first.");
       const requirements = mergeGoalRequirements(current, { ...input, upserts: input.upserts.map(change => {
         const requirement = { ...change };
         delete requirement.historyKind;
+        delete requirement.goalImpact;
+        if (input.requireReplyImpact && change.lifetime !== "EXECUTION" && change.source.sourceRevision > 1) {
+          const source = db.prepare("SELECT kind FROM joi_goal_requirement_sources WHERE goal_input_id=? AND source_revision=?")
+            .get(input.goalInputId, change.source.sourceRevision);
+          const matches = change.goalImpact === "FINAL_ACCEPTANCE" && change.kind !== "PREFERENCE"
+            || change.goalImpact === "CONTINUING_RULE" && change.kind === "CONSTRAINT"
+            || change.goalImpact === "CONTINUING_PREFERENCE" && change.kind === "PREFERENCE";
+          if (source?.kind === "USER" && !matches) {
+            throw new DomainError("goal_requirements_reply_impact", "Identify the continuing effect of a durable user requirement.");
+          }
+        }
         return requirement;
       }) });
       const unread = db.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision > ? AND source_revision <= ? AND read_offset < body_chars LIMIT 1")
         .get(input.goalInputId, current.processedSourceRevision, input.processedSourceRevision);
       if (unread !== undefined) throw new DomainError("goal_requirements_sources_unread", "Read every page of all new user sources first.");
-      for (const change of [...input.upserts, ...input.retirements, ...input.expiredExecutionRepairs ?? []]) {
+      for (const change of [...input.upserts, ...input.retirements, ...input.expiredExecutionRepairs ?? [], ...input.withdrawDelegations ?? [], ...(input.delegatedActions ?? []).map(source => ({ source }))]) {
         const { sourceRevision, start, end } = change.source;
         const source = db.prepare("SELECT body, read_offset FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision = ?")
           .get(input.goalInputId, sourceRevision) as { body: string; read_offset: number } | undefined;
@@ -154,6 +168,18 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       const revision = current.revision + (changed ? 1 : 0);
       if (input.turnId !== undefined) assertSourceReadTurn(db, { ...input, turnId: input.turnId });
       recordGoalReplyChanges(db, current, requirements, input, revision);
+      for (const source of input.delegatedActions ?? []) {
+        if (!input.turnId || source.sourceRevision > input.processedSourceRevision) {
+          throw new DomainError("goal_requirements_source_invalid", "Classify the complete reply before assigning its action.");
+        }
+        registerGoalReplyAction(db, input.goalInputId, source);
+      }
+      for (const correction of input.withdrawDelegations ?? []) {
+        const revision = correction.source.sourceRevision;
+        if (!input.turnId || !correction.explicitUserCorrection || revision <= current.processedSourceRevision || revision > input.processedSourceRevision
+          || revision <= correction.action.sourceRevision) throw new DomainError("goal_requirements_source_invalid", "Cite a newer explicit user correction.");
+        withdrawGoalReplyAction(db, input.goalInputId, correction.action, revision);
+      }
       if (changed) db.prepare("INSERT INTO joi_goal_requirement_snapshots (goal_input_id, revision, requirements_json) VALUES (?, ?, ?)").run(input.goalInputId, revision, encoded);
       for (const repair of repairs) db.prepare(`INSERT INTO joi_goal_requirement_scope_repairs
         (goal_input_id,requirements_revision,requirement_id,turn_id,source_revision,start_offset,end_offset) VALUES (?,?,?,?,?,?,?)`)

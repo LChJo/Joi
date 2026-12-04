@@ -1,7 +1,70 @@
+// The public projection starts with a bold title. Reflow only a single prose block
+// bounded by that title and the generated footer, so authored block Markdown stays intact.
+const FLAT_ASSIGNMENT = /^(\*\*[^\r\n]+\*\*\n\n)([^\r\n]+)(?=$|\n\n\*\*(?:附件|Attachments|验收|Acceptance|适用要求|Applicable requirements)\*\*\n\n)/u;
+const SENTENCE_END = /[。！？]+|[.!?](?=[ \t]+[A-Z])/gu;
+
+function spaceParagraphs(prose: string): string {
+  let paragraphStart = 0;
+  return prose.replace(SENTENCE_END, (ending: string, offset: number) => {
+    if (offset - paragraphStart < 100) return ending;
+    paragraphStart = offset + ending.length;
+    return ending + "\n\n";
+  }).replace(/\n\n[ \t]+/gu, "\n\n").trim();
+}
+
+function formatFlatAssignment(text: string): string {
+  return text.replace(FLAT_ASSIGNMENT, (original: string, title: string, prose: string) => {
+    if (/[`<>[\]]|(?<![/*])\*\*(?=\S)|^(?: {4}|\s*(?:#{1,6}|[-*+])\s)/u.test(prose)) return original;
+    const steps = [...prose.matchAll(/(?<![^\s:：;；。])([1-9]\d?)(?:[)）、]|\.(?=[ \t]))[ \t]*/gu)];
+    const first = steps[0];
+    let body: string;
+    if (first && steps.length > 1 && steps.every((step, index) => Number(step[1]) === index + 1)) {
+      const introduction = prose.slice(0, first.index);
+      let afterList = "";
+      const items = steps.map((step, index) => {
+        const next = steps[index + 1];
+        let item = prose.slice(step.index + step[0].length, next?.index).trim();
+        if (!next) {
+          const end = item.matchAll(SENTENCE_END).next().value;
+          if (end) {
+            const offset = end.index + end[0].length;
+            afterList = item.slice(offset);
+            item = item.slice(0, offset);
+          }
+        }
+        return `${String(index + 1)}. ${item}`;
+      });
+      body = [spaceParagraphs(introduction), items.join("\n"), spaceParagraphs(afterList)].filter(Boolean).join("\n\n");
+    } else {
+      if (prose.length < 160) return original;
+      body = spaceParagraphs(prose);
+    }
+    // A bare directory glob can otherwise consume the text up to the next glob as emphasis.
+    return title + body.replace(/(?<![\w./:\\-])(?:[\w.-]+\/)+[\w.*-]*[\w*-]/gu,
+      path => /\*|\.\w+$/u.test(path) ? "`" + path + "`" : path);
+  });
+}
+
+function assignmentSections(text: string): string[] {
+  const sections: string[] = [];
+  let fence = "";
+  for (const paragraph of text.replace(/\r\n?/gu, "\n").split("\n\n")) {
+    if (fence) sections[sections.length - 1] = [sections.at(-1), paragraph].join("\n\n");
+    else sections.push(paragraph);
+    // Labels inside a quoted code example are part of the instructions.
+    for (const match of paragraph.matchAll(/^ {0,3}(`{3,}|~{3,})([^\n]*)$/gmu)) {
+      const [, delimiter = "", info = ""] = match;
+      if (!fence) fence = delimiter;
+      else if (delimiter.startsWith(fence) && info.trim() === "") fence = "";
+    }
+  }
+  return sections;
+}
+
 /** The dispatch envelope is private. Only its assignment, selected requirements and checks belong in a transcript. */
 export function readableWorkAssignment(text: string): string {
-  if (!text.startsWith("Work title: ")) return text;
-  const sections = text.replace(/\r\n?/gu, "\n").split("\n\n");
+  if (!text.startsWith("Work title: ")) return formatFlatAssignment(text);
+  const sections = assignmentSections(text);
   const title = sections.shift()?.slice("Work title: ".length) ?? "";
   if (!sections.some(section => /^(?:Task instructions:|Original user request \(authoritative\):|Task instructions unavailable\.|Effective user requirements \(user scope; runtime permissions remain authoritative\):)/u.test(section))) return text;
   const zh = /\p{Script=Han}/u.test(text);
@@ -37,5 +100,5 @@ export function readableWorkAssignment(text: string): string {
     }
   }
   if (requirements.length) parts.push(heading(zh ? "适用要求" : "Applicable requirements") + "\n\n" + requirements.join("\n"));
-  return parts.join("\n\n");
+  return formatFlatAssignment(parts.join("\n\n"));
 }

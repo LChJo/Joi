@@ -430,6 +430,18 @@ describe("Workbench Agent and joi home projections", () => {
       const message = (await repository.conversationMessages({agentId:first.instanceId,workbenchId:workbench.workbenchId,goalId:"goal-a"})).items[0]?.text;
       for (const phrase of ["检查修复","保留原始文件","检查改动和测试结果","验收"]) expect(message).toContain(phrase);
       expect(message).not.toMatch(/requirementsRevision|Work title|BODY_PRESENT|"kind"|runtime permissions/);
+      const brief = "保留 v1.7.0 的配置。交付三个结果：1) 查看 docs/edition/** 下的文件；2) 构建 packages/ui/view.ts；3) 隔离安装。验收时记录启动结果。";
+      const footer = "**验收**\n\n- 提交书面结果";
+      for (const stored of [
+        "Work title: 实现本地版\n\nTask instructions:\n" + brief + "\n\nAcceptance checks:\nBODY_PRESENT",
+        "**实现本地版**\n\n" + brief + "\n\n" + footer,
+      ]) {
+        fixture.database.transaction(db => db.prepare("UPDATE workbench_agent_conversation_entries SET text=? WHERE entry_id='entry-a'").run(stored));
+        const display = (await repository.conversationMessages({ agentId:first.instanceId, workbenchId:workbench.workbenchId, goalId:"goal-a" })).items[0]?.text;
+        expect(display).toContain("保留 v1.7.0 的配置。交付三个结果：\n\n1. 查看 `docs/edition/**` 下的文件；\n2. 构建 `packages/ui/view.ts`；\n3. 隔离安装。\n\n验收时记录启动结果。");
+        expect(display).toContain(footer);
+        expect(fixture.database.transaction(db => db.prepare("SELECT text FROM workbench_agent_conversation_entries WHERE entry_id='entry-a'").get()?.text)).toBe(stored);
+      }
       await expect(repository.conversation({ agentId: second.instanceId, workbenchId: workbench.workbenchId, goalId: "goal-a", limit: 20 }))
         .rejects.toMatchObject({ code: "workbench_agent_not_found" });
       fixture.database.transaction((connection) => {

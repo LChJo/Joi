@@ -99,6 +99,7 @@ const GOLDEN_ROUTES = [
   "DELETE /api/v1/partners/:partnerId/knowledge/:docId",
   "GET /api/v1/partners/:partnerId/memory",
   "GET /api/v1/partners/:partnerId/instances",
+  "POST /api/v1/joi/goals/:goalId/history/:sequence/execution",
   "POST /api/v1/joi/messages",
   "POST /api/v1/joi/messages/:inputId/clarify",
   "POST /api/v1/joi/messages/:inputId/cancel",

@@ -154,6 +154,7 @@ export function createJoiReasoningTools(input: {
   let dependencyCorrectionOffered = false;
   let acceptanceCorrectionOffered = false;
   let evidenceCorrectionOffered = false;
+  let replyBindingCorrectionOffered = false;
   let synthesisCorrections = 0;
   const accessCorrections = new Set<string>();
   const accessFailure = (name: string, error: unknown): ReturnType<typeof result> | undefined => {
@@ -283,6 +284,8 @@ export function createJoiReasoningTools(input: {
         }),
         Type.Object({ kind: Type.Literal("FILE_EXISTS"), relativePath: Type.String({ description: ACCEPTANCE_RELATIVE_PATH_DESCRIPTION, maxLength: 500, minLength: 1 }) }),
       ]), { maxItems: 8, minItems: 1 }),
+      replyActionSources: Type.Optional(Type.Array(Type.Object({ sourceRevision: Type.Integer({ minimum: 2 }), start: Type.Integer({ minimum: 0 }), end: Type.Integer({ minimum: 1 }) },
+        { description: "Bind a delegated one-off operation to its exact user reply span (UTF-16). Only this Work owns the batch. Include targets, authorization limits, per-target read-back and recovery in instructions." }), { minItems: 1, maxItems: 16 })),
       evidenceResultIds: Type.Optional(Type.Array(Type.String(), { uniqueItems: true, description: "Explicit stored result ids from this goal; these precede automatically selected dependency evidence." })),
       requirementIds: Type.Optional(Type.Array(Type.String())),
       allRequirements: Type.Optional(Type.Boolean()),
@@ -291,6 +294,9 @@ export function createJoiReasoningTools(input: {
       instanceId: Type.Optional(Type.String()),
       instructions: Type.Optional(Type.String({ description: "Required self-contained task brief. Include only applicable effective requirements, corrections, facts, boundaries and deliverable. The cumulative user request is not attached automatically.", maxLength: WORK_INSTRUCTIONS_MAX_CHARS })),
       key: Type.String(),
+      // pi-schema truncates fractional values for integer types before validating them.
+      layer: Type.Optional(Type.Number({ multipleOf: 1, minimum: 1, maximum: Number.MAX_SAFE_INTEGER,
+        description: "Roadmap layer for this Work. Use the same number for related Work and the intended layer for each independent branch. An omitted layer shares the lowest specified layer in this batch, or is assigned by planning round if all are omitted." })),
       partnerId: Type.String({ description: "Exact partnerId returned by partner_list_available. Copy it verbatim; never reconstruct it or substitute a display name, revision id or instance id." }),
       sessionPolicy: Type.Optional(Type.Union([Type.Literal("ephemeral"), Type.Literal("resident")])),
       title: Type.String(),
@@ -315,6 +321,7 @@ export function createJoiReasoningTools(input: {
           inputId: goalContext(),
           turnId: input.turnId,
           work: arguments_.work.map((item) => ({
+            ...(item.replyActionSources === undefined ? {} : { replyActionSources: item.replyActionSources }),
             ...(item.evidenceResultIds === undefined ? {} : { evidenceResultIds: item.evidenceResultIds }),
             ...(item.requirementIds === undefined ? {} : { requirementIds: item.requirementIds }),
             ...(item.allRequirements === undefined ? {} : { allRequirements: item.allRequirements }),
@@ -323,6 +330,7 @@ export function createJoiReasoningTools(input: {
             executionNeeds: item.executionNeeds,
             ...(item.instanceId === undefined || item.sessionPolicy === "ephemeral" ? {} : { instanceId: item.instanceId }),
             key: item.key,
+            ...(item.layer === undefined ? {} : { layer: item.layer }),
             ...(item.instructions === undefined ? {} : { instructions: item.instructions }),
             partnerId: item.partnerId,
             ...(item.sessionPolicy === undefined || (item.instanceId !== undefined && item.sessionPolicy === "resident")
@@ -341,6 +349,11 @@ export function createJoiReasoningTools(input: {
           turnId: input.turnId,
           workbenchId: input.workbenchId,
         });
+        if (reasonCode === "goal_requirements_reply_unassigned" || reasonCode === "goal_requirements_reply_already_assigned" || reasonCode === "goal_requirements_source_invalid") {
+          if (replyBindingCorrectionOffered) return rejected(result({ status: "FAILED", reasonCode }, true));
+          replyBindingCorrectionOffered = true;
+          return rejected(result({ status: "RETRY_REQUIRED", reasonCode, hint: "No Work was committed. Read assignedWork for the reply; bind every unassigned span from delegatedActions to its owning Work. Use the existing Work for an assigned span and inspect its current state before any retry." }));
+        }
         if (reasonCode === "work_evidence_reference_invalid" && !submission.started && !evidenceCorrectionOffered) {
           evidenceCorrectionOffered = true;
           return rejected(result({

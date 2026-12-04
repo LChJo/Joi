@@ -55,6 +55,7 @@ void main() {
       'goalId': 'goal',
       'status': 'COMPLETED',
       'requirementHistory': ['修订1：保留原始文件'],
+      'executionHistory': ['2 · 核对指定批次'],
       'questions': [
         {
           'questionId': 'depth',
@@ -84,6 +85,7 @@ void main() {
       'goal': {'completionSummary': '评估结果'},
     });
     await tester.pumpAndSettle();
+    expect(find.text('执行记录'), findsOneWidget);
     final history = find.text('需求变更');
     expect(history, findsOneWidget);
     expect(find.text('已保存的评估要求'), findsNothing);

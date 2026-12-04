@@ -139,6 +139,18 @@ export const JOI_READ_ROUTES: RouteDefinition[] = [
 export const JOI_WRITE_ROUTES: RouteDefinition[] = [
   {
     auth: "write",
+    id: "POST /api/v1/joi/goals/:goalId/history/:sequence/execution",
+    match: pattern("POST", /^\/api\/v1\/joi\/goals\/([^/]+)\/history\/(\d+)\/execution$/),
+    handle: async (ctx, match) => {
+      const service = joiInboxService(ctx.dependencies);
+      if (!service.moveReplyToExecution) throw new HttpError("goal_history_unavailable", "History corrections are unavailable.", 503);
+      const parts = match as RegExpExecArray;
+      await service.moveReplyToExecution(decodeURIComponent(parts[1] ?? ""), Number(parts[2]));
+      sendJson(ctx.response, 200, { placement: "EXECUTION" });
+    },
+  },
+  {
+    auth: "write",
     id: "POST /api/v1/joi/messages",
     match: exact("POST", "/api/v1/joi/messages"),
     handle: async (ctx) => {

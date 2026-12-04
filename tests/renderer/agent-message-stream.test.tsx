@@ -33,10 +33,10 @@ describe("AC-60 latest conversation viewport", () => {
   it("matches ordinary chat prose and gives dispatched tasks a smaller font", async () => {
     const api = new DigitalLifeApi("", true);
     vi.spyOn(api, "agentConversation").mockResolvedValue({
-      agent, items: [{ ...entry(0), role: "USER", text: "合成任务" }, entry(1)],
+      agent, items: [{ ...entry(0), role: "USER", text: "**合成任务**\n\n复核交付。\n\n1. 阅读 `docs/edition/**`\n2. 验证安装" }, entry(1)],
     });
     const stylesheet = document.createElement("style");
-    stylesheet.textContent = readFileSync("src/renderer/conversations.css", "utf8");
+    stylesheet.textContent = readFileSync("src/renderer/conversations.css", "utf8") + "\n" + readFileSync("src/renderer/styles.css", "utf8");
     document.head.append(stylesheet);
     try {
       render(<>
@@ -50,6 +50,9 @@ describe("AC-60 latest conversation viewport", () => {
       expect(getComputedStyle(ordinary).fontSize).toBe("13px");
       expect(getComputedStyle(prose).fontSize).toBe(getComputedStyle(ordinary).fontSize);
       expect(getComputedStyle(task).fontSize).toBe("12px");
+      expect(within(task as HTMLElement).getAllByRole("listitem")).toHaveLength(2);
+      expect(task.querySelector("code")).toHaveTextContent("docs/edition/**");
+      expect(parseFloat(getComputedStyle(screen.getByText("复核交付。")).marginBlockStart)).toBeGreaterThan(0);
     } finally {
       stylesheet.remove();
     }

@@ -187,6 +187,12 @@ export interface MessageParameters {
   "catalog.skillLicense": undefined;
   "chat.readRecovering": undefined;
   "chat.questionQueueLabel": undefined;
+  "chat.goalAddition": undefined;
+  "chat.goalRevision": undefined;
+  "chat.goalLesson": undefined;
+  "chat.moveToExecutionHistory": undefined;
+  "chat.goalExecutionHistory": undefined;
+  "chat.historyMoveFailed": undefined;
   "chat.goalRequirementHistory": undefined;
   "chat.goalQuestionHistory": undefined;
   "chat.questionRemoteUnavailable": undefined;
@@ -2226,6 +2232,12 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "catalog.skillLicense": "As declared by each skill",
     "chat.readRecovering": "Progress will refresh automatically.",
     "chat.questionQueueLabel": "Questions in this conversation",
+    "chat.goalAddition": "Addition",
+    "chat.goalRevision": "Revision",
+    "chat.goalLesson": "Lesson",
+    "chat.moveToExecutionHistory": "Move to execution history",
+    "chat.goalExecutionHistory": "Execution history",
+    "chat.historyMoveFailed": "Could not move this entry. Try again.",
     "chat.goalRequirementHistory": "Requirement changes",
     "chat.goalQuestionHistory": "Question history",
     "chat.questionRemoteUnavailable": "This host does not support remote question answers. Update the host or answer on the desktop.",
@@ -4263,6 +4275,12 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "catalog.skillLicense": "依各 Skill 声明",
     "chat.readRecovering": "正在自动重新读取进度。",
     "chat.questionQueueLabel": "对话中的提问",
+    "chat.goalAddition": "补充",
+    "chat.goalRevision": "修订",
+    "chat.goalLesson": "教训",
+    "chat.moveToExecutionHistory": "转为一次性执行记录",
+    "chat.goalExecutionHistory": "执行记录",
+    "chat.historyMoveFailed": "未能移动这条记录，请重试。",
     "chat.goalRequirementHistory": "需求变更",
     "chat.goalQuestionHistory": "问答记录",
     "chat.questionRemoteUnavailable": "当前主机不支持远程回答问题，请更新主机或在桌面端回答。",
@@ -6469,6 +6487,18 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "正在自动重新读取进度。": "chat.readRecovering",
   "Questions in this conversation": "chat.questionQueueLabel",
   "对话中的提问": "chat.questionQueueLabel",
+  "Addition": "chat.goalAddition",
+  "补充": "chat.goalAddition",
+  "Revision": "chat.goalRevision",
+  "修订": "chat.goalRevision",
+  "Lesson": "chat.goalLesson",
+  "教训": "chat.goalLesson",
+  "Move to execution history": "chat.moveToExecutionHistory",
+  "转为一次性执行记录": "chat.moveToExecutionHistory",
+  "Execution history": "chat.goalExecutionHistory",
+  "执行记录": "chat.goalExecutionHistory",
+  "Could not move this entry. Try again.": "chat.historyMoveFailed",
+  "未能移动这条记录，请重试。": "chat.historyMoveFailed",
   "Requirement changes": "chat.goalRequirementHistory",
   "需求变更": "chat.goalRequirementHistory",
   "Question history": "chat.goalQuestionHistory",

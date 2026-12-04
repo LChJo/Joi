@@ -602,7 +602,9 @@ bool isPendingQuestion(RemoteUserQuestion question) =>
     question.status == 'ACTIVE' || question.status == 'QUEUED';
 
 class GoalRequirementHistory extends StatelessWidget {
-  const GoalRequirementHistory({super.key, required this.entries});
+  const GoalRequirementHistory({super.key, required this.entries, this.title = Msg.chatGoalRequirementHistory});
+
+  final Msg title;
 
   final List<String> entries;
 
@@ -613,7 +615,7 @@ class GoalRequirementHistory extends StatelessWidget {
     return ExpansionTile(
       dense: true,
       tilePadding: EdgeInsets.zero,
-      title: Text(tr(Msg.chatGoalRequirementHistory)),
+      title: Text(tr(title)),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final entry in entries)

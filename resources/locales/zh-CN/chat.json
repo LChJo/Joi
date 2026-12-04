@@ -1,6 +1,12 @@
 {
   "readRecovering": "正在自动重新读取进度。",
   "questionQueueLabel": "对话中的提问",
+  "goalAddition": "补充",
+  "goalRevision": "修订",
+  "goalLesson": "教训",
+  "moveToExecutionHistory": "转为一次性执行记录",
+  "goalExecutionHistory": "执行记录",
+  "historyMoveFailed": "未能移动这条记录，请重试。",
   "goalRequirementHistory": "需求变更",
   "goalQuestionHistory": "问答记录",
   "questionRemoteUnavailable": "当前主机不支持远程回答问题，请更新主机或在桌面端回答。",

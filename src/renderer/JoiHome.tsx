@@ -1667,7 +1667,8 @@ function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef, initi
         <GoalRecoveryNotice goal={goal} />
         {goal.completionSummary === undefined ? null : goal.clarification?.reasonCode === "goal_continuation_required" ? <GoalArtifacts api={api} goal={goal} key={artifactVersion} /> : <article className="joi-goal-result"><h2>{t("home.finalResult")}</h2><div className="joi-md"><Markdown>{goal.completionSummary}</Markdown></div><GoalArtifacts api={api} goal={goal} key={artifactVersion} /></article>}
         <GoalAgentWarning goal={goal} onOpen={() => setSelectedAgent(agents.find(agent => agent.status === "FAILED") ?? selectedAgent)} />
-        <GoalRequirementHistory entries={goal.requirementHistory} />
+        <GoalRequirementHistory entries={goal.requirementHistory} executionEntries={goal.executionHistory} history={detailState.detail?.replyHistory}
+          onMove={async sequence => { await api.moveReplyToExecution(goal.goalId, sequence); detailState.retry(); onResolved(); }} />
         {(goal.questions?.length ?? 0) > 0 && (goal.clarification === undefined || goal.clarification.reasonCode === "question_required") ? <QuestionQueue questions={goal.questions ?? []} onAnswer={async (id,input) => { const saved = await api.answerQuestion({kind:"GOAL",id:goal.goalId},id,input); onResolved(); return saved; }} /> : goal.clarification === undefined ? null : <ClarificationActions key={`${goal.clarification.questionId ?? "legacy"}:${String(goal.clarification.questionVersion)}`} api={api} partners={partners} workbenchId={goal.workbench.workbenchId} workbenches={workbenches} inputId={goal.goalId} onResolved={onResolved} prompt={goal.clarification.prompt} questionId={goal.clarification.questionId} questionVersion={goal.clarification.questionVersion} reasonCode={goal.clarification.reasonCode} suggestionSeed={goal.title} continuationSummary={goal.completionSummary} autoContinueAt={goal.clarification.autoContinueAt} />}
         {TERMINAL_GOAL_STATUSES.includes(goal.status) ? <GoalRetryPanel api={api} goal={goal} onDone={() => onRetried(goal)} /> : null}
         {agentPage.failed ? <p className="inline-notice danger" role="alert">{t("home.couldNotLoadAgentsForThisGoal")} <button className="button ghost" disabled={agentPage.busy} onClick={agentPage.refresh} type="button">{t("common.retry")}</button></p> : null}
@@ -1732,7 +1733,7 @@ function GoalResultView({ api, goal, preferredWidthRef, onBack, onOpenDetail, on
       </header>
       <div className="joi-goal-drawer-body">
         <article className="joi-goal-result"><h2>{resultLabel}</h2><div className="joi-md"><Markdown>{body}</Markdown></div><GoalArtifacts api={api} goal={goal} /></article>
-        <GoalRequirementHistory entries={goal.requirementHistory} />
+        <GoalRequirementHistory entries={goal.requirementHistory} executionEntries={goal.executionHistory} />
         <GoalAgentWarning goal={goal} onOpen={() => onOpenDetail("FAILED")} />
         {TERMINAL_GOAL_STATUSES.includes(goal.status) ? <GoalRetryPanel api={api} goal={goal} onDone={() => onRetried(goal)} /> : null}
       </div>

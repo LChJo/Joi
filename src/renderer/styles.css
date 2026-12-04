@@ -821,7 +821,9 @@ html:has(.joi-drawer-backdrop) { min-width: 0; }
 .agent-message-stream { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 16px 12px; }
 .agent-message-stream .markdown-body { min-width: 0; overflow-x: auto; }
 .agent-message-stream .chat-user { margin-bottom: 8px; }
-.agent-message-stream .chat-user p { margin: 0; }
+.agent-message-stream .chat-user.markdown-body > :not(time) { margin-block: 0; }
+.agent-message-stream .chat-user.markdown-body > :not(time) + :not(time) { margin-block-start: .65em; }
+.agent-message-stream .chat-user.markdown-body :is(ol, ul) { padding-inline-start: 1.8em; }
 .agent-message-stream .chat-tool-group { margin: 2px 0; }
 .agent-entry-time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .agent-stream-viewport { min-width: 0; max-height: 65vh; overflow-y: auto; overflow-anchor: none; scrollbar-gutter: stable; padding-right: 4px; }

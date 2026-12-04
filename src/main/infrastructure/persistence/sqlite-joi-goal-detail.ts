@@ -3,7 +3,7 @@ import type { JoiGoalDetailDto, JoiGoalMapDetailDto, JoiGoalMapPathDto } from ".
 import type { goalDetailPage } from "../../application/joi/goal-detail-page.js";
 import { sanitizeAgentConversationText } from "../../application/partners/agent-conversation-presentation.js";
 import { queryJoiGoalProgress } from "./sqlite-joi-goal-progress.js";
-import { fullGoalDisplayText } from "./sqlite-goal-requirement-history.js";
+import { fullGoalDisplayText, readGoalReplyHistory } from "./sqlite-goal-requirement-history.js";
 import { visibleHarnessPathSql } from "./sqlite-joi-harness-paths.js";
 
 type Row = Record<string, string | number | null>;
@@ -16,6 +16,10 @@ export function queryJoiGoalDetail(db: DatabaseSync, goalId: string, page: Retur
       AND input_id NOT LIKE 'joi_result_input:%' AND input_id NOT LIKE 'joi_harness_review:%'`).get(goalId) as Row | undefined;
   if (goal === undefined) return null;
   const result: JoiGoalDetailDto = { goalId, fullTitle: fullGoalDisplayText(db, goalId, String(goal.display_title ?? "").replace(/\r\n?/gu, "\n").trim() || "未命名目标") };
+  if (page.view !== "map") {
+    const history = readGoalReplyHistory(db, goalId);
+    if (history.length) result.replyHistory = history;
+  }
   const route = db.prepare(`SELECT sr.display_name,mr.model_id,t.source_change_reason FROM joi_turns t
     JOIN joi_inbox_messages i ON i.input_id=t.input_id JOIN model_source_revisions sr ON sr.source_revision_id=t.source_revision_id
     JOIN model_source_model_revisions mr ON mr.model_revision_id=t.model_revision_id

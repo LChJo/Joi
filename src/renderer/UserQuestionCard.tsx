@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react";
+import type { GoalReplyHistoryEntry } from "../shared/joi.js";
 import type { AnswerUserQuestionInput, UserQuestionDto } from "../shared/user-questions.js";
 import { t, useI18n } from "./i18n.js";
 import "./user-questions.css";
@@ -258,11 +259,37 @@ export function QuestionQueue({ questions, onAnswer }: {
   </ol>;
 }
 
-export function GoalRequirementHistory({ entries }: { entries?: readonly string[] | undefined }) {
+export function GoalRequirementHistory({ entries, history, executionEntries, onMove }: {
+  entries?: readonly string[] | undefined;
+  history?: readonly GoalReplyHistoryEntry[] | undefined;
+  executionEntries?: readonly string[] | undefined;
+  onMove?: (sequence: number) => Promise<unknown>;
+}) {
   useI18n();
-  if (!entries?.length) return null;
-  return <details className="goal-question-history">
-    <summary><CaretDownIcon aria-hidden="true" size={14} />{t("chat.goalRequirementHistory")}</summary>
-    <ul className="user-question-queue">{entries.map(entry => <li key={entry}>{entry}</li>)}</ul>
-  </details>;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const requirements = history?.filter(row => row.placement === "REQUIREMENT");
+  const execution = history?.filter(row => row.placement === "EXECUTION").map(row => `${String(row.sequence)} · ${row.text}`) ?? executionEntries;
+  const kindLabels = { ADDITION: "chat.goalAddition", REVISION: "chat.goalRevision", LESSON: "chat.goalLesson" } as const;
+  const move = async (sequence: number) => {
+    if (!onMove || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try { await onMove(sequence); } catch { setFailed(true); } finally { setBusy(false); }
+  };
+  return <>
+    {(requirements?.length ?? entries?.length ?? 0) > 0 && <details className="goal-question-history">
+      <summary><CaretDownIcon aria-hidden="true" size={14} />{t("chat.goalRequirementHistory")}</summary>
+      <ul className="user-question-queue">{requirements
+        ? requirements.map(row => <li key={row.sequence}><span>{t(kindLabels[row.kind])}{row.sequence} · {row.text}</span>
+          {onMove && <button className="button ghost" disabled={busy} type="button" onClick={() => void move(row.sequence)}>{t("chat.moveToExecutionHistory")}</button>}
+        </li>)
+        : entries?.map(entry => <li key={entry}>{entry}</li>)}</ul>
+      {failed && <p role="alert">{t("chat.historyMoveFailed")}</p>}
+    </details>}
+    {Boolean(execution?.length) && <details className="goal-question-history">
+      <summary><CaretDownIcon aria-hidden="true" size={14} />{t("chat.goalExecutionHistory")}</summary>
+      <ul className="user-question-queue">{execution?.map(entry => <li key={entry}>{entry}</li>)}</ul>
+    </details>}
+  </>;
 }

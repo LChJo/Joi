@@ -10,13 +10,20 @@ import type { GoalRequirements, RequirementsUpdate, RequirementSource } from "..
  */
 export const GOAL_REQUIREMENTS_MAX_CHARS = 16_000;
 
+export interface GoalReplyWorkReference {
+  start: number;
+  end: number;
+  workId: string | null;
+  status: string;
+}
+
 export interface GoalRequirementsRepository {
   ensure(input: { goalInputId: string; workbenchId: string; executionPrompt?: string; executionKey?: string }): Promise<GoalRequirements>;
   /** A model request binds the revision it receives for subsequent leader operations. */
   load(goalInputId: string, workbenchId?: string, requestingTurnId?: string): Promise<GoalRequirements | null>;
-  readSource(input: { goalInputId: string; workbenchId: string; sourceRevision: number; offset: number; turnId?: string }): Promise<{ text: string; sourceRevision: number; nextOffset?: number; totalChars: number }>;
+  readSource(input: { goalInputId: string; workbenchId: string; sourceRevision: number; offset: number; turnId?: string }): Promise<{ text: string; sourceRevision: number; nextOffset?: number; totalChars: number; assignedWork?: GoalReplyWorkReference[] }>;
   resolveSource(input: { goalInputId: string; workbenchId: string; sourceRevision: number; quote: string; start?: number }): Promise<RequirementSource>;
-  update(input: RequirementsUpdate & { turnId?: string }): Promise<GoalRequirements>;
+  update(input: RequirementsUpdate & { turnId?: string; requireReplyImpact?: boolean }): Promise<GoalRequirements>;
   assertReady(goalInputId: string, expectedRevision?: number): Promise<GoalRequirements | null>;
   checkpointTurn(goalInputId: string, turnId: string, expectedRevision: number): Promise<void>;
 }

@@ -35,8 +35,10 @@ export interface RequirementsUpdate {
   workbenchId: string;
   expectedRevision: number;
   processedSourceRevision: number;
-  upserts: (GoalRequirement & { historyKind?: "LESSON" })[];
+  upserts: (GoalRequirement & { historyKind?: "LESSON"; goalImpact?: "FINAL_ACCEPTANCE" | "CONTINUING_RULE" | "CONTINUING_PREFERENCE" })[];
   retirements: { id: string; summary?: string; source: RequirementSource; explicitUserCorrection?: true }[];
+  delegatedActions?: RequirementSource[];
+  withdrawDelegations?: { action: RequirementSource; source: RequirementSource; explicitUserCorrection: boolean }[];
   expiredExecutionRepairs?: { id: string; source: RequirementSource; explicitOccurrenceScope: boolean }[];
 }
 
