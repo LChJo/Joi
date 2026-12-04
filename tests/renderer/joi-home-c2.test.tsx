@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DigitalLifeApi } from "../../src/renderer/api.js";
 import { JoiHome } from "../../src/renderer/JoiHome.js";
 import type { JoiGoalCardDto, JoiSnapshotDto } from "../../src/shared/joi.js";
@@ -23,6 +23,33 @@ function setup(displayedGoal: JoiGoalCardDto = goal) {
 }
 
 describe("C2 home interactions", () => {
+  it("GI-01 places the pending interjection action after the inspection countdown without workspace wait labels", async () => {
+    const api = setup({ ...goal, status: "RUNNING", canInterject: true, pendingInterjectionCount: 1,
+      work: { active: 2, completed: 2, failed: 0, total: 4, executing: 1, resourceWaiting: 1, waitingReasons: ["WORKSPACE_WRITE", "WORKSPACE_READ", "CAPACITY"] },
+      lifecycle: { version: 1, policyClass: "WAITING_PARTNERS", detailedState: "RUNNING", executionState: "EXECUTING", enteredAt: goal.updatedAt, observedAt: goal.updatedAt, nextCheckAt: goal.updatedAt, noProgressCount: 0, noProgressLimit: 3 },
+    });
+    const list = vi.spyOn(api, "listGoalInterjections").mockResolvedValue({ items: [] });
+    const detail = vi.spyOn(api, "joiGoalDetail");
+    const indicator = await screen.findByRole("button", { name: "1 条插话待巡检" });
+    const progress = indicator.closest(".joi-goal-progress");
+    if (!(progress instanceof HTMLElement)) throw new Error("Interjection indicator must be in the progress row");
+    const countdown = within(progress).getByText(/joi 巡检/u);
+    expect(countdown.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(indicator.parentElement?.closest("button")).toBeNull();
+    expect(progress).toHaveTextContent("2 Agent");
+    expect(progress).toHaveTextContent("1 执行中");
+    expect(progress).toHaveTextContent("1 等待中");
+    expect(progress).toHaveTextContent("等待执行容量");
+    expect(progress).not.toHaveTextContent("等待写入");
+    expect(progress).not.toHaveTextContent("等待工作区可读");
+    fireEvent.click(indicator);
+    expect(await screen.findByRole("dialog", { name: "插句话" })).toBeInTheDocument();
+    await waitFor(() => expect(list).toHaveBeenCalledWith(goal.goalId));
+    expect(detail).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "关闭" }));
+    expect(indicator).toHaveFocus();
+  });
+
   it("GI-01 submits multiple interjections to the running goal while preserving the composer", async () => {
     const api=setup({...goal,status:'RUNNING',canInterject:true,pendingInterjectionCount:0,work:{active:1,completed:0,failed:0,total:1}});
     vi.spyOn(api,'listGoalInterjections').mockResolvedValue({items:[]});

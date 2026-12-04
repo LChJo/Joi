@@ -59,7 +59,7 @@ function ActiveQuestion({ question, onAnswer, compact = false }: UserQuestionCar
   const selectedOptionIds = question.options.filter(option => selected.includes(option.id)).map(option => option.id);
   const answerText = question.allowCustom ? text.trim() : "";
   const hasAnswer = (selectedOptionIds.length > 0 || answerText.length > 0) && answerText.length <= 8000;
-  const defaultDisabled = locked || answerText.length > 0;
+  const defaultDisabled = locked || selectedOptionIds.length > 0 || answerText.length > 0;
 
   useEffect(() => {
     mounted.current = true;

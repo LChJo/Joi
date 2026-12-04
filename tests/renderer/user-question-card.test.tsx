@@ -143,7 +143,45 @@ it.each([false, true])("disables the recommended answer while custom text is pre
   expect(submit()).toBeDisabled();
   fireEvent.change(textbox, { target: { value: " \n " } });
   expect(useDefault()).toBeEnabled();
+  await settle(() => { fireEvent.click(useDefault()); });
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ version: 1, useDefault: true });
+});
+
+it.each([false, true])("disables the recommended action after selecting either radio option (compact: %s)", async (compact) => {
+  const onAnswer = vi.fn().mockResolvedValue(undefined);
+  render(<UserQuestionCard compact={compact} question={question({ allowCustom: false })} onAnswer={onAnswer} />);
+  expect(useDefault()).toBeEnabled();
+  fireEvent.click(screen.getByRole("radio", { name: /Use existing structure/ }));
+  expect(useDefault()).toBeDisabled();
+  expect(submit()).toBeEnabled();
   fireEvent.click(screen.getByRole("radio", { name: "Start fresh" }));
+  expect(useDefault()).toBeDisabled();
+  await settle(() => { fireEvent.click(useDefault()); });
+  expect(onAnswer).not.toHaveBeenCalled();
+  await settle(() => { fireEvent.click(submit()); });
+  expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ version: 1, selectedOptionIds: ["new"] });
+});
+
+it.each([false, true])("restores the recommended action only when all choices and custom text are cleared (compact: %s)", async (compact) => {
+  const onAnswer = vi.fn().mockResolvedValue(undefined);
+  render(<UserQuestionCard compact={compact} question={question({ multiSelect: true })} onAnswer={onAnswer} />);
+  const existing = screen.getByRole("checkbox", { name: /Use existing structure/ });
+  const fresh = screen.getByRole("checkbox", { name: "Start fresh" });
+  fireEvent.click(existing);
+  expect(useDefault()).toBeDisabled();
+  fireEvent.click(fresh);
+  fireEvent.click(existing);
+  expect(useDefault()).toBeDisabled();
+  fireEvent.click(fresh);
+  expect(useDefault()).toBeEnabled();
+  expect(submit()).toBeDisabled();
+  fireEvent.click(existing);
+  const textbox = screen.getByRole("textbox");
+  fireEvent.change(textbox, { target: { value: "My draft" } });
+  fireEvent.click(existing);
+  expect(useDefault()).toBeDisabled();
+  fireEvent.change(textbox, { target: { value: "" } });
+  expect(useDefault()).toBeEnabled();
   await settle(() => { fireEvent.click(useDefault()); });
   expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ version: 1, useDefault: true });
 });

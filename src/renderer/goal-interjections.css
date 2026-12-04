@@ -8,4 +8,4 @@
 .joi-interjection-history li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
 .joi-interjection-history li div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; color: var(--muted); font-size: .72rem; }
 .joi-interjection-history li p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
-.joi-goal-interjection-count { white-space: nowrap; color: var(--forest); font: inherit; font-size: .75rem; background: transparent; border: none; cursor: pointer; }
+.joi-goal-interjection-count { position: relative; z-index: 1; white-space: nowrap; color: var(--forest); font: inherit; font-size: .75rem; padding: 0; background: transparent; border: none; cursor: pointer; }

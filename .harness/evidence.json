@@ -942,15 +942,15 @@
     {
       "id": "9b9178f5-d29c-46e3-be65-8f7760ea0055",
       "kind": "source-code",
-      "claim": "Tool permission cards wrap names and the binary browser switch uses a 32 by 18 track with keyboard focus, theme colors and responsive layout. Partner transcript Markdown follows the shared conversation presentation while keeping independent history and local overflow. Model connection cards group account facts and align the overflow actions within narrow settings views. The platform picker uses 44-pixel minimum button height and responsive grid columns. Continuation inputs take a full row and action buttons reflow on narrow surfaces. Diagnostics and learning use compact, responsive sections and native disclosures. Both drawer types use a 22-pixel full-height resize hit area and a 120-280-pixel visible grip. Goal Agent subtitle labels wrap long model identities. Operation notices span the corresponding model card. Idle inspection countdown follows Agent/Work progress directly without automatic right alignment. Model network sections use localized headings, spacing and a divider between enabled and disabled groups. The leader model editor uses one compact disclosure row and a responsive expanded editor with keyboard focus and inherited theme tokens. Partner task bubbles separate adjacent Markdown blocks and indent lists. Routine sections have distinct headings and dividers; inline editors span both row columns and adapt to narrow widths.",
+      "claim": "Tool permission cards wrap names and the binary browser switch uses a 32 by 18 track with keyboard focus, theme colors and responsive layout. Partner transcript Markdown follows the shared conversation presentation while keeping independent history and local overflow. Model connection cards group account facts and align the overflow actions within narrow settings views. The platform picker uses 44-pixel minimum button height and responsive grid columns. Continuation inputs take a full row and action buttons reflow on narrow surfaces. Diagnostics and learning use compact, responsive sections and native disclosures. Both drawer types use a 22-pixel full-height resize hit area and a 120-280-pixel visible grip. Goal Agent subtitle labels wrap long model identities. Operation notices span the corresponding model card. Idle inspection countdown follows Agent/Work progress directly without automatic right alignment. Model network sections use localized headings, spacing and a divider between enabled and disabled groups. The leader model editor uses one compact disclosure row and a responsive expanded editor with keyboard focus and inherited theme tokens. Partner task bubbles separate adjacent Markdown blocks and indent lists. Routine sections have distinct headings and dividers; inline editors span both row columns and adapt to narrow widths. The goal headline uses a native stretched opener and the independent inline interjection button stays above its hit area; the progress row wraps at narrow widths.",
       "location": {
         "path": "src/renderer/styles.css"
       },
-      "hash": "8c4e7c31f31a7b2089eb1fca6ffbb0801f001322ba51dc5627c51986881235af",
-      "observedAt": "2026-12-04T05:05:55.514Z",
+      "hash": "3a25022c179bf7c1cb275318564210b6d33684b09727b4be3f756836f3aeed15",
+      "observedAt": "2026-12-04T07:30:43.179Z",
       "range": {
         "startLine": 1,
-        "endLine": 1714
+        "endLine": 1718
       }
     },
     {
@@ -1617,12 +1617,12 @@
       "location": {
         "path": "src/renderer/JoiHome.tsx"
       },
-      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation. Model network settings partition the configured list by DISABLED status, keep original priority labels, and reorder only the neighboring visible source within the same partition while retaining all other slots. The existing goal menu opens a goal-scoped interjection dialog and shows a pending count; mutations reject stale feed refreshes.",
-      "hash": "8d3ee2e37678aa9bd21f2f03f4a7d26124b51ed171e9acf72b24887e3be9dfba",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown follows the Agent/Work progress counts, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation. Model network settings partition the configured list by DISABLED status, keep original priority labels, and reorder only the neighboring visible source within the same partition while retaining all other slots. The goal menu and independent inline pending-count button after the countdown open one goal-scoped interjection dialog with focus restoration. The home progress row omits workspace read/write wait labels but retains execution/wait counts and capacity; the detail view retains the diagnostic labels. Mutations reject stale feed refreshes.",
+      "hash": "c971b2e9e6392dc6f6391cf2cc1243741ab9a5ccc34c48e89a009012df9dfbfc",
+      "observedAt": "2026-12-04T07:31:42.450Z",
       "range": {
         "startLine": 1,
-        "endLine": 2114
+        "endLine": 2130
       }
     },
     {
@@ -4162,12 +4162,12 @@
     {
       "id": "ff21dcb3-2e6a-441d-b7e9-956c4678f044",
       "kind": "source-code",
-      "claim": "React inline question cards isolate drafts by scope/id/version, lock duplicate or expired writes, preserve failed drafts and use server DTOs as authority. Native single/multiple choices, custom text, explicit defaults, queued previews and answer/delivery receipts remain distinct. Nonblank custom text disables manual default submission until cleared; the server deadline remains authoritative. Interrupted recovery differentiates saved answers from explicitly choosing the displayed default; Ctrl/Cmd+Enter respects IME. Resume locks concurrent clicks while the request is in flight and allows an explicit attempt after execution failure. Compact conversation mode keeps active controls in a condensed form and answered receipts in an expandable one-line summary. Goal queues reuse the compact form for active or queued questions, and a read-only disclosure presents only answered question and answer pairs, omitting metadata and separately appended shell commands.",
+      "claim": "React inline question cards isolate drafts by scope/id/version, lock duplicate or expired writes, preserve failed drafts and use server DTOs as authority. Native single/multiple choices, custom text, explicit defaults, queued previews and answer/delivery receipts remain distinct. Any selected option or nonblank custom text disables manual default submission until both are cleared; the server deadline remains authoritative. Interrupted recovery differentiates saved answers from explicitly choosing the displayed default; Ctrl/Cmd+Enter respects IME. Resume locks concurrent clicks while the request is in flight and allows an explicit attempt after execution failure. Compact conversation mode keeps active controls in a condensed form and answered receipts in an expandable one-line summary. Goal queues reuse the compact form for active or queued questions, and a read-only disclosure presents only answered question and answer pairs, omitting metadata and separately appended shell commands.",
       "location": {
         "path": "src/renderer/UserQuestionCard.tsx"
       },
-      "hash": "61d2ed90c9964c3099f0715a6745c8efa6931f081c4787e36f019d17786c8da5",
-      "observedAt": "2026-12-04T02:40:24.766Z",
+      "hash": "36e4ff3f4dc6db6c758dfcba7ed010e837c9130f5bc8ea574828b08623e0f0a1",
+      "observedAt": "2026-12-04T07:13:30.299Z",
       "range": {
         "startLine": 1,
         "endLine": 295
@@ -4190,15 +4190,15 @@
     {
       "id": "5cc8dd07-5b08-4c9e-a9da-fc71b178abaa",
       "kind": "document",
-      "claim": "ASK-01-12 defines local Pi/child and goal question FIFO/CAS, ACTIVE-only defaults, independent authorization, original-call continuation, canonical delivery proof, atomic goal gate/result writes, safe cursor/history projections and explicit private interrupted recovery across desktop/LAN/negotiated remote/Flutter. It records synthetic SDK/HTTP and widget seams without claiming live-provider quality, physical Android or public-network validation; native and arbitrary A2A question bridges are excluded. Acceptance includes deadline fencing, release of interrupted queue slots, durable retry attempts, individual Work cancellation, and stale refresh handling. Merged migration coverage includes the parent ledger and older draft Ask databases. ASK-09 specifies compact pending forms and expandable one-line answered receipts in ordinary conversations. Goal details and results present lasting AI-summarized changes. One-off replies are consumed after handling. ASK-02/04/05 require identical actual default answer text for manual and timed-out recommendations, separate provenance, and independent signature and authorization boundaries. The HTTP synthetic provider regression covers direct selection, manual recommendation, and timeout. Pending replies follow the goal through additional clarification; mixed reply provenance and pending handling are independent. Failed Work preserves its original answer until completion or cancellation. ASK-09 binds one-off replies to a Work and supports explicit correction of individual history entries.",
+      "claim": "ASK-01-12 defines local Pi/child and goal question FIFO/CAS, ACTIVE-only defaults, independent authorization, original-call continuation, canonical delivery proof, atomic goal gate/result writes, safe cursor/history projections and explicit private interrupted recovery across desktop/LAN/negotiated remote/Flutter. It records synthetic SDK/HTTP and widget seams without claiming live-provider quality, physical Android or public-network validation; native and arbitrary A2A question bridges are excluded. Acceptance includes deadline fencing, release of interrupted queue slots, durable retry attempts, individual Work cancellation, and stale refresh handling. Merged migration coverage includes the parent ledger and older draft Ask databases. ASK-09 specifies compact pending forms and expandable one-line answered receipts in ordinary conversations. Goal details and results present lasting AI-summarized changes. One-off replies are consumed after handling. ASK-02/04/05 require identical actual default answer text for manual and timed-out recommendations, separate provenance, and independent signature and authorization boundaries. The HTTP synthetic provider regression covers direct selection, manual recommendation, and timeout. Pending replies follow the goal through additional clarification; mixed reply provenance and pending handling are independent. Failed Work preserves its original answer until completion or cancellation. ASK-09 binds one-off replies to a Work and supports explicit correction of individual history entries. ASK-09 keeps manual recommendation disabled while an option or nonblank custom draft is selected, with regression coverage of normal and compact cards; the server timeout remains independent.",
       "location": {
         "path": "docs/user-question-acceptance.md"
       },
-      "hash": "c81d0d663feda7d345ec87152f1c2fd20cc1f1414a39ec4b63c2b0cc58227250",
-      "observedAt": "2026-12-04T02:40:24.766Z",
+      "hash": "90f519381d8849cf2dc1c5d5d593baddc7efecf13bdc27899c5992a186f35b63",
+      "observedAt": "2026-12-04T07:13:30.300Z",
       "range": {
         "startLine": 1,
-        "endLine": 42
+        "endLine": 44
       }
     },
     {
@@ -6358,12 +6358,12 @@
     {
       "id": "b091e3ee-4b2e-4173-aa53-407c8bd75517",
       "kind": "document",
-      "claim": "Approved implementation scope and GI-01 through GI-10: goal-scoped non-interrupting interjections, batch inspection receipts, trusted-source/version fences, implementation and separate real-provider/release acceptance.",
+      "claim": "Approved implementation scope and GI-01 through GI-10: goal-scoped non-interrupting interjections, batch inspection receipts, trusted-source/version fences, implementation and separate real-provider/release acceptance. GI-01 places the pending-count button after the inspection countdown, with independent dialog activation and no workspace read/write wait labels in the compact progress row.",
       "location": {
         "path": "docs/goal-interjections-spec.md"
       },
-      "hash": "577f6f995e74e58470224765d346fc7b993674037ff8cd8a880b2ee7b45a1526",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "3a10a0dff80140eed491110717acb46cc5a4aba35b70f16b29fdf26b7adf0f10",
+      "observedAt": "2026-12-04T07:30:43.182Z",
       "range": {
         "startLine": 1,
         "endLine": 193
@@ -6456,16 +6456,16 @@
     {
       "id": "c9d20f2a-82f5-4af9-8428-13a72b16977a",
       "kind": "source-code",
-      "claim": "React fixture exercises multiple messages, stale refresh, failed request retry, draft identity and IME.",
+      "claim": "React fixture exercises multiple messages, stale refresh, failed request retry, draft identity and IME. GI-01 regression asserts the pending count is in the progress row after the timer, opens only its own dialog, restores focus, and suppresses workspace-specific wait descriptions while keeping counts and capacity.",
       "location": {
         "path": "tests/renderer/joi-home-c2.test.tsx"
       },
       "range": {
         "startLine": 1,
-        "endLine": 123
+        "endLine": 150
       },
-      "hash": "5a9130dfe536c8539f11e91ea7bc377f38b53eb05e37e5624c8400d4240f2ce8",
-      "observedAt": "2026-12-04T05:55:01.853813Z"
+      "hash": "67769c95cf66a13c0b29a1fdc4f11e8ca349d131a766d8e39123e2a833fe67dc",
+      "observedAt": "2026-12-04T07:30:43.182Z"
     }
   ]
 }

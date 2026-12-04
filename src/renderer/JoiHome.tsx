@@ -1287,7 +1287,7 @@ function GoalInspectionCountdown({ deadline, continuation = false }: { deadline:
   return <span className="joi-goal-inspection-countdown">{t(continuation ? "home.continuationAutoCountdown" : "home.lifecycleCheckCountdown", { time: goalInspectionRemaining(deadline, now) })}</span>;
 }
 
-function GoalProgress({ goal }: { goal: JoiGoalCardDto }) {
+function GoalProgress({ goal, onInterject, showWorkspaceWaitReasons = true }: { goal: JoiGoalCardDto; onInterject?: (trigger: HTMLButtonElement | null) => void; showWorkspaceWaitReasons?: boolean }) {
   useI18n();
   // A Work that ended is finished whether or not it produced what was asked, so a failure has to
   // move the bar too. Counting completions alone leaves a goal that is already over displayed at a
@@ -1310,7 +1310,8 @@ function GoalProgress({ goal }: { goal: JoiGoalCardDto }) {
     if ((goal.work.executing ?? 0) > 0) parts.push(t("home.valueExecuting", { p0: String(goal.work.executing) }));
     if ((goal.work.resourceWaiting ?? 0) > 0) parts.push(t("home.valueWaiting", { p0: String(goal.work.resourceWaiting) }));
     for (const reason of goal.work.waitingReasons ?? []) {
-      parts.push(reason === "CAPACITY" ? t("home.waitingForExecutionCapacity") : reason === "WORKSPACE_READ" ? t("home.waitingForWorkspaceReadAccess") : t("home.waitingToWrite"));
+      if (reason === "CAPACITY") parts.push(t("home.waitingForExecutionCapacity"));
+      else if (showWorkspaceWaitReasons) parts.push(t(reason === "WORKSPACE_READ" ? "home.waitingForWorkspaceReadAccess" : "home.waitingToWrite"));
     }
   } else if (goal.work.active > 0) parts.push(t("home.valueInProgress", { p0: String(goal.work.active) }));
   const deadline = goalInspectionDeadline(goal.lifecycle);
@@ -1318,6 +1319,7 @@ function GoalProgress({ goal }: { goal: JoiGoalCardDto }) {
     <span aria-hidden="true" className="joi-goal-progress-track"><i style={{ width: `${String(percent)}%` }} /></span>
     <i>{parts.join(" · ")}</i>
     {deadline === undefined ? null : <GoalInspectionCountdown deadline={deadline} />}
+    {onInterject !== undefined && goal.canInterject === true && (goal.pendingInterjectionCount ?? 0) > 0 ? <button type="button" className="joi-goal-interjection-count" onClick={event => onInterject(event.currentTarget)}>{t("home.interjectCount", { p0: String(goal.pendingInterjectionCount) })}</button> : null}
   </span>;
 }
 
@@ -1328,13 +1330,16 @@ function GoalProgress({ goal }: { goal: JoiGoalCardDto }) {
  * progress bar and the Work counts say nothing and give way to the one fact that does — when it was
  * filed. The full result is still one click in, at the drawer.
  */
-function GoalCardHead({ goal, onOpen, compact = false }: { goal: JoiGoalCardDto; onOpen: () => void; compact?: boolean }) {
+function GoalCardHead({ goal, onOpen, onInterject, compact = false }: { goal: JoiGoalCardDto; onOpen: () => void; onInterject: (trigger: HTMLButtonElement | null) => void; compact?: boolean }) {
   useI18n();
   const projectLabel = goal.workbench.projectLabel?.trim() ?? "";
   const label = projectLabel.length === 0 ? goal.workbench.name : projectLabel;
   const han = label.match(/\p{Script=Han}/gu);
   const monogram = (han ?? label.match(/[\p{L}\p{N}]/gu))?.slice(0, han === null ? 4 : 2).join("") ?? "joi";
-  return <button className="joi-goal-open" disabled={goal.workbench.workbenchId === ""} onClick={onOpen} type="button"><span aria-hidden="true" className={`workbench-orb${han === null ? " monogram-latin" : ""}`}>{monogram}</span><span className="joi-goal-copy"><small>{goal.workbench.name}</small><strong className="joi-goal-title">{goal.title}</strong>{compact ? (goal.archivedAt === undefined ? null : <i>{t("home.valueArchived", { p0: new Date(goal.archivedAt).toLocaleString(currentLocale()) })}</i>) : <GoalProgress goal={goal} />}</span></button>;
+  const orb = <span aria-hidden="true" className={`workbench-orb${han === null ? " monogram-latin" : ""}`}>{monogram}</span>;
+  const title = <><small>{goal.workbench.name}</small><strong className="joi-goal-title">{goal.title}</strong></>;
+  if (compact) return <button className="joi-goal-open" disabled={goal.workbench.workbenchId === ""} onClick={onOpen} type="button">{orb}<span className="joi-goal-copy">{title}{goal.archivedAt === undefined ? null : <i>{t("home.valueArchived", { p0: new Date(goal.archivedAt).toLocaleString(currentLocale()) })}</i>}</span></button>;
+  return <div className="joi-goal-open joi-goal-open-group">{orb}<span className="joi-goal-copy"><button className="joi-goal-title-open" disabled={goal.workbench.workbenchId === ""} onClick={onOpen} type="button">{title}</button><GoalProgress goal={goal} onInterject={onInterject} showWorkspaceWaitReasons={false} /></span></div>;
 }
 
 function GoalResultPreview({ goal, onOpen }: { goal: JoiGoalCardDto; onOpen: () => void }) {
@@ -1344,17 +1349,17 @@ function GoalResultPreview({ goal, onOpen }: { goal: JoiGoalCardDto; onOpen: () 
 }
 
 /** Terminal and archived facts determine the actions behind each card's single menu. */
-function GoalActionMenu({ api, goal, archived, onRetried, onDismissed, onChanged }: {
+function GoalActionMenu({ api, goal, archived, onRetried, onDismissed, onChanged, onInterject }: {
   api: DigitalLifeApi;
   goal: JoiGoalCardDto;
   archived?: boolean;
   onRetried: () => void;
   onDismissed: () => void;
   onChanged: () => void;
+  onInterject: (trigger: HTMLButtonElement | null) => void;
 }) {
   useI18n();
   const [open, setOpen] = useState(false);
-  const [interjectionsOpen,setInterjectionsOpen]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useNotice();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -1402,20 +1407,37 @@ function GoalActionMenu({ api, goal, archived, onRetried, onDismissed, onChanged
     archived === true
       ? item(t("common.unarchive"), () => void run(api.unarchiveJoiMessage(goal.goalId), onChanged, t("home.couldNotUnarchiveTryAgain")))
       : goal.canArchive === true ? item(t("common.archive"), () => void run(api.archiveJoiMessage(goal.goalId), onChanged, t("home.couldNotArchiveThisCardTryAgain"))) : null,
-    goal.canInterject===true ? item(t('home.interject'),()=>{setOpen(false);setInterjectionsOpen(true);}) : (goal.interjectionCount??0)>0 ? item(t('home.interjectHistory'),()=>{setOpen(false);setInterjectionsOpen(true);}) : null,
+    goal.canInterject === true || (goal.interjectionCount ?? 0) > 0 ? item(t(goal.canInterject === true ? "home.interject" : "home.interjectHistory"), () => { setOpen(false); onInterject(null); }) : null,
     terminal ? null : item(t("home.cancelTask"), () => void run(api.cancelJoiMessage(goal.goalId), onChanged, t("home.couldNotCancelThisTaskTryAgain"))),
     goal.canDelete ? item(t("home.remove2f752c"), () => void run(api.dismissJoiMessage(goal.goalId), onDismissed, t("home.couldNotRemoveThisCardTryAgain")), true) : null,
   ].filter((entry) => entry !== null);
   return <div className="joi-goal-menu" onClick={(event) => event.stopPropagation()} ref={wrapper}>
     <button aria-expanded={open} aria-haspopup="menu" aria-label={t("home.moreActionsForValue", { p0: goal.title })} className="icon-button joi-goal-menu-trigger" disabled={busy} onClick={() => setOpen((current) => !current)} type="button"><DotsThreeIcon aria-hidden weight="bold" /></button>
-    {goal.canInterject===true&&(goal.pendingInterjectionCount??0)>0?<button type="button" className="joi-goal-interjection-count" onClick={()=>setInterjectionsOpen(true)}>{t('home.interjectCount',{p0:String(goal.pendingInterjectionCount)})}</button>:null}
-    <GoalInterjectionDialog api={api} goal={goal} open={interjectionsOpen} onClose={()=>{setInterjectionsOpen(false);wrapper.current?.querySelector('button')?.focus();}} onChanged={onChanged} />
     {open ? <div aria-label={t("home.valueActions", { p0: goal.title })} className="joi-goal-menu-list" ref={menu} role="menu">
       {items}
       {/* A refusal keeps the menu open so the action can be retried without reopening; the reason
           belongs next to the item that was refused rather than at the card. */}
       {error === null ? null : <span className="joi-goal-menu-error" role="status">{error}</span>}
     </div> : null}
+  </div>;
+}
+
+function GoalCardRow({ api, goal, archived = false, onOpen, onRetried, onDismissed, onChanged }: {
+  api: DigitalLifeApi; goal: JoiGoalCardDto; archived?: boolean; onOpen: () => void; onRetried: () => void; onDismissed: () => void; onChanged: () => void;
+}) {
+  const [interjectionsOpen, setInterjectionsOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const row = useRef<HTMLDivElement>(null);
+  const openInterjections = (trigger: HTMLButtonElement | null) => { opener.current = trigger; setInterjectionsOpen(true); };
+  const closeInterjections = () => {
+    setInterjectionsOpen(false);
+    if (opener.current?.isConnected === true) opener.current.focus();
+    else row.current?.querySelector<HTMLButtonElement>(".joi-goal-menu-trigger")?.focus();
+  };
+  return <div className="joi-goal-row" ref={row}>
+    <GoalCardHead compact={archived} goal={goal} onOpen={onOpen} onInterject={openInterjections} />
+    <div className="joi-goal-side"><GoalStatusBadge goal={goal} /><GoalActionMenu api={api} goal={goal} archived={archived} onRetried={onRetried} onDismissed={onDismissed} onChanged={onChanged} onInterject={openInterjections} /></div>
+    <GoalInterjectionDialog api={api} goal={goal} open={interjectionsOpen} onClose={closeInterjections} onChanged={onChanged} />
   </div>;
 }
 
@@ -1984,10 +2006,7 @@ function JoiComposer({ api, focusGoalId, onNavigate, onScheduleGoal, snapshot }:
       {visibleThinking.map((item) => <ThinkingRow item={item} key={item.turnId} />)}
       {feed.unassignedActions.map((message) => <article className="joi-feed-item needs-you" key={message.inputId}><div className="joi-feed-head"><span className="joi-feed-stage">{t("home.yourConfirmationIsNeeded")}</span><span className="joi-feed-head-right"><time className="joi-feed-time">{new Date(message.acceptedAt).toLocaleString(currentLocale())}</time><CancelInputButton api={api} inputId={message.inputId} onCanceled={() => dismissAction(message.inputId)} /></span></div>{message.textPreview === undefined ? null : <p className="joi-feed-text">{message.textPreview}</p>}{needsWorkbenchChoice(message.clarificationReasonCode) ? <><p className="joi-clarify-reason">{clarificationText(message.clarificationReasonCode, message.clarificationPrompt)}</p><button className="button primary" onClick={() => setWorkbenchChoiceId(message.inputId)} type="button">{t("home.chooseWorkbench")}</button></> : (message.questions?.length ?? 0) > 0 && message.clarificationReasonCode === "question_required" ? <QuestionQueue questions={message.questions ?? []} onAnswer={async (id,input) => { const saved = await api.answerQuestion({kind:"GOAL",id:message.inputId},id,input); await refreshAfterMutation(); return saved; }} /> : <ClarificationActions key={`${message.questionId ?? "legacy"}:${String(message.questionVersion)}`} api={api} partners={snapshot.partners} workbenchId={message.workbenchId} workbenches={snapshot.workbenches} inputId={message.inputId} onResolved={() => { dismissAction(message.inputId); void refreshAfterMutation().catch(() => undefined); }} prompt={message.clarificationPrompt} questionId={message.questionId} questionVersion={message.questionVersion} reasonCode={message.clarificationReasonCode} {...(message.textPreview === undefined ? {} : { suggestionSeed: message.textPreview })} />}</article>)}
       {visibleGoals.map((goal) => <article className={`joi-goal-card ${goal.status.toLowerCase()}`} key={goal.goalId}>
-        <div className="joi-goal-row">
-          <GoalCardHead goal={goal} onOpen={() => { setResultGoalId(null); setOpenGoalAgentStatus(undefined); setOpenGoalId(goal.goalId); }} />
-          <div className="joi-goal-side"><GoalStatusBadge goal={goal} /><GoalActionMenu api={api} goal={goal} onRetried={() => setRetryGoalId((current) => current === goal.goalId ? null : goal.goalId)} onDismissed={() => dismissGoal(goal.goalId)} onChanged={() => void refreshAfterMutation().catch(() => undefined)} /></div>
-        </div>
+        <GoalCardRow api={api} goal={goal} onOpen={() => { setResultGoalId(null); setOpenGoalAgentStatus(undefined); setOpenGoalId(goal.goalId); }} onRetried={() => setRetryGoalId((current) => current === goal.goalId ? null : goal.goalId)} onDismissed={() => dismissGoal(goal.goalId)} onChanged={() => void refreshAfterMutation().catch(() => undefined)} />
         <GoalResultPreview goal={goal} onOpen={() => { setResultGoalId(goal.goalId); setOpenGoalId(null); }} />
         {goal.failure === undefined ? null : <GoalFailureNotice failure={goal.failure} completedWork={goal.work.completed} />}
         <GoalRecoveryNotice goal={goal} />
@@ -2103,10 +2122,7 @@ export function ArchivedGoals({ api, onContinued }: { api: DigitalLifeApi; onCon
     {openGoal === undefined ? null : <GoalDetail key={openGoal.goalId} api={api} partners={snapshot.partners} workbenches={snapshot.workbenches} goal={openGoal} preferredWidthRef={preferredGoalDrawerWidth} onBack={() => setOpenGoalId(null)} onResolved={refresh} onRetried={(goal) => onContinued?.(goal.goalId)} />}
     <div aria-label={t("home.archivedGoals")} className="joi-feed joi-feed-single">
       {archived.length === 0 ? <p className="joi-feed-empty">{t("home.noArchivedGoalsYetChooseArchiveFromACard")}</p> : archived.map((goal) => <article className={`joi-goal-card archived ${goal.status.toLowerCase()}`} key={goal.goalId}>
-        <div className="joi-goal-row">
-          <GoalCardHead compact goal={goal} onOpen={() => { setRetryGoalId(null); setOpenGoalId(goal.goalId); }} />
-          <div className="joi-goal-side"><GoalStatusBadge goal={goal} /><GoalActionMenu api={api} archived goal={goal} onRetried={() => setRetryGoalId((current) => current === goal.goalId ? null : goal.goalId)} onDismissed={refresh} onChanged={refresh} /></div>
-        </div>
+        <GoalCardRow api={api} goal={goal} archived onOpen={() => { setRetryGoalId(null); setOpenGoalId(goal.goalId); }} onRetried={() => setRetryGoalId((current) => current === goal.goalId ? null : goal.goalId)} onDismissed={refresh} onChanged={refresh} />
         {retryGoalId === goal.goalId ? <GoalRetryPanel api={api} goal={goal} onDone={() => { setRetryGoalId(null); onContinued?.(goal.goalId); }} /> : null}
       </article>)}
     </div>
