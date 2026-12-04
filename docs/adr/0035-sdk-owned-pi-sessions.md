@@ -20,7 +20,7 @@
 
 ## 替代与生效条件
 
-PI-SESSION-01–24 替代 ADR 0033/0034 及相关 SUM 验收中的 Joi 压缩策略、ADR 0023 的 Pi 内部干预、ADR 0028 的 Pi 工具级暂停，以及 ADR 0022/0025/0031 的发送侧上下文实现约束。ADR 0006 的结果闭环、ADR 0021 的统计原则及主 Joi 的业务调度不被替代。原生 Codex/Claude 的准入与执行协议保留。
+PI-SESSION-01–24 替代 ADR 0033/0034 及相关 SUM 验收中的 Joi 压缩策略、ADR 0023 的 Pi 内部干预、ADR 0028 的 Pi 工具级暂停，以及 ADR 0022/0025/0031 的发送侧上下文实现约束。ADR 0006 的结果闭环、ADR 0021 的统计原则及主 Joi 的业务调度不被替代。原生 Codex/Claude 的新任务准入遵循 [NSDK-01–05](../native-sdk-initial-access-spec.md)，既有暂停任务保留原检查点协议。
 
 活跃 Pi 路径已改为官方会话；旧算法文件和测试仅为历史证据，不被主 Joi 或搭档运行时调用。[验证记录](../pi-session-ownership-validation.md) 区分合成行为检查、生产打包与尚未验证的真实供应商/平台能力。
 

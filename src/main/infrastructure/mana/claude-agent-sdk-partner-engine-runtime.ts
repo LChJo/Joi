@@ -1,4 +1,5 @@
 import type { Options as ClaudeOptions, SDKMessage, HookCallback } from "@anthropic-ai/claude-agent-sdk";
+import { isWorkspaceWriteContinuation } from "../../domain/work/workspace-write-scheduling.js";
 import { LocalWriteGate, workAccessPrompt, WORKSPACE_WRITE_CONTINUATION } from "../../application/partners/local-write-gate.js";
 import { nativeCheckpointAvailable } from "./native-checkpoint-store.js";
 import { preserveNativeRunFailure, publishNativeProgress, publishNativeToolTrace } from "./native-agent-output.js";
@@ -132,7 +133,8 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     const tools = this.#effectiveTools(revision, execution.workspacePath !== undefined).filter(tool => request.workspaceExecution?.accessCeiling !== "READ" || !CLAUDE_MUTATING_TOOLS.has(tool));
     const writeGate = new LocalWriteGate(request.workspaceExecution);
     const gated = request.workspaceExecution !== undefined;
-    if (request.workspaceExecution?.phase === "WRITE_RUNNING" && resume === undefined) throw new DomainError("workspace_checkpoint_missing", "The native session checkpoint is unavailable.");
+    const continuingWrite = isWorkspaceWriteContinuation(request.workspaceExecution);
+    if (continuingWrite && resume === undefined) throw new DomainError("workspace_checkpoint_missing", "The native session checkpoint is unavailable.");
     tracker.sideEffectState = !gated && tools.some((tool) => CLAUDE_MUTATING_TOOLS.has(tool)) ? "UNKNOWN" : "NONE";
     const workbenchSection = await prepareNativeEvidenceContext({
       canRead: execution.workspacePath !== undefined && tools.includes("Read"),
@@ -200,7 +202,7 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     };
     try {
       query = (await this.#sdk()).query({
-        prompt: request.workspaceExecution?.phase === "WRITE_RUNNING" ? WORKSPACE_WRITE_CONTINUATION : conversationPrompt(request),
+        prompt: continuingWrite ? WORKSPACE_WRITE_CONTINUATION : conversationPrompt(request),
         options: this.#options({
           ...(gated ? { preToolUse } : {}),
           controller,

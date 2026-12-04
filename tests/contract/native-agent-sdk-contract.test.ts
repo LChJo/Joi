@@ -194,10 +194,41 @@ describe("official native Agent SDK adapters", () => {
       request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "READ_RUNNING" } } });
     expect(options?.sandboxMode).toBe("read-only");
     expect(options?.approvalPolicy).toBe("never");
-    expect(instructions).toEqual(expect.stringContaining("Disabled or unavailable capabilities: shell, apply_patch, network, web_search."));
+    expect(instructions).toEqual(expect.stringContaining("native sandbox-enforced read-only shell commands"));
+    expect(instructions).not.toEqual(expect.stringContaining("Disabled or unavailable capabilities: shell, apply_patch"));
     expect(instructions).toEqual(expect.stringContaining("Write capabilities are unavailable in the READ_RUNNING phase."));
     expect(instructions).toEqual(expect.stringContaining("Return WRITE_REQUIRED through the structured output protocol if completing the task requires the authorized WRITE lease."));
     expect(result).toMatchObject({ status: "SUSPENDED", output: { body: "", artifacts: [] }, externalSessionRef: "native-agent:v1:codex:write-thread" });
+  });
+  it.each(["codex","claude-code"] as const)("NSDK-02 starts a fresh authorized %s WRITE turn with the original task and no checkpoint",async engine=>{
+    const req={...request,taskProjection:"Synthetic original authorized task",workspaceExecution:{accessCeiling:"WRITE" as const,generation:1,phase:"WRITE_RUNNING" as const}};
+    const rev=createPartnerRevision({...revision(engine),tools:["Read","Write","Bash"],
+      ...(engine==="codex"?{codexPermissions:{approvalPolicy:"never",sandboxMode:"workspace-write",networkAccessEnabled:false,webSearchMode:"disabled"}} as const:{})});
+    const input={instanceId:"fresh",knowledgeSection:"",skillSection:"",skillEnvironmentKeys:[],restoredMessages:null,revision:rev,request:req};
+    if(engine==="codex"){
+      let started:ThreadOptions|undefined;
+      let received="";
+      const runtime=new CodexAgentSdkPartnerEngineRuntime({contexts:execution,prompts,resolveExecutable:resolvedCodex,sdk:{create:()=>({
+        startThread:options=>{started=options;return {id:"fresh",runStreamed:async prompt=>{received=prompt;return {events:(async function*(){
+          yield {type:"item.completed",item:{id:"answer",type:"agent_message",text:'{"body":"done","handoff":null}'}} as ThreadEvent;
+          yield {type:"turn.completed",usage:{input_tokens:1,output_tokens:1,cached_input_tokens:0}} as ThreadEvent;
+        })()}}};},resumeThread:()=>{throw new Error("Unexpected checkpoint resume");}
+      })}});
+      await expect(runtime.runResidentTurn(input)).resolves.toMatchObject({status:"COMPLETED",output:{body:"done"}});
+      expect(started).toMatchObject({sandboxMode:"workspace-write",approvalPolicy:"never"});
+      expect(received).toContain(req.taskProjection);
+      expect(received).not.toContain("Workspace WRITE lease is now held");
+    }else{
+      let received="";
+      const runtime=new ClaudeAgentSdkPartnerEngineRuntime({contexts:execution,prompts,resolveExecutable:resolvedClaude,sdk:{query:query=>(async function*(){
+        received=query.prompt;expect(query.options?.resume).toBeUndefined();expect(query.options?.tools).toContain("Write");
+        const hook=query.options?.hooks?.PreToolUse?.[0]?.hooks[0];
+        expect(await hook?.({hook_event_name:"PreToolUse",tool_use_id:"tool",tool_name:"Write",tool_input:{},session_id:"fresh",transcript_path:"fixture",cwd:"temporary"},"tool",{signal:new AbortController().signal})).toMatchObject({continue:true});
+        yield {type:"result",subtype:"success",is_error:false,result:"done",session_id:"fresh"} as SDKMessage;
+      })()}});
+      await expect(runtime.runResidentTurn(input)).resolves.toMatchObject({status:"COMPLETED",output:{body:"done"}});
+      expect(received).toContain(req.taskProjection);expect(received).not.toContain("Workspace WRITE lease is now held");
+    }
   });
   it("treats an interrupted tool-capable native run as side-effect unknown", async () => {
     const runtime = new CodexAgentSdkPartnerEngineRuntime({

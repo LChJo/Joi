@@ -340,15 +340,15 @@
     {
       "id": "d07c943c-dd56-49b1-8fad-3ad61f4df6cc",
       "kind": "source-code",
-      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference. Recovery presents actual answer text separately from its recorded source and preserves independent signature and authorization boundaries. Accepted follow-ups use durable FIFO identity and one running owner; compatible Pi heads reserve and acknowledge steering through the engine port. Stop gates new submissions and cancels unstarted queued messages. Confirmed steering entries survive projection, are immediately flushed, and are preserved in authoritative settled or partial output.",
+      "claim": "Ordinary conversations bind turns to execution segments and treat current user intent as the task. Startup restores trustworthy Pi results by stable turn and segment identity without dispatching. Fork creation persists a selected-turn handoff without dispatching. The first submitted turn creates a fresh execution segment from that seed. Scoped question answers, stop/child cancellation and committed question observations reuse the durable service. Cold boot marks unconsumed cards interrupted. Explicit recovery uses one stable request per parent turn and complete private original-request/answer context, without fabricating tool results or replaying unknown effects. Only the selected unanswered interrupted card adopts its displayed default; other unanswered cards remain explicit requests to ask again, and cleanup is question-specific. Graceful host shutdown preserves INTERRUPTED rather than user-canceled ownership. Legacy pending-question text appends without replacing preceding output. Recovery retries use the prior attempt identity and preserve the original answer until successful settlement. Completed recovery updates include the original card projection for SSE readers. Workspace-derived files preserve validated relative locations without projecting the private artifact reference. Recovery presents actual answer text separately from its recorded source and preserves independent signature and authorization boundaries. Accepted follow-ups use durable FIFO identity and one running owner; compatible Pi heads reserve and acknowledge steering through the engine port. Stop gates new submissions and cancels unstarted queued messages. Confirmed steering entries survive projection, are immediately flushed, and are preserved in authoritative settled or partial output. Native conversation starts one generation-one turn at the effective pinned access ceiling; unexpected suspension cannot broaden it.",
       "location": {
         "path": "src/main/application/joi/conversation-service.ts"
       },
-      "hash": "9d8e6374faf35e388ae52bda025d43ef6cdb7ad7678956939831fc915e682e0b",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "e6ad5a48f56924c2b5354a51941bc3f003c7b1442194d62973c1b4f91d073b69",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 529
+        "endLine": 528
       }
     },
     {
@@ -844,15 +844,15 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained. AC-24/55/65 group enabled networks above disabled networks while retaining each group's configured order and toggling membership on status changes. AC-35/46/51/53 require reusable global partner templates and Work-only concrete briefs; obvious project binding facts are rejected before registration with bounded correction. AC-43/48/52/53 specify that the leader routing editor starts collapsed, shows the saved order mode and only changes configuration on save. AC-37/44/48 and ASK-09 require source-backed historical splitting, goal-scoped unfinished reply recovery, independent mixed-reply provenance retention and Work failure recovery. Splitting requires the complete aggregate to match independently saved sources. AC-44/66 cover dispatch-time Work layers and independent continuation past open paths. AC-37/44/48 cover Markdown Work instructions, transcript spacing and read-time formatting of legacy task paragraphs. GI-01 through GI-10 refine trusted input, goal owner, scope review and dispatch/finalization policy. AC-35/41/43 permit one same-session transient model continuation following a canonical tool turn without Work replay, with provider retries and pre-tool retry disabled. ACT-STAB-15 separates actual next-step admission from an ownerless review obligation and links its bounded Joi judgment regression. CAP-01 through CAP-05 establish capability admission, scoped independent Work and demand-driven proof criteria.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained. AC-24/55/65 group enabled networks above disabled networks while retaining each group's configured order and toggling membership on status changes. AC-35/46/51/53 require reusable global partner templates and Work-only concrete briefs; obvious project binding facts are rejected before registration with bounded correction. AC-43/48/52/53 specify that the leader routing editor starts collapsed, shows the saved order mode and only changes configuration on save. AC-37/44/48 and ASK-09 require source-backed historical splitting, goal-scoped unfinished reply recovery, independent mixed-reply provenance retention and Work failure recovery. Splitting requires the complete aggregate to match independently saved sources. AC-44/66 cover dispatch-time Work layers and independent continuation past open paths. AC-37/44/48 cover Markdown Work instructions, transcript spacing and read-time formatting of legacy task paragraphs. GI-01 through GI-10 refine trusted input, goal owner, scope review and dispatch/finalization policy. AC-35/41/43 permit one same-session transient model continuation following a canonical tool turn without Work replay, with provider retries and pre-tool retry disabled. ACT-STAB-15 separates actual next-step admission from an ownerless review obligation and links its bounded Joi judgment regression. CAP-01 through CAP-05 establish capability admission, scoped independent Work and demand-driven proof criteria. NSDK-01-05 makes initial admission of authorized native WRITE precede SDK startup; explicit READ and persisted native continuation invariants remain.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "2e8337e154ab1f15e5a4082db0f571fe5345bac3d952d2b03f515d59899645fe",
-      "observedAt": "2026-12-04T11:29:14.075Z",
+      "hash": "96e30c1bc2829147e35a08edc7721032fb24200cf5c55e41566ebd2252bd64aa",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 857
+        "endLine": 856
       }
     },
     {
@@ -1460,15 +1460,15 @@
     {
       "id": "44b4de62-537a-42f1-8a5c-40d72900430b",
       "kind": "source-code",
-      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location. The recovery context contains the actual answer on its own line. Regression covers ordered durable outbox follow-ups, Pi receipts, native fallback, and canceling the whole unstarted queue without duplicate requests. SQLite service regression verifies canonical marker retention and ordered reconciliation despite a partial snapshot, on success and failure.",
+      "claim": "Disposable SQLite integration covers safe conversation progress, segments and repeatable recovery of trusted Pi result state without redispatch. Fork integration verifies duplicate requests, no outbox write, durable seed use after restart and exclusion of later turns. Question regressions retain earlier output and verify explicit private saved-answer recovery with an idempotent new turn rather than immediate redispatch. ASK-06/10 verify that failed recovery retains a saved explicit default, retries are idempotent per attempt, and successful recovery publishes the original receipt. Persisted conversation artifacts retain their workspace-relative location. The recovery context contains the actual answer on its own line. Regression covers ordered durable outbox follow-ups, Pi receipts, native fallback, and canceling the whole unstarted queue without duplicate requests. SQLite service regression verifies canonical marker retention and ordered reconciliation despite a partial snapshot, on success and failure. Disposable conversation tests cover both native engines at their pinned read/write ceiling with one initial execution, preserving separate activity observations.",
       "location": {
         "path": "tests/integration/normal-conversation-execution.test.ts"
       },
-      "hash": "ddcbe8a847e56651afd748c1f47f10b2ea57a49b905eb1e6643783df1e054952",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "6275f798a4a465a04e2c898059035f61cae5d5ba652764044f9ebdd61613df2a",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 828
+        "endLine": 830
       }
     },
     {
@@ -1978,12 +1978,12 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results. The foreman is told that new managed Work subdirectories are under the shared workbench root. Team formation separates global capability templates from concrete project and Work context, and directs one generalization retry. The project leader dispatches dependency-ready work and uses scoped tools for direct checks. The leader sets the intended roadmap layer on each dispatched Work. Joi writes long Work briefs using scoped Markdown headings, lists and literal code. Model is instructed to use real structured tools only for actual execution and may use an explicit observation-only text outcome for eligible fresh input.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results. The foreman is told that new managed Work subdirectories are under the shared workbench root. Team formation separates global capability templates from concrete project and Work context, and directs one generalization retry. The project leader dispatches dependency-ready work and uses scoped tools for direct checks. The leader sets the intended roadmap layer on each dispatched Work. Joi writes long Work briefs using scoped Markdown headings, lists and literal code. Model is instructed to use real structured tools only for actual execution and may use an explicit observation-only text outcome for eligible fresh input. Planning distinguishes authorized implementation from intentionally READ work and describes initial WRITE admission before SDK startup.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "c66e1249648aefa3c7d59eaf4c89eeacd542b2bcd5470efb94899758ca7e4db6",
-      "observedAt": "2026-12-04T10:31:30.735556Z",
+      "hash": "bc32a09840479608f55c9fcf9f98fb9743ab66f8a70ec40bed5583b65d1fec1e",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
         "endLine": 76
@@ -2006,15 +2006,15 @@
     {
       "id": "3e39b216-1a95-41a5-a236-1dfece37d9f8",
       "kind": "source-code",
-      "claim": "Pure admission rules honor earlier incompatible requests; dedicated Git reads and explicit cancellation intent remain separate from unrestricted shell writes.",
+      "claim": "Pure admission rules honor earlier incompatible requests; dedicated Git reads and explicit cancellation intent remain separate from unrestricted shell writes. Generation-one WRITE is fresh; higher-generation WRITE denotes existing continuation.",
       "location": {
         "path": "src/main/domain/work/workspace-write-scheduling.ts"
       },
-      "hash": "00c3c89f757fbff3c18e179904ea79f02c59f4291e033346b0600c463f9b6586",
-      "observedAt": "2026-11-18T03:39:04.299Z",
+      "hash": "8baeaaf347de73c22af9890ee6c2e3f335b60e2beeb9dc9c4d4aff124e8126b0",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 23
+        "endLine": 27
       }
     },
     {
@@ -2076,15 +2076,15 @@
     {
       "id": "0423a1b2-bacf-4268-aacc-a5b27b920a66",
       "kind": "source-code",
-      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner. Typed blocked-next-step reconciliation can use the scoped fresh-coverage judgment tool. The common catalog projects synthesis/coverage capabilities and factory declarations are checked against typed keys.",
+      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner. Typed blocked-next-step reconciliation can use the scoped fresh-coverage judgment tool. The common catalog projects synthesis/coverage capabilities and factory declarations are checked against typed keys. Work dispatch, supplement schemas and access correction hints describe pre-SDK WRITE admission consistently.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "055f896f97bac68b9a28e28c4888eba1b7686a8d2445c0e4dd0322e58a8c456d",
-      "observedAt": "2026-12-04T12:06:23.982Z",
+      "hash": "33ec4350a45786ee25169a3e428aba076766f4d14ab78b8933fb6cefa1aa5ec6",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 1189
+        "endLine": 1188
       }
     },
     {
@@ -2132,15 +2132,15 @@
     {
       "id": "55d157d7-c373-46ea-a1c5-27bcacf3421c",
       "kind": "source-code",
-      "claim": "Disposable dispatch regressions cover prestart admission, immediate durable wake on release, cancellation or pause, projection-failure cleanup and stale-generation completion.",
+      "claim": "Disposable dispatch regressions cover prestart admission, immediate durable wake on release, cancellation or pause, projection-failure cleanup and stale-generation completion. Disposable SQLite covers contested native and Pi writers, initial queue and generation, legacy read-stage recovery, gate, cancellation, missing checkpoint and restart. Explicit READ admission stays concurrent for all three local engines.",
       "location": {
         "path": "tests/integration/sqlite-partner-dispatch-instances.test.ts"
       },
-      "hash": "5df3754a644cca9d27997bae0acc924e6b731bb11d90a9238bed42682d914ff1",
-      "observedAt": "2026-12-03T10:10:10.927Z",
+      "hash": "9d4f76a5684cd60693c7c2e411691370f89f4fea953748945504fc04500eff22",
+      "observedAt": "2026-12-04T12:47:30.541Z",
       "range": {
         "startLine": 1,
-        "endLine": 1443
+        "endLine": 1451
       }
     },
     {
@@ -2947,12 +2947,12 @@
       "location": {
         "path": "tests/unit/joi-system-prompt.test.ts"
       },
-      "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification. Prompt regression distinguishes named-occurrence corrections from enduring rules and internal quality targets from blocking user requirements. Checks module-local verification, routine model choice and concise intermediate progress policy. Prompt acceptance verifies the shared managed-root rule. Regression checks explicit separation of global partner templates and concrete Work briefs. The prompt directs Joi to send structured Work layers. Checks Markdown guidance for long assignments. CAP-04/05 verify demand-driven structured-tool requirements and marker instruction scoped to eligible fresh ordinary input.",
-      "hash": "4a26a55de96f223597332380caa56064a415583682f84eb6699863905087a535",
-      "observedAt": "2026-12-04T10:31:30.735556Z",
+      "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification. Prompt regression distinguishes named-occurrence corrections from enduring rules and internal quality targets from blocking user requirements. Checks module-local verification, routine model choice and concise intermediate progress policy. Prompt acceptance verifies the shared managed-root rule. Regression checks explicit separation of global partner templates and concrete Work briefs. The prompt directs Joi to send structured Work layers. Checks Markdown guidance for long assignments. CAP-04/05 verify demand-driven structured-tool requirements and marker instruction scoped to eligible fresh ordinary input. Regression rejects stale read-first planning guidance.",
+      "hash": "35aed1a55885db68da0efbdd872171cca84412e4b7819acb16d0dd4a0269c7bf",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 172
+        "endLine": 178
       }
     },
     {
@@ -3014,12 +3014,12 @@
     {
       "id": "eee85f7d-4bce-4a90-acb0-abe25cb56acc",
       "kind": "document",
-      "claim": "Accepted responsibility transfer assigns execution and compaction to SDK sessions, keeps workflow/result policy in Joi and separates conversations into successor segments.",
+      "claim": "Accepted responsibility transfer assigns execution and compaction to SDK sessions, keeps workflow/result policy in Joi and separates conversations into successor segments. Current native Codex and Claude initial access follows NSDK-01-05 while existing suspended continuations remain compatible.",
       "location": {
         "path": "docs/adr/0035-sdk-owned-pi-sessions.md"
       },
-      "hash": "e0f79dbfc5e7d39bd0f89e29521bca5952a519d9ab98a953fd73af8e43fcf012",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "fed3d2e19a4c809075aa60a2e44c09cf44db6a6aebb185a65916926dec002161",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
         "endLine": 31
@@ -3185,12 +3185,12 @@
       "location": {
         "path": "src/main/infrastructure/a2a/partner-dispatch-delivery-adapter.ts"
       },
-      "claim": "Work joins fair directory admission before engine startup, abandons capacity-only waits and releases generation-fenced resources after verification and durable result storage, before conversation projection. Native continuation and A2A contracts remain intact. Exclusive startup releases unstarted dispatch claims and acknowledges persisted starts for existing result recovery. WAITING_INPUT/WAITING_AUTH bypass completion verification; structured pending questions travel with the authoritative result into one result/queue/gate transaction, replacing post-commit clarification. A resumed question supplies the exact same-Work answer and authoritative pause receipts privately. The resumed Work context separates answer text and receipt source. The shared dispatch admission gate waits for pending interjections and unsettled inspection; started Work completes normally.",
-      "hash": "baaf837d583fdf6c819d0817c2d54b8f7a53f0351be8104c98c0503a61edf021",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "claim": "Work joins fair directory admission before engine startup, abandons capacity-only waits and releases generation-fenced resources after verification and durable result storage, before conversation projection. Native continuation and A2A contracts remain intact. Exclusive startup releases unstarted dispatch claims and acknowledges persisted starts for existing result recovery. WAITING_INPUT/WAITING_AUTH bypass completion verification; structured pending questions travel with the authoritative result into one result/queue/gate transaction, replacing post-commit clarification. A resumed question supplies the exact same-Work answer and authoritative pause receipts privately. The resumed Work context separates answer text and receipt source. The shared dispatch admission gate waits for pending interjections and unsettled inspection; started Work completes normally. Fresh native and Pi writers wait for the actual exclusive WRITE lease before startup. Queued initial writes are distinguished from persisted suspended continuations; neither capacity nor conflict starts a preliminary reader.",
+      "hash": "54fcc0af8ea2afd1ee650fbdd9399f46de426dc7164118e34dcca16d844f9324",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 1301
+        "endLine": 1311
       }
     },
     {
@@ -3199,12 +3199,12 @@
       "location": {
         "path": "src/main/application/partners/partner-instance-manager.ts"
       },
-      "claim": "Instance dispatch propagates selected official skill paths, scoped private history and stable source pins. Recovery reads immutable engine results without claiming or executing another instance. Both dispatch result paths preserve structured pendingQuestionSpec alongside existing pause text for atomic goal persistence. Managed Pi questions keep the checkpointed ephemeral instance reserved until continuation or idle cleanup. Conversation dispatch can connect the optional steering port to its resident engine execution. A canonical marker-bearing Pi result takes precedence over the best-effort live projection at settlement.",
-      "hash": "192a88c2e5cde2f406af01088c1ffc6a0b5dc1c39b9d8c276148723a657731a6",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "claim": "Instance dispatch propagates selected official skill paths, scoped private history and stable source pins. Recovery reads immutable engine results without claiming or executing another instance. Both dispatch result paths preserve structured pendingQuestionSpec alongside existing pause text for atomic goal persistence. Managed Pi questions keep the checkpointed ephemeral instance reserved until continuation or idle cleanup. Conversation dispatch can connect the optional steering port to its resident engine execution. A canonical marker-bearing Pi result takes precedence over the best-effort live projection at settlement. Only true higher-generation WRITE continuations may claim SUSPENDED native owners or require saved native checkpoints.",
+      "hash": "6231d822f9104fd176e635e0a1c96aa620509b9316e597388cb1f4c95b2b7be7",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
-        "endLine": 497
+        "endLine": 498
       }
     },
     {
@@ -3339,9 +3339,9 @@
       "location": {
         "path": "docs/adr/0028-demand-driven-workspace-writing.md"
       },
-      "claim": "Historical policy and verification are retained with an explicit ADR 0035 supersession boundary; current Pi behavior uses SDK ownership while applicable native, business and privacy invariants remain.",
-      "hash": "676c1c49fe8b35ce99e0e17bd04ba8bd1d9d4b252d082ab7a0993171fff88d88",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "claim": "Historical policy and verification are retained with an explicit ADR 0035 supersession boundary; current Pi behavior uses SDK ownership while applicable native, business and privacy invariants remain. New native WRITE admission is superseded by NSDK-01-05; existing suspended owners retain the original checkpoint protocol.",
+      "hash": "7fc2423e71ef07ad86984fc8c3c910da83ae31b50e7dd554c196633ca05ca97a",
+      "observedAt": "2026-12-04T12:46:42.771Z",
       "range": {
         "startLine": 1,
         "endLine": 25
@@ -6644,22 +6644,22 @@
     {
       "id": "6c1e2530-7d4f-4af6-aea4-3ebd7450af37",
       "kind": "source-code",
-      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary. Fresh authorized WRITE uses configured workspace-write and original task; true continuations resume their checkpoint. READ instructions enable native sandbox-enforced read commands without authorizing writes.",
       "location": {
         "path": "src/main/infrastructure/mana/codex-agent-sdk-partner-engine-runtime.ts"
       },
-      "hash": "d858452359473047b1f8fd5ba0ed90d2d7df10fd1157449eceb104db5fbebef7",
-      "observedAt": "2026-12-04T11:29:14.075Z"
+      "hash": "147d80d58b214a2c60be8f7a07316fad494b389a096e2ce024c6f53c748e542d",
+      "observedAt": "2026-12-04T12:46:42.771Z"
     },
     {
       "id": "be78cb13-97a9-4c5d-9662-534d7992d558",
       "kind": "source-code",
-      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary.",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary. Fresh authorized WRITE submits the original task with configured tools and active hooks; existing continuations require their checkpoints.",
       "location": {
         "path": "src/main/infrastructure/mana/claude-agent-sdk-partner-engine-runtime.ts"
       },
-      "hash": "725b14f9e99efc37e4e66450537fa6e7e29964acd7fba57e38719bd3847cf94f",
-      "observedAt": "2026-12-04T11:29:14.075Z"
+      "hash": "aed2f3a6f6811da7fcbabd0c9a8dd63c3750c25b1860ff8f1f5a57b5c08d6873",
+      "observedAt": "2026-12-04T12:46:42.771Z"
     },
     {
       "id": "05f43a61-826c-4349-885b-68449ad42c81",
@@ -6724,12 +6724,12 @@
     {
       "id": "2ce75723-5a21-46bd-a977-6aad2dcce048",
       "kind": "source-code",
-      "claim": "Scoped native SDK observability and artifact visibility regression coverage.",
+      "claim": "Scoped native SDK observability and artifact visibility regression coverage. Synthetic native SDK contract exercises generation-one WRITE for both engines, actual options, original task, no checkpoint and truthful read-shell prompt.",
       "location": {
         "path": "tests/contract/native-agent-sdk-contract.test.ts"
       },
-      "hash": "d7b3907632573590dd1a90ae4aa162f597627bed3de1675c4d8f048cae3f1510",
-      "observedAt": "2026-12-04T11:29:14.075Z"
+      "hash": "e3bce2a37d0393f147cf9cb15aefa43c5cb4e1972780033cee3ae100143cf4fd",
+      "observedAt": "2026-12-04T12:46:42.771Z"
     },
     {
       "id": "26d063cd-e39b-4806-8d4c-a7cfb0572d19",
@@ -6760,6 +6760,66 @@
       },
       "hash": "4e102d13da4cdab269073a30b0aaddbf0d8a6e2c1270824af8f073302eb8d176",
       "observedAt": "2026-12-04T11:29:14.075Z"
+    },
+    {
+      "id": "7b156d49-633c-454e-a0e3-9110ee83c937",
+      "kind": "document",
+      "claim": "NSDK-01-05 specifies effective authorization, exclusive initial WRITE admission, fresh native SDK turns, accurate sandboxed read commands, conversation parity and disposable validation.",
+      "location": {
+        "path": "docs/native-sdk-initial-access-spec.md"
+      },
+      "hash": "8cf728f6ad27ecd5156e827fee674a5fdf53a9cfa6baee3e74333067b4eb38b9",
+      "observedAt": "2026-12-04T12:46:42.771Z"
+    },
+    {
+      "id": "e463706e-b8b1-4175-a841-d94184f208c8",
+      "kind": "source-code",
+      "claim": "Local tool effect enforcement preserves READ and actual write continuation boundaries; direct WRITE prompt does not assert an exclusive lease in conversation.",
+      "location": {
+        "path": "src/main/application/partners/local-write-gate.ts"
+      },
+      "hash": "3742bd7910a67cbd66db8c7423cccc244b6b3ad79ef35f7d727468820f9ed9cf",
+      "observedAt": "2026-12-04T12:46:42.771Z"
+    },
+    {
+      "id": "4c205bdd-3848-4d76-bdb8-65856767a50a",
+      "kind": "source-code",
+      "claim": "Effective initial access intersects Work permission with pinned native file-write capability; explicit READ and NONE are never widened.",
+      "location": {
+        "path": "src/main/domain/work/work-execution-needs.ts"
+      },
+      "hash": "b7484f69502912a16c0891fb5862c6f7cce9c5407e160c9b1755585194a0aa6c",
+      "observedAt": "2026-12-04T12:46:42.771Z"
+    },
+    {
+      "id": "716315c0-a02e-40f3-b3d0-188b1a2c4ca3",
+      "kind": "source-code",
+      "claim": "Real native CLI with isolated homes and loopback provider covers fresh WRITE task delivery and Claude write tools, separate optional Codex actual-tool smoke, and legacy suspension/resume.",
+      "location": {
+        "path": "tests/native/local-workspace-write.test.ts"
+      },
+      "hash": "14c8585c06f14aa63d9c85040488fd8243710be5c5eec3f059ba036fd82619fc",
+      "observedAt": "2026-12-04T12:46:42.771Z"
+    },
+    {
+      "id": "a8effaa2-3871-46be-b520-229e249f190b",
+      "kind": "source-code",
+      "claim": "Fresh native generation-one WRITE can dispatch without a checkpoint; suspended owner is not claimable by a fresh turn.",
+      "location": {
+        "path": "tests/unit/partner-instance-manager.test.ts"
+      },
+      "hash": "fa88d4e29461d42130989e1868c5ba5882cdf6f099f30f56346e0b24412231a7",
+      "observedAt": "2026-12-04T12:46:42.771Z"
+    },
+    {
+      "id": "fd3783af-f071-40ca-a6d4-929de26d9d53",
+      "kind": "source-code",
+      "claim": "Pinned native and explicit Work access boundary matrix covers Codex and Claude.",
+      "location": {
+        "path": "tests/unit/work-execution-needs.test.ts"
+      },
+      "hash": "b49fd2ea500fa4d7d2fc53500228e2ac7923beed6946bba3ec5940c8f2530f65",
+      "observedAt": "2026-12-04T12:46:42.771Z"
     }
   ]
 }

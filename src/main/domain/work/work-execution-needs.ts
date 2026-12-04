@@ -15,6 +15,12 @@ export function localExecutionCapabilities(revision: PartnerRevision): LocalExec
   };
 }
 
+/** The starting resource grant cannot exceed either the Work or pinned native configuration. */
+export function effectiveInitialLocalAccess(access: WorkAccessMode, revision: PartnerRevision | null | undefined): WorkAccessMode {
+  if (access !== "WRITE" || revision?.kind !== "local-pi" || revision.engine === "pi-core") return access;
+  return localExecutionCapabilities(revision)?.fileWrites === false ? "READ" : access;
+}
+
 /** Missing declarations identify legacy briefs; they never imply permission to write. */
 export function readExecutionNeeds(value: unknown): WorkExecutionNeed[] | undefined {
   if (value === undefined) return undefined;

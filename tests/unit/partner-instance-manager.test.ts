@@ -170,7 +170,7 @@ function makeManager(
   const manager = new PartnerInstanceManager({
     clock,
     diagnostics: { emit: (event, fields) => { diagnostics.push({ event, fields }); } },
-    engines: new Map([["pi-core", engine], ["claude-code", engine]]),
+    engines: new Map([["pi-core", engine], ["claude-code", engine], ["codex", engine]]),
     ids: new TestIds(),
     knowledge: { readForInjection: async () => "KB_SECTION" },
     ...(limits === undefined ? {} : { limits }),
@@ -188,6 +188,14 @@ function makeManager(
 }
 
 describe("partner-instance-manager", () => {
+  it.each(["codex", "claude-code"] as const)("NSDK-02 accepts a fresh %s writer without a suspended session", async native => {
+    const { engine, manager } = makeManager();
+    const result = await manager.dispatch({ revision: createPartnerRevision({ ...revision, engine: native }), sessionPolicy: "EPHEMERAL",
+      request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "WRITE_RUNNING" } } });
+    expect(result).toMatchObject({ status: "COMPLETED" });
+    expect(engine.residentTurns).toHaveLength(1);
+    expect(engine.residentTurns[0]?.externalSessionRef).toBeUndefined();
+  });
   it("AC-WR-05 requires the owning native engine to validate a suspended session", async () => {
     const { engine, manager } = makeManager();
     const reference = "native-agent:v1:claude:fixture-session";
@@ -223,6 +231,7 @@ describe("partner-instance-manager", () => {
     await manager.recoverOnBoot();
     expect(repository.records[0]?.status).toBe("SUSPENDED");
     await expect(manager.dispatch({ request, revision, instanceId: paused.instanceId })).rejects.toMatchObject({ code: "partner_instance_busy" });
+    await expect(manager.dispatch({ request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "WRITE_RUNNING" } }, revision, instanceId: paused.instanceId })).rejects.toMatchObject({ code: "partner_instance_busy" });
     const resumed = await manager.dispatch({ instanceId: paused.instanceId, revision,
       request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 2, phase: "WRITE_RUNNING" } } });
     expect(resumed.instanceId).toBe(paused.instanceId);

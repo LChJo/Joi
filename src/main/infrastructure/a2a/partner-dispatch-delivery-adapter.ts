@@ -3,6 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { goalExecutionBlockedSql } from "../persistence/sqlite-goal-execution-guard.js";
 import { isWriteResumeWait } from "../../application/partners/local-write-gate.js";
+import { effectiveInitialLocalAccess } from "../../domain/work/work-execution-needs.js";
 import { assertGoalRequirementsReady, loadGoalRequirements } from "../persistence/sqlite-goal-requirements-repository.js";
 import { renderGoalRequirements, type GoalRequirement } from "../../domain/work/goal-requirements.js";
 
@@ -300,7 +301,7 @@ export class SqlitePartnerDispatchClaims implements PartnerDispatchClaims {
         JOIN partner_revisions rev ON rev.partner_revision_id = pr.partner_revision_id
         LEFT JOIN partner_instances i ON i.instance_id = a.instance_id
        WHERE pr.status = 'RUNNING' AND w.workbench_id = ? AND rev.partner_id = ?
-         AND NOT EXISTS (SELECT 1 FROM local_work_execution e WHERE e.dispatch_attempt_id = a.dispatch_attempt_id AND e.phase = 'WRITE_QUEUED')
+         AND NOT EXISTS (SELECT 1 FROM local_work_execution e WHERE e.dispatch_attempt_id = a.dispatch_attempt_id AND e.phase = 'WRITE_QUEUED' AND e.checkpoint_ref IS NOT NULL)
        ORDER BY pr.updated_at, pr.run_id LIMIT 20`)
       .all(input.workbenchId, input.partnerId)) as Record<string, unknown>[])
       .map((row) => ({
@@ -339,12 +340,16 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
     const row = this.#load(claim.dispatchAttemptId);
     if (row?.kind !== "LOCAL_PI" || row.scheduling_version !== 2 || attemptTerminal(row.status)) return;
     if (reason === "CAPACITY") await this.dependencies.leases.cancelWait?.(row.work_id);
+    const access = reason === "CAPACITY" ? effectiveInitialLocalAccess(row.access_mode, await this.dependencies.partners.getRevision(row.partner_revision_id))
+      : reason === "WORKSPACE_WRITE" ? "WRITE" : "READ";
+    const phase = access === "WRITE" ? "WRITE_QUEUED" : "READ_QUEUED";
     this.dependencies.database.transaction(db => db.prepare(`INSERT INTO local_work_execution
-      (dispatch_attempt_id, phase, generation, wait_reason, updated_at) VALUES (?, 'READ_QUEUED', 1, ?, ?)
+      (dispatch_attempt_id, phase, generation, wait_reason, updated_at) VALUES (?, ?, 1, ?, ?)
       ON CONFLICT(dispatch_attempt_id) DO UPDATE SET
         updated_at = CASE WHEN wait_reason = excluded.wait_reason THEN updated_at ELSE excluded.updated_at END,
+        phase = CASE WHEN checkpoint_ref IS NULL THEN excluded.phase ELSE phase END,
         wait_reason = excluded.wait_reason WHERE phase IN ('READ_QUEUED','WRITE_QUEUED')`)
-      .run(claim.dispatchAttemptId, reason, this.dependencies.clock.now().toISOString()));
+      .run(claim.dispatchAttemptId, phase, reason, this.dependencies.clock.now().toISOString()));
   }
 
   async prepare(claim: PartnerDispatchClaimRow): Promise<PreparedDispatch | "skipped_terminal"> {
@@ -417,11 +422,13 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
     let leaseGeneration: number | undefined;
     const scheduled = row.kind === "LOCAL_PI" && row.scheduling_version === 2 && row.access_mode !== "NONE";
     const admissionRevision = await this.dependencies.partners.getRevision(row.partner_revision_id);
-    const sdkOwned = admissionRevision?.engine === "pi-core";
-    const admissionAccess = scheduled && !sdkOwned ? "READ" : row.access_mode;
-    if (scheduled) this.dependencies.database.transaction(db => db.prepare(`INSERT OR IGNORE INTO local_work_execution
-      (dispatch_attempt_id, phase, generation, wait_reason, updated_at) VALUES (?, 'READ_QUEUED', 1, 'WORKSPACE_READ', ?)`)
-      .run(claim.dispatchAttemptId, this.dependencies.clock.now().toISOString()));
+    const admissionAccess = effectiveInitialLocalAccess(row.access_mode, admissionRevision);
+    if (scheduled) this.dependencies.database.transaction(db => db.prepare(`INSERT INTO local_work_execution
+      (dispatch_attempt_id, phase, generation, wait_reason, updated_at) VALUES (?, ?, 1, ?, ?)
+      ON CONFLICT(dispatch_attempt_id) DO UPDATE SET phase=excluded.phase,wait_reason=excluded.wait_reason
+      WHERE checkpoint_ref IS NULL AND phase IN ('READ_QUEUED','WRITE_QUEUED')`)
+      .run(claim.dispatchAttemptId, admissionAccess === "WRITE" ? "WRITE_QUEUED" : "READ_QUEUED",
+        admissionAccess === "WRITE" ? "WORKSPACE_WRITE" : "WORKSPACE_READ",this.dependencies.clock.now().toISOString()));
     if (row.access_mode !== "NONE") {
       if (row.workspace_ref === null) throw new Error("dispatch_policy_workspace_ref_missing");
       const lease = await this.dependencies.leases.acquire({
@@ -466,7 +473,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
       }
       if (scheduled) this.dependencies.database.transaction(db => db.prepare(`UPDATE local_work_execution
         SET phase = ?, wait_reason = NULL, staged_attachments_json = ?, updated_at = ? WHERE dispatch_attempt_id = ?`)
-        .run(sdkOwned && admissionAccess === "WRITE" ? "WRITE_RUNNING" : "READ_RUNNING", JSON.stringify(stagedAttachments ?? []), this.dependencies.clock.now().toISOString(), claim.dispatchAttemptId));
+        .run(admissionAccess === "WRITE" ? "WRITE_RUNNING" : "READ_RUNNING", JSON.stringify(stagedAttachments ?? []), this.dependencies.clock.now().toISOString(), claim.dispatchAttemptId));
       row = this.#load(claim.dispatchAttemptId);
       if (row?.run_id === undefined || row.run_id === null) throw new Error("partner_run_create_failed");
       const revision = admissionRevision;
@@ -668,7 +675,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
           taskProjection: taskProjection(row, prepared.stagedAttachments), workId: row.work_id,
           ...(continuation === undefined ? {} : { questionContinuation: continuation }),
           ...(executionState === undefined ? {} : { workspaceExecution: {
-            accessCeiling: row.access_mode === "WRITE" ? "WRITE" as const : "READ" as const,
+            accessCeiling: effectiveInitialLocalAccess(row.access_mode, revision) === "WRITE" ? "WRITE" as const : "READ" as const,
             generation: executionState.generation, phase: executionState.phase === "WRITE_RUNNING" ? "WRITE_RUNNING" as const : "READ_RUNNING" as const,
           } }),
           ...(row.required_context === undefined ? {} : { requiredContext: row.required_context }),
@@ -690,6 +697,9 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
       }
       if (this.#load(prepared.dispatchAttemptId)?.work_status === "CANCELED") return { kind: "suspended" };
       if (result.status === "SUSPENDED") {
+        if (executionState?.phase !== "READ_RUNNING" || effectiveInitialLocalAccess(row.access_mode, revision) !== "WRITE") {
+          throw new DomainError("workspace_write_forbidden", "The execution has no eligible read-stage write continuation.");
+        }
         const checkpointRef = result.checkpointRef;
         if (prepared.executionGeneration === undefined || row.workspace_ref === null || result.instanceId === undefined
           || checkpointRef === undefined || this.dependencies.leases.requestWrite === undefined) throw new DomainError("workspace_checkpoint_missing", "The suspended execution has no durable checkpoint.");

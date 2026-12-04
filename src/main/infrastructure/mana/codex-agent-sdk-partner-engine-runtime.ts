@@ -1,5 +1,6 @@
 import { Codex, type CodexOptions, type ThreadEvent, type ThreadItem, type ThreadOptions } from "@openai/codex-sdk";
 import { workAccessPrompt, WORKSPACE_WRITE_CONTINUATION } from "../../application/partners/local-write-gate.js";
+import { isWorkspaceWriteContinuation } from "../../domain/work/workspace-write-scheduling.js";
 import { assertCodexWorkspaceProtocol } from "./codex-workspace-capabilities.js";
 import { nativeCheckpointAvailable } from "./native-checkpoint-store.js";
 import { preserveNativeRunFailure, publishNativeProgress, publishNativeToolTrace } from "./native-agent-output.js";
@@ -46,7 +47,7 @@ const WRITE_PROTOCOL_SCHEMA = { type: "object", additionalProperties: false, req
   disposition: { type: "string", enum: ["COMPLETED", "WRITE_REQUIRED"] }, body: { type: "string" },
   handoff: { anyOf: [WORK_HANDOFF_SCHEMA, { type: "null" }] },
 } };
-const WRITE_PROTOCOL_PROMPT = "Execute the analysis in read-only sandbox. Do not use capabilities unavailable in this phase. If completing the assigned task requires a write or a shell operation unavailable in the read-only phase, return {\"disposition\":\"WRITE_REQUIRED\",\"body\":\"\",\"handoff\":null} for the runtime's permission and lease checks. Otherwise return {\"disposition\":\"COMPLETED\",\"body\":\"your complete final answer\",\"handoff\":<private semantic handoff>}. Do not mark an unfinished task COMPLETED or include proposed edits or writing instructions in the final answer.";
+const WRITE_PROTOCOL_PROMPT = "Execute the analysis in read-only sandbox. Read-only shell commands inside the native read-only sandbox are permitted for inspection. Do not request writing for an inspection. Only if completing the assigned task objectively requires a workspace mutation, return {\"disposition\":\"WRITE_REQUIRED\",\"body\":\"\",\"handoff\":null} for the runtime's permission and lease checks. Otherwise return {\"disposition\":\"COMPLETED\",\"body\":\"your complete final answer\",\"handoff\":<private semantic handoff>}. Do not mark an unfinished task COMPLETED or include proposed edits or writing instructions in the final answer.";
 
 export class CodexAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime {
   constructor(private readonly dependencies: {
@@ -130,7 +131,8 @@ export class CodexAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime {
     if (execution === null) throw new DomainError("workbench_context_snapshot_not_found", "Workbench context snapshot is missing.");
     const ceiling = revision.codexPermissions ?? DEFAULT_CODEX_PERMISSIONS;
     const gated = request.workspaceExecution !== undefined;
-    if (request.workspaceExecution?.phase === "WRITE_RUNNING" && resume === undefined) throw new DomainError("workspace_checkpoint_missing", "The native thread checkpoint is unavailable.");
+    const continuingWrite = isWorkspaceWriteContinuation(request.workspaceExecution);
+    if (continuingWrite && resume === undefined) throw new DomainError("workspace_checkpoint_missing", "The native thread checkpoint is unavailable.");
     const analysis = gated && request.workspaceExecution?.phase === "READ_RUNNING";
     if (request.workspaceExecution?.phase === "WRITE_RUNNING" && (ceiling.sandboxMode !== "workspace-write" || request.workspaceExecution.accessCeiling !== "WRITE")) {
       throw new DomainError("workspace_write_forbidden", "Writing exceeds this task's permission ceiling.");
@@ -195,7 +197,7 @@ export class CodexAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime {
     });
     try {
       const prompt = analysis ? `${conversationPrompt(request)}\n\n${WRITE_PROTOCOL_PROMPT}`
-        : request.workspaceExecution?.phase === "WRITE_RUNNING" ? WORKSPACE_WRITE_CONTINUATION : conversationPrompt(request);
+        : continuingWrite ? WORKSPACE_WRITE_CONTINUATION : conversationPrompt(request);
       consumed = await this.#consume(thread, prompt, controller.signal, emit, () => { guard?.onProgress(); publishNativeProgress(context.onProgress); }, usageCapture, analysis ? WRITE_PROTOCOL_SCHEMA : NATIVE_COMPLETION_SCHEMA, request.workspaceExecution !== undefined,journal,thinking,context.onToolTrace);
       if (analysis) {
         let protocol = parseWriteProtocol(consumed.completionText ?? consumed.body);
@@ -315,6 +317,7 @@ export class CodexAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime {
     let configured = "You are a local Codex partner. Complete the assigned work in the selected workspace.";
     if (revision.promptRef !== undefined) { const stored = await this.dependencies.prompts.read(revision.promptRef); if (stored === null) throw new DomainError("partner_prompt_not_found", "Partner prompt is missing."); configured = stored; }
     const writeAvailable = workspacePath !== undefined && permissions.sandboxMode === "workspace-write";
+    const readShellAvailable = workspacePath !== undefined && permissions.sandboxMode === "read-only";
     const writeContinuationAvailable = workspacePath !== undefined && request.workspaceExecution?.phase === "READ_RUNNING"
       && request.workspaceExecution.accessCeiling === "WRITE" && (revision.codexPermissions ?? DEFAULT_CODEX_PERMISSIONS).sandboxMode === "workspace-write";
     return [
@@ -330,12 +333,12 @@ export class CodexAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime {
       ...(workspacePath === undefined ? [] : [workspaceRootBoundaryLine(workspacePath)]),
       `Network access: ${permissions.networkAccessEnabled ? "enabled" : "disabled"}.`,
       `Web search: ${permissions.webSearchMode}.`,
-      `Enabled capabilities: read${writeAvailable ? ", shell, apply_patch" : ""}${permissions.webSearchMode === "disabled" ? "" : ", web_search"}.`,
-      `Disabled or unavailable capabilities: ${[...(!writeAvailable ? ["shell", "apply_patch"] : []), ...(!permissions.networkAccessEnabled ? ["network"] : []), ...(permissions.webSearchMode === "disabled" ? ["web_search"] : [])].join(", ") || "none"}.`,
+      `Enabled capabilities: read${writeAvailable ? ", shell, apply_patch" : readShellAvailable ? ", native sandbox-enforced read-only shell commands" : ""}${permissions.webSearchMode === "disabled" ? "" : ", web_search"}.`,
+      `Disabled or unavailable capabilities: ${[...(!writeAvailable ? [readShellAvailable ? "file-writing shell operations" : "shell", "apply_patch"] : []), ...(!permissions.networkAccessEnabled ? ["network"] : []), ...(permissions.webSearchMode === "disabled" ? ["web_search"] : [])].join(", ") || "none"}.`,
       "Never call, pretend to call, or promise work that depends on a disabled or unavailable capability.",
       partnerCommentDisciplineLine,
       NATIVE_COMPLETION_INSTRUCTION,
-      ...(request.workspaceExecution?.phase === "READ_RUNNING" ? ["The read-phase output schema also requires disposition. If writing is required, return WRITE_REQUIRED with empty body and null handoff; otherwise include the complete answer and handoff with COMPLETED."] : []),
+      ...(request.workspaceExecution?.phase === "READ_RUNNING" ? ["The read-phase output schema also requires disposition. Only if completing the task objectively requires a workspace mutation, return WRITE_REQUIRED with empty body and null handoff; otherwise include the complete answer and handoff with COMPLETED."] : []),
       `Workbench scope: ${request.workbenchId}`, `Work item: ${request.workId}`,
       ...(request.requiredContext === undefined ? [] : [request.requiredContext]),
       workbenchSection,

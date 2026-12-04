@@ -10,6 +10,7 @@ import type { PartnerInstanceManager } from "../partners/partner-instance-manage
 import type { PartnerSkillCatalog } from "../ports/partner-skills.js";
 import { normalizeAgentConversationEntries, sanitizeAgentConversationText, type AgentConversationDraft } from "../partners/agent-conversation-presentation.js";
 import { workspaceArtifactRelativePath } from "../../domain/work/workspace-artifact-reference.js";
+import { effectiveInitialLocalAccess } from "../../domain/work/work-execution-needs.js";
 import type { ConversationContextDto,ConversationTurnDto,ConversationUpdateDto } from "../../../shared/conversations.js";
 import type { ConversationSubagentPort } from "../ports/conversation-subagents.js";
 import { ConversationActivity } from "./conversation-activity.js";
@@ -19,7 +20,7 @@ import type { ConversationSteeringHandler } from "../ports/partner-instances.js"
 
 const PUBLIC_FAILURE_CODES = new Set(["timeout","connection_error","connect","rate_limited","server_error","auth_forbidden","invalid_api_key","http_401","http_403","model_access_forbidden","region_forbidden",
   "invalid_model","unsupported_parameter","invalid_request","model_refused","context_too_large","model_context_budget_exhausted","partner_run_timed_out","partner_run_idle_timed_out",
-  "partner_tool_timed_out","partner_run_stalled","workspace_write_forbidden","partner_tool_not_allowed","conversation_session_invalid","conversation_persistence_failed",
+  "partner_tool_timed_out","partner_run_stalled","workspace_write_forbidden","workspace_write_protocol_invalid","partner_tool_not_allowed","conversation_session_invalid","conversation_persistence_failed",
   "conversation_revision_missing","workbench_not_found","conversation_interrupted","conversation_cleanup_timed_out","partner_worker_exited","partner_worker_unavailable"]);
 
 function conversationFailure(error: unknown) {
@@ -416,6 +417,7 @@ export class ConversationService {
       controller.signal.throwIfAborted();
       if (record.revision === null) throw new DomainError("conversation_revision_missing", "Conversation configuration is unavailable.");
       const revision = record.revision;
+      const accessCeiling = effectiveInitialLocalAccess("WRITE", revision) === "WRITE" ? "WRITE" : "READ";
       const wb = await this.dependencies.workbenches.getWorkbench(record.conversation.workbenchId);
       if (wb === null) throw new DomainError("workbench_not_found", "Workbench was not found.");
       const inherited = await this.dependencies.inheritance.read(wb.workbenchId,record.turn.config.partnerId,record.turn.config.networkId);
@@ -423,7 +425,7 @@ export class ConversationService {
       await this.dependencies.contexts.save({ contextSnapshotId,workbenchId: wb.workbenchId,workId: turnId,createdAt: record.turn.createdAt,
         personaRevisionId: wb.profile.personaRevisionId,memorySummaryRefs: [`workbench_memory:${wb.memory.namespaceId}`],workspaceRef: workspace.workspaceRef,
         safeContext: { activeWork: [],recentResults: [],workbenchName: wb.profile.name,projectLabel: wb.project.label,responsibility: wb.profile.scopeSummary,
-          work: { accessMode: "WRITE",title: "Conversation",workId: turnId } } });
+          work: { accessMode: accessCeiling,title: "Conversation",workId: turnId } } });
       const conversationId = record.conversation.conversationId;
       const capabilityKey = JSON.stringify([revision.partnerRevisionId,revision.skills,record.turn.config.piExtensions ?? [],record.turn.config.subagentsEnabled ?? true]);
       let segment = await this.dependencies.store.segment(conversationId,turnId);
@@ -451,9 +453,9 @@ export class ConversationService {
         "Retain prior execution facts, including stopped or failed turns. Unrecorded tool results have unknown side effects: inspect current state before retrying any such action.",
         ...(priorStatus === undefined ? [] : [`The preceding conversation turn ended with status ${priorStatus}. This status is an execution fact, not authorization to replay its tools.`]),
         attachmentSection].filter(Boolean).join("\n\n");
-      const run = (phase: "READ_RUNNING" | "WRITE_RUNNING", instanceId?: string) => {
+      const run = (phase: "READ_RUNNING" | "WRITE_RUNNING") => {
         return this.dependencies.instances.dispatch({
-        ...(instanceId === undefined ? {} : { instanceId }),signal: controller.signal,revision,
+        signal: controller.signal,revision,
           ...(revision.engine !== "pi-core" ? {} : { steering: { connect: handler => {
             active.steering = handler;this.#requestSteering(conversationId);
             return async () => { active.steering = undefined;await active.steeringWork; };
@@ -478,16 +480,13 @@ export class ConversationService {
           conversationAttachmentContext: attachmentSection,
           subagentsEnabled: record.turn.config.subagentsEnabled ?? true,
           piExtensions: record.turn.config.piExtensions ?? [],
-          workspaceExecution: { accessCeiling: "WRITE",generation: phase === "READ_RUNNING" ? 1 : 2,phase } },
+          workspaceExecution: { accessCeiling,generation: 1,phase } },
         onConversation: p => progress(p.conversation()),
       }); };
-      let result = await run(revision.engine === "pi-core" ? "WRITE_RUNNING" : "READ_RUNNING");
-      if (revision.engine !== "pi-core" && result.status === "SUSPENDED") {
-        if (result.instanceId === undefined || result.checkpointRef === undefined) throw new DomainError("workspace_checkpoint_missing", "Write checkpoint is unavailable.");
+      const result = await run(accessCeiling === "WRITE" ? "WRITE_RUNNING" : "READ_RUNNING");
+      if (result.status === "SUSPENDED") {
         suspendedInstanceId = result.instanceId;
-        controller.signal.throwIfAborted();
-        result = await run("WRITE_RUNNING",result.instanceId);
-        suspendedInstanceId = undefined;
+        throw new DomainError(accessCeiling === "READ" ? "workspace_write_forbidden" : "workspace_write_protocol_invalid", "The conversation cannot change its initial access grant.");
       }
       if (controller.signal.aborted && result.conversation?.some(entry => entry.steeringTurnId !== undefined)) baseEntries = projectDrafts(conversationId,record.turn,result.conversation);
       controller.signal.throwIfAborted();

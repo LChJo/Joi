@@ -1,4 +1,5 @@
 import { DomainError } from "../../domain/errors.js";
+import { isWorkspaceWriteContinuation } from "../../domain/work/workspace-write-scheduling.js";
 import type { PartnerRevision } from "../../domain/partners/partner.js";
 import type { PartnerRunRequest, PartnerRunResult, PartnerRunProgress } from "../ports/partner-execution.js";
 import type {
@@ -165,7 +166,7 @@ export class PartnerInstanceManager {
           // Compatibility for delayed outbox rows persisted before plan-time validation existed.
           record = await createEphemeral();
         } else {
-          if (existing.status !== "IDLE" && !(existing.status === "SUSPENDED" && input.request.workspaceExecution?.phase === "WRITE_RUNNING")) throw new DomainError("partner_instance_busy", "Partner instance is busy with another turn.");
+          if (existing.status !== "IDLE" && !(existing.status === "SUSPENDED" && isWorkspaceWriteContinuation(input.request.workspaceExecution))) throw new DomainError("partner_instance_busy", "Partner instance is busy with another turn.");
           record = existing;
         }
       } else if (input.sessionPolicy === "RESIDENT") {
@@ -239,7 +240,7 @@ export class PartnerInstanceManager {
       knowledgeSection = input.revision.kind === "local-pi"
         ? await this.dependencies.knowledge.readForInjection(record.partnerId)
         : "";
-      if (!await this.dependencies.repository.setStatusBusy(record.instanceId, this.dependencies.clock.now().toISOString(), input.request.workspaceExecution?.phase === "WRITE_RUNNING")) {
+      if (!await this.dependencies.repository.setStatusBusy(record.instanceId, this.dependencies.clock.now().toISOString(), isWorkspaceWriteContinuation(input.request.workspaceExecution))) {
         throw new DomainError("partner_instance_busy", "Partner instance is busy with another turn.");
       }
       turnClaimed = true;
@@ -328,9 +329,9 @@ export class PartnerInstanceManager {
           workId: input.request.workId,
         };
       }
-      const restored = input.session?.state?.messages ?? await this.dependencies.messages.load(record.instanceId, record.engine !== "pi-core" && input.request.workspaceExecution?.phase === "WRITE_RUNNING");
+      const restored = input.session?.state?.messages ?? await this.dependencies.messages.load(record.instanceId, record.engine !== "pi-core" && isWorkspaceWriteContinuation(input.request.workspaceExecution));
       const externalSessionRef = input.session?.state?.engine === record.engine ? input.session.state.externalSessionRef : record.externalSessionRef;
-      if (record.engine !== "pi-core" && input.request.workspaceExecution?.phase === "WRITE_RUNNING" && externalSessionRef === undefined) {
+      if (record.engine !== "pi-core" && isWorkspaceWriteContinuation(input.request.workspaceExecution) && externalSessionRef === undefined) {
         throw new DomainError("workspace_checkpoint_missing", "The suspended execution checkpoint is unavailable.");
       }
       const turn = await engine.runResidentTurn({

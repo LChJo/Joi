@@ -218,11 +218,12 @@ describe("partner dispatch instance routing", () => {
       expect(database.transaction(db => db.prepare("SELECT status FROM dispatch_attempts WHERE dispatch_attempt_id = 'attempt_1'").get())).toEqual({ status: "UNKNOWN" });
     } finally { database.close(); await rm(root, { recursive: true, force: true }); }
   });
-  it("PI-SESSION-08 queues a Pi writer ahead of later readers and acquires the lease before SDK startup", async () => {
+  it.each(["pi-core","codex","claude-code"] as const)("NSDK-01/PI-SESSION-08 queues an authorized %s writer and acquires WRITE before SDK startup", async engine => {
     const { database, root,partner } = await openWithPartner();
     const clock = new TestClock();
     try {
       database.transaction(db => {
+        if(engine!=="pi-core")db.prepare("UPDATE partner_revisions SET engine='MANA_SDK',cli_protocol=? WHERE partner_revision_id=?").run(engine==="codex"?"CODEX":"CLAUDE",partner.partnerRevisionId);
         db.prepare("UPDATE work_access_policies SET access_mode = 'WRITE' WHERE work_id = 'work_1'").run();
         db.prepare("UPDATE workbench_workspace_bindings SET kind = 'BOUND', status = 'READY' WHERE workbench_id = 'workbench_1'").run();
         db.prepare(`INSERT INTO workbench_workspace_roots (workspace_ref, root_path, created_at, updated_at)
@@ -232,7 +233,7 @@ describe("partner dispatch instance routing", () => {
         for (const workId of ["first-reader","later-reader"]) reader.run(workId,clock.now().toISOString(),clock.now().toISOString());
       });
       const dispatch = vi.fn(async (input: Parameters<PartnerInstanceManager["dispatch"]>[0]) => {
-        expect(input.request.workspaceExecution).toMatchObject({ phase: "WRITE_RUNNING", accessCeiling: "WRITE" });
+        expect(input.request.workspaceExecution).toMatchObject({ phase: "WRITE_RUNNING", accessCeiling: "WRITE", generation: 1 });
         return { actionId: "action_1", artifacts: [], body: "Delivered", externalRunId: "run", status: "COMPLETED" as const, workId: "work_1" };
       });
       const leases = new SqliteWorkspaceLeaseManager({ database, clock });
@@ -242,6 +243,7 @@ describe("partner dispatch instance routing", () => {
       expect(await leases.acquire({ accessMode: "READ",workId: "first-reader",workspaceRef })).not.toBeNull();
       await expect(handler.prepare(claim)).rejects.toMatchObject({ code: "workspace_lease_conflict" });
       expect(dispatch).not.toHaveBeenCalled();
+      expect(database.transaction(db => db.prepare("SELECT phase, wait_reason, checkpoint_ref FROM local_work_execution WHERE dispatch_attempt_id = 'attempt_1'").get())).toEqual({ phase: "WRITE_QUEUED", wait_reason: "WORKSPACE_WRITE", checkpoint_ref: null });
       expect(await leases.acquire({ accessMode: "READ",workId: "later-reader",workspaceRef })).toBeNull();
       database.transaction(db => {
         db.prepare(`INSERT INTO outbox(outbox_id,kind,payload_json,status,attempt_count,available_at,created_at)
@@ -312,13 +314,14 @@ describe("partner dispatch instance routing", () => {
       expect(JSON.stringify({ diagnostics, published })).not.toMatch(/PRIVATE_HANDOFF|PRIVATE_GAP/u);
     } finally { database.close(); await rm(root, { recursive: true, force: true }); }
   });
-  it("AC-WR-01 starts two same-directory analysis runs before either completes", async () => {
+  it.each(["pi-core","codex","claude-code"] as const)("AC-WR-01/NSDK-01 starts two explicit READ %s runs before either completes", async engine => {
     const { database, root, partner } = await openWithPartner();
     const clock = new TestClock();
     const shared = path.join(root, "shared");
     await mkdir(shared);
     try {
       database.transaction(db => {
+        if (engine !== "pi-core") db.prepare("UPDATE partner_revisions SET engine='MANA_SDK',cli_protocol=? WHERE partner_revision_id=?").run(engine === "codex" ? "CODEX" : "CLAUDE",partner.partnerRevisionId);
         db.prepare("UPDATE workbench_workspace_bindings SET kind = 'BOUND', status = 'READY' WHERE workbench_id = 'workbench_1'").run();
         db.prepare("INSERT INTO workbench_workspace_roots (workspace_ref, root_path, created_at, updated_at) SELECT workspace_ref, ?, ?, ? FROM workbench_workspace_bindings WHERE workbench_id = 'workbench_1'").run(shared, clock.now().toISOString(), clock.now().toISOString());
         db.prepare("UPDATE work_access_policies SET access_mode = 'READ' WHERE work_id = 'work_1'").run();
@@ -393,7 +396,10 @@ describe("partner dispatch instance routing", () => {
         });
         return { actionId: "action_1", artifacts: [], body: "", checkpointRef: "native-agent:v1:codex:synthetic-native-session", externalRunId: "same-run", instanceId: "instance_9", status: "SUSPENDED", workId: "work_1" };
       } }, [], undefined, async () => undefined, clock, leases);
+      // Seed the durable read-stage lease of a legacy WRITE Work.
+      database.transaction(db => db.prepare("UPDATE work_access_policies SET access_mode = 'READ' WHERE work_id = 'work_1'").run());
       const prepared = await handler.prepare({ attemptCount: 0, dispatchAttemptId: "attempt_1", outboxId: "initial", payloadJson: "{}" });
+      database.transaction(db => db.prepare("UPDATE work_access_policies SET access_mode = 'WRITE' WHERE work_id = 'work_1'").run());
       if (prepared === "skipped_terminal") throw new Error("unexpected skip");
       expect(database.transaction(db => db.prepare("SELECT access_mode FROM workspace_leases WHERE work_id = 'work_1'").get())).toEqual({ access_mode: "READ" });
       if (scenario === "cancel-before-run") {

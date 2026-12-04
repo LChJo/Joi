@@ -9,6 +9,12 @@ const base = {
 };
 
 describe("joi system prompt", () => {
+  it("NSDK-01 plans native authorized writers at their initial access rather than a speculative READ stage", () => {
+    const prompt = buildJoiSystemPrompt(base);
+    expect(prompt).toContain("New local WRITE Work acquires WRITE before the SDK starts");
+    expect(prompt).toContain("Do not classify an authorized implementation as READ merely because its first step is investigation");
+    expect(prompt).not.toContain("it still starts in READ");
+  });
   it("separates global partner templates from the current project's work brief", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt).toContain("globally reusable across unrelated Workbenches");

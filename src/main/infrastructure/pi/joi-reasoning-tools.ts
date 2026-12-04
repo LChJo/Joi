@@ -153,7 +153,7 @@ export function createJoiReasoningTools(input: {
     if (!(error instanceof DomainError) || !["work_execution_access_conflict", "work_execution_needs_invalid"].includes(error.code)) return undefined;
     if (accessCorrections.has(name)) return result({ reasonCode: error.code, status: "FAILED" }, true);
     accessCorrections.add(name);
-    return result({ reasonCode: error.code, status: "RETRY_REQUIRED", hint: "No Work was committed. Declare executionNeeds: SHELL for CLI/commands and FILE_WRITE for file creation/edits. Use WRITE for required local writes or Pi/Claude shell commands; it still starts with a READ lease. Respect explicit user read-only constraints and partner capabilities; do not ask the user to repair an internal dispatch error. Retry once." });
+    return result({ reasonCode: error.code, status: "RETRY_REQUIRED", hint: "No Work was committed. Declare executionNeeds: SHELL for CLI/commands and FILE_WRITE for file creation/edits. Use WRITE for required local writes or Pi/Claude shell commands; new local WRITE Work acquires WRITE before the SDK starts. Respect explicit user read-only constraints and partner capabilities; do not ask the user to repair an internal dispatch error. Retry once." });
   };
   const instructionCorrections = new Set<string>();
   const instructionFailure = (name: string, error: unknown): ReturnType<typeof result> | undefined => {
@@ -281,8 +281,8 @@ export function createJoiReasoningTools(input: {
       evidenceResultIds: Type.Optional(Type.Array(Type.String(), { uniqueItems: true, description: "Explicit stored result ids from this goal; these precede automatically selected dependency evidence." })),
       requirementIds: Type.Optional(Type.Array(Type.String())),
       allRequirements: Type.Optional(Type.Boolean()),
-      executionNeeds: Type.Array(Type.Union([Type.Literal("SHELL"), Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2, description: "Local execution needs: SHELL for CLI/commands; FILE_WRITE for creating or editing files including temporary scripts. [] for built-in reads or a text answer. Pi/Claude SHELL and every FILE_WRITE require WRITE accessMode. Pi acquires WRITE admission before execution; native engines retain demand-driven upgrade. Respect explicit user read-only restrictions." }),
-      accessMode: Type.Union([Type.Literal("NONE"), Type.Literal("READ"), Type.Literal("WRITE")], { description: "Permission ceiling: READ forbids writes and unrestricted shell; Pi WRITE admission precedes execution, while native engines retain demand-driven upgrade." }),
+      executionNeeds: Type.Array(Type.Union([Type.Literal("SHELL"), Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2, description: "Local execution needs: SHELL for CLI/commands; FILE_WRITE for creating or editing files including temporary scripts. [] for built-in reads or a text answer. Pi/Claude SHELL and every FILE_WRITE require WRITE accessMode. All new local WRITE Work acquires WRITE admission before execution. Respect explicit user read-only restrictions." }),
+      accessMode: Type.Union([Type.Literal("NONE"), Type.Literal("READ"), Type.Literal("WRITE")], { description: "Permission ceiling: READ forbids writes and unrestricted shell; New local WRITE admission precedes SDK execution, including Codex and Claude Code." }),
       instanceId: Type.Optional(Type.String()),
       instructions: Type.Optional(Type.String({ description: "Required self-contained task brief. Include only applicable effective requirements, corrections, facts, boundaries and deliverable. The cumulative user request is not attached automatically.", maxLength: WORK_INSTRUCTIONS_MAX_CHARS })),
       key: Type.String(),
@@ -423,8 +423,8 @@ export function createJoiReasoningTools(input: {
       Type.Object({ expectedText: Type.String({ maxLength: 8_000 }), kind: Type.Literal("FILE_CONTAINS_EXACT"), relativePath: Type.String({ description: ACCEPTANCE_RELATIVE_PATH_DESCRIPTION, maxLength: 500, minLength: 1 }) }),
       Type.Object({ kind: Type.Literal("FILE_EXISTS"), relativePath: Type.String({ description: ACCEPTANCE_RELATIVE_PATH_DESCRIPTION, maxLength: 500, minLength: 1 }) }),
     ]), { maxItems: 8 })),
-    executionNeeds: Type.Array(Type.Union([Type.Literal("SHELL"), Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2, description: "Local execution needs: SHELL for CLI/commands; FILE_WRITE for creating or editing files including temporary scripts. [] for built-in reads or a text answer. Pi/Claude SHELL and every FILE_WRITE require WRITE accessMode. Pi acquires WRITE admission before execution; native engines retain demand-driven upgrade. Respect explicit user read-only restrictions." }),
-      accessMode: Type.Union([Type.Literal("NONE"), Type.Literal("READ"), Type.Literal("WRITE")], { description: "Permission ceiling: READ forbids writes and unrestricted shell; Pi WRITE admission precedes execution, while native engines retain demand-driven upgrade." }),
+    executionNeeds: Type.Array(Type.Union([Type.Literal("SHELL"), Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2, description: "Local execution needs: SHELL for CLI/commands; FILE_WRITE for creating or editing files including temporary scripts. [] for built-in reads or a text answer. Pi/Claude SHELL and every FILE_WRITE require WRITE accessMode. All new local WRITE Work acquires WRITE admission before execution. Respect explicit user read-only restrictions." }),
+      accessMode: Type.Union([Type.Literal("NONE"), Type.Literal("READ"), Type.Literal("WRITE")], { description: "Permission ceiling: READ forbids writes and unrestricted shell; New local WRITE admission precedes SDK execution, including Codex and Claude Code." }),
     instructions: Type.Optional(Type.String({ description: "Required self-contained instructions for this supplemental Work, including relevant established facts and current requirements.", maxLength: WORK_INSTRUCTIONS_MAX_CHARS })),
     partnerId: Type.String(),
     sourceWorkId: Type.String(),

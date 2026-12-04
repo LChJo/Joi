@@ -17,11 +17,12 @@ import { retainPartnerRunConversation,wrapPartnerRunFailure } from "../../src/ma
 import { ConversationHandoff } from "../../src/main/infrastructure/pi/conversation-handoff";
 import { OutboxDispatcher } from "../../src/main/application/operations/outbox-dispatcher";
 
-async function setup(run: PartnerInstanceManager["dispatch"], native = false) {
+async function setup(run: PartnerInstanceManager["dispatch"], native: boolean | "claude-code" = false, readOnly = false) {
   const f = await createRuntimeFixture();
   const wb = await f.workbenchRegistry.create({ name: "Chat",personaSummary: "Help",projectLabel: "Chat",scopeSummary: "Help" });
   await f.workbenchWorkspaces.bindExisting(wb.workbenchId,f.root);
-  const partner = await f.partners.add({ capabilities: [],displayName: "Helper",kind: "local-pi",...(native ? { engine: "codex" as const } : {}),skills: [],tools: [] });
+  const partner = await f.partners.add({ capabilities: [],displayName: "Helper",kind: "local-pi",...(native ? { engine: native === true ? "codex" as const : native } : {}),skills: [],tools: readOnly ? ["Read"] : [],
+    ...(readOnly && native === true ? { codexPermissions: { approvalPolicy: "never", sandboxMode: "read-only", networkAccessEnabled: false, webSearchMode: "disabled" } as const } : {}) });
   const store = new SqliteConversationStore(f.database);
   const leases = new SqliteWorkspaceLeaseManager({ clock: f.clock,database: f.database });
   const dependencies: ConstructorParameters<typeof ConversationService>[0] = { clock: f.clock,ids: f.ids,store,workbenches: f.workbenches,
@@ -493,10 +494,12 @@ describe("normal conversation execution", () => {
       expect(turn?.entries.some(entry => entry.kind === "MARKDOWN" && entry.text === "Done")).toBe(true);
     } finally { await f.close(); }
   });
-  it("CHAT-29 retains distinct thinking observations when a turn resumes in its WRITE phase",async () => {
+  it("CHAT-29 retains distinct thinking observations during a native WRITE turn",async () => {
     const { f,service,accept } = await setup(async p => {
-      await p.onThinking?.({ phaseId: "same-engine-phase",state: "COMPLETED",summary: p.request.workspaceExecution?.phase === "READ_RUNNING" ? "Read observation" : "Write observation" });
-      return { actionId: p.request.actionId,workId: p.request.workId,externalRunId: "fixture",status: p.request.workspaceExecution?.phase === "READ_RUNNING" ? "SUSPENDED" : "COMPLETED",body: "Done",artifacts: [],instanceId: "checkpoint",checkpointRef: "durable" };
+      expect(p.request.workspaceExecution?.phase).toBe("WRITE_RUNNING");
+      await p.onThinking?.({ phaseId: "first-engine-phase",state: "COMPLETED",summary: "Read observation" });
+      await p.onThinking?.({ phaseId: "second-engine-phase",state: "COMPLETED",summary: "Write observation" });
+      return { actionId: p.request.actionId,workId: p.request.workId,externalRunId: "fixture",status: "COMPLETED",body: "Done",artifacts: [] };
     },true);
     try {
       await service.deliver((await accept()).turnId);
@@ -770,18 +773,17 @@ describe("normal conversation execution", () => {
       await expect(service.send({ ...input,requestId: "followup",text: "Continue" })).resolves.toMatchObject({ conversationId: "chat" });
     } finally { service.close();await f.close(); }
   });
-  it("CHAT-15 preserves native checkpoint resume without workspace admission", async () => {
+  it.each([[true,false],["claude-code",false],[true,true],["claude-code",true]] as const)("NSDK-04 starts a native conversation at its pinned ceiling (engine=%s, readOnly=%s)", async (native, readOnly) => {
     const phases: string[] = [];
     const run = vi.fn<PartnerInstanceManager["dispatch"]>(async input => {
       phases.push(input.request.workspaceExecution?.phase ?? "none");
-      return { actionId: "action",externalRunId: "run",workId: input.request.workId,body: phases.length === 1 ? "" : "Done",artifacts: [],
-        status: phases.length === 1 ? "SUSPENDED" : "COMPLETED",instanceId: "checkpoint-instance",checkpointRef: "durable-checkpoint" };
+      return { actionId: "action",externalRunId: "run",workId: input.request.workId,body: "Done",artifacts: [], status: "COMPLETED" };
     });
-    const { f,service,accept } = await setup(run,true);
+    const { f,service,accept } = await setup(run,native,readOnly);
     try {
       const turn = await accept();await service.deliver(turn.turnId);
-      expect(phases).toEqual(["READ_RUNNING","WRITE_RUNNING"]);
-      expect(run.mock.calls[1]?.[0]).toMatchObject({ instanceId: "checkpoint-instance",request: { workspaceExecution: { generation: 2 } } });
+      expect(phases).toEqual([readOnly ? "READ_RUNNING" : "WRITE_RUNNING"]);
+      expect(run.mock.calls[0]?.[0]).toMatchObject({request:{workspaceExecution:{generation:1,accessCeiling:readOnly ? "READ" : "WRITE"}}});
       expect((await service.get("chat")).turns[0]?.status).toBe("COMPLETED");
     } finally { await f.close(); }
   });

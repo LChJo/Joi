@@ -1,4 +1,4 @@
-import { assertExecutionAccess, localExecutionCapabilities, readExecutionNeeds } from "../../src/main/domain/work/work-execution-needs.js";
+import { assertExecutionAccess, effectiveInitialLocalAccess, localExecutionCapabilities, readExecutionNeeds } from "../../src/main/domain/work/work-execution-needs.js";
 import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
 
 describe("AC-WR-07 execution needs", () => {
@@ -25,5 +25,14 @@ describe("AC-WR-07 execution needs", () => {
     const codex = localExecutionCapabilities(createPartnerRevision({ ...base,engine: "codex",codexPermissions: { approvalPolicy: "never",sandboxMode: "read-only",networkAccessEnabled: false,webSearchMode: "disabled" } }));
     expect(() => assertExecutionAccess("READ",["SHELL"],codex)).not.toThrow();
     expect(() => assertExecutionAccess("WRITE",["FILE_WRITE"],codex)).toThrow();
+  });
+  it.each(["codex", "claude-code"] as const)("NSDK-01 respects explicit Work and pinned %s access ceilings", engine => {
+    const base = { capabilities: [], createdAt: "2026-10-13T00:00:00Z", displayName: "Fixture", kind: "local-pi" as const, partnerId: "p", partnerRevisionId: "r", registryRevision: 1, skills: [], engine };
+    const read = createPartnerRevision({ ...base, tools: ["Read"], toolPolicyMode: "CUSTOM", ...(engine === "codex" ? { codexPermissions: { approvalPolicy: "never", sandboxMode: "read-only", networkAccessEnabled: false, webSearchMode: "disabled" } as const } : {}) });
+    const write = createPartnerRevision({ ...base, tools: ["Read", "Write"], ...(engine === "codex" ? { codexPermissions: { approvalPolicy: "never", sandboxMode: "workspace-write", networkAccessEnabled: false, webSearchMode: "disabled" } as const } : {}) });
+    expect(effectiveInitialLocalAccess("WRITE", read)).toBe("READ");
+    expect(effectiveInitialLocalAccess("WRITE", write)).toBe("WRITE");
+    expect(effectiveInitialLocalAccess("READ", write)).toBe("READ");
+    expect(effectiveInitialLocalAccess("NONE", write)).toBe("NONE");
   });
 });

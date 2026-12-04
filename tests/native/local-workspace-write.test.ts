@@ -95,14 +95,16 @@ function codexResponse(response: ServerResponse, item: Record<string, unknown>) 
 }
 
 describe.skipIf(!enabled)("AC-WR native workspace enforcement", () => {
-  it.each(["claude-code", "codex"] as const)("%s CLI delivers a private handoff in the original model turn", async (engine) => {
+  it.each([["claude-code",false],["codex",false],["claude-code",true],["codex",true]] as const)("%s CLI delivers a private handoff in the original model turn (fresh WRITE=%s)", async (engine, freshWrite) => {
     let calls = 0;
     let schemaDelivered = false;
     const requiredContext = `MANDATORY_CONTEXT_START\n${"中文要求".repeat(2000)}\nATTACHMENT_REFERENCE_END`;
     let mandatoryContextDelivered = false;
+    let originalTaskDelivered = false;
     const local = await fixture((body, response) => {
       calls += 1;
       const serialized = JSON.stringify(body);
+      originalTaskDelivered ||= serialized.includes(request.taskProjection);
       mandatoryContextDelivered ||= serialized.includes("MANDATORY_CONTEXT_START") && serialized.includes("中文要求".repeat(2000)) && serialized.includes("ATTACHMENT_REFERENCE_END");
       if (engine === "claude-code") {
         const tools = Array.isArray(body.tools) ? body.tools as { name?: string; input_schema?: { required?: string[] } }[] : [];
@@ -128,13 +130,14 @@ describe.skipIf(!enabled)("AC-WR native workspace enforcement", () => {
       } } });
     const revision = createPartnerRevision({ capabilities: [], createdAt: "2026-10-19T00:00:00Z", displayName: "Native handoff", engine,
       engineModelId: engine === "claude-code" ? "claude-sonnet-4-6" : "gpt-5.4", kind: "local-pi", partnerId: "partner", partnerRevisionId: "revision", registryRevision: 1,
-      skills: [], tools: [], toolPolicyMode: "CUSTOM", codexPermissions: { approvalPolicy: "never", sandboxMode: "read-only", networkAccessEnabled: false, webSearchMode: "disabled" } });
+      skills: [], tools: freshWrite ? ["Read","Write"] : [], toolPolicyMode: "CUSTOM", codexPermissions: { approvalPolicy: "never", sandboxMode: freshWrite ? "workspace-write" : "read-only", networkAccessEnabled: false, webSearchMode: "disabled" } });
     const events: unknown[] = [];
     try {
-      const result = await runtime.runResidentTurn({ ...context, request: { ...request,requiredContext }, revision, onEvent: async event => { events.push(event); } });
+      const result = await runtime.runResidentTurn({ ...context, request: { ...request,requiredContext, ...(freshWrite ? { workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "WRITE_RUNNING" } as const } : {}) }, revision, onEvent: async event => { events.push(event); } });
       expect(result.output).toMatchObject({ body: "Native continuation complete", handoffStatus: "PROVIDED", handoff: completionHandoff });
       expect(schemaDelivered).toBe(true);
       expect(mandatoryContextDelivered).toBe(true);
+      expect(originalTaskDelivered).toBe(true);
       expect(calls).toBe(1);
       expect(JSON.stringify(events)).not.toContain("PRIVATE_NATIVE_HANDOFF");
       expect(JSON.stringify(result.conversation)).not.toContain("StructuredOutput");
@@ -232,9 +235,9 @@ describe.skipIf(!enabled)("AC-WR native workspace enforcement", () => {
     await assertCodexWorkspaceProtocol(executable);
   }, 60_000);
 
-  it.each(["Write", "Bash"])("Claude CLI stops an automatically allowed %s before it writes", async tool => {
+  it.each([["Write",false],["Bash",false],["Write",true],["Bash",true]] as const)("Claude CLI applies its configured %s grant (fresh WRITE=%s)", async (tool, freshWrite) => {
     let apiCalls = 0;
-    let writing = false;
+    let writing = freshWrite;
     let writeTurn = 0;
     const local = await fixture((_body, response) => {
       apiCalls += 1;
@@ -248,6 +251,13 @@ describe.skipIf(!enabled)("AC-WR native workspace enforcement", () => {
     const revision = createPartnerRevision({ capabilities: [], createdAt: "2026-10-13T00:00:00Z", displayName: "Native", engine: "claude-code", engineModelId: "claude-sonnet-4-6",
       kind: "local-pi", partnerId: "partner", partnerRevisionId: "revision", registryRevision: 1, skills: [], tools: [tool, "Read"], toolPolicyMode: "CUSTOM" });
     try {
+      if (freshWrite) {
+        const result = await runtime.runResidentTurn({ ...context, revision, request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "WRITE_RUNNING" } } });
+        expect(result).toMatchObject({ status: "COMPLETED", output: { handoffStatus: "PROVIDED" } });
+        expect((await readFile(path.join(local.workspace, "marker.txt"), "utf8")).trim()).toBe("fresh");
+        expect(result.output.artifacts.map(artifact => artifact.name)).toEqual(["marker.txt"]);
+        return;
+      }
       const result = await runtime.runResidentTurn({ ...context, revision, request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "READ_RUNNING" } } });
       expect(apiCalls).toBeGreaterThan(0);
       expect(result).toMatchObject({ status: "SUSPENDED", output: { body: "", artifacts: [] } });

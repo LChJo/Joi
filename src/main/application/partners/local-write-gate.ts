@@ -24,7 +24,7 @@ export function workAccessPrompt(execution: PartnerRunRequest["workspaceExecutio
   if (execution === undefined) return "";
   return `Work access ceiling: ${execution.accessCeiling}. Execution phase: ${execution.phase}. ` + (execution.accessCeiling === "READ"
     ? (sandboxedShell ? "This Work cannot write files; read commands remain available under the configured read-only sandbox. " : "This Work cannot write files or use unrestricted shell tools. ") + "Complete it with available read tools; a missing execution capability is an internal task-contract conflict, not a user permission question."
-    : execution.phase === "WRITE_RUNNING" ? "The WRITE lease is held. Re-read relevant files before fresh edits."
+    : execution.phase === "WRITE_RUNNING" ? "The authorized WRITE phase is active. Read the current files before editing."
       : "Write, edit and shell tools request a WRITE lease before execution. The runtime checkpoints and resumes this Work automatically; do not ask the user or treat this resource wait as failure.");
 }
 

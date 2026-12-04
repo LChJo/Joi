@@ -1,6 +1,6 @@
 # ADR 0028：本地任务按需申请工作区写租约
 
-> Pi execution policy is superseded by [ADR 0035](0035-sdk-owned-pi-sessions.md) and [PI-SESSION-01-24](../pi-session-ownership-spec.md). The decision below is retained as historical rationale. Native engine protocols, business admission, evidence and result invariants continue where applicable.
+> Pi execution policy is superseded by [ADR 0035](0035-sdk-owned-pi-sessions.md) and [PI-SESSION-01-24](../pi-session-ownership-spec.md). New native Codex/Claude WRITE admission follows [NSDK-01–05](../native-sdk-initial-access-spec.md): the authorized WRITE lease precedes SDK startup. The read-first decision below is retained as historical rationale and for persisted continuations. Explicit READ ceilings, native tool enforcement, business admission, evidence and result invariants continue where applicable.
 
 - 状态：Accepted
 - 日期：2026-10-13
