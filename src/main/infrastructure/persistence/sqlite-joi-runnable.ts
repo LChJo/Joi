@@ -41,6 +41,9 @@ export const JOI_ACTIVE_INPUT_SQL = `
 
 export const JOI_RUNNABLE_INPUT_SQL = `
   i.status = 'PENDING' AND ${JOI_ACTIVE_INPUT_SQL}
+  AND (NOT EXISTS(SELECT 1 FROM joi_goal_interjections j WHERE j.goal_input_id=COALESCE(i.goal_input_id,i.input_id) AND j.reviewed_at IS NULL)
+    OR i.input_id GLOB 'joi_stability:interjections:*'
+    OR EXISTS(SELECT 1 FROM joi_goal_execution_gates g WHERE g.goal_input_id=COALESCE(i.goal_input_id,i.input_id) AND g.status='REVIEWING' AND g.resume_input_id=i.input_id))
   AND NOT EXISTS (
     SELECT 1 FROM joi_goal_execution_gates gate
      WHERE gate.goal_input_id = COALESCE(i.goal_input_id, i.input_id)

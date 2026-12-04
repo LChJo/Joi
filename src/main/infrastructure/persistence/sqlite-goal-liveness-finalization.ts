@@ -4,6 +4,7 @@ import { GOAL_NO_PROGRESS_LIMIT } from "../../domain/work/goal-lifecycle.js";
 
 /** Finalize only the current summarized partial evidence; a user gate or owner retains its authority. */
 export function finalizeGoalWithAvailableEvidence(db: DatabaseSync, goalId: string, now: string): boolean {
+  if(db.prepare('SELECT 1 FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL LIMIT 1').get(goalId)!==undefined)return false;
   const outcome=db.prepare(`SELECT o.result_revision,o.requirements_revision,o.disposition,l.epoch
     FROM joi_current_goal_outcomes o JOIN joi_goal_result_sets rs ON rs.original_input_id=o.input_id
     JOIN joi_inbox_messages g ON g.input_id=o.input_id JOIN joi_goal_liveness l ON l.goal_input_id=g.input_id

@@ -1084,6 +1084,19 @@ export interface MessageParameters {
   "home.couldNotUnarchiveTryAgain": undefined;
   "home.couldNotArchiveThisCardTryAgain": undefined;
   "home.cancelTask": undefined;
+  "home.interject": undefined;
+  "home.interjectHistory": undefined;
+  "home.interjectHint": undefined;
+  "home.interjectInput": undefined;
+  "home.interjectSaved": undefined;
+  "home.interjectPending": undefined;
+  "home.interjectReviewing": undefined;
+  "home.interjectReviewed": undefined;
+  "home.interjectUnreviewed": undefined;
+  "home.interjectSubmit": undefined;
+  "home.interjectFailed": undefined;
+  "home.interjectLoadFailed": undefined;
+  "home.interjectCount": { "p0": string };
   "home.remove2f752c": undefined;
   "home.couldNotRemoveThisCardTryAgain": undefined;
   "home.moreActionsForValue": { "p0": string };
@@ -3129,6 +3142,19 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.couldNotUnarchiveTryAgain": "Could not unarchive. Try again.",
     "home.couldNotArchiveThisCardTryAgain": "Could not archive this card. Try again.",
     "home.cancelTask": "Cancel task",
+    "home.interject": "Interject",
+    "home.interjectHistory": "Interjection history",
+    "home.interjectHint": "Add requirements, corrections, or priorities. Joi considers them at the next inspection without interrupting running partners. To stop immediately, cancel the task.",
+    "home.interjectInput": "Interjection",
+    "home.interjectSaved": "Saved, awaiting Joi inspection",
+    "home.interjectPending": "Awaiting inspection",
+    "home.interjectReviewing": "Inspecting",
+    "home.interjectReviewed": "Included in inspection",
+    "home.interjectUnreviewed": "Run ended before inspection",
+    "home.interjectSubmit": "Send interjection",
+    "home.interjectFailed": "The interjection was not saved. Try again.",
+    "home.interjectLoadFailed": "Could not load interjections. Try again.",
+    "home.interjectCount": "{p0} interjection(s) awaiting inspection",
     "home.remove2f752c": "Remove",
     "home.couldNotRemoveThisCardTryAgain": "Could not remove this card. Try again.",
     "home.moreActionsForValue": "More actions for {p0}",
@@ -5172,6 +5198,19 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.couldNotUnarchiveTryAgain": "没能取消归档，请重试。",
     "home.couldNotArchiveThisCardTryAgain": "没能归档这张卡片，请重试。",
     "home.cancelTask": "取消任务",
+    "home.interject": "插句话",
+    "home.interjectHistory": "插话记录",
+    "home.interjectHint": "补充要求、纠正或调整优先级。Joi 会在下一次巡检时考虑，不打断正在执行的搭档。如需立即停止，请使用取消任务。",
+    "home.interjectInput": "插话内容",
+    "home.interjectSaved": "已保存，待 Joi 巡检",
+    "home.interjectPending": "待巡检",
+    "home.interjectReviewing": "巡检中",
+    "home.interjectReviewed": "已纳入巡检",
+    "home.interjectUnreviewed": "本轮结束未巡检",
+    "home.interjectSubmit": "发送插话",
+    "home.interjectFailed": "插话未保存，请重试。",
+    "home.interjectLoadFailed": "未能加载插话记录，请重试。",
+    "home.interjectCount": "{p0} 条插话待巡检",
     "home.remove2f752c": "移除",
     "home.couldNotRemoveThisCardTryAgain": "没能移除这张卡片，请重试。",
     "home.moreActionsForValue": "{p0} 更多操作",
@@ -8091,6 +8130,30 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "没能归档这张卡片，请重试。": "home.couldNotArchiveThisCardTryAgain",
   "Cancel task": "home.cancelTask",
   "取消任务": "home.cancelTask",
+  "Interject": "home.interject",
+  "插句话": "home.interject",
+  "Interjection history": "home.interjectHistory",
+  "插话记录": "home.interjectHistory",
+  "Add requirements, corrections, or priorities. Joi considers them at the next inspection without interrupting running partners. To stop immediately, cancel the task.": "home.interjectHint",
+  "补充要求、纠正或调整优先级。Joi 会在下一次巡检时考虑，不打断正在执行的搭档。如需立即停止，请使用取消任务。": "home.interjectHint",
+  "Interjection": "home.interjectInput",
+  "插话内容": "home.interjectInput",
+  "Saved, awaiting Joi inspection": "home.interjectSaved",
+  "已保存，待 Joi 巡检": "home.interjectSaved",
+  "Awaiting inspection": "home.interjectPending",
+  "待巡检": "home.interjectPending",
+  "Inspecting": "home.interjectReviewing",
+  "巡检中": "home.interjectReviewing",
+  "Included in inspection": "home.interjectReviewed",
+  "已纳入巡检": "home.interjectReviewed",
+  "Run ended before inspection": "home.interjectUnreviewed",
+  "本轮结束未巡检": "home.interjectUnreviewed",
+  "Send interjection": "home.interjectSubmit",
+  "发送插话": "home.interjectSubmit",
+  "The interjection was not saved. Try again.": "home.interjectFailed",
+  "插话未保存，请重试。": "home.interjectFailed",
+  "Could not load interjections. Try again.": "home.interjectLoadFailed",
+  "未能加载插话记录，请重试。": "home.interjectLoadFailed",
   "Could not remove this card. Try again.": "home.couldNotRemoveThisCardTryAgain",
   "没能移除这张卡片，请重试。": "home.couldNotRemoveThisCardTryAgain",
   "partner issues · View details": "home.partnerIssuesViewDetails",

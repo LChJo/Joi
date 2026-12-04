@@ -10,6 +10,9 @@ import { queryGoalPartnerInspection } from "./sqlite-goal-partner-inspection.js"
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { finalizeGoalWithAvailableEvidence } from "./sqlite-goal-liveness-finalization.js";
 import { raiseGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
+import { INTERJECTION_INTENT_PREFIX, interjectionBatch, recordInterjectionInspection, reviewInterjections } from "./sqlite-goal-interjections.js";
+import { loadGoalRequirements } from './sqlite-goal-requirements.js';
+import { enqueueGoalRequirementsReview } from './sqlite-goal-requirements-review.js';
 
 interface Database { transaction<T>(operation: (db: DatabaseSync) => T): T }
 
@@ -24,7 +27,26 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
     return this.database.transaction(db => {
       const page=queryGoalPartnerInspection(db,input,new Date().toISOString());
       if (this.capacity!==undefined) page.capacity=this.capacity.inspectCapacity(page.items.flatMap(item => item.partnerId===undefined ? [] : [item.partnerId]));
-      return page;
+      const cutoff=input.turnId===undefined ? undefined : input.mode!=='DEPENDENCIES'&&input.workId===undefined&&input.cursor===undefined
+        ? recordInterjectionInspection(db,input.goalInputId,input.turnId) : interjectionBatch(db,input.turnId,input.goalInputId);
+      const first=cutoff===undefined?undefined:db.prepare('SELECT MIN(source_revision) AS n FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL AND source_revision<=?').get(input.goalInputId,cutoff)?.n;
+      return {...page,...(cutoff===undefined ? {} : {interjectionBatch:{cutoffSourceRevision:cutoff,firstSourceRevision:Number(first??cutoff)}})};
+    });
+  }
+
+  async reviewInterjections(input: Parameters<typeof reviewInterjections>[1]) {
+    return this.database.transaction(db=>{
+      const receipt=reviewInterjections(db,input);
+      const goal=db.prepare('SELECT workbench_id,reopened_at FROM joi_inbox_messages WHERE input_id=?').get(input.goalInputId);
+      if(typeof goal?.workbench_id==='string'&&!db.prepare('SELECT 1 FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL').get(input.goalInputId)) {
+        db.prepare(`UPDATE joi_goal_intents SET status='COMPLETED',receipt_kind='WAIT_CONFIRMED',receipt_reference=?,completed_at=? WHERE goal_input_id=?
+          AND input_id GLOB 'joi_stability:interjections:*' AND status='PENDING' AND input_id IN(SELECT input_id FROM joi_inbox_messages WHERE status='PENDING')`).run(input.turnId,input.now,input.goalInputId);
+        db.prepare(`UPDATE joi_inbox_messages SET status='CONSUMED',updated_at=? WHERE goal_input_id=? AND status='PENDING' AND input_id GLOB 'joi_stability:interjections:*'`).run(input.now,input.goalInputId);
+        enqueueGoalResultSynthesis(db,input.goalInputId,goal.workbench_id,input.now,typeof goal.reopened_at==='string'?goal.reopened_at:undefined);
+        const contract=loadGoalRequirements(db,input.goalInputId,goal.workbench_id);
+        if(contract!==null)enqueueGoalRequirementsReview(db,contract,input.now);
+      }
+      return {...receipt,pendingAfterBatch:db.prepare('SELECT 1 FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL').get(input.goalInputId)!==undefined};
     });
   }
 
@@ -80,7 +102,8 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
       if (changed.changes!==1) return false;
       if(current.invalidRetryInputId!==undefined) db.prepare("UPDATE joi_inbox_messages SET turn_retry_at=NULL WHERE input_id=? AND status='PENDING'").run(current.invalidRetryInputId);
       if (decision.kind==='REQUEST_CONTINUATION') return raiseGoalContinuationDecision(db,{ goalInputId:candidate.goalInputId, now, cause:'RECOVERY' });
-      if (decision.intent===undefined || candidate.hasPendingInput || candidate.facts.main!==undefined) return true;
+      const interjectionInspection=decision.intent==='INSPECT' && candidate.hasPendingInterjections===true;
+      if (decision.intent===undefined || candidate.hasPendingInput && !interjectionInspection || candidate.facts.main!==undefined) return true;
       if (decision.intent==='FINALIZE') {
         return finalizeGoalWithAvailableEvidence(db,candidate.goalInputId,now);
       }
@@ -95,7 +118,7 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         intent='RECONCILE';
       }
       const sequence = db.prepare("SELECT next_intent_no FROM joi_goal_liveness WHERE goal_input_id=?").get(candidate.goalInputId)?.next_intent_no;
-      let inputId = `joi_stability:goal:${candidate.goalInputId}:e${String(candidate.epoch)}:n${String(sequence)}`;
+      let inputId = `${interjectionInspection ? INTERJECTION_INTENT_PREFIX : 'joi_stability:goal:'}${candidate.goalInputId}:e${String(candidate.epoch)}:n${String(sequence)}`;
       let key = inputId;
       if (intent==="RECOVER") {
         const source = db.prepare(`SELECT w.work_id,${workRecoveryHighWaterSql("w.work_id","w.input_id")} AS ordinal
@@ -108,7 +131,8 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
           key=`work_recovery:${String(source.work_id)}:${String(ordinal)}`;
         }
       }
-      const body = `[joi ${intent.toLowerCase()}] Inspect the current goal facts and committed evidence. Reuse completed Work. `
+      const body = (interjectionInspection ? "[joi interjection inspection] Call work_inspect_goal first to get the claimed batch cutoff. Read every pending trusted input through that cutoff with goal_read_inputs, merge with goal_update_requirements using source spans, then call goal_review_interjections with the exact cutoff and returned requirements revision. Review current running and queued Work, evidence and acceptance; never interrupt, redirect or replay a running partner because of an interjection. Only after the receipt may you refresh queued Work or dispatch against current requirements. If another interjection arrived, finish the claimed batch and wait for the next inspection. " : "")
+        + `[joi ${intent.toLowerCase()}] Inspect the current goal facts and committed evidence. Reuse completed Work. `
         + "Read work_list_goal and work_read_evidence as needed. Check dependencies, partial deliverables and independent work that can run concurrently. "
         + "Never replay OBSERVED or UNKNOWN side effects; resource waits resume automatically. Supplement only verified remaining gaps. "
         + "Commit the next concrete action if one exists. If the goal is already answered, settle it from current evidence. If the remaining gap cannot be safely filled, preserve the confirmed result and gap. Ask only when an actual user decision is necessary. Do not dispatch simply to manufacture progress.";

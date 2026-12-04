@@ -581,13 +581,14 @@ export class WorkOrchestrationService {
   }
 
   /** The repository permits cancellation only when no tool operation is in flight. */
-  async cancel(input: { workbenchId: string; workId: string }): Promise<{ workId: string }> {
+  async cancel(input: { workbenchId: string; workId: string; interjectionTurnId?:string }): Promise<{ workId: string }> {
     const repository = this.dependencies.reassignment;
     if (repository === undefined) throw new DomainError("work_reassignment_unavailable", "Work cancellation is unavailable.");
     const context = await repository.loadForReassignment(input.workId);
     if (context === null) throw new DomainError("work_not_found", "Work was not found.");
     if (context.item.workbenchId !== input.workbenchId) throw new DomainError("work_workbench_mismatch", "Work belongs to another Workbench.");
-    const outcome = await repository.cancel(input.workId, this.dependencies.clock.now().toISOString());
+    const at=this.dependencies.clock.now().toISOString();
+    const outcome = input.interjectionTurnId===undefined?await repository.cancel(input.workId,at):await repository.cancel(input.workId,at,input.interjectionTurnId);
     if (!outcome.canceled) throw new DomainError("work_cancel_status_invalid", "Work in its current state cannot be canceled.");
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.work.canceled", {
       workbenchId: input.workbenchId,

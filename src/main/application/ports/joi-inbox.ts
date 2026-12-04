@@ -1,4 +1,4 @@
-import type { WorkbenchProposalDto } from "../../../shared/joi.js";
+import type { WorkbenchProposalDto, GoalInterjectionReceiptDto, GoalInterjectionsPageDto } from "../../../shared/joi.js";
 
 export type JoiInboxStatus = "CLARIFICATION_REQUIRED" | "CONSUMED" | "PENDING" | "ROUTED";
 
@@ -27,6 +27,8 @@ export interface JoiInboxRecord {
 }
 
 export interface JoiInboxRepository {
+  interject?(input: { goalInputId: string; interjectionId: string; idempotencyKey: string; text: string }): Promise<GoalInterjectionReceiptDto>;
+  listInterjections?(goalInputId: string, page?: { limit?: number; cursor?: string }): Promise<GoalInterjectionsPageDto>;
   moveReplyToExecution?(inputId: string, sequence: number): Promise<void>;
   /** Files a finished goal out of the home feed. Reversible, unlike {@link dismiss}. */
   archive(inputId: string): Promise<JoiInboxRecord | null>;

@@ -181,17 +181,22 @@ describe("official native Agent SDK adapters", () => {
   });
   it("AC-WR-04 Codex uses read-only and retains a structured write request privately", async () => {
     let options: ThreadOptions | undefined;
+    let instructions: unknown;
     const thread: CodexThreadSurface = { id: "write-thread", runStreamed: async () => ({ events: (async function* () {
       yield { type: "thread.started", thread_id: "write-thread" } as ThreadEvent;
       yield { type: "item.completed", item: { id: "answer", type: "agent_message", text: JSON.stringify({ disposition: "WRITE_REQUIRED", body: "" }) } } as ThreadEvent;
       yield { type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1, cached_input_tokens: 0 } } as ThreadEvent;
     })() }) };
     const runtime = new CodexAgentSdkPartnerEngineRuntime({ contexts: execution, prompts, resolveExecutable: resolvedCodex,
-      sdk: { create: () => ({ startThread: input => { options = input; return thread; }, resumeThread: () => thread }) } });
+      sdk: { create: client => { instructions = client.config?.developer_instructions; return { startThread: input => { options = input; return thread; }, resumeThread: () => thread }; } } });
     const result = await runtime.runResidentTurn({ instanceId: "instance", knowledgeSection: "", skillSection: "", skillEnvironmentKeys: [], restoredMessages: null,
       revision: createPartnerRevision({ ...revision("codex"), codexPermissions: { approvalPolicy: "never", sandboxMode: "workspace-write", networkAccessEnabled: false, webSearchMode: "disabled" } }),
       request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "READ_RUNNING" } } });
     expect(options?.sandboxMode).toBe("read-only");
+    expect(options?.approvalPolicy).toBe("never");
+    expect(instructions).toEqual(expect.stringContaining("Disabled or unavailable capabilities: shell, apply_patch, network, web_search."));
+    expect(instructions).toEqual(expect.stringContaining("Write capabilities are unavailable in the READ_RUNNING phase."));
+    expect(instructions).toEqual(expect.stringContaining("Return WRITE_REQUIRED through the structured output protocol if completing the task requires the authorized WRITE lease."));
     expect(result).toMatchObject({ status: "SUSPENDED", output: { body: "", artifacts: [] }, externalSessionRef: "native-agent:v1:codex:write-thread" });
   });
   it("treats an interrupted tool-capable native run as side-effect unknown", async () => {

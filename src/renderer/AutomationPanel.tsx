@@ -91,6 +91,24 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
     setSelected(null);
   };
 
+  const openExistingEditor = (item: AutomationDto) => {
+    setFrequencyKind(item.frequency.kind);
+    setCycleUnit(item.frequency.kind === "cycle" ? item.frequency.unit : "day");
+    setTargetKind(item.target.kind);
+    setTargetGoalId(continuationGoalId(item));
+    setSelected(item.routineId);
+    setFormOpen(true);
+  };
+
+  const revealPrompt = async (item: AutomationDto) => {
+    try {
+      const value = await api.revealAutomationPrompt(item.routineId);
+      setPrompt((current) => ({ ...current, [item.routineId]: value.prompt }));
+      openExistingEditor(item);
+      setNotice(noticeMessage("automation.thePromptIsNowVisibleInTheEditor"));
+    } catch { setNotice(noticeMessage("automation.thePromptCouldNotBeLoaded")); }
+  };
+
   const load = useCallback(async () => {
     const [routines, contexts, availablePartners, feed] = await Promise.all([api.listAutomations(), api.listWorkbenches(), api.listPartners(), api.joiHomeFeed()]);
     setItems(routines.items);
@@ -171,10 +189,7 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
     catch { setNotice(noticeMessage("automation.scheduledTaskCouldNotBeDeleted")); }
   };
 
-  return <section className="page-section automation-page">
-    <header className="page-title-row"><div><p className="eyebrow">{t("automation.keepWorkMoving")}</p><h1>{t("common.scheduledTasks")}</h1><p>{t("automation.startANewTaskOnScheduleOrContinueAn")}</p></div><button className="button primary" onClick={openNewEditor} type="button">{t("automation.newScheduledTask")}</button></header>
-    {notice === null ? null : <div className="inline-notice info" role="status">{notice}</div>}
-    {formOpen ? <form className="automation-editor" key={selected ?? "new"} onSubmit={(event) => void save(event)}>
+  const editor = formOpen ? <form className="automation-editor" key={selected ?? "new"} onSubmit={(event) => void save(event)}>
       <label>{t("automation.taskType")}<select disabled={selectedBusy} name="targetKind" onChange={(event) => setTargetKind(event.target.value as "NEW_GOAL" | "GOAL_CONTINUATION")} value={targetKind}><option value="NEW_GOAL">{t("automation.createANewTask")}</option><option value="GOAL_CONTINUATION">{t("automation.continueAnExistingTask")}</option></select></label>
       {targetKind === "GOAL_CONTINUATION" ? <>
         <label>{t("automation.linkedTask")}<select disabled={selectedBusy} name="targetGoalId" onChange={(event) => setTargetGoalId(event.target.value)} required value={targetGoalId}><option value="">{t("automation.chooseATaskCard")}</option>{goals.map((goal) => <option key={goal.goalId} value={goal.goalId}>{goal.title}</option>)}</select></label>
@@ -202,7 +217,24 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
       <label>{t("automation.startDate")}<input defaultValue={selectedItem?.from ?? ""} name="from" type="date" /></label><label>{t("automation.endDate")}<input defaultValue={selectedItem?.to ?? ""} name="to" type="date" /></label>
       <output aria-label={t("automation.nextRunPreview")} className="automation-preview">{selectedItem?.nextRunAt === undefined ? t("automation.theNextRunAppearsAfterSaving") : t("automation.nextRunValue", { p0: new Date(selectedItem.nextRunAt).toLocaleString(currentLocale()) })}</output>
       <div className="row-actions"><button className="button primary" type="submit">{t("common.save")}</button><button className="button ghost" onClick={closeEditor} type="button">{t("common.cancel")}</button></div>
-    </form> : null}
-    <div className="automation-list">{items.length === 0 ? <p className="empty-line">{t("automation.noScheduledTasksYet")}</p> : items.map((item) => <article className="automation-row" key={item.routineId}><div><strong>{item.name}</strong><small>{item.target.kind === "NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue", { p0: (goals.find((goal) => goal.goalId === continuationGoalId(item))?.title ?? t("automation.removedTask")) })} · {item.lifecycle} · {item.nextRunAt === undefined ? t("automation.noNextRun") : t("automation.nextValue", { p0: new Date(item.nextRunAt).toLocaleString(currentLocale()) })}</small><span>{item.promptConfigured ? t("automation.promptConfigured") : t("automation.promptMissing")}</span><AutomationRuns item={item} onOpenJoi={onOpenJoi} /></div><div className="row-actions"><button className="button quiet" onClick={() => void (async () => { try { const value = await api.revealAutomationPrompt(item.routineId); setPrompt((current) => ({ ...current, [item.routineId]: value.prompt })); setFrequencyKind(item.frequency.kind); setCycleUnit(item.frequency.kind === "cycle" ? item.frequency.unit : "day"); setTargetKind(item.target.kind); setTargetGoalId(continuationGoalId(item)); setSelected(item.routineId); setFormOpen(true); setNotice(noticeMessage("automation.thePromptIsNowVisibleInTheEditor")); } catch { setNotice(noticeMessage("automation.thePromptCouldNotBeLoaded")); } })()} type="button">{t("automation.viewPrompt")}</button><button className="button quiet" onClick={() => { setFrequencyKind(item.frequency.kind); setCycleUnit(item.frequency.kind === "cycle" ? item.frequency.unit : "day"); setTargetKind(item.target.kind); setTargetGoalId(continuationGoalId(item)); setSelected(item.routineId); setFormOpen(true); }} type="button">{t("common.edit")}</button><button className="button quiet" onClick={() => void toggle(item)} type="button">{item.enabled ? t("common.pause") : t("common.resume")}</button><button className="button quiet" onClick={() => void runNow(item)} type="button">{t("common.runNow")}</button><button className="button danger" onClick={() => void remove(item)} type="button">{t("common.delete")}</button></div></article>)}</div>
+    </form> : null;
+
+  const groups = [
+    { key: "enabled", title: t("home.running"), items: items.filter((item) => item.enabled) },
+    { key: "paused", title: t("status.paused"), items: items.filter((item) => !item.enabled) },
+  ];
+
+  return <section className="page-section automation-page">
+    <header className="page-title-row"><div><p className="eyebrow">{t("automation.keepWorkMoving")}</p><h1>{t("common.scheduledTasks")}</h1><p>{t("automation.startANewTaskOnScheduleOrContinueAn")}</p></div><button className="button primary" onClick={openNewEditor} type="button">{t("automation.newScheduledTask")}</button></header>
+    {notice === null ? null : <div className="inline-notice info" role="status">{notice}</div>}
+    {selected === null ? editor : null}
+    <div className="automation-list">{items.length === 0 ? <p className="empty-line">{t("automation.noScheduledTasksYet")}</p> : groups.filter((group) => group.items.length > 0).map((group) => <section aria-label={group.title} className="automation-group" key={group.key}>
+      <h2>{group.title}</h2>
+      {group.items.map((item) => <article className="automation-row" key={item.routineId}>
+        {selected === item.routineId ? editor : null}
+        <div className="automation-row-info"><strong>{item.name}</strong><small>{item.target.kind === "NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue", { p0: (goals.find((goal) => goal.goalId === continuationGoalId(item))?.title ?? t("automation.removedTask")) })} · {item.lifecycle} · {item.nextRunAt === undefined ? t("automation.noNextRun") : t("automation.nextValue", { p0: new Date(item.nextRunAt).toLocaleString(currentLocale()) })}</small><span>{item.promptConfigured ? t("automation.promptConfigured") : t("automation.promptMissing")}</span><AutomationRuns item={item} onOpenJoi={onOpenJoi} /></div>
+        <div className="row-actions"><button className="button quiet" onClick={() => void revealPrompt(item)} type="button">{t("automation.viewPrompt")}</button><button aria-expanded={formOpen && selected === item.routineId} className="button quiet" onClick={() => openExistingEditor(item)} type="button">{t("common.edit")}</button><button className="button quiet" onClick={() => void toggle(item)} type="button">{item.enabled ? t("common.pause") : t("common.resume")}</button><button className="button quiet" onClick={() => void runNow(item)} type="button">{t("common.runNow")}</button><button className="button danger" onClick={() => void remove(item)} type="button">{t("common.delete")}</button></div>
+      </article>)}
+    </section>)}</div>
   </section>;
 }

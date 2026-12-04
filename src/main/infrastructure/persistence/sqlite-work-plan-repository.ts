@@ -510,8 +510,15 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
   }
 
   /** Suspended execution can be canceled because no tool is in flight. */
-  async cancel(workId: string, at: string): Promise<{ canceled: boolean; cascadedWorkIds: string[] }> {
+  async cancel(workId: string, at: string, interjectionTurnId?:string): Promise<{ canceled: boolean; cascadedWorkIds: string[] }> {
     return this.database.transaction((connection) => {
+      if(interjectionTurnId!==undefined){
+        assertGoalTurnCurrent(connection,interjectionTurnId);
+        if(connection.prepare(`SELECT 1 FROM joi_goal_interjection_reviews r JOIN work_items w ON w.input_id=r.goal_input_id
+          WHERE r.turn_id=? AND r.reviewed_at IS NOT NULL AND r.disposition IN ('REFRESH_PLAN','SUPPLEMENT') AND w.work_id=? AND w.status IN ('PLANNED','READY')
+          AND NOT EXISTS(SELECT 1 FROM joi_goal_interjections gi WHERE gi.goal_input_id=r.goal_input_id AND gi.reviewed_at IS NULL)`).get(interjectionTurnId,workId)===undefined)
+          throw new DomainError('goal_interjection_cancel_forbidden','Complete the inspection receipt before changing unstarted Work; do not interrupt active Work.');
+      }
       const canceled = connection.prepare(`
         UPDATE work_items SET status = 'CANCELED', updated_at = ?
          WHERE work_id = ? AND status IN ('PLANNED', 'READY', 'WAITING', 'FAILED', 'RUNNING')
@@ -523,6 +530,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
              WHERE r.work_id = work_items.work_id AND r.status = 'RUNNING'
                AND COALESCE(e.phase, '') <> 'WRITE_QUEUED')`).run(at, workId).changes > 0;
       if (!canceled) return { canceled: false, cascadedWorkIds: [] };
+      if(interjectionTurnId!==undefined)connection.prepare('UPDATE joi_goal_interjection_reviews SET canceled_work_id=? WHERE turn_id=?').run(workId,interjectionTurnId);
       connection.prepare("DELETE FROM workspace_write_waiters WHERE work_id = ?").run(workId);
       connection.prepare("DELETE FROM workspace_leases WHERE work_id = ?").run(workId);
       connection.prepare(`UPDATE partner_instances SET status = 'DISPOSED', disposed_at = ?, last_used_at = ?, disposal_reason = 'work_canceled'

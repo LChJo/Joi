@@ -57,6 +57,7 @@ const COMMITTED_OUTCOME_TOOL_NAMES = new Set([
   "work_update_brief",
   "work_steer",
   "work_wait",
+  "goal_review_interjections",
 ]);
 
 // A lookup does not make replay unsafe. Keep this classification at the coordinator
@@ -80,6 +81,7 @@ const REPLAY_SAFE_TOOL_NAMES = new Set([
   "get_automation",
   "goal_read_inputs",
   "goal_update_requirements",
+  "goal_review_interjections",
   "work_list_goal",
   "work_read_brief",
 ]);
@@ -658,6 +660,7 @@ export class JoiCoordinator {
           });
           if (normalizeCompletionSummary(attemptCompletionText) !== "") completionText = attemptCompletionText;
           if (signal?.aborted) throw new DomainError("joi_turn_aborted", "joi turn was canceled.");
+          if((dispatchFailureReason===undefined||dispatchFailureReason==='goal_requirements_pending')&&await this.dependencies.store.deferInterjectionTurn?.(inputId,turnId))return;
           if (evidenceRead.inactive) throw new DomainError("goal_evidence_turn_inactive", "This turn can no longer read evidence.");
           if (synthesisRejection !== undefined && repair !== "synthesis-disposition") {
             throw new DomainError(synthesisRejection.code, "Synthesis correction requires a valid evidence state.");
@@ -946,6 +949,8 @@ export class JoiCoordinator {
       await this.dependencies.events?.emit("joi.turn.completed", turnId, { workbenchId, inputId, turnId });
     } catch (error) {
       await activityReporter.close();
+      if(!signal?.aborted && error instanceof DomainError && ['goal_interjection_pending','goal_requirements_pending','goal_requirements_stale'].includes(error.code)
+        && await this.dependencies.store.deferInterjectionTurn?.(inputId,turnId))return;
       if (error instanceof DomainError && error.code==='joi_turn_finalization_pending') {
         emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.turn.finalization_pending",{ inputId,turnId });
         return;

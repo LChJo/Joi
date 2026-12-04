@@ -2,15 +2,24 @@ import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import type { GoalPartnerInspectionStore, GoalPartnerInspectionQuery } from "../../application/ports/goal-liveness.js";
 
-export function goalInspectionTools(input: { store: GoalPartnerInspectionStore; goalInputId: string; workbenchId: string }): AgentTool[] {
+export function goalInspectionTools(input: { store: GoalPartnerInspectionStore; goalInputId: string; workbenchId: string; turnId?: string; reviewEnabled?: boolean }): AgentTool[] {
   return [{ name: "work_inspect_goal",label: "Inspect goal execution",description: "Inspect this goal's current authoritative partner attempts, data/progress times, tools, output bytes, stop acknowledgement, quarantine, failure side effects, verification and dependency counts. Follow nextCursor. Use mode DEPENDENCIES with a workId to page all predecessors. Unavailable observations are explicit; heartbeats alone do not prove progress. Check for safe independent work or missing deliverables without replaying resource waits or UNKNOWN side effects.",
     parameters: Type.Object({ mode: Type.Optional(Type.Union([Type.Literal("WORK"),Type.Literal("DEPENDENCIES")])),workId: Type.Optional(Type.String()),
       limit: Type.Optional(Type.Integer({ minimum: 1,maximum: 50 })),cursor: Type.Optional(Type.String()) }),
     execute: async (_id,raw) => {
       const args=raw as Omit<GoalPartnerInspectionQuery,"goalInputId" | "workbenchId">;
       const page=await input.store.inspectPartners({ goalInputId: input.goalInputId,workbenchId: input.workbenchId,
+        ...(input.turnId===undefined ? {} : {turnId:input.turnId}),
         ...(args.mode===undefined ? {} : { mode: args.mode }),...(args.workId===undefined ? {} : { workId: args.workId }),
         ...(args.limit===undefined ? {} : { limit: args.limit }),...(args.cursor===undefined ? {} : { cursor: args.cursor }) });
       return { content: [{ type: "text" as const,text: JSON.stringify(page) }],details: {} };
-    } }];
+    } },...(!input.reviewEnabled||input.store.reviewInterjections===undefined||input.turnId===undefined ? [] : [{
+      name:'goal_review_interjections',label:'Record interjection inspection',description:'Only in the claimed interjection inspection or authorized goal-resume Turn: after work_inspect_goal and reading every trusted source through the returned cutoff, reread every source in the firstSourceRevision to cutoff range even if previously classified, use goal_update_requirements, then record the decision against that exact batch and current requirements revision. Never interrupt a running Work for an interjection. If newer messages arrived, end after recording this batch.',
+      parameters:Type.Object({cutoffSourceRevision:Type.Integer({minimum:1}),requirementsRevision:Type.Integer({minimum:0}),disposition:Type.Union([Type.Literal('WAIT'),Type.Literal('REFRESH_PLAN'),Type.Literal('SUPPLEMENT'),Type.Literal('NO_CHANGE'),Type.Literal('USER_DECISION')]),rationale:Type.String({minLength:1,maxLength:2000})}),
+      execute:async (_id:string,raw:unknown)=>{
+        const args=raw as {cutoffSourceRevision:number;requirementsRevision:number;disposition:string;rationale:string};
+        const receipt=await input.store.reviewInterjections?.({...args,goalInputId:input.goalInputId,workbenchId:input.workbenchId,turnId:input.turnId ?? '',now:new Date().toISOString()});
+        return {content:[{type:'text' as const,text:JSON.stringify(receipt)}],details:{}};
+      }
+    }])];
 }

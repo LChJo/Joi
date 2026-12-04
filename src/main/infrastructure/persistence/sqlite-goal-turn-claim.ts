@@ -3,6 +3,7 @@ import { DomainError } from "../../domain/errors.js";
 import { decideGoalClaim, type GoalClaimSnapshot } from "../../domain/work/goal-control-transition.js";
 import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 import { JOI_AUTONOMOUS_CHILD_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
+import { INTERJECTION_INTENT_PREFIX, pendingInterjections } from "./sqlite-goal-interjections.js";
 
 export function assertGoalTurnClaim(db: DatabaseSync, input: { inputId: string; workbenchId: string; expectedGoalEpoch?: number }): void {
   const row = db.prepare(`SELECT i.status,i.canceled_at,i.dismissed_at,i.failed_at,i.workbench_id,
@@ -29,4 +30,7 @@ export function assertGoalTurnClaim(db: DatabaseSync, input: { inputId: string; 
     ...(input.expectedGoalEpoch===undefined ? {} : { expectedEpoch: input.expectedGoalEpoch }),
   });
   if (decision.kind==='REJECT') throw new DomainError(decision.reasonCode,"The input no longer has permission to claim this goal.");
+  if(pendingInterjections(db,String(row.goal_input_id))&&!input.inputId.startsWith(INTERJECTION_INTENT_PREFIX)
+    &&db.prepare(`SELECT 1 FROM joi_goal_execution_gates WHERE goal_input_id=? AND status='REVIEWING' AND resume_input_id=?`).get(String(row.goal_input_id),input.inputId)===undefined)
+    throw new DomainError('joi_goal_owner_busy','The next inspection must process newly accepted interjections.');
 }

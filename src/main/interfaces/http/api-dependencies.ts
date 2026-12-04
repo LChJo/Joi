@@ -70,7 +70,7 @@ export interface ApiDependencies {
   events?: EventService;
   globalEmergencyStop?: () => Promise<void>;
   interactions?: InteractionService;
-  joiInbox?: Pick<JoiInboxService, "accept" | "archive" | "cancel" | "clarify" | "closeHistoricalReview" | "dismiss" | "list" | "retry" | "unarchive"> & Partial<Pick<JoiInboxService, "moveReplyToExecution">>;
+  joiInbox?: Pick<JoiInboxService, "accept" | "archive" | "cancel" | "clarify" | "closeHistoricalReview" | "dismiss" | "list" | "retry" | "unarchive"> & Partial<Pick<JoiInboxService, "moveReplyToExecution" | "interject" | "listInterjections">>;
   joiHomeFeed?: Pick<JoiHomeFeedService, "load"> & Partial<Pick<JoiHomeFeedService, "loadGoalDetail" | "listGoalResults" | "getGoalResult" | "listGoalArtifacts">>;
   joiActivity?: { listActivity(limit?: number): Promise<JoiActivityDto[]> };
   joiAttachments?: JoiAttachmentPort;

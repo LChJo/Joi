@@ -197,7 +197,7 @@ JOI-01 是当前目标架构任务，按 W0-W7 串行收敛：W0 文档/ADR；W1
 
 2026-08-19 的搭档失败恢复增量以 AC-35/AC-41/AC-43 为门禁：失败结果只公开 `phase/reasonCode/retryable/sideEffectState`；仅 timeout/connect/429/5xx 且未观察到工具或文件副作用时，Joi 可把 READY model source 固定到新的 immutable Partner revision，并以同一 Work、全新 action/dispatch attempt 重派。鉴权、余额、配置、Skill、安全拒绝及副作用 `OBSERVED/UNKNOWN` 禁止盲目重放；恢复后旧 result revision 不得提前写入目标完成 outcome。
 
-2026-12-02 搭档流中断恢复映射 AC-35/41/43、PI-SESSION-09/10/11：正式 Pi Partner Work 的 SDK agent/provider 瞬时故障重试关闭，普通对话与主 Joi 推理维持既有设置。Anthropic SSE `UPSTREAM_STREAM_INTERRUPTED` 以固定原因 `upstream_stream_interrupted` 结算，只有 `NONE` 才进入 Joi 恢复；未知错误码不自动授权重派。重派事务校验最新权威失败与两轮持久预算，拒绝同一 Turn 重复派发及未知或已观察副作用。回归覆盖 `local-pi-partner-runtime.test.ts`、`model-source-http-compatibility.test.ts`、`partner-run-failure.test.ts` 和 `goal-requirements-delivery.test.ts`，使用合成 SSE 和临时 SQLite，不重放历史真实任务。
+2026-12-02 搭档流中断恢复映射 AC-35/41/43、PI-SESSION-09/10/11：正式 Pi Partner Work 的 provider 瞬时故障重试关闭，未完成工具轮次时仍由 Joi 负责恢复；已完成工具轮次且产生规范工具结果后，同一运行中的 Pi 会话仅允许一次瞬时模型续接重试，保留工具结果、不重放 Work，耗尽后沿用原有副作用与终态约束。普通对话与主 Joi 推理维持既有设置。Anthropic SSE `UPSTREAM_STREAM_INTERRUPTED` 以固定原因 `upstream_stream_interrupted` 结算，只有 `NONE` 才允许 Joi 重派；未知错误码不自动授权重派。重派事务校验最新权威失败与两轮持久预算，拒绝同一 Turn 重复派发及未知或已观察副作用。回归覆盖 `local-pi-partner-runtime.test.ts`、`model-source-http-compatibility.test.ts`、`partner-run-failure.test.ts` 和 `goal-requirements-delivery.test.ts`，使用合成 SSE 和临时 SQLite，不重放历史真实任务。
 
 2026-12-02 AC-53 / PI-SESSION-16：回答等待中的 Pi Work 时优先复用对应 IDLE 实例；原实例失效时通过同一 Work 的私有问题检查点和已确认回答启动 EPHEMERAL continuation，不要求新的常驻实例名额。保持稳定回答 action、原权限和 Work 身份，正常派发容量与工作区租约仍约束实际执行；其他引擎的恢复保持原契约。回归见 `work-orchestration-service.test.ts`、`pi-session-ownership.test.ts`。
 
@@ -840,3 +840,7 @@ RSI-01～06 对应 AC-EVO-01～08。迁移 116～118 固定来源拆分、保存
 目标回复与搭档记录（AC-37/44/48、ASK-09）。目标保留首条正文，详情全文按顺序附上已确认的需求变更；历史迁移只有在独立原文和后续来源能完整对应累积正文时才拆分。一次性催办、查询、任务选择在本次执行使用，尚未处理的回复随目标跨澄清轮和失败重试继续可读，处理后退出。需求来源保留与本次处理状态独立，混合回复的长期要求仍可追溯。搭档 Work 失败时保留原答案，成功完成或明确取消后才清理一次性答案。搭档对话向用户展示工作说明、适用要求和验收项，模型执行使用固定版本的完整需求。覆盖目标需求、问答恢复、迁移、搭档对话与桌面和手机结果页测试。ASK-09 的批次操作按用户回复片段绑定 Work，派发重试使用同一归属；明确标为一次性的历史项在详情和结果中归入执行记录，活动需求按版本纠正。
 
 搭档派工说明（AC-37/44/48）。Joi 用 Markdown 编写较长的说明，标题按实际需要区分目标、约束、步骤和验证，命令与路径使用代码标记。搭档对话按段落和列表显示。历史单段说明可在读取时按句分段，将可识别的连续编号展开为列表，保留已有 Markdown、代码块和存储原文。
+
+## 执行中目标插句话（GI-01–10）
+
+沿用 AC-14/46/53/64/67 的可信来源、唯一 owner、派发和收尾门禁。运行中的目标接收多条补充输入而不打断已启动 Work；下次巡检冻结来源批次，分析当前状态并提交版本化需求及审查回执，再允许尚未启动部分的规划、验收和派发。迁移 137 与本地合成 Coordinator、派发、HTTP 及 React 回归验证入口见[插句话功能 Spec](goal-interjections-spec.md)。真实原生供应商和发布环境验证单独记录。

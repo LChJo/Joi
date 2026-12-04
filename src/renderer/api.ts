@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import type { AgentConversationMessagesDto, AgentConversationPageDto, CodexPermissionsDto, WorkbenchAgentCardDto, WorkbenchChangeRequestDto, WorkbenchDetailDto, WorkbenchDto, WorkbenchToolTraceDto, WorkbenchWorkspaceDto, JoiAcceptedMessageDto, JoiActivityDto, JoiAttachmentDto, JoiHomeFeedDto, JoiSnapshotDto, ModelSourceAccessModeDto, ModelSourceDto, ModelSourceKindDto, ModelSourceProtocolDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, PartnerPromptDto, ScenarioDto, ScenarioPackDto, ScenarioPackInstallResultDto, ThinkingEffort } from "../shared/joi";
 import type { RemoteAccessStatusDto } from "../shared/remote";
+import type { GoalInterjectionReceiptDto,GoalInterjectionsPageDto } from '../shared/joi';
 import type { AutomationDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
 import type { UpdateSystemSettingsInput } from "../shared/system-settings";
 import type { DesktopUpdateCommand, DesktopUpdateStatus } from "../shared/desktop-update";
@@ -308,6 +309,12 @@ export class DigitalLifeApi {
       },
       idempotencyKey: randomUuid(), method: "POST",
     });
+  }
+  sendGoalInterjection(goalId:string,text:string,idempotencyKey:string) {
+    return this.request<GoalInterjectionReceiptDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections`,{body:{text},idempotencyKey,method:'POST'});
+  }
+  listGoalInterjections(goalId:string,cursor?:string) {
+    return this.request<GoalInterjectionsPageDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections${cursor===undefined?'':`?cursor=${encodeURIComponent(cursor)}`}`);
   }
   clarifyJoiMessage(inputId: string, resolution: { actionChoice?: "RESUME" | "CONTINUE" | "ACCEPT_CURRENT"; partnerId?: string; questionId?: string; questionVersion?: number; workbenchId?: string; text?: string }) {
     return this.request<JoiAcceptedMessageDto>(`/api/v1/joi/messages/${encodeURIComponent(inputId)}/clarify`, {

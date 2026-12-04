@@ -50,6 +50,18 @@ export class JoiInboxService {
     return (await this.dependencies.repository.list()).map(toDto);
   }
 
+  async interject(input:{goalInputId:string;idempotencyKey:string;text:string}) {
+    const text=input.text.trim(), key=input.idempotencyKey.trim(), goalId=input.goalInputId.trim();
+    if(!goalId||goalId.length>160||!text||text.length>8000||!key||key.length>240)throw new DomainError('goal_interjection_invalid','An interjection must contain 1 to 8000 characters and a valid idempotency key.');
+    if(!this.dependencies.repository.interject)throw new DomainError('goal_interjection_unavailable','Interjections are unavailable.');
+    return this.dependencies.repository.interject({goalInputId:goalId,interjectionId:this.dependencies.ids.next('interjection'),idempotencyKey:key,text});
+  }
+
+  async listInterjections(goalInputId:string,page:{limit?:number;cursor?:string}={}) {
+    if(!this.dependencies.repository.listInterjections)throw new DomainError('goal_interjection_unavailable','Interjections are unavailable.');
+    return this.dependencies.repository.listInterjections(goalInputId,page);
+  }
+
   async clarify(input: { actionChoice?: string; partnerId?: string; questionId?: string; questionVersion?: number; workbenchId?: string; inputId: string; text?: string }): Promise<JoiAcceptedMessageDto> {
     const inputId = input.inputId.trim();
     if (inputId.length === 0 || inputId.length > 160) throw new DomainError("joi_input_invalid", "joi input is invalid.");

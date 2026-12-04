@@ -509,6 +509,7 @@ export function createJoiReasoningTools(input: {
     execute: async (_toolCallId, arguments_) => result(await input.work.cancel({
       workbenchId: input.workbenchId,
       workId: arguments_.workId,
+      ...(input.inputId.startsWith('joi_stability:interjections:')?{interjectionTurnId:input.turnId}:{}),
     })),
     label: "Cancel work",
     name: "work_cancel",
@@ -1173,6 +1174,7 @@ export function createJoiReasoningTools(input: {
   const configured=withGoalRequirementsTools(tools, {
     ...(input.requirements === undefined ? {} : { requirements: input.requirements }),
     goalInputId: goalContext(), workbenchId: input.workbenchId, turnId: input.turnId,
+    interjectionInspection:input.inputId.startsWith('joi_stability:interjections:'),
     work: {
       ...(input.work.listGoalPage === undefined ? {} : { listGoalPage: input.work.listGoalPage.bind(input.work) }),
       readBrief: (goalId, wb, workId) => input.work.readBrief?.(goalId, wb, workId) ?? Promise.resolve(null),
@@ -1183,7 +1185,8 @@ export function createJoiReasoningTools(input: {
       },
     },
   });
-  const available=input.inspection===undefined ? configured : [...configured,...goalInspectionTools({ store: input.inspection,goalInputId: goalContext(),workbenchId: input.workbenchId })];
+  const available=input.inspection===undefined ? configured : [...configured,...goalInspectionTools({ store: input.inspection,goalInputId: goalContext(),workbenchId: input.workbenchId,turnId:input.turnId,
+    reviewEnabled:input.inputId.startsWith('joi_stability:interjections:')||input.inputId.startsWith('joi_goal_resume:goal:') })];
   if (input.assertTurnActive===undefined) return available;
   return available.map(tool => ({ ...tool,execute: async (...args: Parameters<typeof tool.execute>) => {
     await input.assertTurnActive?.(tool.name);

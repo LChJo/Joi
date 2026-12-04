@@ -12,6 +12,7 @@ import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { enqueueGoalRequirementsReview } from "./sqlite-goal-requirements-review.js";
 import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
 import { assertGoalTurnCurrent } from "./sqlite-goal-execution-guard.js";
+import { assertInterjectionSourceProcessing, pendingInterjections } from "./sqlite-goal-interjections.js";
 export { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady, goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 
 interface TransactionalDatabase { transaction<T>(operation: (database: DatabaseSync) => T): T }
@@ -102,7 +103,10 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
     return this.database.transaction(db => {
       const contract = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
       if (contract === null) throw new DomainError("goal_requirements_unavailable", "Initialize this goal before reading sources.");
-      if (input.turnId !== undefined) assertSourceReadTurn(db, { ...input, turnId: input.turnId });
+      if (input.turnId !== undefined) {
+        assertSourceReadTurn(db, { ...input, turnId: input.turnId });
+        assertInterjectionSourceProcessing(db,input.goalInputId,input.turnId,input.sourceRevision);
+      }
       const row = db.prepare("SELECT body, read_offset FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision = ?").get(input.goalInputId, input.sourceRevision) as { body: string; read_offset: number } | undefined;
       if (row === undefined || !Number.isInteger(input.offset) || input.offset < 0 || input.offset > row.body.length || input.offset > row.read_offset) {
         throw new DomainError("goal_requirements_source_invalid", "Read the source sequentially from offset zero.");
@@ -119,7 +123,9 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
         (turn_id,goal_input_id,source_revision,start_offset,end_offset) VALUES (?,?,?,?,?)`)
         .run(input.turnId, input.goalInputId, input.sourceRevision, input.offset, next);
       const assignedWork = assignedGoalReplyWork(db, input.goalInputId, input.sourceRevision);
+      const interjection=db.prepare(`SELECT j.accepted_epoch,l.epoch FROM joi_goal_interjections j JOIN joi_goal_liveness l ON l.goal_input_id=j.goal_input_id WHERE j.goal_input_id=? AND j.source_revision=?`).get(input.goalInputId,input.sourceRevision);
       return { ...(assignedWork.length ? { assignedWork } : {}), text: row.body.slice(input.offset, next), sourceRevision: input.sourceRevision, totalChars: row.body.length,
+        ...(interjection===undefined?{}:{interjection:{acceptedEpoch:Number(interjection.accepted_epoch),currentEpoch:Number(interjection.epoch)}}),
         ...(next < row.body.length ? { nextOffset: next } : {}) };
     });
   }
@@ -128,6 +134,7 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
     return this.database.transaction(db => {
       const current = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
       if (current === null) throw new DomainError("goal_requirements_unavailable", "Initialize this goal first.");
+      assertInterjectionSourceProcessing(db,input.goalInputId,input.turnId,input.processedSourceRevision);
       const requirements = mergeGoalRequirements(current, { ...input, upserts: input.upserts.map(change => {
         const requirement = { ...change };
         delete requirement.historyKind;
@@ -190,7 +197,7 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       }
       const saved = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
       if (saved === null) throw new DomainError("goal_requirements_snapshot_missing", "The goal's requirements snapshot is missing.");
-      if (saved.status === "READY") {
+      if (saved.status === "READY" && !pendingInterjections(db,input.goalInputId)) {
         const goal = db.prepare("SELECT updated_at FROM joi_inbox_messages WHERE input_id = ?").get(input.goalInputId);
         if (typeof goal?.updated_at !== "string") throw new DomainError("goal_requirements_goal_missing", "The goal's inbox row is missing.");
         enqueueGoalResultSynthesis(db, input.goalInputId, input.workbenchId, goal.updated_at);

@@ -26,6 +26,7 @@ export const JOI_REASONING_TOOL_NAMES = [
   "workbench_read_history",
   "goal_read_inputs", "goal_update_requirements", "work_list_goal", "work_read_brief", "work_update_brief",
   "work_inspect_goal",
+  "goal_review_interjections",
   "workbench_list_summaries",
   "workbench_select",
   "workbench_create",

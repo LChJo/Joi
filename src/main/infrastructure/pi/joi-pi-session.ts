@@ -83,7 +83,7 @@ export async function createJoiPiSession(agent: { state: Pick<AgentState,"model"
   }
   const settingsManager = SettingsManager.inMemory({ ...settings, ...(options.retryAttempts === undefined ? {} : {
     retry: { ...settings.retry, enabled: options.retryAttempts > 0,maxRetries: options.retryAttempts,
-      ...(options.retryAttempts === 0 ? { provider: { ...settings.retry?.provider, maxRetries: 0 } } : {}) } }) });
+      provider: { ...settings.retry?.provider, maxRetries: 0 } } }) });
   const runtime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(),modelsStore: new InMemoryModelsStore(),modelsPath: null,refreshOnCreate: false });
   const provider = models.getProvider(agent.state.model.provider);
   if (provider !== undefined) runtime.registerNativeProvider(provider);

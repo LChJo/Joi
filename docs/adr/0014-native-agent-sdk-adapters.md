@@ -15,7 +15,7 @@
 - Codex 由 `@openai/codex-sdk` 的 `Codex/startThread/resumeThread/runStreamed` 驱动，模型名原样传递，系统提示词进入 `config.developer_instructions`。只使用用户安装的 Codex CLI；嵌套启动时继续移除四个上层 Codex 环境覆盖。
 - 应用层定义 Joi 自有、A2A 风格的安全事件：message、status、artifact、tool activity。基础设施必须先丢弃工具参数、命令、结果、reasoning、供应商错误正文和完整绝对路径，再越过端口；应用 projector 再转换为现有 Agent conversation DTO。tool activity 事件另携带不透明的 `toolCallId` 与一行 ≤200 字符的摘要——两者都不属于上述禁载荷类别；摘要里的绝对路径缩写为「盘符/根 + 末三层」。本机 pi 引擎还有一个显式、可选、**非事件**的工具轨迹通道用于本机调试：它在基础设施内先脱敏凭据、限定单条 ≤8 KB，只写本机 SQLite 并按需读取，因此事件层仍然"先丢弃工具参数、命令、结果"；Claude/Codex 适配器不接线。
 - Codex 不再使用工具白名单 UI，改为显式 `sandboxMode`、network、web search 权限；approval 固定 `never`，禁止 `danger-full-access`。配置写入不可变 revision 的 `engine_config_json`。
-- 新 Codex revision 默认 workspace-write、network=false、web=disabled。旧空工具列表映射为兼容的 workspace-write/network=true/web=live；旧非空列表仅 shell/apply_patch 赋予 workspace-write，仅 web_search 赋予 network/live。
+- 新 Codex revision 默认 workspace-write、network=true、web=live；approval 固定 `never`，不提供 `danger-full-access`（等效于 CLI 的 `--sandbox workspace-write -a never`，而非 `--dangerously-bypass-approvals-and-sandbox`）。旧空工具列表映射为兼容的 workspace-write/network=true/web=live；旧非空列表仅 shell/apply_patch 赋予 workspace-write，仅 web_search 赋予 network/live。
 - 官方会话引用格式固定为 `native-agent:v1:<claude|codex>:<id>`。旧无标签引用不恢复、不重放历史正文；成功 turn 后写入新引用。
 - probe 必须调用相同官方适配器，使用无工具最小请求；只返回和记录稳定原因码。
 - 生产包保留两个 SDK 的 JavaScript bridge，同时排除 Codex CLI 包及 Claude/Codex 平台二进制。
@@ -43,3 +43,11 @@ Claude 与 Codex 能独立升级并按官方契约测试；用户 CLI 所有权�
 ## 2026-09-18 修订（AC-33 / AC-55 / AC-62）
 
 已配置的 Claude 不应被环境 API key 检查误判为未安装。health 只检查用户 CLI；probe、ephemeral 和 resident 统一交由原生 CLI 处理认证。仅用户发起的无工具真实 probe 成功才代表调用可用；原生认证失败继续归一为安全原因码。
+
+## 2026-12-04 修订（Codex 默认权限与现状对齐）
+
+808f854 已把新 Codex revision 默认从 `network=false、web=disabled` 改为 network=true、web=live（`DEFAULT_CODEX_PERMISSIONS`），本条决策中的默认权限描述随之更正为 workspace-write + network + live search + `approvalPolicy=never`。这对应 Codex CLI 的 `--sandbox workspace-write -a never`：保留 OS 沙箱、只免审批，与「禁止 `danger-full-access`」的约束一致。docs/03、docs/07（AC-65）与 docs/10 此前已按新默认表述，本修订消除 ADR 与它们的滞后。
+
+## 2026-12-04 修订（Claude 搭档运行一律 acceptEdits）
+
+Claude 搭档运行（ephemeral/resident）此前按 `workspacePath` 分流：有工作区用 `acceptEdits`，无工作区用 `plan` 并限 `maxTurns=1`。现统一为 `acceptEdits`，与 Codex 的 workspace-write 默认对称；`plan` 仅保留给无工具 probe。无工作区运行的 `CLAUDE_WORKSPACE_TOOLS` 收窄（Bash/Edit/Write 等仅在有工作区时可用）不变，probe 仍为 `plan` + 空工具 + 单轮，gated Work 的 READ 上限仍由 PreToolUse hook 拦截（ADR 0028）。

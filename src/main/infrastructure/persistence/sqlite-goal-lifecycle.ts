@@ -38,6 +38,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
       o.disposition,o.completed_at,o.requirements_revision AS outcome_requirements_revision,
       tc.completed_at AS direct_completed_at,gr.revision AS requirements_revision,gr.processed_source_revision,
       (SELECT MAX(source_revision) FROM joi_goal_requirement_sources source WHERE source.goal_input_id=i.input_id) AS source_revision,
+      (SELECT MAX(source_revision) FROM joi_goal_interjections j WHERE j.goal_input_id=i.input_id AND j.reviewed_at IS NULL) AS interjection_watermark,
       EXISTS(SELECT 1 FROM joi_goal_requirement_sources source WHERE source.goal_input_id=i.input_id
         AND source.kind<>'LEGACY' AND source.source_revision>COALESCE(gr.processed_source_revision,0)) AS requirements_pending
     FROM joi_inbox_messages i JOIN joi_goal_liveness l ON l.goal_input_id=i.input_id
@@ -54,7 +55,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
   if (goal === undefined) return undefined;
   const currentEpoch = String(goal.reopened_at ?? goal.created_at);
   const currentOutcome = text(goal.completed_at) !== undefined && String(goal.completed_at) >= currentEpoch
-    && n(goal, "outcome_requirements_revision") === n(goal, "requirements_revision") && n(goal, "requirements_pending") === 0;
+    && n(goal, "outcome_requirements_revision") === n(goal, "requirements_revision") && n(goal, "requirements_pending") === 0 && goal.interjection_watermark===null;
   const blockedOutcome = currentOutcome && goal.disposition === "BLOCKED";
   const work = db.prepare(`SELECT COUNT(*) AS total,
       COALESCE(SUM(status IN ('PLANNED','READY','RUNNING','WAITING')),0) AS active,
@@ -89,7 +90,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
   const initialDirect=currentDirect && goal.reopened_at===null && n(work,'total')===0 && n(goal,'result_revision')===0
     && n(goal,'requirements_revision')===0 && n(goal,'processed_source_revision')===0 && n(goal,'source_revision')<=1;
   const trivialDirect=initialDirect && goal.destination===null && n(goal,"map_has_content")===0;
-  const terminal = noExecution && goal.failed_at!==null ? "FAILED" as const : noExecution && (goal.map_status !== "ACTIVE" || trivialDirect) && (n(goal, "requirements_pending") === 0 || initialDirect)
+  const terminal = noExecution && goal.failed_at!==null ? "FAILED" as const : noExecution && goal.interjection_watermark===null && (goal.map_status !== "ACTIVE" || trivialDirect) && (n(goal, "requirements_pending") === 0 || initialDirect)
     ? currentOutcome && ["COMPLETED", "ACCEPTED_WITH_GAPS"].includes(String(goal.disposition))
       ? goal.disposition === "ACCEPTED_WITH_GAPS" ? "GAPS" as const : "SUCCESS" as const
       : currentDirect ? "SUCCESS" as const : undefined
@@ -139,7 +140,7 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     results: [goal.result_revision,goal.synthesized_revision,goal.disposition],
     work: [work.total,terminalWork], gate: goal.gate_status, reviewed: goal.reviewed_revision,
     coverage: coverage?.covered });
-  const factSignature = signature({ businessSignature, epoch: goal.epoch, revision: goal.fact_revision, status: goal.status,
+  const factSignature = signature({ businessSignature, epoch: goal.epoch, revision: goal.fact_revision, status: goal.status, interjectionWatermark:goal.interjection_watermark,
     workRevision:goal.work_revision, outcomeAt:goal.completed_at,
     main: main===undefined ? undefined : [main.turn_id,main.input_id,main.status,main.state,main.epoch,main.kind,main.finalization_status], pending,
     inspection: [goal.pending_inspection_signature,goal.inspected_business_signature],
@@ -173,7 +174,9 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     && db.prepare(`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=? AND status='OPEN')
       AND NOT EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=? AND NOT EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id))`).get(goalId,goalId)!==undefined
     && hasCurrentGoalSynthesisCoverage(db,goalId);
-  const canFinalize = noExecution && (currentOutcome && goal.disposition==='BLOCKED' || n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
+  const canFinalize = noExecution && goal.interjection_watermark===null && (currentOutcome && goal.disposition==='BLOCKED' || n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
+  const queuedInterjections=typeof goal.interjection_watermark==='number'&&db.prepare(`SELECT 1 FROM joi_goal_intents x JOIN joi_inbox_messages i ON i.input_id=x.input_id WHERE x.goal_input_id=? AND x.epoch=?
+    AND x.input_id GLOB 'joi_stability:interjections:*' AND i.status='PENDING' AND i.failed_at IS NULL AND i.canceled_at IS NULL LIMIT 1`).get(goalId,Number(goal.epoch))!==undefined;
   return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,canSynthesize,canFinalize,continuationExhausted,continuationDecisionOwed,canRequestContinuation}), businessSignature,
     budgets: { noProgress: n(goal,"no_progress_count"),inspectionFailures: n(goal,"check_failure_count") },
     businessChanged: isCurrentGoalBusinessSignature(goal.business_signature) && goal.business_signature !== businessSignature,
@@ -181,7 +184,7 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     ...(typeof pending?.turn_retry_at==='string' && pending.turn_retry_at>now && !legitimateBackoff && !isTerminalTurnFailure(text(pending.turn_failure_reason_code)??'') ? {invalidRetryInputId:String(pending.input_id)} : {}),
     hasKnownNextStep:queuedWork || reviewOwed || continuationDecisionOwed,stateContradiction:n(work,'active')>activeWithOwner,canSynthesize,canFinalize,canRequestContinuation,
     mustFinalize:canFinalize && (finishedReview || goal.disposition==='BLOCKED' && n(work,'unresolved')>0 && n(work,'recoverable')===0),
-    hasPendingInput: hasQueue, needsInspection: n(work,"active")>0 && (typeof goal.pending_inspection_signature==='string'
+    hasPendingInput: hasQueue,hasPendingInterjections:typeof goal.interjection_watermark==='number',hasQueuedInterjectionInspection:queuedInterjections, needsInspection: n(work,"active")>0 && (typeof goal.pending_inspection_signature==='string'
       || typeof goal.business_signature==='string' && goal.business_signature!==businessSignature
       || goal.business_signature===null && n(work,'failed')>0 && goal.inspected_business_signature!==businessSignature),
     facts };

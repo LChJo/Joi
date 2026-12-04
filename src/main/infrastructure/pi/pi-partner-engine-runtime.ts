@@ -21,7 +21,7 @@ import { NativeAgentEventProjector } from "../../application/partners/native-age
 import { draftAgentConversation } from "../../application/partners/agent-conversation-presentation.js";
 import { normalizeUserQuestionPrompt } from "../../application/joi/user-question-service.js";
 import { toolCallCommand, toolCallResultBody, toolCallSummary, type ToolTraceDraft } from "../../application/partners/tool-trace-presentation.js";
-import { wrapPartnerRunFailure, safePartnerRunFailureBody, retainPartnerRunConversation, type PartnerRunSideEffectState } from "../../application/partners/partner-run-failure.js";
+import { classifyPartnerRunFailure, wrapPartnerRunFailure, safePartnerRunFailureBody, retainPartnerRunConversation, type PartnerRunSideEffectState } from "../../application/partners/partner-run-failure.js";
 import { workAccessPrompt } from "../../application/partners/local-write-gate.js";
 import { classifyLocalToolEffect } from "../../domain/work/workspace-write-scheduling.js";
 import { PI_EXTENSION_TOOL_NAMES, PI_AGENT_BROWSER_TOOLS } from "../../domain/partners/pi-extension-tools.js";
@@ -404,7 +404,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
         systemPrompt: configuredPrompt,
         messages: previous?.piSession === undefined ? restored ?? conversationSeedMessages(request, previous) : [],
       } }, models, execution.workspacePath ?? process.cwd(), {
-        ...(workScoped ? { retryAttempts: 0 } : {}),
+        ...(workScoped ? { retryAttempts: 1 } : {}),
         promptRules: this.#promptRules(input, tools, execution.workspacePath !== undefined),
         backgroundContext: [`Workbench scope: ${request.workbenchId}`, `Work item: ${request.workId}`, request.requiredContext,
           execution.promptSection, experience, input.knowledgeSection, (input.skillPaths?.length ?? 0) > 0 ? undefined : input.skillSection].filter(Boolean).join("\n\n"),
@@ -422,6 +422,11 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     } catch (error) { session?.dispose(); await children?.close(true); await extensions.close(); queue.close(); throw error; }
     this.#active.set(input.instanceId, session);
     const active = session;
+    // A formal Work may resume a failed model continuation only after a canonical tool result.
+    // Reassignment and all pre-tool/terminal recovery remain owned by Joi.
+    if (workScoped) active.setAutoRetryEnabled(false);
+    let completedToolTurn = false;
+    let workContinuationRetryUsed = false;
     const firstEntry = active.sessionManager.getEntryCount();
     const steering = input.steering === undefined ? undefined : new PiConversationSteering(active,firstEntry,(turnId,text) => { void live.steering(turnId,text); },input.signal);
     let disconnectSteering: (() => Promise<void>) | undefined;
@@ -508,6 +513,10 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       if (event.type === "tool_execution_start" && (MUTATING_TOOLS.has(event.toolName) || event.toolName === "subagent" && names.some(name => MUTATING_TOOLS.has(name)))) tracker.state = "OBSERVED";
       if (event.type === "agent_settled") settled = { aborted: event.aborted };
       if (event.type === "auto_retry_start") {
+        if (workScoped) {
+          workContinuationRetryUsed = true;
+          active.setAutoRetryEnabled(false);
+        }
         retry = { attempt: event.attempt, maxAttempts: event.maxAttempts };
         const next: NonNullable<ConversationContextDto["recovery"]> = { state: "RETRYING", ...retry, nextRetryAt: new Date(Date.now() + event.delayMs).toISOString(), reasonCode: "transient_model_error" };
         recovery = next;
@@ -516,6 +525,14 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
         const next: NonNullable<ConversationContextDto["recovery"]> = { state: input.signal?.aborted === true ? "CANCELED" : event.success ? "RECOVERED" : "EXHAUSTED", ...retry };
         recovery = next;
         notify(() => input.onContext?.({ kind: "NATIVE", state: "READY", recovery: next }) ?? Promise.resolve());
+      }
+      if (workScoped && !workContinuationRetryUsed) {
+        if (event.type === "turn_end" && event.toolResults.length > 0) completedToolTurn = true;
+        if (completedToolTurn && event.type === "message_end" && event.message.role === "assistant" && event.message.stopReason === "error") {
+          const error = assistantFailureSignal([event.message]);
+          // Test the error class independently of replay safety: only the failed model response is retried.
+          if (error !== null && classifyPartnerRunFailure(error, { phase: "MODEL", sideEffectState: "NONE" }).retryable) active.setAutoRetryEnabled(true);
+        }
       }
       if (event.type === "entry_appended") collectUsage();
       if (event.type === "compaction_end" && event.result !== undefined) compactions++;

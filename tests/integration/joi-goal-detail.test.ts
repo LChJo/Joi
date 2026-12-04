@@ -127,7 +127,7 @@ describe("goal detail projection (AC-37/44/48)", () => {
       fixture.database.transaction((db) => db.prepare(`INSERT INTO joi_inbox_messages
         (input_id,idempotency_key,body,status,created_at,updated_at) VALUES ('plain','plain','A complete goal','PENDING',?,?)`).run(NOW, NOW));
       const repository = new SqliteJoiHomeFeedRepository(fixture.database);
-      expect(await repository.loadGoalDetail("plain", {})).toEqual({ goalId: "plain", fullTitle: "A complete goal" });
+      expect(await repository.loadGoalDetail("plain", {})).toEqual({ goalId: "plain", fullTitle: "A complete goal", canInterject: false, pendingInterjectionCount: 0, interjectionCount: 0, interjectionReviewing: false });
       for (const options of [{ offset: -1 }, { offset: 0.5 }, { limit: 0 }, { limit: 101 }, { offset: Infinity }]) {
         await expect(repository.loadGoalDetail("plain", options)).rejects.toMatchObject({ code: "goal_detail_page_invalid" });
       }

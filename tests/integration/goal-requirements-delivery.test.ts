@@ -84,19 +84,46 @@ function queueControllerInput(fixture: RuntimeFixture, workbenchId: string, inpu
     VALUES (?,?,'Synthetic','PENDING',?,'goal',?,?)`).run(inputId,inputId,workbenchId,now,now));
 }
 
-function delivery(fixture: RuntimeFixture, capture: (text: string, request?: PartnerRunRequest) => void, afterContext?: () => Promise<void>) {
+function delivery(fixture: RuntimeFixture, capture: (text: string, request?: PartnerRunRequest) => void | Promise<void>, afterContext?: () => Promise<void>) {
   const contexts = new SqliteWorkbenchContextRepository(fixture.database);
   const assembler = new WorkbenchContextAssembler({ workbenches: fixture.workbenches, clock: fixture.clock, ids: fixture.ids, projections: contexts, snapshots: contexts });
   return new SqlitePartnerDispatchDelivery({ clock: fixture.clock, database: fixture.database, contexts,
     contextAssembler: { assemble: async input => { const result = await assembler.assemble(input); await afterContext?.(); return result; } },
     partners: new SqlitePartnerRegistryRepository(fixture.database), leases: new SqliteWorkspaceLeaseManager({ clock: fixture.clock, database: fixture.database }),
     results: new SqliteWorkResultRepository(fixture.database), verifier: { verify: async () => ({ status: "PASSED" }) },
-    instances: { dispatch: async input => { capture(input.request.taskProjection, input.request); return { actionId: input.request.actionId, workId: input.request.workId, status: "COMPLETED", body: "Done", artifacts: [], externalRunId: "fake" }; } },
-    gateway: { recover: async () => { throw new Error("fixture must not recover"); }, startWithResult: async input => { capture(input.parts.filter(p => p.kind === "text").map(p => "text" in p ? p.text : "").join("\n")); throw new Error("fixture remote capture"); } },
+    instances: { dispatch: async input => { await capture(input.request.taskProjection, input.request); return { actionId: input.request.actionId, workId: input.request.workId, status: "COMPLETED", body: "Done", artifacts: [], externalRunId: "fake" }; } },
+    gateway: { recover: async () => { throw new Error("fixture must not recover"); }, startWithResult: async input => { await capture(input.parts.filter(p => p.kind === "text").map(p => "text" in p ? p.text : "").join("\n")); throw new Error("fixture remote capture"); } },
   });
 }
 
 describe("requirements dispatch and start gates", () => {
+  it('GI-05 lets an already admitted local Work settle authoritatively when an interjection arrives during execution',async()=>{
+    const fixture=await createRuntimeFixture();
+    try{
+      const ctx=await setup(fixture);
+      await ctx.inbox.completeInput('goal','turn');
+      const dispatch=vi.fn(async()=>{
+        await ctx.inbox.interject({goalInputId:'goal',interjectionId:'active',idempotencyKey:'active',text:'Additional acceptance'});
+        expect(fixture.database.transaction(db=>db.prepare('SELECT status FROM partner_runs WHERE work_id=?').get(ctx.workId))).toMatchObject({status:'RUNNING'});
+      });
+      await delivery(fixture,dispatch).handle(ctx.claim);
+      expect(dispatch).toHaveBeenCalledTimes(1);
+      expect(fixture.database.transaction(db=>db.prepare('SELECT status,is_authoritative,is_late FROM work_results WHERE work_id=?').get(ctx.workId))).toMatchObject({status:'COMPLETED',is_authoritative:1,is_late:0});
+      await expect(ctx.requirements.assertReady('goal',1)).rejects.toMatchObject({code:'goal_requirements_pending'});
+    } finally{await fixture.close();}
+  });
+  it.each(['local-pi','a2a'] as const)('GI-06 fences %s admission when an interjection arrives after context preparation',async kind=>{
+    const fixture=await createRuntimeFixture();
+    try{
+      const ctx=await setup(fixture,kind);
+      await ctx.inbox.completeInput('goal','turn');
+      const execute=vi.fn();
+      const handler=delivery(fixture,execute,async()=>{await ctx.inbox.interject({goalInputId:'goal',interjectionId:'before-start',idempotencyKey:'before-start',text:'New acceptance'});});
+      await expect(handler.handle(ctx.claim)).rejects.toMatchObject({code:'goal_requirements_pending'});
+      expect(execute).not.toHaveBeenCalled();
+      expect(fixture.database.transaction(db=>db.prepare('SELECT COUNT(*) AS n FROM partner_runs WHERE work_id=?').get(ctx.workId)?.n)).toBe(0);
+    } finally{await fixture.close();}
+  });
   it("allows a newer explicit correction to withdraw an unassigned batch without dispatch", async () => {
     const fixture = await createRuntimeFixture();
     try {

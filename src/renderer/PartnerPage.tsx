@@ -591,7 +591,6 @@ export function PartnerPage({ api, onManageProviders, tab, onTabChange }: { api:
         ]} /></div>
         {partner.description === undefined ? <p className="partner-card-desc muted">{t("partners.noDescriptionYetAddASentenceSoJoiKnows")}</p> : <p className="partner-card-desc">{partner.description}</p>}
         {partner.configuration?.status === "ACTION_REQUIRED" ? <p className="inline-notice warning" role="alert">{configurationMessage(partner.configuration.reasonCodes)}</p> : null}
-        <small>{[...partner.skills, ...partner.capabilities].join(" · ") || t("partners.noCapabilitiesDeclared")}{partner.knowledgeDocCount > 0 ? t("partners.valueKnowledgeDocuments", { p0: String(partner.knowledgeDocCount) }) : ""}</small>
         {partner.inFlightCount > 0 ? <small>{partner.status === "DISABLED" ? t("partners.draining") + " " : ""} {String(partner.inFlightCount)}  {t("partners.workItemsInProgress")}</small> : null}
         {partner.kind === "local-pi" ? <PartnerModelStatus engine={partner.engine} result={modelTests[partner.partnerId] ?? (partner.engine === "pi-core" && !sourceReadFailed ? persistedModelTest(partner, sources) : undefined)} /> : null}
         <div className="partner-card-actions">

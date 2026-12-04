@@ -81,6 +81,7 @@ export function consumeSupersededGoalSynthesis(connection: DatabaseSync, inputId
 
 /** Enqueues current evidence once per revision pair and explicit retry epoch. */
 export function enqueueGoalResultSynthesis(connection: DatabaseSync, goalInputId: string, workbenchId: string, now: string, recoveryEpoch?: string, coverageRefresh = false): string | null {
+  if(connection.prepare('SELECT 1 FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL LIMIT 1').get(goalInputId)!==undefined)return null;
   const source = connection.prepare("SELECT reopened_at,status FROM joi_inbox_messages WHERE input_id = ? AND canceled_at IS NULL AND dismissed_at IS NULL AND failed_at IS NULL").get(goalInputId);
   if (source === undefined) return null;
   const gate = connection.prepare("SELECT status FROM joi_goal_execution_gates WHERE goal_input_id = ?").get(goalInputId);

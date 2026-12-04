@@ -96,7 +96,8 @@ describe("partner page", () => {
     expect(await screen.findByText("Local Coder")).toBeInTheDocument();
     expect(screen.getByText("写代码的搭档")).toBeInTheDocument();
     expect(screen.getByText("joi 创建")).toBeInTheDocument();
-    expect(screen.getByText(/2 篇知识库/u)).toBeInTheDocument();
+    expect(screen.queryByText(/typescript · code/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/2 篇知识库/u)).not.toBeInTheDocument();
     expect(screen.getAllByText("本机 · Pi core")).toHaveLength(3);
   });
 
@@ -506,7 +507,7 @@ describe("partner page", () => {
     const create = vi.spyOn(api, "createPartner").mockResolvedValue(coder);
     render(<PartnerPage api={api} />);
     expect(await screen.findByText("还没有描述。补一句，joi 才知道什么时候该找它。")).toBeInTheDocument();
-    expect(screen.getByText("尚未声明能力")).toBeInTheDocument();
+    expect(screen.queryByText("尚未声明能力")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "添加搭档" }));
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "Writer" } });

@@ -506,6 +506,7 @@ export interface JoiGoalPartnerInspectionDto {
 }
 
 export interface JoiGoalInspectionPageDto {
+  interjectionBatch?: { cutoffSourceRevision: number; firstSourceRevision: number };
   version: 1;
   observedAt: string;
   snapshotVersion: string;
@@ -549,6 +550,10 @@ export interface GoalReplyHistoryEntry {
 }
 
 export interface JoiGoalDetailDto {
+  canInterject?: boolean;
+  pendingInterjectionCount?: number;
+  interjectionCount?: number;
+  interjectionReviewing?: boolean;
   replyHistory?: GoalReplyHistoryEntry[];
   leaderModel?: { name:string; model:string; changeReason?:string };
   goalId: string;
@@ -579,6 +584,10 @@ export interface JoiGoalWorkDto {
 }
 
 export interface JoiGoalCardBaseDto {
+  canInterject?: boolean;
+  pendingInterjectionCount?: number;
+  interjectionCount?: number;
+  interjectionReviewing?: boolean;
   requirementHistory?: string[];
   executionHistory?: string[];
   lifecycle?: JoiGoalLifecycleDto;
@@ -608,6 +617,20 @@ export interface JoiGoalCardBaseDto {
   title: string;
   updatedAt: string;
   work: JoiGoalWorkDto;
+}
+
+export interface GoalInterjectionReceiptDto {
+  interjectionId: string;
+  goalId: string;
+  sourceRevision: number;
+  acceptedAt: string;
+  status: "PENDING" | "REVIEWING" | "REVIEWED" | "UNREVIEWED";
+  reviewedAt?: string;
+}
+
+export interface GoalInterjectionsPageDto {
+  items: (GoalInterjectionReceiptDto & { text: string })[];
+  nextCursor?: string;
 }
 
 export type JoiGoalCardDto = JoiGoalCardBaseDto & (

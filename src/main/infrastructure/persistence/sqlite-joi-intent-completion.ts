@@ -4,6 +4,7 @@ import { DomainError } from "../../domain/errors.js";
 import { isCurrentGoalBusinessSignature, loadGoalCheckCandidate } from "./sqlite-goal-lifecycle.js";
 import { settleGoalInspection } from "../../domain/work/goal-control-transition.js";
 import type { GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
+import { interjectionActionReceipt } from './sqlite-goal-interjections.js';
 
 /** Capture the current business watermark when a recovery actually starts, rather than when it was queued. */
 export function rebaseRecoveryAtClaim(db: DatabaseSync, inputId: string, now: string, capacity?: GoalInspectionCapacityReader): void {
@@ -27,6 +28,14 @@ export function rebaseRecoveryAtClaim(db: DatabaseSync, inputId: string, now: st
 
 /** Recovery completion requires committed goal work, not a model's completion declaration. */
 export function assertRecoveryPostcondition(db: DatabaseSync, inputId: string, turnId: string, now: string, capacity?: GoalInspectionCapacityReader): void {
+  const interjection=db.prepare('SELECT reviewed_at FROM joi_goal_interjection_reviews WHERE turn_id=?').get(turnId);
+  if(interjection!==undefined){
+    if(interjection.reviewed_at===null)throw new DomainError('goal_interjection_review_invalid','The claimed interjection batch still needs an inspection receipt.');
+    const action=interjectionActionReceipt(db,turnId);
+    if(action.required&&action.reference===undefined)throw new DomainError('goal_interjection_review_invalid','Commit the selected planning action or real user decision before finishing the review.');
+    db.prepare(`UPDATE joi_goal_intents SET receipt_kind=?,receipt_reference=? WHERE input_id=?`).run(action.reference===undefined?'WAIT_CONFIRMED':'ACTION_COMMITTED',action.reference??turnId,inputId);
+    return;
+  }
   const intent = db.prepare(`SELECT i.goal_input_id,intent.kind,intent.fact_signature,intent.epoch,intent.receipt_kind,
       l.epoch AS current_epoch FROM joi_inbox_messages i
     LEFT JOIN joi_goal_intents intent ON intent.input_id=i.input_id

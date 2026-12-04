@@ -764,15 +764,31 @@ describe("Pi partner engine runtime", () => {
     await expect(run).rejects.not.toThrow("PRIVATE upstream payload");
   });
 
-  it.each(["work", "conversation"] as const)("keeps transient retry ownership at the %s boundary without replaying completed tools", async scope => {
+  it.each([
+    { scope: "work", outcome: "recovered" },
+    { scope: "work", outcome: "exhausted" },
+    { scope: "work", outcome: "later-failure" },
+    { scope: "work", outcome: "auth-failure" },
+    { scope: "conversation", outcome: "recovered" },
+  ] as const)("recovers transient model failures within $scope without replaying completed tools ($outcome)", async ({ scope, outcome }) => {
     const faux = fauxProvider({ provider: "local-partner-transient-continuation" });
     faux.setResponses([
-      fauxAssistantMessage([fauxToolCall("bash", { command: "git diff --stat" })], { stopReason: "toolUse" }),
+      fauxAssistantMessage([fauxToolCall("bash", { command: "node --version && npm --version && git rev-parse HEAD" })], { stopReason: "toolUse" }),
       (_context, options) => {
         if (scope === "work") expect(options?.maxRetries).toBe(0);
-        return fauxAssistantMessage([], { errorMessage: "Connection error.", stopReason: "error" });
+        return fauxAssistantMessage([fauxText("Partial response"), fauxToolCall("bash", { command: "never execute this incomplete call" })], {
+          errorMessage: outcome === "auth-failure" ? "HTTP 401 Unauthorized (server error)" : "HTTP 502 Bad Gateway", stopReason: "error",
+        });
       },
-      fauxAssistantMessage([fauxText("review completed after reconnect")]),
+      (modelContext, options) => {
+        if (scope === "work") expect(options?.maxRetries).toBe(0);
+        expect(modelContext.messages.filter(message => message.role === "toolResult")).toHaveLength(1);
+        expect(JSON.stringify(modelContext.messages)).not.toContain("never execute this incomplete call");
+        if (outcome === "exhausted") return fauxAssistantMessage([], { errorMessage: "HTTP 502 Bad Gateway", stopReason: "error" });
+        if (outcome === "later-failure") return fauxAssistantMessage([fauxToolCall("bash", { command: "git diff --stat" })], { stopReason: "toolUse" });
+        return fauxAssistantMessage([fauxText("review completed after reconnect")]);
+      },
+      fauxAssistantMessage([], { errorMessage: "HTTP 502 Bad Gateway", stopReason: "error" }),
     ]);
     const models = createModels();
     models.setProvider(faux.provider);
@@ -804,10 +820,10 @@ describe("Pi partner engine runtime", () => {
       revision,
       { knowledgeSection: "", skillEnvironmentKeys: [], skillSection: "" },
     );
-    if (scope === "work") await expect(run).rejects.toMatchObject({ partnerRunFailure: { phase: "MODEL", reasonCode: "connection_error", retryable: false, sideEffectState: "OBSERVED" } });
+    if (outcome !== "recovered") await expect(run).rejects.toMatchObject({ partnerRunFailure: { phase: "MODEL", reasonCode: outcome === "auth-failure" ? "http_401" : "http_502", retryable: false, sideEffectState: "OBSERVED" } });
     else await expect(run).resolves.toMatchObject({ output: { body: "review completed after reconnect" }, status: "COMPLETED" });
-    expect(toolRuns).toBe(1);
-    expect(faux.state.callCount).toBe(scope === "work" ? 2 : 3);
+    expect(toolRuns).toBe(outcome === "later-failure" ? 2 : 1);
+    expect(faux.state.callCount).toBe(outcome === "auth-failure" ? 2 : outcome === "later-failure" ? 4 : 3);
   });
 
   it("classifies an exhausted generic connection failure as safely retryable before side effects", async () => {

@@ -8,6 +8,7 @@ import { GOAL_CONTINUATION_STALLED_PROMPT } from "../shared/joi.js";
 import { ANTIGRAVITY_RECOMMENDED_MODELS, DEFAULT_ANTIGRAVITY_MODEL } from "../shared/antigravity-models.js";
 import { ResultExportMenu } from './ResultExportMenu';
 import { GoalResultHistory } from './GoalResultHistory';
+import { GoalInterjectionDialog } from './GoalInterjectionDialog';
 import { GoalDrawerResizeHandle, GoalTitle, GoalMap } from "./GoalDetailPresentation.js";
 import { useGoalDetail } from "./useGoalDetail.js";
 import { useWorkbenchAgentPage } from "./useWorkbenchAgentPage.js";
@@ -1353,6 +1354,7 @@ function GoalActionMenu({ api, goal, archived, onRetried, onDismissed, onChanged
 }) {
   useI18n();
   const [open, setOpen] = useState(false);
+  const [interjectionsOpen,setInterjectionsOpen]=useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useNotice();
   const wrapper = useRef<HTMLDivElement>(null);
@@ -1400,11 +1402,14 @@ function GoalActionMenu({ api, goal, archived, onRetried, onDismissed, onChanged
     archived === true
       ? item(t("common.unarchive"), () => void run(api.unarchiveJoiMessage(goal.goalId), onChanged, t("home.couldNotUnarchiveTryAgain")))
       : goal.canArchive === true ? item(t("common.archive"), () => void run(api.archiveJoiMessage(goal.goalId), onChanged, t("home.couldNotArchiveThisCardTryAgain"))) : null,
+    goal.canInterject===true ? item(t('home.interject'),()=>{setOpen(false);setInterjectionsOpen(true);}) : (goal.interjectionCount??0)>0 ? item(t('home.interjectHistory'),()=>{setOpen(false);setInterjectionsOpen(true);}) : null,
     terminal ? null : item(t("home.cancelTask"), () => void run(api.cancelJoiMessage(goal.goalId), onChanged, t("home.couldNotCancelThisTaskTryAgain"))),
     goal.canDelete ? item(t("home.remove2f752c"), () => void run(api.dismissJoiMessage(goal.goalId), onDismissed, t("home.couldNotRemoveThisCardTryAgain")), true) : null,
   ].filter((entry) => entry !== null);
   return <div className="joi-goal-menu" onClick={(event) => event.stopPropagation()} ref={wrapper}>
     <button aria-expanded={open} aria-haspopup="menu" aria-label={t("home.moreActionsForValue", { p0: goal.title })} className="icon-button joi-goal-menu-trigger" disabled={busy} onClick={() => setOpen((current) => !current)} type="button"><DotsThreeIcon aria-hidden weight="bold" /></button>
+    {goal.canInterject===true&&(goal.pendingInterjectionCount??0)>0?<button type="button" className="joi-goal-interjection-count" onClick={()=>setInterjectionsOpen(true)}>{t('home.interjectCount',{p0:String(goal.pendingInterjectionCount)})}</button>:null}
+    <GoalInterjectionDialog api={api} goal={goal} open={interjectionsOpen} onClose={()=>{setInterjectionsOpen(false);wrapper.current?.querySelector('button')?.focus();}} onChanged={onChanged} />
     {open ? <div aria-label={t("home.valueActions", { p0: goal.title })} className="joi-goal-menu-list" ref={menu} role="menu">
       {items}
       {/* A refusal keeps the menu open so the action can be retried without reopening; the reason
@@ -1981,7 +1986,7 @@ function JoiComposer({ api, focusGoalId, onNavigate, onScheduleGoal, snapshot }:
       {visibleGoals.map((goal) => <article className={`joi-goal-card ${goal.status.toLowerCase()}`} key={goal.goalId}>
         <div className="joi-goal-row">
           <GoalCardHead goal={goal} onOpen={() => { setResultGoalId(null); setOpenGoalAgentStatus(undefined); setOpenGoalId(goal.goalId); }} />
-          <div className="joi-goal-side"><GoalStatusBadge goal={goal} /><GoalActionMenu api={api} goal={goal} onRetried={() => setRetryGoalId((current) => current === goal.goalId ? null : goal.goalId)} onDismissed={() => dismissGoal(goal.goalId)} onChanged={() => void refresh().catch(() => undefined)} /></div>
+          <div className="joi-goal-side"><GoalStatusBadge goal={goal} /><GoalActionMenu api={api} goal={goal} onRetried={() => setRetryGoalId((current) => current === goal.goalId ? null : goal.goalId)} onDismissed={() => dismissGoal(goal.goalId)} onChanged={() => void refreshAfterMutation().catch(() => undefined)} /></div>
         </div>
         <GoalResultPreview goal={goal} onOpen={() => { setResultGoalId(goal.goalId); setOpenGoalId(null); }} />
         {goal.failure === undefined ? null : <GoalFailureNotice failure={goal.failure} completedWork={goal.work.completed} />}

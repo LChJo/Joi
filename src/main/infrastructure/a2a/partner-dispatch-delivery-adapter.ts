@@ -1003,6 +1003,9 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
   }
 
   #assertRequirements(db: DatabaseSync, row: DispatchRow): void {
+    if(db.prepare(`SELECT 1 FROM joi_goal_interjection_reviews r JOIN joi_main_turn_supervision s USING(turn_id)
+        WHERE r.goal_input_id=? AND s.state='RUNNING' LIMIT 1`).get(row.input_id)!==undefined)
+      throw new DomainError('goal_requirements_pending','The current interjection inspection has not finished planning.');
     let parsed: unknown;
     try { parsed = JSON.parse(row.intent_json); } catch {
       assertGoalRequirementsReady(db, row.input_id);

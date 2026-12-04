@@ -1,0 +1,11 @@
+.joi-interjection-dialog { max-height: calc(100dvh - 48px); overflow-y: auto; text-align: left; }
+.joi-interjection-dialog h2, .joi-interjection-dialog p, .joi-interjection-history h3 { margin: 0; }
+.joi-interjection-title { min-width: 0; overflow-wrap: anywhere; font-size: .85rem; color: var(--muted); }
+.joi-interjection-dialog textarea { width: 100%; min-height: 90px; padding: 10px; font: inherit; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+.joi-interjection-actions { display: flex; justify-content: flex-end; }
+.joi-interjection-history { display: grid; gap: 8px; }
+.joi-interjection-history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 220px; overflow-y: auto; }
+.joi-interjection-history li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.joi-interjection-history li div { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; color: var(--muted); font-size: .72rem; }
+.joi-interjection-history li p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+.joi-goal-interjection-count { white-space: nowrap; color: var(--forest); font: inherit; font-size: .75rem; background: transparent; border: none; cursor: pointer; }

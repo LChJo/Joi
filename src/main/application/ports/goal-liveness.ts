@@ -28,6 +28,7 @@ export interface GoalLivenessStore {
 export interface GoalPartnerInspectionQuery {
   goalInputId: string;
   workbenchId: string;
+  turnId?: string;
   limit?: number;
   cursor?: string;
   workId?: string;
@@ -36,6 +37,7 @@ export interface GoalPartnerInspectionQuery {
 
 export interface GoalPartnerInspectionStore {
   inspectPartners(input: GoalPartnerInspectionQuery): Promise<JoiGoalInspectionPageDto>;
+  reviewInterjections?(input: { goalInputId:string;workbenchId:string;turnId:string;cutoffSourceRevision:number;requirementsRevision:number;disposition:string;rationale:string;now:string }): Promise<{status:string;cutoffSourceRevision:number;requirementsRevision:number;pendingAfterBatch?:boolean}>;
 }
 
 export interface GoalInspectionCapacityReader {

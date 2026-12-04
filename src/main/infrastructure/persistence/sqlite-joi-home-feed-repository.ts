@@ -24,6 +24,7 @@ import { questionDto } from "../../application/joi/user-question-service.js";
 import { coverageSynthesisSql } from "./sqlite-goal-result-synthesis.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { goalLifecycleDto, queryActiveGoalLifecycle } from "./sqlite-goal-lifecycle.js";
+import { interjectionProjection } from "./sqlite-goal-interjections.js";
 import { JOI_RUNNABLE_INPUT_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 
@@ -345,7 +346,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
           ORDER BY t.created_at DESC,t.turn_id DESC LIMIT 1) AS live_turn_input_id,
         (SELECT COUNT(*) FROM joi_inbox_messages child WHERE child.goal_input_id = i.input_id
           AND child.status IN ('PENDING','ROUTED','CLARIFICATION_REQUIRED')) AS pending_child_count,
-        COALESCE(o.completed_at, tc.completed_at, i.updated_at) AS projection_updated_at, a.workbench_id, a.name AS workbench_name, a.project_label,
+        COALESCE(o.completed_at, tc.completed_at, i.updated_at) AS projection_updated_at, a.workbench_id, a.name AS workbench_name, a.project_label, a.status AS workbench_status,
         COUNT(w.work_id) AS work_total,
         COALESCE(SUM(CASE WHEN w.status IN ('PLANNED','READY','RUNNING','WAITING') THEN 1 ELSE 0 END), 0) AS work_active,
         COALESCE(SUM(CASE WHEN w.status = 'COMPLETED' THEN 1 ELSE 0 END), 0) AS completed_count,
@@ -452,6 +453,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         const executionHistory = goalExecutionHistory(connection, goalId, 24);
         const history = goalRequirementHistory(connection, goalId, 24);
         const base: JoiGoalCardBaseDto = {
+          ...interjectionProjection(connection,goalId,!terminalStatus&&status!=='NEEDS_ATTENTION'&&row.workbench_status==='ACTIVE'&&row.archived_at===null&&(!lifecycle||!['FINISHED','WAITING_USER','PAUSED'].includes(lifecycle.policyClass))),
           ...(executionHistory.length ? { executionHistory } : {}),
           ...(history.length === 0 ? {} : { requirementHistory: history }),
           ...(lifecycle === undefined ? {} : { lifecycle: goalLifecycleDto(lifecycle) }),

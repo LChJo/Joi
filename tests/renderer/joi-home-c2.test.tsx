@@ -23,6 +23,41 @@ function setup(displayedGoal: JoiGoalCardDto = goal) {
 }
 
 describe("C2 home interactions", () => {
+  it("GI-01 submits multiple interjections to the running goal while preserving the composer", async () => {
+    const api=setup({...goal,status:'RUNNING',canInterject:true,pendingInterjectionCount:0,work:{active:1,completed:0,failed:0,total:1}});
+    vi.spyOn(api,'listGoalInterjections').mockResolvedValue({items:[]});
+    const send=vi.spyOn(api,'sendGoalInterjection').mockImplementation((goalId,text,key)=>Promise.resolve({goalId,interjectionId:key,sourceRevision:text==='第一条'?2:3,acceptedAt:goal.updatedAt,status:'PENDING'}));
+    await screen.findByText(goal.title);
+    fireEvent.click(screen.getByRole('button',{name:`${goal.title} 更多操作`}));
+    fireEvent.click(screen.getByRole('menuitem',{name:'插句话'}));
+    const input=screen.getByLabelText('插话内容');
+    fireEvent.change(input,{target:{value:'第一条'}});
+    fireEvent.keyDown(input,{key:'Enter'});
+    await waitFor(()=>expect(send).toHaveBeenCalledWith(goal.goalId,'第一条',expect.any(String)));
+    await waitFor(()=>expect(input).toHaveValue(''));
+    fireEvent.change(input,{target:{value:'第二条'}});
+    fireEvent.keyDown(input,{key:'Enter'});
+    await waitFor(()=>expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[0]?.[2]).not.toBe(send.mock.calls[1]?.[2]);
+    expect(screen.getByRole('dialog',{name:'插句话'})).toBeInTheDocument();
+  });
+  it('GI-01 retains failed drafts and retries the same idempotency identity',async()=>{
+    const api=setup({...goal,status:'RUNNING',canInterject:true,work:{active:1,completed:0,failed:0,total:1}});
+    vi.spyOn(api,'listGoalInterjections').mockResolvedValue({items:[]});
+    const send=vi.spyOn(api,'sendGoalInterjection').mockRejectedValueOnce(new Error('fixture disconnect'))
+      .mockImplementation((goalId,_text,key)=>Promise.resolve({goalId,interjectionId:key,sourceRevision:2,acceptedAt:goal.updatedAt,status:'PENDING'}));
+    await screen.findByText(goal.title);
+    fireEvent.click(screen.getByRole('button',{name:`${goal.title} 更多操作`}));
+    fireEvent.click(screen.getByRole('menuitem',{name:'插句话'}));
+    const input=screen.getByLabelText('插话内容');
+    fireEvent.change(input,{target:{value:'保留草稿'}});fireEvent.keyDown(input,{key:'Enter',isComposing:true});
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.keyDown(input,{key:'Enter'});
+    await screen.findByRole('alert');expect(input).toHaveValue('保留草稿');
+    await waitFor(()=>expect(input).not.toBeDisabled());fireEvent.keyDown(input,{key:'Enter'});
+    await waitFor(()=>expect(send).toHaveBeenCalledTimes(2));
+    expect(send.mock.calls[0]?.[2]).toBe(send.mock.calls[1]?.[2]);
+  });
   it("uses a workbench monogram and preserves the full goal and result entry", async () => {
     setup();
     await screen.findByText(goal.title);

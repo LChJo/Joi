@@ -46,6 +46,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
   goalInputId: string;
   workbenchId: string;
   turnId: string;
+  interjectionInspection?: boolean;
   work: Pick<WorkOrchestrationService, "listForGoal" | "readBrief" | "refreshBrief"> & Partial<Pick<WorkOrchestrationService,"listGoalPage">>;
 }): AgentTool[] {
   const store = input.requirements;
@@ -77,7 +78,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
     expiredExecutionRepairs: Type.Optional(Type.Array(Type.Object({ id: Type.String(), source, explicitOccurrenceScope: Type.Literal(true) }))),
   });
   const extra: AgentTool[] = [
-    { name: "goal_read_inputs", label: "Read trusted user inputs", description: "Read all pages of a trusted user source, including the middle of long inputs. Read offsets sequentially and use nextOffset. assignedWork gives the exact spans and current Work state for delegated actions, including UNASSIGNED. On recovery reuse the owning Work and check the actual target states. Source revisions and processedSourceRevision are in the current requirements context.", parameters: readParameters,
+    { name: "goal_read_inputs", label: "Read trusted user inputs", description: "Read all pages of a trusted user source, including the middle of long inputs. Read offsets sequentially and use nextOffset. assignedWork gives the exact spans and current Work state for delegated actions, including UNASSIGNED. On recovery reuse the owning Work and check the actual target states. Interjection epoch metadata distinguishes earlier occurrences: never replay an older occurrence's one-time actions unless explicitly applicable to the current execution. Source revisions and processedSourceRevision are in the current requirements context.", parameters: readParameters,
       execute: async (_id, raw) => { const args = raw as { sourceRevision: number; offset?: number }; return result(await store.readSource({ ...args, offset: args.offset ?? 0, goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId })); } },
     { name: "goal_update_requirements", label: "Merge effective requirements", description: requirementUpdateDescription, parameters: updateParameters,
       execute: async (_id, raw) => {
@@ -128,6 +129,8 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
           if (targetId !== undefined && tool.name.startsWith("work_")) {
             const target = (await matchingWork({ workId: targetId }))[0];
             if (target === undefined) throw new DomainError("goal_requirements_scope_invalid", "This Work belongs to another goal.");
+            if(input.interjectionInspection && tool.name==='work_cancel' && !['PLANNED','READY'].includes(target.status))
+              return result({status:'WAITING',workId:targetId,hint:'Interjections must not interrupt an already-started Work. Reuse its result and check changed requirements after it settles.'});
             if (tool.name === "work_cancel" && requiresResourceWaitCancellationIntent(target, argsRecord.reason)) {
               return result({ status: "WAITING", workId: targetId, executionPhase: target.executionPhase, waitReason: target.waitReason,
                 automaticResume: true, hint: "Keep this Work: the runtime resumes it automatically when resources are available. End this turn without polling or replacement dispatch. Cancel only for an actual user request, changed requirements or superseded work, stating the corresponding reason." });
@@ -144,6 +147,8 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
           if (versioned && revision !== undefined) await store.checkpointTurn(input.goalInputId, input.turnId, revision);
           return output;
         } catch (error) {
+          if(error instanceof DomainError&&error.code==='goal_interjection_pending')return result({status:'WAITING',reasonCode:error.code,
+            hint:'Only the current inspection owner may process its claimed interjection batch. Use work_inspect_goal for the exact cutoff; new sources beyond it wait for the next inspection.'});
           if (!(error instanceof DomainError) || (!error.code.startsWith("goal_requirements_") && error.code !== "work_instructions_invalid")) throw error;
           const budget = error.code === "goal_requirements_pending" ? prerequisiteOffered : offered;
           if (budget.has(tool.name)) return result({ status: "FAILED", reasonCode: error.code }, true);

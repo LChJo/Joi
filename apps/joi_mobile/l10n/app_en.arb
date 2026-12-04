@@ -5825,6 +5825,75 @@
     "description": "home: Cancel task",
     "placeholders": {}
   },
+  "homeInterject": "Interject",
+  "@homeInterject": {
+    "description": "Goal action",
+    "placeholders": {}
+  },
+  "homeInterjectHistory": "Interjection history",
+  "@homeInterjectHistory": {
+    "description": "Goal interjection history",
+    "placeholders": {}
+  },
+  "homeInterjectHint": "Add requirements, corrections, or priorities. Joi considers them at the next inspection without interrupting running partners. To stop immediately, cancel the task.",
+  "@homeInterjectHint": {
+    "description": "Goal interjection help",
+    "placeholders": {}
+  },
+  "homeInterjectInput": "Interjection",
+  "@homeInterjectInput": {
+    "description": "Interjection input",
+    "placeholders": {}
+  },
+  "homeInterjectSaved": "Saved, awaiting Joi inspection",
+  "@homeInterjectSaved": {
+    "description": "Interjection receipt",
+    "placeholders": {}
+  },
+  "homeInterjectPending": "Awaiting inspection",
+  "@homeInterjectPending": {
+    "description": "Interjection status",
+    "placeholders": {}
+  },
+  "homeInterjectReviewing": "Inspecting",
+  "@homeInterjectReviewing": {
+    "description": "Interjection status",
+    "placeholders": {}
+  },
+  "homeInterjectReviewed": "Included in inspection",
+  "@homeInterjectReviewed": {
+    "description": "Interjection status",
+    "placeholders": {}
+  },
+  "homeInterjectUnreviewed": "Run ended before inspection",
+  "@homeInterjectUnreviewed": {
+    "description": "Interjection status",
+    "placeholders": {}
+  },
+  "homeInterjectSubmit": "Send interjection",
+  "@homeInterjectSubmit": {
+    "description": "Submit interjection",
+    "placeholders": {}
+  },
+  "homeInterjectFailed": "The interjection was not saved. Try again.",
+  "@homeInterjectFailed": {
+    "description": "Interjection failure",
+    "placeholders": {}
+  },
+  "homeInterjectLoadFailed": "Could not load interjections. Try again.",
+  "@homeInterjectLoadFailed": {
+    "description": "History failure",
+    "placeholders": {}
+  },
+  "homeInterjectCount": "{p0} interjection(s) awaiting inspection",
+  "@homeInterjectCount": {
+    "description": "Pending interjections",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
   "homeRemove2f752c": "Remove",
   "@homeRemove2f752c": {
     "description": "home: Remove",

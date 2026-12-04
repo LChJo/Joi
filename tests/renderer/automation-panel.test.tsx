@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { DigitalLifeApi } from "../../src/renderer/api";
 import { AutomationPanel } from "../../src/renderer/AutomationPanel";
@@ -57,7 +57,73 @@ function inputOf(form: HTMLFormElement, name: string): HTMLInputElement {
   return input;
 }
 
+function rowOf(element: HTMLElement): HTMLElement {
+  const row = element.closest("article");
+  if (row === null) throw new Error("Expected a routine row.");
+  return row;
+}
+
 describe("AutomationPanel", () => {
+  it("groups enabled routines above paused routines and moves them when their state changes", async () => {
+    const fixture = mockApi();
+    const paused: AutomationDto = { ...routine, enabled: false, lifecycle: "PAUSED", routineId: "routine_paused", name: "暂停检查", runs: [] };
+    fixture.listAutomations.mockResolvedValue({ items: [paused, routine, continuationRoutine] });
+    render(<AutomationPanel api={fixture.api} />);
+
+    const running = await screen.findByRole("region", { name: "运行中" });
+    const pausedGroup = screen.getByRole("region", { name: "已暂停" });
+    expect(running.compareDocumentPosition(pausedGroup) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(within(running).getByText(routine.name)).toBeInTheDocument();
+    expect(within(running).getByText(continuationRoutine.name)).toBeInTheDocument();
+    expect(within(pausedGroup).getByText(paused.name)).toBeInTheDocument();
+    expect(within(running).queryByText(paused.name)).not.toBeInTheDocument();
+
+    fixture.listAutomations.mockResolvedValueOnce({ items: [paused, { ...routine, enabled: false, lifecycle: "PAUSED" }, continuationRoutine] });
+    fireEvent.click(within(rowOf(within(running).getByText(routine.name))).getByRole("button", { name: "暂停" }));
+    await waitFor(() => expect(within(pausedGroup).getByText(routine.name)).toBeInTheDocument());
+    expect(fixture.updateAutomation).toHaveBeenCalledWith(routine.routineId, { enabled: false });
+    fixture.listAutomations.mockResolvedValueOnce({ items: [{ ...paused, enabled: true, lifecycle: "ACTIVE" }, { ...routine, enabled: false, lifecycle: "PAUSED" }, continuationRoutine] });
+    fireEvent.click(within(rowOf(within(pausedGroup).getByText(paused.name))).getByRole("button", { name: "恢复" }));
+    await waitFor(() => expect(within(running).getByText(paused.name)).toBeInTheDocument());
+    expect(fixture.updateAutomation).toHaveBeenCalledWith(paused.routineId, { enabled: true });
+  });
+
+  it("opens existing editors above their own row rather than above the list", async () => {
+    const fixture = mockApi();
+    const paused: AutomationDto = { ...routine, enabled: false, lifecycle: "PAUSED", routineId: "routine_paused", name: "暂停检查", runs: [] };
+    fixture.listAutomations.mockResolvedValue({ items: [routine, paused, continuationRoutine] });
+    render(<AutomationPanel api={fixture.api} />);
+
+    const pausedRow = rowOf(await screen.findByText(paused.name));
+    const activeRow = rowOf(screen.getByText(continuationRoutine.name));
+    fireEvent.click(within(pausedRow).getByRole("button", { name: "编辑" }));
+    const editForm = formOf(within(pausedRow).getByLabelText("名称"));
+    expect(within(pausedRow).getByLabelText("名称")).toHaveValue(paused.name);
+    expect(editForm.compareDocumentPosition(within(pausedRow).getByText(paused.name)) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(within(activeRow).queryByLabelText("名称")).not.toBeInTheDocument();
+
+    fireEvent.click(within(pausedRow).getByRole("button", { name: "查看提示词" }));
+    await waitFor(() => expect(within(pausedRow).getByLabelText("提示词")).toHaveValue("秘密提示词"));
+
+    fireEvent.click(within(activeRow).getByRole("button", { name: "查看提示词" }));
+    expect(await within(activeRow).findByLabelText("续聊指令")).toHaveValue("秘密提示词");
+    expect(fixture.revealAutomationPrompt).toHaveBeenCalledWith(continuationRoutine.routineId);
+    expect(within(pausedRow).queryByLabelText("名称")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "保存" })).toHaveLength(1);
+    fireEvent.change(within(activeRow).getByLabelText("名称"), { target: { value: "调整续聊" } });
+    fireEvent.click(within(activeRow).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalledWith(continuationRoutine.routineId, expect.objectContaining({ name: "调整续聊", prompt: "秘密提示词" })));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "保存" })).not.toBeInTheDocument());
+
+    fireEvent.click(within(pausedRow).getByRole("button", { name: "编辑" }));
+    fireEvent.click(within(pausedRow).getByRole("button", { name: "取消" }));
+    expect(within(pausedRow).queryByLabelText("名称")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    const newForm = formOf(screen.getByLabelText("名称"));
+    expect(newForm.closest("article")).toBeNull();
+    expect(newForm.compareDocumentPosition(screen.getByRole("region", { name: "运行中" })) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
   it("creates, reveals, edits, toggles, runs and deletes a Routine", async () => {
     const fixture = mockApi();
     const onOpenJoi = vi.fn();

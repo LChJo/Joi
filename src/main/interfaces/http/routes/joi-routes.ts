@@ -13,6 +13,15 @@ import { modelSourceRuntime } from "../../../application/model-sources/model-sou
 
 export const JOI_READ_ROUTES: RouteDefinition[] = [
   {
+    auth:'read',id:'GET /api/v1/joi/goals/:goalId/interjections',match:pattern('GET',/^\/api\/v1\/joi\/goals\/([^/]+)\/interjections$/),
+    handle:async(ctx,match)=>{
+      const cursor=ctx.url.searchParams.get('cursor');
+      const service=joiInboxService(ctx.dependencies);
+      if(!service.listInterjections)throw new HttpError('goal_interjection_unavailable','Interjections are unavailable.',503);
+      sendJson(ctx.response,200,await service.listInterjections(decodeURIComponent((match as RegExpExecArray)[1]??''),{limit:Number(ctx.url.searchParams.get('limit')??'20'),...(cursor===null?{}:{cursor})}));
+    },
+  },
+  {
     auth: "read",
     id: "GET /api/v1/joi",
     match: exact("GET", "/api/v1/joi"),
@@ -137,6 +146,17 @@ export const JOI_READ_ROUTES: RouteDefinition[] = [
 ];
 
 export const JOI_WRITE_ROUTES: RouteDefinition[] = [
+  {
+    auth:'write',id:'POST /api/v1/joi/goals/:goalId/interjections',match:pattern('POST',/^\/api\/v1\/joi\/goals\/([^/]+)\/interjections$/),
+    handle:async(ctx,match)=>{
+      const key=ctx.request.headers['idempotency-key'];
+      if(typeof key!=='string')throw new HttpError('idempotency_key_required','Idempotency-Key is required.',400);
+      const body=await readJson(ctx.request);
+      const service=joiInboxService(ctx.dependencies);
+      if(!service.interject)throw new HttpError('goal_interjection_unavailable','Interjections are unavailable.',503);
+      sendJson(ctx.response,202,await service.interject({goalInputId:decodeURIComponent((match as RegExpExecArray)[1]??''),idempotencyKey:key,text:stringField(body,'text')}));
+    },
+  },
   {
     auth: "write",
     id: "POST /api/v1/joi/goals/:goalId/history/:sequence/execution",

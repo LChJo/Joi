@@ -189,6 +189,8 @@ export class SqliteJoiLeaderStore {
     if (!instructions.trim() || instructions.length > 12000)
       throw new DomainError("joi_direction_invalid", "Supply a bounded direction.");
     return this.database.transaction((db) => {
+      if(db.prepare('SELECT 1 FROM joi_goal_interjection_reviews WHERE turn_id=?').get(scope.turnId)!==undefined)
+        throw new DomainError('goal_interjection_direction_forbidden','An interjection inspection cannot steer a running partner.');
       const revision = requireActive(db, scope, true);
       const prior = db
         .prepare(

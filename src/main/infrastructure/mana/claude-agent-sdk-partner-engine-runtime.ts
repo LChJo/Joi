@@ -206,7 +206,8 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
           allowedTools: tools,
           ...(execution.workspacePath === undefined ? {} : { cwd: execution.workspacePath }),
           ...(revision.engineModelId === undefined ? {} : { modelId: revision.engineModelId }),
-          permissionMode: execution.workspacePath === undefined ? "plan" : "acceptEdits",
+          // Partner runs accept edits like Codex's workspace-write default; plan mode is probe-only.
+          permissionMode: "acceptEdits",
           resolved,
           ...(resume === undefined ? {} : { resume }),
           systemPrompt,

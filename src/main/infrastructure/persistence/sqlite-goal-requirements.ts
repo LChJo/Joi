@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { assertCurrentRequirements, type GoalRequirement, type GoalRequirements } from "../../domain/work/goal-requirements.js";
 import { DomainError } from "../../domain/errors.js";
+import { pendingInterjections, pendingInterjectionsSql } from "./sqlite-goal-interjections.js";
 
 export function appendGoalRequirementSource(db: DatabaseSync, goalInputId: string, text: string, kind: "USER" | "LEGACY" | "ROUTINE" = "USER", sourceKey?: string): void {
   db.prepare(`INSERT OR IGNORE INTO joi_goal_requirement_sources (goal_input_id, source_revision, kind, body, body_chars, source_key)
@@ -33,6 +34,7 @@ export function loadGoalRequirements(db: DatabaseSync, goalInputId: string, work
 }
 
 export function assertGoalRequirementsReady(db: DatabaseSync, goalInputId: string, expectedRevision?: number): GoalRequirements | null {
+  if(pendingInterjections(db,goalInputId))throw new DomainError('goal_requirements_pending','New goal interjections await inspection.');
   const contract = loadGoalRequirements(db, goalInputId);
   if (contract === null) return null;
   assertCurrentRequirements(contract, expectedRevision);
@@ -53,8 +55,8 @@ export function expireExecutionRequirements(db: DatabaseSync, goalInputId: strin
 }
 
 export function goalRequirementsCurrentSql(goalExpression: string, revisionExpression: string): string {
-  return `NOT EXISTS (SELECT 1 FROM joi_goal_requirements gr WHERE gr.goal_input_id = ${goalExpression}
+  return `(NOT (${pendingInterjectionsSql(goalExpression)}) AND NOT EXISTS (SELECT 1 FROM joi_goal_requirements gr WHERE gr.goal_input_id = ${goalExpression}
     AND (COALESCE(${revisionExpression}, -1) <> gr.revision OR gr.processed_source_revision <
-      (SELECT COALESCE(MAX(gs.source_revision), 0) FROM joi_goal_requirement_sources gs WHERE gs.goal_input_id = gr.goal_input_id)))`;
+      (SELECT COALESCE(MAX(gs.source_revision), 0) FROM joi_goal_requirement_sources gs WHERE gs.goal_input_id = gr.goal_input_id))))`;
 }
 
