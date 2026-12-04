@@ -35,7 +35,7 @@ function tick(f: RuntimeFixture, store=new SqliteGoalLivenessStore(f.database)) 
   return new GoalLivenessComponent({store,gate:{hasReadySource:()=>Promise.resolve(true)}}).update({now:f.clock.now(),clock:f.clock,tickId:1});
 }
 
-it('keeps a pending dispatch outbox live, resumes its original epoch, and releases an ineligible FIFO reservation',async()=>{
+it('reconciles an unwitnessed pending dispatch, preserves its epoch, and releases an ineligible FIFO reservation',async()=>{
   const f=await createRuntimeFixture();
   try {
     const {inbox}=await seed(f,'fifo-head',true,'WRITE');await seed(f,'fifo-tail',true,'WRITE');
@@ -52,8 +52,12 @@ it('keeps a pending dispatch outbox live, resumes its original epoch, and releas
     const store=new SqliteGoalLivenessStore(f.database);
     const gate=vi.fn(()=>Promise.resolve(true));
     for(let i=0;i<5;i++){f.clock.advance(180_000);await new GoalLivenessComponent({store,gate:{hasReadySource:gate}}).update({now:f.clock.now(),clock:f.clock,tickId:i});}
-    expect(await store.load('fifo-head',f.clock.now().toISOString())).toMatchObject({policyClass:'WAITING_PARTNERS',noProgressCount:0});
-    expect(gate).not.toHaveBeenCalled();
+    expect(await store.load('fifo-head',f.clock.now().toISOString())).toMatchObject({policyClass:'EXPLORING',executionState:'QUEUED',noProgressCount:0});
+    expect(gate).toHaveBeenCalledTimes(1);
+    expect(f.database.transaction(db=>db.prepare("SELECT kind,status FROM joi_goal_intents WHERE goal_input_id='fifo-head'").all()))
+      .toEqual([{kind:'RECONCILE',status:'PENDING'}]);
+    expect(f.database.transaction(db=>db.prepare("SELECT dispatch_attempt_id,outbox_id,status FROM dispatch_attempts WHERE work_id='fifo-head-work'").all()))
+      .toEqual([{dispatch_attempt_id:'fifo-head-attempt',outbox_id:'head-outbox',status:'PENDING'}]);
     f.database.transaction(db=>db.prepare("UPDATE joi_goal_liveness SET paused_reason='goal_queue_stalled',next_check_at=NULL WHERE goal_input_id='fifo-head'").run());
     const leases=new SqliteWorkspaceLeaseManager({database:f.database,clock:f.clock});
     const lease=await leases.acquire({workId:'fifo-tail-work',workspaceRef:'synthetic-root',accessMode:'WRITE',queue:true});
@@ -280,11 +284,15 @@ it('review: does not treat an unrelated healthy goal as progress for a stuck res
         .run(f.clock.now().toISOString(),f.clock.now().toISOString()));
       await tick(f);
     }
-    expect(await new SqliteGoalLivenessStore(f.database).load('queued',f.clock.now().toISOString())).toMatchObject({policyClass:'WAITING_PARTNERS',noProgressCount:0});
+    expect(await new SqliteGoalLivenessStore(f.database).load('queued',f.clock.now().toISOString())).toMatchObject({policyClass:'EXPLORING',executionState:'QUEUED',noProgressCount:0});
+    expect(f.database.transaction(db=>db.prepare("SELECT kind,status FROM joi_goal_intents WHERE goal_input_id='queued'").all()))
+      .toEqual([{kind:'RECONCILE',status:'PENDING'}]);
+    expect(f.database.transaction(db=>db.prepare("SELECT dispatch_attempt_id,status FROM dispatch_attempts WHERE work_id='queued-work'").all()))
+      .toEqual([{dispatch_attempt_id:'queued-attempt',status:'RUNNING'}]);
   } finally {await f.close();}
 });
 
-it.each(['WORKSPACE_WRITE','local_dispatch_global_capacity','local_dispatch_partner_capacity'] as const)('keeps a verified %s wait live without spending the no-progress budget',async reason=>{
+it.each(['WORKSPACE_WRITE','local_dispatch_global_capacity','local_dispatch_partner_capacity'] as const)('keeps a verified %s wait healthy and reconciles after its blocker disappears',async reason=>{
   const f=await createRuntimeFixture();
   try {
     const {wb}=await seed(f,'waiter',true,'WRITE');await seed(f,'holder',true,'WRITE');
@@ -310,7 +318,11 @@ it.each(['WORKSPACE_WRITE','local_dispatch_global_capacity','local_dispatch_part
     capacity.release('holder-attempt');
     f.database.transaction(db=>db.prepare("DELETE FROM workspace_leases WHERE work_id='holder-work'").run());
     for(let i=0;i<3;i++){f.clock.advance(180_000);await tick(f,store);}
-    expect(await store.load('waiter',f.clock.now().toISOString())).toMatchObject({policyClass:'WAITING_PARTNERS',noProgressCount:0});
+    expect(await store.load('waiter',f.clock.now().toISOString())).toMatchObject({policyClass:'EXPLORING',executionState:'QUEUED',noProgressCount:0});
+    expect(f.database.transaction(db=>db.prepare("SELECT kind,status FROM joi_goal_intents WHERE goal_input_id='waiter'").all()))
+      .toEqual([{kind:'RECONCILE',status:'PENDING'}]);
+    expect(f.database.transaction(db=>db.prepare("SELECT dispatch_attempt_id,status FROM dispatch_attempts WHERE work_id='waiter-work'").all()))
+      .toEqual([{dispatch_attempt_id:'waiter-attempt',status:'RUNNING'}]);
   } finally {await f.close();}
 });
 

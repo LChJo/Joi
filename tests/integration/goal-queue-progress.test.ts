@@ -203,7 +203,8 @@ describe("queued goal progress witnesses (AC-46/53/64/67)", () => {
     } finally { await fixture.close(); }
   });
 
-  it.each([true, false])("requires the full partner's progress when global capacity is also full (stale=%s)", async stale => {
+  it.each(["CAPACITY", "local_dispatch_global_capacity", "local_dispatch_partner_capacity"].flatMap(reason =>
+    [true, false].map(stale => ({ reason, stale }))))("requires the full partner's progress under both capacity limits ($reason, stale=$stale)", async ({ reason, stale }) => {
     const fixture = await queuedGoal();
     try {
       await addWriter(fixture, "old-root");
@@ -211,7 +212,7 @@ describe("queued goal progress witnesses (AC-46/53/64/67)", () => {
       const other = await fixture.partners.add({ capabilities: [], displayName: "Other synthetic", kind: "local-pi", skills: [], tools: [] });
       const now = fixture.clock.now().toISOString();
       fixture.database.transaction(db => {
-        db.prepare("UPDATE local_work_execution SET wait_reason='CAPACITY' WHERE dispatch_attempt_id='queue-attempt'").run();
+        db.prepare("UPDATE local_work_execution SET wait_reason=? WHERE dispatch_attempt_id='queue-attempt'").run(reason);
         db.prepare("DELETE FROM workspace_write_waiters WHERE work_id='queued'").run();
         db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
           SELECT 'other-writer',workbench_id,input_id,title,intent_json,access_mode,status,?,? FROM work_items WHERE work_id='writer'`).run(now, now);
@@ -265,7 +266,16 @@ describe("queued goal progress witnesses (AC-46/53/64/67)", () => {
     } finally { await fixture.close(); }
   });
 
-  it.each([true, false])("requires an owned earlier parent writer to inherit sibling reader progress (owned=%s)", async owned => {
+  it.each([
+    { owner: "pending", healthy: true },
+    { owner: "missing", healthy: false },
+    { owner: "delivered", healthy: false },
+    { owner: "failed", healthy: false },
+    { owner: "superseded", healthy: false },
+    { owner: "running", healthy: true },
+    { owner: "stopping", healthy: false },
+    { owner: "unconfirmed", healthy: false },
+  ])("requires a current FIFO owner to inherit sibling reader progress ($owner)", async ({ owner, healthy }) => {
     const fixture = await queuedGoal();
     try {
       fixture.clock.advance(33 * 60_000);
@@ -279,20 +289,35 @@ describe("queued goal progress witnesses (AC-46/53/64/67)", () => {
         db.prepare("UPDATE workspace_write_waiters SET sequence=3,root_key='c:\\synthetic\\a',access_mode='READ' WHERE work_id='queued'").run();
         db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
           VALUES ('head',?,'writer-goal','Earlier writer','{}','WRITE','PLANNED',?,?)`).run(fixture.workbenchId, now, now);
-        if (owned) {
+        if (owner !== "missing") {
           db.prepare(`INSERT INTO outbox(outbox_id,kind,payload_json,status,available_at,created_at) VALUES ('head-outbox','partner.dispatch','{}','PENDING',?,?)`).run(now, now);
           db.prepare(`INSERT INTO dispatch_attempts(dispatch_attempt_id,dispatch_plan_id,work_id,partner_revision_id,registry_revision,action_id,outbox_id,status,created_at,updated_at)
             VALUES ('head-attempt','writer-plan','head',?,1,'head-action','head-outbox','PENDING',?,?)`).run(fixture.partnerRevisionId, now, now);
           db.prepare("INSERT INTO local_work_execution(dispatch_attempt_id,phase,generation,wait_reason,updated_at) VALUES ('head-attempt','WRITE_QUEUED',1,'WORKSPACE_WRITE',?)").run(now);
+          if (owner !== "pending") db.prepare("UPDATE outbox SET status='DONE' WHERE outbox_id='head-outbox'").run();
+          if (owner === "failed") db.prepare("UPDATE dispatch_attempts SET status='FAILED' WHERE dispatch_attempt_id='head-attempt'").run();
+          if (owner === "superseded") db.prepare(`INSERT INTO dispatch_attempts(dispatch_attempt_id,dispatch_plan_id,work_id,partner_revision_id,registry_revision,action_id,status,created_at,updated_at)
+            VALUES ('head-new-attempt','writer-plan','head',?,1,'head-new-action','PENDING',?,?)`).run(fixture.partnerRevisionId, now, now);
+          if (["running", "stopping", "unconfirmed"].includes(owner)) {
+            db.prepare("UPDATE work_items SET status='RUNNING' WHERE work_id='head'").run();
+            db.prepare("UPDATE dispatch_attempts SET status='RUNNING' WHERE dispatch_attempt_id='head-attempt'").run();
+            db.prepare(`INSERT INTO partner_runs(run_id,dispatch_attempt_id,action_id,workbench_id,work_id,partner_revision_id,kind,external_run_id,status,created_at,updated_at)
+              VALUES ('head-run','head-attempt','head-action',?,'head',?,'LOCAL_PI','synthetic','RUNNING',?,?)`).run(fixture.workbenchId, fixture.partnerRevisionId, now, now);
+            db.prepare(`INSERT INTO partner_run_supervision(dispatch_attempt_id,state,last_progress_at,last_activity_at,output_bytes,updated_at)
+              VALUES ('head-attempt',?,?,?,1,?)`).run(owner === "running" ? "RUNNING" : owner === "stopping" ? "STOPPING" : "STOP_UNCONFIRMED", now, now, now);
+          }
         }
         db.prepare("INSERT INTO workspace_write_waiters(sequence,work_id,workspace_ref,root_key,generation,access_mode) VALUES (2,'head','synthetic','c:\\synthetic',1,'WRITE')").run();
       });
       await fixture.tick();
-      expect(await fixture.store.load("queue-goal", now)).toMatchObject({ policyClass: owned ? "WAITING_PARTNERS" : "EXPLORING", noProgressCount: 0 });
+      expect(await fixture.store.load("queue-goal", now)).toMatchObject({ policyClass: healthy ? "WAITING_PARTNERS" : "EXPLORING", noProgressCount: 0 });
       fixture.database.transaction(db => db.prepare("UPDATE workspace_leases SET expires_at='2099-01-01T00:00:00.000Z' WHERE work_id='writer'").run());
       const page = await fixture.store.inspectPartners({ goalInputId: "queue-goal", workbenchId: fixture.workbenchId });
-      expect(page.items[0]).toMatchObject({ workspaceWait: { queuePosition: 2, blockers: [{ workId: "head", kind: "QUEUE", ...(owned ? { lastProgressAt: now } : {}) }] } });
-      if (!owned) expect(page.items[0]?.workspaceWait?.lastProgressAt).toBeUndefined();
+      expect(page.items[0]).toMatchObject({ workspaceWait: { queuePosition: 2, blockers: [{ workId: "head", kind: "QUEUE", ...(healthy ? { lastProgressAt: now } : {}) }] } });
+      if (!healthy) {
+        expect(page.items[0]?.workspaceWait?.lastProgressAt).toBeUndefined();
+        expect(page.items[0]?.workspaceWait?.blockers[0]?.lastProgressAt).toBeUndefined();
+      }
     } finally { await fixture.close(); }
   });
 

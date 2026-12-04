@@ -22,10 +22,12 @@ export function queryWorkspaceWaits(db: DatabaseSync, workIds: readonly string[]
   const queues = db.prepare(`SELECT q.*,w.title,w.workbench_id,COALESCE(generation.generation,0)+1 AS expected_generation,
       EXISTS(SELECT 1 FROM dispatch_attempts a JOIN local_work_execution e ON e.dispatch_attempt_id=a.dispatch_attempt_id
         LEFT JOIN outbox o ON o.outbox_id=a.outbox_id LEFT JOIN partner_runs r ON r.dispatch_attempt_id=a.dispatch_attempt_id
+        LEFT JOIN partner_run_supervision s ON s.dispatch_attempt_id=a.dispatch_attempt_id
         WHERE a.rowid=(SELECT MAX(latest.rowid) FROM dispatch_attempts latest WHERE latest.work_id=q.work_id)
           AND e.phase IN ('READ_QUEUED','WRITE_QUEUED') AND e.wait_reason IN ('WORKSPACE_READ','WORKSPACE_WRITE')
+          AND (s.state IS NULL OR s.state='RUNNING')
           AND (a.status IN ('PENDING','DISPATCHED','ACCEPTED','RUNNING') AND o.status IN ('PENDING','CLAIMED')
-            OR a.status='RUNNING' AND r.status='RUNNING')) AS has_dispatch_owner
+            OR a.status='RUNNING' AND r.status='RUNNING' AND s.state='RUNNING')) AS has_dispatch_owner
     FROM workspace_write_waiters q
     JOIN work_items w ON w.work_id=q.work_id JOIN joi_inbox_messages i ON i.input_id=w.input_id
     LEFT JOIN workspace_lease_generations generation ON generation.work_id=w.work_id

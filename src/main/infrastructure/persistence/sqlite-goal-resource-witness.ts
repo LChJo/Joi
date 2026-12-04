@@ -27,9 +27,9 @@ export function goalResourceProgress(db: DatabaseSync, goalId: string, now: stri
       const progressAt = workspaceWaits.get(String(owner.work_id))?.lastProgressAt;
       return progressAt;
     }
-    if (snapshot?.state !== 'AVAILABLE') return undefined;
-    const globalFull = snapshot.globalAvailable === 0 && ['CAPACITY','local_dispatch_global_capacity'].includes(String(owner.wait_reason));
-    const partnerFull = snapshot.partners[String(owner.partner_id)]?.available === 0 && ['CAPACITY','local_dispatch_partner_capacity'].includes(String(owner.wait_reason));
+    if (snapshot?.state !== 'AVAILABLE' || !['CAPACITY','local_dispatch_global_capacity','local_dispatch_partner_capacity'].includes(String(owner.wait_reason))) return undefined;
+    const globalFull = snapshot.globalAvailable === 0;
+    const partnerFull = snapshot.partners[String(owner.partner_id)]?.available === 0;
     if (!globalFull && !partnerFull) return undefined;
     return capacityOwners.filter(holder => holder.work_id !== owner.work_id && (!partnerFull || holder.partner_id === owner.partner_id))
       .map(holder => String(holder.last_progress_at)).sort().at(-1);

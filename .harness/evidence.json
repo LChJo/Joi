@@ -5366,15 +5366,15 @@
     {
       "id": "824b609e-73a3-4cf6-9e4e-6d73cdb1103f",
       "kind": "source-code",
-      "claim": "Adversarial review originally reproduced R-01 to R-05 as failures. The fixture now runs as formal integration regressions for atomic stale-input admission, positive owner fencing, coalesced inspection watermarks, scoped resource witnesses, independent budgets and terminal failure races. It includes valid resource waits, confirmed wait receipts and equal-count Work transitions. Original review history remains in the stability validation document. Legacy internal result roots cannot be adopted recurrently, claimed for autonomous child execution, or projected as anonymous activity; original one-shot admission remains valid. Real pending outbox and healthy partner waiting stay active without model; original epoch resume and FIFO. Queue-only transitions and old fingerprint rebasing preserve actual attempts; state facts still change.",
+      "claim": "Adversarial review originally reproduced R-01 to R-05 as failures. Formal integration regressions cover atomic stale-input admission, positive owner fencing, coalesced inspection watermarks, scoped resource witnesses, independent budgets and terminal failure races. Healthy witnessed waits avoid model turns and recovery budget. Pending outboxes without progress, quarantined blockers and released resources trigger one coalesced reconciliation while preserving original Work, dispatch attempts, outboxes and epoch. Legacy internal result roots cannot be adopted recurrently, claimed for autonomous child execution or projected as anonymous activity; original one-shot admission remains valid. Queue-only transitions and old fingerprint rebasing preserve actual attempts while state facts still change.",
       "location": {
         "path": "tests/integration/joi-state-machine-transitions.test.ts"
       },
-      "hash": "ed1177eae414bf4318c6befccc6a4ba171b9cdc3a840dfae4424175b90d593ff",
-      "observedAt": "2026-11-28T13:43:01.174Z",
+      "hash": "966ae838dc5bea121cc61fbd28dfdedf924a3f983b59ab1c7166dce6b5e5b665",
+      "observedAt": "2026-12-04T16:41:13.366Z",
       "range": {
         "startLine": 1,
-        "endLine": 389
+        "endLine": 401
       }
     },
     {
@@ -5408,12 +5408,12 @@
     {
       "id": "a1198776-1d36-4039-9121-898ff03c5b6c",
       "kind": "source-code",
-      "claim": "Queue witnesses bind live workspace holders and root quarantine or saturated global/per-partner capacity from the actual controller. Queued metadata and unrelated partner progress cannot substitute for the awaited resource. Observes every current queued attempt separately. Shared workspace observation follows conflicting FIFO chains and parent roots using lease generations. CAPACITY uses actual global or matching partner saturation with progressing owners; missing observations remain unknown. When global and partner capacity are both full, progress must come from the constrained partner; another partner cannot mask a stale matching owner.",
+      "claim": "Queue witnesses bind live workspace holders and root quarantine or saturated global/per-partner capacity from the actual controller. Queued metadata and unrelated partner progress cannot substitute for the awaited resource. Observes every current queued attempt separately. Shared workspace observation follows conflicting FIFO chains and parent roots using lease generations. CAPACITY uses actual global or matching partner saturation with progressing owners; missing observations remain unknown. When global and partner capacity are both full, progress must come from the constrained partner; another partner cannot mask a stale matching owner. Both active capacity constraints are evaluated from the current capacity snapshot for CAPACITY and legacy local dispatch reasons.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-resource-witness.ts"
       },
-      "hash": "6ce152fd488a62b3ff5c8f5ae8916337c4f498edb2bf7895afd5ae973dea1921",
-      "observedAt": "2026-12-04T16:36:16.908Z",
+      "hash": "87cc23036d631f96fdcb80f36e81a2804ac417dbc7450853731c6146b7d0590a",
+      "observedAt": "2026-12-04T16:39:24.382Z",
       "range": {
         "startLine": 1,
         "endLine": 37
@@ -6824,15 +6824,15 @@
     {
       "id": "d4b822c3-93d5-4b13-8114-05b59652f490",
       "kind": "source-code",
-      "claim": "One read-only snapshot binds current waiters to persisted lease generations, physical-root overlap, earlier conflicting FIFO requests, live owners and quarantine. Public metadata excludes root keys and private bodies; same-workbench titles are sanitized and blocker lists are bounded. Every FIFO predecessor needs a current queued execution with a durable dispatch outbox or running owner before it can relay progress. Ownerless predecessors remain visible blockers without inheriting sibling lease progress.",
+      "claim": "One read-only snapshot binds current waiters to persisted lease generations, physical-root overlap, earlier conflicting FIFO requests, live owners and quarantine. Public metadata excludes root keys and private bodies; same-workbench titles are sanitized and blocker lists are bounded. Every FIFO predecessor needs a current queued execution with a durable dispatch outbox or running owner before it can relay progress. Ownerless predecessors remain visible blockers without inheriting sibling lease progress. A stopped, unconfirmed or superseded FIFO owner cannot relay progress; a running owner requires running supervision, while a pending outbox remains a valid dispatch responsibility.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-workspace-waits.ts"
       },
-      "hash": "4c31a6e5533661ead5f3abca9e115f82489fe846b3730bca69bf2627984ea070",
-      "observedAt": "2026-12-04T16:36:16.909Z",
+      "hash": "b467c8da53d350ef86750987f05930d876cb0fff7cd498f81ecdb1c7f2cdcdc9",
+      "observedAt": "2026-12-04T16:39:24.384Z",
       "range": {
         "startLine": 1,
-        "endLine": 102
+        "endLine": 104
       }
     },
     {
@@ -6852,15 +6852,15 @@
     {
       "id": "7e1ab87b-0def-4ef4-8846-82a5cbbf8169",
       "kind": "source-code",
-      "claim": "Disposable SQLite covers stalled pending dispatch, healthy hour-long waits, root overlap and sibling independence, FIFO chains, continuation and later lease generations, quarantine, expiry, saturated capacity, unrelated healthy siblings, true recovery exhaustion, preserved dispatch identity and user continuation, plus safe inspection and route projections. Counterexamples cover stale versus healthy matching partner under simultaneous capacity limits, and owned versus ownerless parent FIFO writers blocking sibling readers.",
+      "claim": "Disposable SQLite covers stalled pending dispatch, healthy hour-long waits, root overlap and sibling independence, FIFO chains, continuation and later lease generations, quarantine, expiry, saturated capacity, unrelated healthy siblings, true recovery exhaustion, preserved dispatch identity and user continuation, plus safe inspection and route projections. Counterexamples cover stale versus healthy matching partner under simultaneous capacity limits, and owned versus ownerless parent FIFO writers blocking sibling readers. Twenty-nine queue progress tests cover current and legacy capacity reasons plus pending, missing, delivered, failed, superseded, running, stopping and unconfirmed FIFO ownership.",
       "location": {
         "path": "tests/integration/goal-queue-progress.test.ts"
       },
-      "hash": "2c700f14a22806b8f76cf9df5abfd3d1808d1e53a3a60d05ba9b6746bc69d714",
-      "observedAt": "2026-12-04T16:36:16.910Z",
+      "hash": "b74a4e1434d83c8de8a4e00929119c5e3507fc0a24e0f76f3f35ddd256505ded",
+      "observedAt": "2026-12-04T16:39:24.385Z",
       "range": {
         "startLine": 1,
-        "endLine": 320
+        "endLine": 345
       }
     },
     {
