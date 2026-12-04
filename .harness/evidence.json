@@ -648,15 +648,15 @@
     {
       "id": "90a83f7c-9a38-475a-a9ec-49d540abde2d",
       "kind": "source-code",
-      "claim": "Native engines journal their own messages and native thread references. New segment handoffs do not carry an old Pi canonical identity into a native execution.",
+      "claim": "Native engines journal their own messages and native thread references. A resumed write phase can record the first assistant message without a local conversation seed. New segment handoffs do not carry an old Pi canonical identity into a native execution.",
       "location": {
         "path": "src/main/infrastructure/pi/native-conversation-journal.ts"
       },
-      "hash": "8d64cd2d94b190cb5eb89b57a0de839f46b9b2cc54588a100dca4d0eecc14d0a",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "312c55aa925a153f4b43cfe959f8efed1da9515c12809c8f3546ffecc006e918",
+      "observedAt": "2026-12-04T04:20:06.9244678Z",
       "range": {
         "startLine": 1,
-        "endLine": 74
+        "endLine": 75
       }
     },
     {

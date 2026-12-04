@@ -1,7 +1,7 @@
 /* SDK fixtures use asynchronous protocol streams without external I/O. */
 /* eslint-disable @typescript-eslint/require-await, @typescript-eslint/no-unnecessary-type-assertion */
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import type { ThreadEvent } from "@openai/codex-sdk";
+import type { ThreadEvent, ThreadOptions } from "@openai/codex-sdk";
 
 import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
 import { ClaudeAgentSdkPartnerEngineRuntime, type ClaudeAgentSdkSurface } from "../../src/main/infrastructure/mana/claude-agent-sdk-partner-engine-runtime.js";
@@ -187,5 +187,76 @@ describe("native partner completion handoff", () => {
     expect(inputs).toHaveLength(2);
     expect(resumes).toEqual(["codex_handoff"]);
     expect(resumed.output).toMatchObject({ body: "Full deliverable", handoffStatus: "PROVIDED" });
+  });
+
+  it.each([false, true])("AC-WR-04 resumes a Codex write checkpoint without local conversation history (commentary first: %s)", async withCommentary => {
+    const launches: { id?: string; sandboxMode?: ThreadOptions["sandboxMode"] }[] = [];
+    const events: unknown[] = [];
+    const body = "Completed the write-phase work";
+    const makeThread = (writing: boolean): CodexThreadSurface => ({ id: "write_checkpoint", runStreamed: async () => ({ events: (async function* () {
+      yield { type: "thread.started", thread_id: "write_checkpoint" } as ThreadEvent;
+      if (writing && withCommentary) yield { type: "item.completed", item: { id: "progress", type: "agent_message", text: "Continuing the work" } } as ThreadEvent;
+      const text = writing ? JSON.stringify({ body, handoff }) : JSON.stringify({ disposition: "WRITE_REQUIRED", body: "", handoff: null });
+      yield { type: "item.completed", item: { id: "answer", type: "agent_message", text } } as ThreadEvent;
+      yield { type: "turn.completed", usage: { input_tokens: 1, output_tokens: 1, cached_input_tokens: 0 } } as ThreadEvent;
+    })() }) });
+    const runtime = new CodexAgentSdkPartnerEngineRuntime({ contexts, prompts,
+      resolveExecutable: () => ({ commandName: "codex", executablePath: "test-codex", protocol: "codex" }),
+      sdk: { create: () => ({
+        startThread: options => { launches.push({ sandboxMode: options?.sandboxMode }); return makeThread(false); },
+        resumeThread: (id, options) => { launches.push({ id, sandboxMode: options?.sandboxMode }); return makeThread(true); },
+      }) } });
+    const writable = createPartnerRevision({ ...revision("codex"), codexPermissions: { approvalPolicy: "never", networkAccessEnabled: false, sandboxMode: "workspace-write", webSearchMode: "disabled" } });
+    const first = await runtime.runResidentTurn({ ...context, revision: writable,
+      request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "READ_RUNNING" } } });
+    expect(first).toMatchObject({ status: "SUSPENDED", externalSessionRef: "native-agent:v1:codex:write_checkpoint", output: { artifacts: [], body: "" } });
+    if (first.externalSessionRef === undefined) throw new Error("native_checkpoint_missing");
+
+    const resumed = await runtime.runResidentTurn({ ...context, revision: writable, externalSessionRef: first.externalSessionRef,
+      request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 2, phase: "WRITE_RUNNING" } },
+      onEvent: async event => { events.push(event); } });
+
+    expect(launches).toEqual([{ sandboxMode: "read-only" }, { id: "write_checkpoint", sandboxMode: "workspace-write" }]);
+    expect(resumed).toMatchObject({ status: "COMPLETED", externalSessionRef: first.externalSessionRef, output: { body, handoff, handoffStatus: "PROVIDED" } });
+    expect(events).toContainEqual({ type: "message", role: "agent", parts: [{ type: "text", text: body }] });
+    expect(JSON.stringify(events)).not.toContain("PRIVATE_HANDOFF_CONCLUSION");
+  });
+
+  it("AC-WR-03 resumes a Claude write checkpoint when the result is the first local conversation message", async () => {
+    const resumes: (string | undefined)[] = [];
+    const events: unknown[] = [];
+    let decision: unknown;
+    const body = "Completed the Claude write-phase work";
+    const sdk: ClaudeAgentSdkSurface = { query: input => (async function* () {
+      const resume = input.options?.resume;
+      resumes.push(resume);
+      yield { type: "system", subtype: "init", session_id: "claude_write_checkpoint" } as SDKMessage;
+      if (resume === undefined) {
+        const hook = input.options?.hooks?.PreToolUse?.[0]?.hooks[0];
+        decision = await hook?.({ hook_event_name: "PreToolUse", tool_use_id: "write", tool_name: "Write", tool_input: {},
+          session_id: "claude_write_checkpoint", transcript_path: "fixture", cwd: "temporary" }, "write", { signal: new AbortController().signal });
+        yield { type: "result", subtype: "success", is_error: false, session_id: "claude_write_checkpoint", result: "Blocked before writing" } as SDKMessage;
+      } else {
+        yield { type: "result", subtype: "success", is_error: false, session_id: "claude_write_checkpoint", result: body, structured_output: { body, handoff } } as SDKMessage;
+      }
+    })() };
+    const runtime = new ClaudeAgentSdkPartnerEngineRuntime({ prompts, sdk,
+      contexts: { loadForExecution: async () => ({ promptSection: "scope", sanitized: {}, workspacePath: "missing-test-workspace" }) },
+      resolveExecutable: () => ({ commandName: "claude", executablePath: "test-claude", protocol: "claude" }) });
+    const writable = createPartnerRevision({ ...revision("claude-code"), tools: ["Read", "Write"] });
+    const first = await runtime.runResidentTurn({ ...context, revision: writable,
+      request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "READ_RUNNING" } } });
+    expect(decision).toMatchObject({ continue: false, hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: "workspace_write_required" } });
+    expect(first).toMatchObject({ status: "SUSPENDED", externalSessionRef: "native-agent:v1:claude:claude_write_checkpoint", output: { artifacts: [], body: "" } });
+    if (first.externalSessionRef === undefined) throw new Error("native_checkpoint_missing");
+
+    const resumed = await runtime.runResidentTurn({ ...context, revision: writable, externalSessionRef: first.externalSessionRef,
+      request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 2, phase: "WRITE_RUNNING" } },
+      onEvent: async event => { events.push(event); } });
+
+    expect(resumes).toEqual([undefined, "claude_write_checkpoint"]);
+    expect(resumed).toMatchObject({ status: "COMPLETED", externalSessionRef: first.externalSessionRef, output: { body, handoff, handoffStatus: "PROVIDED" } });
+    expect(events).toContainEqual({ type: "message", role: "agent", parts: [{ type: "text", text: body }] });
+    expect(JSON.stringify(events)).not.toContain("PRIVATE_HANDOFF_CONCLUSION");
   });
 });

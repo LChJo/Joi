@@ -49,7 +49,8 @@ export class NativeConversationJournal {
   }
   async final(text: string): Promise<void> {
     if (text === "") return;
-    if (JSON.stringify(this.messages.at(-1)).includes(JSON.stringify(text))) { await this.save();return; }
+    const previous = this.messages.at(-1);
+    if (previous !== undefined && JSON.stringify(previous).includes(JSON.stringify(text))) { await this.save();return; }
     await this.assistant([{ type: "text",text }]);
   }
   async tool(id: string,name: string,args: unknown,result?: string,isError = false): Promise<void> {
