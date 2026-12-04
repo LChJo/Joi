@@ -296,6 +296,7 @@ class RemoteGoalCard {
     this.resourceWaitingWork,
     this.waitingReasons = const [],
     this.questions = const [],
+    this.requirementHistory = const [],
     this.recovery,
     this.lifecycle,
   });
@@ -309,6 +310,7 @@ class RemoteGoalCard {
   final int? resourceWaitingWork;
   final List<String> waitingReasons;
   final List<RemoteUserQuestion> questions;
+  final List<String> requirementHistory;
   final ({String phase, int attempts, DateTime? retryAt})? recovery;
   final RemoteGoalLifecycle? lifecycle;
   final String goalId;
@@ -356,6 +358,7 @@ class RemoteGoalCard {
     resourceWaitingWork: resourceWaitingWork,
     waitingReasons: waitingReasons,
     questions: questions,
+    requirementHistory: requirementHistory,
     recovery: recovery,
     lifecycle: lifecycle,
   );
@@ -442,6 +445,7 @@ class RemoteGoalCard {
             .toSet(),
       ),
       questions: RemoteUserQuestion.list(json['questions']),
+      requirementHistory: (json['requirementHistory'] as List?)?.whereType<String>().toList() ?? const [],
       lifecycle: lifecycle,
       recovery: switch (recovery) {
         {'phase': final String phase, 'attempts': final int attempts} => (

@@ -864,7 +864,7 @@ class _GoalDetailPageState extends State<GoalDetailPage>
               nextCursor: _facts['artifactNextCursor'] as String?,
             ),
           ],
-          GoalQuestionHistory(questions: _goal.questions),
+          GoalRequirementHistory(entries: _goal.requirementHistory),
           GoalActions(
             key: ValueKey(_goal.goalId),
             controller: widget.controller,

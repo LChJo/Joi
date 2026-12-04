@@ -46,7 +46,7 @@ const goal = RemoteGoalCard(
 );
 
 void main() {
-  testWidgets('goal result shows its question history only when expanded', (
+  testWidgets('goal result shows only summarized requirement changes when expanded', (
     tester,
   ) async {
     final controller = ReaderController();
@@ -54,6 +54,7 @@ void main() {
     final goalWithAnswer = RemoteGoalCard.fromJson({
       'goalId': 'goal',
       'status': 'COMPLETED',
+      'requirementHistory': ['修订1：保留原始文件'],
       'questions': [
         {
           'questionId': 'depth',
@@ -83,13 +84,14 @@ void main() {
       'goal': {'completionSummary': '评估结果'},
     });
     await tester.pumpAndSettle();
-    final history = find.text('问答记录');
+    final history = find.text('需求变更');
     expect(history, findsOneWidget);
     expect(find.text('已保存的评估要求'), findsNothing);
     await tester.tap(history);
     await tester.pumpAndSettle();
-    expect(find.text('请选择评估深度'), findsOneWidget);
-    expect(find.text('已保存的评估要求'), findsOneWidget);
+    expect(find.text('请选择评估深度'), findsNothing);
+    expect(find.text('修订1：保留原始文件'), findsOneWidget);
+    expect(find.text('已保存的评估要求'), findsNothing);
     expect(find.text('已回答'), findsNothing);
     expect(find.text('来自 示例搭档'), findsNothing);
     expect(find.text('你采用了推荐回答'), findsNothing);

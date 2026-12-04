@@ -132,7 +132,7 @@ describe("Joi continuation context", () => {
       expect(turns[0]?.backgroundContextVariants?.at(-1)?.length).toBeGreaterThan(turns[0]?.backgroundContext?.length ?? 0);
       expect(turns[0]?.backgroundContextVariants?.every((variant) => variant.length <= 60_000)).toBe(true);
       expect(prompt).toContain("result-original");
-      expect(prompt).toContain("第一轮补充");
+      expect(prompt).not.toContain("第一轮补充");
       expect(prompt).toMatch(/Current continuation request:\n按结论执行修复$/u);
       expect(prompt.length).toBeLessThan(25_000);
     } finally { await fixture.close(); }

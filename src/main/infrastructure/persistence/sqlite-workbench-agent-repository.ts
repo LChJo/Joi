@@ -10,6 +10,7 @@ import { GOAL_RECENT_AGENT_LIMIT } from "../../../shared/joi.js";
 import type { WorkbenchAgentConversationQuery, WorkbenchAgentListQuery, WorkbenchAgentRepository, WorkbenchToolTraceInput, WorkbenchToolTraceRevealInput } from "../../application/ports/workbench-agents.js";
 import type { ResolvedWorkbenchArtifact, WorkbenchArtifactResolutionInput } from "../../application/ports/workbench-artifacts.js";
 import type { NormalizedAgentConversationEntry } from "../../application/partners/agent-conversation-presentation.js";
+import { readableWorkAssignment } from "../../application/partners/work-assignment-presentation.js";
 import { sanitizeAgentConversationText, stripPathRedactions } from "../../application/partners/agent-conversation-presentation.js";
 import { TOOL_TRACE_MAX_BODY_CHARS } from "../../application/partners/tool-trace-presentation.js";
 import { DomainError } from "../../domain/errors.js";
@@ -325,7 +326,7 @@ function readConversationMessages(connection: DatabaseSync, input: WorkbenchAgen
       kind: required(row, "kind") as AgentConversationEntryDto["kind"],
       role: required(row, "role") as AgentConversationEntryDto["role"],
       sequence: typeof row.sequence === "number" ? row.sequence : 0,
-      ...(typeof row.text === "string" ? { text: stripPathRedactions(row.text) } : {}),
+      ...(typeof row.text === "string" ? { text: stripPathRedactions(row.role === "USER" && row.kind === "MARKDOWN" && !entryId.startsWith("steering:") ? readableWorkAssignment(row.text) : row.text) } : {}),
       ...(typeof row.tool_call_id === "string" ? { toolCallId: row.tool_call_id } : {}),
       ...(typeof row.tool_name === "string" ? { toolName: row.tool_name } : {}),
       ...(row.trace_error === 0 || row.trace_error === 1 ? { toolState: row.trace_error === 1 ? "failed" as const : "completed" as const } : {}),

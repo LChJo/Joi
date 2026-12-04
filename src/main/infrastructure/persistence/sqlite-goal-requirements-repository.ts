@@ -6,6 +6,7 @@ import { mergeGoalRequirements, type GoalRequirements, type RequirementSource, t
 import { DomainError } from "../../domain/errors.js";
 
 import { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady } from "./sqlite-goal-requirements.js";
+import { recordGoalReplyChanges } from "./sqlite-goal-requirement-history.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { enqueueGoalRequirementsReview } from "./sqlite-goal-requirements-review.js";
 import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
@@ -124,7 +125,11 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
     return this.database.transaction(db => {
       const current = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
       if (current === null) throw new DomainError("goal_requirements_unavailable", "Initialize this goal first.");
-      const requirements = mergeGoalRequirements(current, input);
+      const requirements = mergeGoalRequirements(current, { ...input, upserts: input.upserts.map(change => {
+        const requirement = { ...change };
+        delete requirement.historyKind;
+        return requirement;
+      }) });
       const unread = db.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision > ? AND source_revision <= ? AND read_offset < body_chars LIMIT 1")
         .get(input.goalInputId, current.processedSourceRevision, input.processedSourceRevision);
       if (unread !== undefined) throw new DomainError("goal_requirements_sources_unread", "Read every page of all new user sources first.");
@@ -147,6 +152,8 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       if (renderGoalRequirements({ ...current, requirements }).length > GOAL_REQUIREMENTS_MAX_CHARS) throw new DomainError("goal_requirements_capacity_exceeded", "The current effective requirements exceed the protected context ceiling.");
       const changed = encoded !== JSON.stringify(current.requirements);
       const revision = current.revision + (changed ? 1 : 0);
+      if (input.turnId !== undefined) assertSourceReadTurn(db, { ...input, turnId: input.turnId });
+      recordGoalReplyChanges(db, current, requirements, input, revision);
       if (changed) db.prepare("INSERT INTO joi_goal_requirement_snapshots (goal_input_id, revision, requirements_json) VALUES (?, ?, ?)").run(input.goalInputId, revision, encoded);
       for (const repair of repairs) db.prepare(`INSERT INTO joi_goal_requirement_scope_repairs
         (goal_input_id,requirements_revision,requirement_id,turn_id,source_revision,start_offset,end_offset) VALUES (?,?,?,?,?,?,?)`)

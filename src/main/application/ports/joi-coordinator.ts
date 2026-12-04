@@ -27,6 +27,7 @@ export interface JoiGoalContext {
 }
 
 export interface JoiPendingInput {
+  pendingReplySources?: number[];
   goalEpoch?: number;
   intent?: { kind: GoalIntentKind; epoch: number };
   retryState?: JoiTurnRetryState;

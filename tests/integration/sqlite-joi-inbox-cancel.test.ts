@@ -159,7 +159,7 @@ describe("sqlite joi inbox cancel", () => {
         text: "key 在 ~/.openclaw/.env",
       });
       expect(answered).toMatchObject({ status: "ROUTED" });
-      expect(answered?.body).toContain("[用户补充] key 在 ~/.openclaw/.env");
+      expect(answered?.body).toBe("验证搜索技能");
 
       // A stale orphan-turn sweep must never swallow the card while the user is thinking.
       await repository.requireClarification(accepted.inputId, "question_required", "第二个问题？");

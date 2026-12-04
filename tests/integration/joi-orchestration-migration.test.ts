@@ -35,6 +35,46 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("upgrades aggregated goal titles using original input and restores only cited AI history", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-reply-upgrade-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const migrationsDirectory = path.join(root, "previous");
+    try {
+      await copyMigrationsThrough(migrationsDirectory, 133);
+      const previous = await openRuntimeDatabase({databasePath, migrationsDirectory});
+      const original = "审阅以下字面示例\n\n[用户补充] 示例";
+      const defaultReply = "[问答补充，不构成独立授权或本人签署]\n采用推荐范围";
+      try {
+        previous.transaction(db => {
+          const inbox = db.prepare("INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,created_at,updated_at) VALUES (?,?,?,'CONSUMED','now','now')");
+          inbox.run("goal","goal",original+"\n\n[用户补充] 继续\n\n[用户补充] 请保存结果\n\n"+defaultReply);
+          inbox.run("legacy","legacy","旧目标\n\n[用户补充] 临时追问");
+          inbox.run("literal","literal",original);
+          inbox.run("literal-without-source","literal-without-source",original);
+          inbox.run("missing-reply-source","missing-reply-source",original+"\n\n[用户补充] 未独立保存的回复");
+          const src = db.prepare("INSERT INTO joi_goal_requirement_sources(goal_input_id,source_revision,kind,body,body_chars,read_offset) VALUES (?,?,'USER',?,?,?)");
+          for (const [index, body] of [original,"继续","请保存结果",defaultReply].entries()) src.run("goal",index+1,body,body.length,body.length);
+          src.run("literal",1,original,original.length,original.length);
+          src.run("missing-reply-source",1,original,original.length,original.length);
+          db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal','wb',1,3)").run();
+          db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',0,'[]'),('goal',1,?)").run(JSON.stringify([
+            {id:"save",kind:"DELIVERABLE",text:"保存每次审阅结果",scope:"GLOBAL",mandatory:true,source:{sourceRevision:3,start:0,end:5}},
+          ]));
+        });
+      } finally {previous.close();}
+      const after = await openRuntimeDatabase({databasePath,migrationsDirectory:path.resolve("resources/migrations")});
+      try {
+        const inbox = new SqliteJoiInboxRepository(after);
+        expect(await inbox.readDisplayText("goal")).toBe(original+"\n\n补充1：保存每次审阅结果");
+        expect(await inbox.readDisplayText("legacy")).toBe("旧目标\n\n[用户补充] 临时追问");
+        expect(await inbox.readDisplayText("literal")).toBe(original);
+        expect(await inbox.readDisplayText("literal-without-source")).toBe(original);
+        expect(await inbox.readDisplayText("missing-reply-source")).toBe(original+"\n\n[用户补充] 未独立保存的回复");
+        expect(after.transaction(db=>db.prepare("SELECT body FROM joi_inbox_messages WHERE input_id='legacy'").get())?.body).toContain("临时追问");
+      } finally {after.close();}
+    } finally {await rm(root,{recursive:true,force:true});}
+  });
+
   it("registers unfinished branch inspections when upgrading an existing leader workbench", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-inspection-upgrade-"));
     const databasePath = path.join(root, "runtime.sqlite");
@@ -373,7 +413,7 @@ describe("JOI-01 non-destructive migration", () => {
             "110_routine_execution_sequence.sql","111_historical_memory_settlements.sql","112_codex_subscription_model_source.sql",
             "113_goal_route_depth.sql","114_workbench_result_history.sql", "115_antigravity_subscription_model_source.sql",
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
-            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql","132_joi_leader_directions.sql","133_leader_execution_receipts.sql",
+            "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql","132_joi_leader_directions.sql","133_leader_execution_receipts.sql","134_goal_reply_history.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

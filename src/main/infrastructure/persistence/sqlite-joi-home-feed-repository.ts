@@ -14,6 +14,7 @@ import { GoalArtifactPreviewCache, queryGoalArtifacts } from "./sqlite-goal-arti
 import { queryHarnessGoalProjections } from "./sqlite-joi-harness-repository.js";
 import type { JoiGoalDetailDto, JoiGoalDetailPage } from "../../../shared/joi.js";
 import { goalDetailPage } from "../../application/joi/goal-detail-page.js";
+import { goalRequirementHistory } from "./sqlite-goal-requirement-history.js";
 import { queryJoiGoalDetail } from "./sqlite-joi-goal-detail.js";
 import type { GoalResultDto, GoalResultPage, GoalResultPageDto } from "../../../shared/goal-results.js";
 import { queryGoalResult, queryGoalResults } from "./sqlite-goal-result-history.js";
@@ -29,13 +30,10 @@ import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 interface TransactionalDatabase { transaction<T>(operation: (database: DatabaseSync) => T): T }
 type Row = Record<string, unknown>;
 
-/** Keep every pending card, but only the latest 24 receipts in this home projection. */
 function projectedGoalQuestions(connection: DatabaseSync, goalId: string) {
   return connection.prepare(`SELECT payload_json, delivery FROM user_questions
-    WHERE scope_kind = 'GOAL' AND scope_id = ? AND (status IN ('ACTIVE','QUEUED') OR sequence IN (
-      SELECT sequence FROM user_questions WHERE scope_kind = 'GOAL' AND scope_id = ?
-        AND status NOT IN ('ACTIVE','QUEUED') ORDER BY sequence DESC LIMIT 24)) ORDER BY sequence`)
-    .all(goalId,goalId).map(row => questionDto({ ...JSON.parse(String(row.payload_json)) as UserQuestionRecord,
+    WHERE scope_kind='GOAL' AND scope_id=? AND status IN ('ACTIVE','QUEUED') ORDER BY sequence`)
+    .all(goalId).map(row => questionDto({ ...JSON.parse(String(row.payload_json)) as UserQuestionRecord,
       delivery: row.delivery as UserQuestionRecord["delivery"] }));
 }
 
@@ -451,7 +449,9 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
           ? this.#artifactPreviews.read(connection, goalId, row.workbench_id)
           : {};
         const questions = projectedGoalQuestions(connection, goalId);
+        const history = goalRequirementHistory(connection, goalId, 24);
         const base: JoiGoalCardBaseDto = {
+          ...(history.length === 0 ? {} : { requirementHistory: history }),
           ...(lifecycle === undefined ? {} : { lifecycle: goalLifecycleDto(lifecycle) }),
           agentCount: number(row, "agent_count"),
           ...(questions.length === 0 ? {} : { questions }),

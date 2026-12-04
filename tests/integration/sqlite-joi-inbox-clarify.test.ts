@@ -290,7 +290,7 @@ describe("sqlite joi inbox clarify", () => {
     }
   });
 
-  it("appends supplementary text to the stored body before re-queuing", async () => {
+  it("keeps the original goal text while re-queuing a clarification", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-clarify-text-"));
     const database = await openRuntimeDatabaseFixture(path.join(root, "runtime.sqlite"));
     try {
@@ -302,7 +302,7 @@ describe("sqlite joi inbox clarify", () => {
       const clarified = await repository.clarify(accepted.inputId, {
         ...await questionVersion(repository, accepted.inputId), text: "是登录模块",
       });
-      expect(clarified?.body).toBe("归属？\n\n[用户补充] 是登录模块");
+      expect(clarified?.body).toBe("归属？");
       expect(clarified?.status).toBe("ROUTED");
     } finally {
       database.close();
@@ -378,7 +378,8 @@ describe("sqlite joi inbox clarify", () => {
         expectedReasonCode: "partner_selection_required", text: "partnerId=partner-1",
       });
       expect(clarified).toMatchObject({ status: "ROUTED" });
-      expect(clarified?.body).toContain("partnerId=partner-1");
+      expect(clarified?.body).toBe("分析任务");
+      expect((await repository.loadInput("joi_goal_resume:goal:" + accepted.inputId + ":v2"))?.body).toContain("partnerId=partner-1");
     } finally {
       database.close();
       await rm(root, { force: true, recursive: true });

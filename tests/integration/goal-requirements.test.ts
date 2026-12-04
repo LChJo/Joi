@@ -10,6 +10,73 @@ import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasonin
 import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-requirements-tools.js";
 import type { JoiReasoningSessionSnapshot } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 
+import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
+
+describe("goal reply history", () => {
+  it("processes a one-off once and numbers only substantive model summaries across corrections and retries", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "History", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      const store = new SqliteGoalRequirementsRepository(fixture.database);
+      const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      const scope = { goalInputId: "goal", workbenchId: wb.workbenchId };
+      const now = fixture.clock.now().toISOString();
+      await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "审查变更", status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+      await store.ensure(scope);
+      const read = (sourceRevision: number) => store.readSource({ ...scope, sourceRevision, offset: 0 });
+      const rule = (id: string, text: string, sourceRevision: number) => ({ id, text, kind: "CONSTRAINT" as const, scope: "GLOBAL" as const,
+        mandatory: true, source: { sourceRevision, start: 0, end: 2 } });
+      await read(1);
+      await store.update({ ...scope, expectedRevision: 0, processedSourceRevision: 1, upserts: [rule("scope","审查变更",1)], retirements: [] });
+      const reply = async (text: string, revision: number) => {
+        fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal'").run());
+        await inbox.retry("goal", { text });
+        expect((await read(revision)).text).toBe(text);
+        expect(await inbox.readDisplayText("goal")).not.toContain(text);
+      };
+      await reply("请你接着查一下这次的结果",2);
+      await inbox.createTurn({ inputId:"goal", workbenchId:wb.workbenchId, sessionId:"s", turnId:"once", createdAt:now });
+      await store.update({ ...scope, turnId:"once", expectedRevision:1, processedSourceRevision:2, upserts:[], retirements:[] });
+      expect((await inbox.loadInput("goal"))?.pendingReplySources).toEqual([2]);
+      await inbox.failTurn("goal","once");
+      const retried = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      expect((await retried.loadInput("goal"))?.pendingReplySources).toEqual([2]);
+      expect((await read(2)).text).toContain("接着查一下");
+      await retried.createTurn({ inputId:"goal", workbenchId:wb.workbenchId, sessionId:"s", turnId:"retry-once", createdAt:now });
+      await store.checkpointTurn("goal","retry-once",1);
+      await retried.completeInput("goal","retry-once",{ outcome:"DIRECT_ANSWER", committedByTool:true, completionSummary:"已检查" });
+      expect((await read(2)).text).toBe("");
+      expect((await inbox.loadInput("goal"))?.continuationPrompt).not.toContain("这次的结果");
+      const mixedReply = "每次提交前做单测；本次再检查结果";
+      await reply(mixedReply,3);
+      await inbox.createTurn({ inputId:"goal", workbenchId:wb.workbenchId, sessionId:"s", turnId:"mixed", createdAt:now });
+      await store.update({ ...scope, turnId:"mixed", expectedRevision:1, processedSourceRevision:3, upserts:[rule("check","提交前运行单测",3)], retirements:[] });
+      await inbox.failTurn("goal","mixed");
+      expect((await retried.loadInput("goal"))?.pendingReplySources).toEqual([3]);
+      expect((await read(3)).text).toBe(mixedReply);
+      await retried.createTurn({ inputId:"goal", workbenchId:wb.workbenchId, sessionId:"s", turnId:"retry-mixed", createdAt:now });
+      await store.checkpointTurn("goal","retry-mixed",2);
+      await retried.completeInput("goal","retry-mixed",{ outcome:"DIRECT_ANSWER", committedByTool:true, completionSummary:"已检查" });
+      expect((await retried.loadInput("goal"))?.pendingReplySources).toBeUndefined();
+      expect((await read(3)).text).toBe(mixedReply);
+      expect((await retried.loadInput("goal"))?.continuationPrompt).not.toContain(mixedReply);
+      await reply("改一下，上面说的单测现在要求全量测试",4);
+      await store.update({ ...scope, expectedRevision:2, processedSourceRevision:4, upserts:[{ ...rule("check","提交前运行全量测试",4), explicitUserCorrection:true }], retirements:[] });
+      await reply("以后要吸取教训，先核对编号再评论",5);
+      await store.update({ ...scope, expectedRevision:3, processedSourceRevision:5, upserts:[{ ...rule("lesson","评论前核对编号",5), historyKind:"LESSON" }], retirements:[] });
+      await reply("再提醒一次，评论前先核对编号",6);
+      await store.update({ ...scope, expectedRevision:4, processedSourceRevision:6, upserts:[rule("repeat","评论前核对编号",6)], retirements:[] });
+      const history = ["补充1：提交前运行单测","修订2：提交前运行全量测试","教训3：评论前核对编号"];
+      const display = ["审查变更",history.join("\n")].join("\n\n");
+      expect(await inbox.readDisplayText("goal")).toBe(display);
+      expect((await feed.loadGoalDetail("goal", {view:"summary"}))?.fullTitle).toBe(display);
+      expect((await feed.load(fixture.clock.now())).goals[0]).toMatchObject({title:"审查变更",requirementHistory:history});
+      expect((await store.load("goal"))?.requirements.map(r => r.text)).toEqual(["审查变更","提交前运行全量测试","评论前核对编号"]);
+    } finally { await fixture.close(); }
+  });
+});
+
 describe("effective goal requirements", () => {
   it("does not reactivate delayed extraction of a previous occurrence's temporary correction", async () => {
     const fixture = await createRuntimeFixture();
@@ -112,6 +179,7 @@ describe("effective goal requirements", () => {
       const requirements = new SqliteGoalRequirementsRepository(fixture.database);
       const faux = fauxProvider({ provider: "effective-requirement-flow" });
       const requests: string[] = [];
+      const observedRequests: unknown[] = [];
       const call = (name: string, args: Parameters<typeof fauxToolCall>[1], answer = "") => fauxAssistantMessage([...(answer === "" ? [] : [fauxText(answer)]), fauxToolCall(name, args)], { stopReason: "toolUse" });
       faux.setResponses([
         ...[0, 4000, 8000, 12000].map(offset => call("goal_read_inputs", { sourceRevision: 1, offset })),
@@ -123,6 +191,7 @@ describe("effective goal requirements", () => {
         call("turn_complete", { outcome: "DIRECT_ANSWER", requirementsRevision: 1 }, "Requirements retained."),
         fauxAssistantMessage([fauxText("Requirements retained.")]),
       ].map(message => async context => {
+        observedRequests.push(structuredClone(context.messages));
         const prompt = getCurrentSystemPrompt(context.messages);
         if (requests.length === 5) {
           const turn = turns[0];
@@ -181,6 +250,8 @@ describe("effective goal requirements", () => {
       expect(turns).toHaveLength(2);
       const sessionKeys = turns.map(({ sessionId, turnId }) => JSON.stringify([sessionId, turnId]));
       expect([...snapshots.keys()]).toEqual(sessionKeys);
+      expect(JSON.stringify(snapshots.get(sessionKeys[1] ?? ""))).not.toContain("Add another greeting without changing the boundaries.");
+      expect(JSON.stringify(observedRequests.at(-1))).toContain("Add another greeting without changing the boundaries.");
       for (const snapshot of snapshots.values()) {
         expect(JSON.stringify(snapshot)).not.toContain("Effective user requirements (user scope");
         const receipts = snapshot.messages.filter(message => {

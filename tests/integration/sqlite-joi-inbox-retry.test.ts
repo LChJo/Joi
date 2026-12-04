@@ -41,7 +41,7 @@ describe("sqlite joi inbox retry", () => {
     }
   });
 
-  it("appends supplementary text to the stored body when continuing a terminal goal", async () => {
+  it("routes a continuation privately and keeps the original goal text", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-retry-text-"));
     const database = await openRuntimeDatabaseFixture(path.join(root, "runtime.sqlite"));
     try {
@@ -50,7 +50,7 @@ describe("sqlite joi inbox retry", () => {
       const accepted = await inbox.accept({ idempotencyKey: "key-retry-text", text: "分析 Sandcastle" });
       await repository.park(accepted.inputId, { failureCount: 8, reasonCode: "work_dispatch_failed" });
       const retried = await repository.retry(accepted.inputId, { text: "已修复搭档技能，重新派发" });
-      expect(retried?.body).toBe("分析 Sandcastle\n\n[用户补充] 已修复搭档技能，重新派发");
+      expect(retried?.body).toBe("分析 Sandcastle");
       expect(retried?.status).toBe("PENDING");
     } finally {
       database.close();
@@ -100,7 +100,7 @@ describe("sqlite joi inbox retry", () => {
       });
       const followedUp = await repository.retry(completed.inputId, { text: "接着做第二阶段" });
       expect(followedUp).toMatchObject({ status: "PENDING" });
-      expect(followedUp?.body).toContain("[用户补充] 接着做第二阶段");
+      expect(followedUp?.body).toBe("已完成的目标");
       expect(fixture.database.transaction((connection) => connection.prepare(`SELECT status, reviewed_revision,
         cleared_at, feedback_recorded_at FROM joi_harness_maps WHERE goal_input_id = ?`).get(completed.inputId))).toEqual({
         cleared_at: null,
@@ -348,7 +348,8 @@ describe("sqlite joi inbox retry", () => {
         await expect(inbox.retry({ inputId, ...(text === undefined ? {} : { text }) })).resolves.toMatchObject({ inputId, status: "PENDING" });
         await repository.failTurn(resumeId, turnId);
         const reopened = await repository.loadInput(inputId);
-        expect(reopened?.body.endsWith(text ?? "The second phase")).toBe(true);
+        expect(reopened?.body).toBe("Complete the goal");
+        if (text !== undefined) expect(reopened?.continuationPrompt).toBe(text);
         expect(await reader.isCanceled(inputId)).toBe(false);
         expect((await reader.listPendingInputs()).map((input) => input.inputId)).toEqual([inputId]);
         expect(readChild()).toEqual({ canceled_at: canceledAt, status: "CONSUMED" });

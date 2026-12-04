@@ -257,23 +257,11 @@ export function QuestionQueue({ questions, onAnswer }: {
   </ol>;
 }
 
-function historyQuestionText(text: string): string {
-  const prompt = text.replace(/^搭档『[^\r\n]*?』在执行工作『[^\r\n]*?』时暂停并提问：\r?\n/, "").trim();
-  // Only remove separately appended shell commands, not inline question content.
-  return prompt.replace(/\r?\n[ \t]*\r?\n(?:```(?:bash|sh|shell|powershell|pwsh|cmd)[ \t]*\r?\n[\s\S]*?\r?\n```|(?:bash|sh|powershell|pwsh|cmd)\b[ \t]+[^\r\n]+)$/i, "").trim() || prompt;
-}
-
-export function GoalQuestionHistory({ questions }: { questions?: UserQuestionDto[] | undefined }) {
+export function GoalRequirementHistory({ entries }: { entries?: readonly string[] | undefined }) {
   useI18n();
-  const history = questions?.filter(question => !isPendingQuestion(question) && question.answer !== undefined) ?? [];
-  if (history.length === 0) return null;
+  if (!entries?.length) return null;
   return <details className="goal-question-history">
-    <summary><CaretDownIcon aria-hidden="true" size={14} />{t("chat.goalQuestionHistory")}</summary>
-    <ol className="user-question-queue">
-      {history.map(question => <li key={questionKey(question)}><article className="user-question-card user-question-card-compact" aria-label={historyQuestionText(question.question)}>
-        <h3 className="user-question-title">{historyQuestionText(question.question)}</h3>
-        <p className="user-question-answer">{question.answer?.text}</p>
-      </article></li>)}
-    </ol>
+    <summary><CaretDownIcon aria-hidden="true" size={14} />{t("chat.goalRequirementHistory")}</summary>
+    <ul className="user-question-queue">{entries.map(entry => <li key={entry}>{entry}</li>)}</ul>
   </details>;
 }

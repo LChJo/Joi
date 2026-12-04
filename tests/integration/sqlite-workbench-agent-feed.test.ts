@@ -420,6 +420,16 @@ describe("Workbench Agent and joi home projections", () => {
       ]);
       expect((await repository.conversation({ agentId: first.instanceId, workbenchId: workbench.workbenchId, goalId: "goal-a", limit: 20 })).items.map((item) => item.text))
         .toEqual(["Goal A evidence"]);
+      const oldPrompt = [
+        "Work title: 检查修复",
+        'Effective user requirements (user scope; runtime permissions remain authoritative):\nrequirementsRevision=21 sourceRevision=33 processedSourceRevision=33 status=READY\n{"id":"rule","kind":"CONSTRAINT","mandatory":true,"scope":"GLOBAL","text":"保留原始文件"}',
+        "Task instructions:\n检查改动和测试结果",
+        "Acceptance checks:\nBODY_PRESENT",
+      ].join("\n\n");
+      fixture.database.transaction(db => db.prepare("UPDATE workbench_agent_conversation_entries SET role='USER',text=? WHERE entry_id='entry-a'").run(oldPrompt));
+      const message = (await repository.conversationMessages({agentId:first.instanceId,workbenchId:workbench.workbenchId,goalId:"goal-a"})).items[0]?.text;
+      for (const phrase of ["检查修复","保留原始文件","检查改动和测试结果","验收"]) expect(message).toContain(phrase);
+      expect(message).not.toMatch(/requirementsRevision|Work title|BODY_PRESENT|"kind"|runtime permissions/);
       await expect(repository.conversation({ agentId: second.instanceId, workbenchId: workbench.workbenchId, goalId: "goal-a", limit: 20 }))
         .rejects.toMatchObject({ code: "workbench_agent_not_found" });
       fixture.database.transaction((connection) => {

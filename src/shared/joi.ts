@@ -571,6 +571,7 @@ export interface JoiGoalWorkDto {
 }
 
 export interface JoiGoalCardBaseDto {
+  requirementHistory?: string[];
   lifecycle?: JoiGoalLifecycleDto;
   agentCount: number;
   questions?: UserQuestionDto[];

@@ -194,6 +194,9 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
         const messages = context?.manager.getEntries().flatMap(entry => entry.type === "message" ? [entry.message] : []) ?? snapshot?.messages ?? [];
         return [...(snapshot?.archivedMessages ?? []),...messages];
       };
+      // Page contents are available to this model request; the SDK transcript keeps a rereadable receipt.
+      const replyPages = new Map<string, Awaited<ReturnType<AgentTool["execute"]>>["content"]>();
+      const replyMarker = "Read the current user reply for this turn (" + input.turnId + ").";
       const tools: AgentTool[] = [...(typeof this.options.tools === "function" ? this.options.tools(input) : this.options.tools),
         ...(this.options.memory === undefined ? [] : historicalMemoryTools(this.options.memory,input.workbenchId,true)),
         createContextHistoryTool(async () => {
@@ -210,6 +213,20 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
             ...(old?.archivedMessages ?? []), ...oldMessages, ...current];
         },readTurn)]
         .filter(tool => input.repair !== "synthesis-disposition" || SYNTHESIS_DISPOSITION_TOOLS.has(tool.name))
+        .map((tool): AgentTool => {
+          if (tool.name !== "goal_read_inputs") return tool;
+          return { ...tool, execute: async (id, args, signal, onUpdate) => {
+            const output = await tool.execute(id, args, signal, onUpdate);
+            const page = output.content[0];
+            if (page?.type !== "text") return output;
+            const data = JSON.parse(page.text) as { text?: string; sourceRevision?: number; nextOffset?: number; totalChars?: number };
+            if (typeof data.text !== "string" || data.sourceRevision === undefined || data.sourceRevision === 1) return output;
+            replyPages.set(id, output.content);
+            return { ...output, content: [{ type: "text", text: JSON.stringify({ sourceRevision: data.sourceRevision,
+              nextOffset: data.nextOffset, totalChars: data.totalChars, offset: (args as { offset?: number }).offset ?? 0,
+              hint: "Page read. Reread with goal_read_inputs if this turn still needs its text." }) }] };
+          } };
+        })
         .map(tool => tool.name === "user_ask" || tool.name === "turn_complete" || tool.name === "work_dispatch" ? { ...tool,executionMode: "sequential" as const } : tool);
       validateToolNames(tools);
       const memory = renderHistoricalContext("joi",this.options.memory?.entries("joi",JOI_MEMORY_OWNER) ?? []).text;
@@ -223,8 +240,21 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
           }
           const required = await input.refreshRequiredContext?.() ?? input.requiredContext;
           const background = [required, input.backgroundContext].filter(Boolean).join("\n\n");
-          if (background === "" && memory === "") return;
-          return { messages: [...event.messages, {
+          const reply = input.privateReplyPrompt;
+          const messages = event.messages.map((message): AgentMessage => {
+            if (message.role === "toolResult" && message.toolName === "goal_read_inputs") {
+              const content = replyPages.get(message.toolCallId);
+              if (content !== undefined) return { ...message, content };
+            }
+            if (message.role === "user" && reply !== undefined) {
+              if (message.content === replyMarker) return { ...message, content: reply };
+              if (Array.isArray(message.content)) return { ...message, content: message.content.map(block =>
+                block.type === "text" && block.text === replyMarker ? { ...block, text: reply } : block) };
+            }
+            return message;
+          });
+          if (background === "" && memory === "") return { messages };
+          return { messages: [...messages, {
             role: "system", content: "", sections: { workbench_context: background, ...(memory === "" ? {} : { joi_memory: memory }) }, timestamp: Date.now(),
           }] };
         });
@@ -291,7 +321,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       try { input.onEvent?.({ type: "turn_started", turnId: input.turnId }); } catch { /* Projection failures do not abort the SDK. */ }
       const execute = async () => {
         try {
-          await active.session.prompt(input.prompt, { expandPromptTemplates: false,
+          await active.session.prompt(input.privateReplyPrompt === input.prompt ? replyMarker : input.prompt, { expandPromptTemplates: false,
             ...(input.images === undefined ? {} : { images: input.images.map(image => ({ ...image, type: "image" as const })) }) });
           await active.session.waitForIdle();
           if (settled === undefined) throw new DomainError("pi_session_unsettled", "Primary reasoning did not settle.");
@@ -312,7 +342,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
           if (!active.delivered.tool) await this.#rollback(active, input.turnId);
           throw error;
         } finally {
-          unsubscribe(); collect(); usageQueue.close(); save(); active.current = undefined;
+          unsubscribe(); collect(); usageQueue.close(); save(); replyPages.clear(); active.current = undefined;
           try { input.onEvent?.({ type: "turn_finished", turnId: input.turnId }); } catch { /* The native session retains the completed execution. */ }
         }
       };

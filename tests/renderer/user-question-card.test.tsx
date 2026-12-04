@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { GoalQuestionHistory, UserQuestionCard, QuestionQueue } from "../../src/renderer/UserQuestionCard.js";
+import { GoalRequirementHistory, UserQuestionCard, QuestionQueue } from "../../src/renderer/UserQuestionCard.js";
 import { configureLocale } from "../../src/renderer/i18n.js";
 import { catalogs } from "../../src/shared/i18n/generated.js";
 import type { AnswerUserQuestionInput, UserQuestionDto } from "../../src/shared/user-questions.js";
@@ -49,19 +49,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-it("ASK-09 shows only completed question and answer pairs in goal history", () => {
-  const prompt = "请选择执行方式？";
-  const answered = question({
-    question: `搭档『Research partner』在执行工作『Example work』时暂停并提问：\n${prompt}\n\nbash example.sh`,
-    status: "ANSWERED", delivery: "DELIVERED",
-    answer: { text: "Use existing structure", source: "USER_DEFAULT", selectedOptionIds: ["existing"], answeredAt: question().createdAt },
-  });
-  render(<GoalQuestionHistory questions={[answered, question({ questionId: "other", question: "未回答的问题", status: "CANCELED" })]} />);
-  fireEvent.click(screen.getByText("问答记录"));
-  const record = screen.getByRole("article");
-  expect(record).toHaveTextContent(/^请选择执行方式？Use existing structure$/);
-  expect(within(record).getAllByText("Use existing structure")).toHaveLength(1);
-  expect(screen.queryByText("未回答的问题")).not.toBeInTheDocument();
+it("shows numbered, summarized goal changes only when there are changes", () => {
+  const view = render(<GoalRequirementHistory />);
+  expect(screen.queryByText("需求变更")).not.toBeInTheDocument();
+  view.rerender(<GoalRequirementHistory entries={["修订1：保留原始文件"]} />);
+  fireEvent.click(screen.getByText("需求变更"));
+  expect(screen.getByText("修订1：保留原始文件")).toBeVisible();
 });
 
 it("renders an inline, expanded active question with native choices, source, and default answer", () => {

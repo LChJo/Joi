@@ -471,6 +471,10 @@ export class JoiCoordinator {
     let persistingOutcome = false;
     let dispatchFailureReason: string | undefined;
     let prompt = backgroundContext === undefined ? requestText : `Current continuation request:\n${requestText}`;
+    if (input.pendingReplySources?.length) {
+      prompt += "\nReread the previously classified user replies from goal_read_inputs at source revisions " + input.pendingReplySources.join(", ")
+        + ". Their lasting requirements were already classified. Check saved work and handle only unfinished one-time actions before ending this turn; do not reapply the lasting changes.";
+    }
     let repair: ReasoningRepair | undefined;
     let partnerReviewContext: string | undefined;
     if (isGoalSynthesis) prompt += `\n\n${SYNTHESIS_TEXT_DECISION_INSTRUCTIONS}`;
@@ -504,6 +508,7 @@ export class JoiCoordinator {
           }
         }
       }
+      const privateReplyPrompt = input.continuationPrompt !== undefined || inputId.startsWith("joi_goal_resume:goal:") ? prompt : undefined;
       const reviewContext = partnerReviewContext;
       const turnBackground = reviewContext === undefined ? backgroundContext : [reviewContext, backgroundContext].filter(Boolean).join("\n\n");
       const turnBackgroundVariants = reviewContext === undefined ? backgroundContextVariants : backgroundContextVariants.map(variant => `${reviewContext}\n\n${variant}`);
@@ -633,6 +638,7 @@ export class JoiCoordinator {
               }
             },
             prompt,
+            ...(privateReplyPrompt === undefined ? {} : { privateReplyPrompt }),
             sessionId,
             sourceId: pin.sourceId,
             sourceRevisionId: pin.sourceRevisionId,

@@ -8,7 +8,7 @@ import { renderGoalRequirements, type GoalRequirement } from "../../domain/work/
 
 import type { A2aGatewayService } from "../../application/a2a/a2a-gateway-service.js";
 import type { PartnerInstanceManager } from "../../application/partners/partner-instance-manager.js";
-import { normalizeAgentConversationEntries, type AgentConversationDraft } from "../../application/partners/agent-conversation-presentation.js";
+import { normalizeWorkConversationEntries, type AgentConversationDraft } from "../../application/partners/agent-conversation-presentation.js";
 import { classifyPartnerRunFailure, partnerRunArtifactsFromError, partnerRunFailureFromError, safePartnerRunFailureBody, type PartnerRunFailure } from "../../application/partners/partner-run-failure.js";
 import {
   DISPATCH_POLICY_REASONS,
@@ -648,7 +648,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
               // that this throttle discards must not pay it.
               if (nowMs - lastSnapshotAt < LIVE_CONVERSATION_SNAPSHOT_INTERVAL_MS) return;
               lastSnapshotAt = nowMs;
-              await this.dependencies.agentConversations?.replaceRun(instanceId, runId, normalizeAgentConversationEntries(
+              await this.dependencies.agentConversations?.replaceRun(instanceId, runId, normalizeWorkConversationEntries(
                 { agentId: instanceId, runId, startedAt: progressStartedAt }, conversation(),
               ));
             };
@@ -1246,12 +1246,12 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
       if (hasLiveHistory) {
         // Exceptions/recovery may only supply a final error, not an engine snapshot.
         // Keep the already persisted event timeline; terminal IDs are stable on retry.
-        const terminalEntries = normalizeAgentConversationEntries(
+        const terminalEntries = normalizeWorkConversationEntries(
           { agentId, runId, startedAt: now }, [...fallback.filter(entry => entry.role !== "USER"), ...artifacts, ...terminalError],
         ).map(entry => ({ ...entry, entryId: `terminal:${entry.entryId}` }));
         await this.dependencies.agentConversations.append(agentId, terminalEntries);
       } else {
-        await this.dependencies.agentConversations.replaceRun(agentId, runId, normalizeAgentConversationEntries(
+        await this.dependencies.agentConversations.replaceRun(agentId, runId, normalizeWorkConversationEntries(
           { agentId, runId, startedAt: now }, [...(output.conversation ?? fallback), ...artifacts, ...terminalError],
         ));
       }

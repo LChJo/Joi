@@ -32,6 +32,8 @@ export interface StartReasoningTurnInput {
   /** Live SDK facts only; restored transcript events do not renew supervision. */
   onActivity?: (activity: ReasoningActivity) => void;
   prompt: string;
+  /** Current user reply, provided only to the model request during this business turn. */
+  privateReplyPrompt?: string;
   /** Identifies a bounded repair request within the same business turn. */
   repair?: ReasoningRepair;
   /** Refreshed private reference data for this request, excluded from the durable transcript. */

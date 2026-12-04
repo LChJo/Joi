@@ -47,7 +47,10 @@ export class UserQuestionService {
     const saved = await this.dependencies.store.enqueue(normalizeUserQuestion(input,now),now);
     this.#notify(input.scope); return questionDto(saved);
   }
-  async list(scope: UserQuestionScope): Promise<UserQuestionDto[]> { return (await this.dependencies.store.list(scope)).map(questionDto); }
+  async list(scope: UserQuestionScope): Promise<UserQuestionDto[]> {
+    const records = await this.dependencies.store.list(scope);
+    return records.filter(record => scope.kind !== "GOAL" || record.status === "ACTIVE" || record.status === "QUEUED").map(questionDto);
+  }
   async recoveryRecords(scope: UserQuestionScope): Promise<UserQuestionRecord[]> { return this.dependencies.store.list(scope); }
   async answer(scope: UserQuestionScope, questionId: string, input: AnswerUserQuestionInput): Promise<UserQuestionDto> {
     const question = await this.dependencies.store.get(questionId);

@@ -108,6 +108,82 @@ async function setupAnsweredDependency(currentSnapshot = false) {
 }
 
 describe("goal question queue", () => {
+  it("carries an unfinished one-time reply through another clarification and consumes it only after recovery", async () => {
+    const s = await setup();
+    try {
+      const firstReply = "Inspect the existing report once";
+      const scope = { goalInputId:s.goal.inputId, workbenchId:s.workbench.workbenchId };
+      const requirements = new SqliteGoalRequirementsRepository(s.fixture.database);
+      const answer = async (text: string) => {
+        const active = (await s.list()).find(question => question.status === "ACTIVE");
+        assert(active);
+        await s.questions.answer(active.scope, active.questionId, { version:active.version, text });
+        const pending = s.resumes().find(row => row.status === "PENDING");
+        assert(pending);
+        return String(pending.input_id);
+      };
+      await s.repository.requireClarification(s.goal.inputId,"question_required","Which report should I inspect?");
+      const first = await answer(firstReply);
+      await s.repository.createTurn({inputId:first,turnId:"review-first",workbenchId:scope.workbenchId,sessionId:"s",createdAt:s.fixture.clock.now().toISOString()});
+      await requirements.ensure(scope);
+      for (const sourceRevision of [1,2]) await requirements.readSource({...scope,turnId:"review-first",sourceRevision,offset:0});
+      await requirements.update({...scope,turnId:"review-first",expectedRevision:0,processedSourceRevision:2,retirements:[],upserts:[
+        {id:"goal",text:"Complete the review",kind:"OBJECTIVE",scope:"GLOBAL",mandatory:true,source:{sourceRevision:1,start:0,end:1}},
+      ]});
+      await requirements.checkpointTurn(scope.goalInputId,"review-first",1);
+      await s.repository.requireClarification(first,"question_required","Which section should I inspect?");
+      await s.repository.completeInput(first,"review-first");
+      const second = await answer("The final section");
+      expect(second).not.toBe(first);
+      expect((await s.repository.loadInput(second))?.pendingReplySources).toEqual([2]);
+      expect((await requirements.readSource({...scope,sourceRevision:2,offset:0})).text).toBe(firstReply);
+      await s.repository.createTurn({inputId:second,turnId:"review-second",workbenchId:scope.workbenchId,sessionId:"s",createdAt:s.fixture.clock.now().toISOString()});
+      await requirements.readSource({...scope,turnId:"review-second",sourceRevision:3,offset:0});
+      await requirements.update({...scope,turnId:"review-second",expectedRevision:1,processedSourceRevision:3,retirements:[],upserts:[]});
+      await requirements.checkpointTurn(scope.goalInputId,"review-second",1);
+      await s.repository.resumeGoal({inputId:second,turnId:"review-second",requirementsRevision:1});
+      await s.repository.completeInput(second,"review-second");
+      expect((await s.repository.loadInput(second))?.pendingReplySources).toBeUndefined();
+      expect((await s.repository.loadInput(first))?.body).not.toContain(firstReply);
+      expect((await requirements.readSource({...scope,sourceRevision:2,offset:0})).text).toBe("");
+      expect((await requirements.readSource({...scope,sourceRevision:3,offset:0})).text).toBe("");
+    } finally {s.questions.close();await s.fixture.close();}
+  });
+
+  it.each(["before", "after"] as const)("keeps a temporary answer when its partner fails %s leader settlement, then discards it on completion", async timing => {
+    const s = await setup();
+    try {
+      await s.ask("a");
+      const [question] = await s.list();
+      assert(question);
+      await s.questions.answer(question.scope, question.questionId, { version:question.version, text:"Inspect this one ticket now" });
+      const scope = { goalInputId:s.goal.inputId, workbenchId:s.workbench.workbenchId };
+      const requirements = new SqliteGoalRequirementsRepository(s.fixture.database);
+      const resumeId = String(s.resumes()[0]?.input_id);
+      const turnId = "handle-once";
+      await s.repository.createTurn({inputId:resumeId, turnId, workbenchId:scope.workbenchId, sessionId:"s", createdAt:s.fixture.clock.now().toISOString()});
+      await requirements.ensure(scope);
+      for (const sourceRevision of [1,2]) await requirements.readSource({...scope,turnId,sourceRevision,offset:0});
+      await requirements.update({...scope,turnId,expectedRevision:0,processedSourceRevision:2,retirements:[],upserts:[
+        {id:"goal",text:"Complete the review",kind:"OBJECTIVE",scope:"GLOBAL",mandatory:true,source:{sourceRevision:1,start:0,end:1}},
+      ]});
+      await requirements.checkpointTurn(scope.goalInputId,turnId,1);
+      await s.repository.resumeGoal({inputId:resumeId,turnId,requirementsRevision:1});
+      const failWork = () => s.fixture.database.transaction(db=>db.prepare("UPDATE work_items SET status='FAILED' WHERE work_id='work-a'").run());
+      if (timing === "before") failWork();
+      await s.repository.completeInput(resumeId,turnId);
+      expect((await s.list())[0]?.answer?.text).toBe("Inspect this one ticket now");
+      expect((await s.repository.loadInput(resumeId))?.body).not.toContain("Inspect this one ticket now");
+      if (timing === "after") failWork();
+      expect((await s.list())[0]?.answer?.text).toBe("Inspect this one ticket now");
+      expect((await requirements.readSource({...scope,sourceRevision:2,offset:0})).text).toBe("Inspect this one ticket now");
+      s.fixture.database.transaction(db=>db.prepare("UPDATE work_items SET status='COMPLETED' WHERE work_id='work-a'").run());
+      expect((await s.list())[0]?.answer).toMatchObject({source:"USER",text:""});
+      expect((await requirements.readSource({...scope,sourceRevision:2,offset:0})).text).toBe("");
+      expect(await s.questions.list(question.scope)).toEqual([]);
+    } finally {s.questions.close();await s.fixture.close();}
+  });
+
   it.each(["historical", "current-snapshot", "new"] as const)("reconciles a delivered answer with a dependent, independent Work and pending synthesis (%s)", async mode => {
     const s = await setupAnsweredDependency(mode === "current-snapshot");
     if (mode === "new") await s.finishAnswer();
@@ -391,6 +467,7 @@ describe("goal question queue", () => {
       expect(resumes).toHaveLength(1);
       for (const text of ["问题 a？","答案 A","action-a","work-a","问题 b？","答案 B","action-b","work-b"]) expect(resumes[0]?.body).toContain(text);
       expect((await s.list()).map(q => [q.status,q.delivery])).toEqual([["ANSWERED","DELIVERED"],["ANSWERED","DELIVERED"]]);
+      expect(await s.questions.list(first.scope)).toEqual([]);
       const resumeId = String(resumes[0]?.input_id);
       await s.repository.createTurn({ inputId: resumeId,workbenchId: s.workbench.workbenchId,turnId: "resume-both",sessionId: "resume",createdAt: s.fixture.clock.now().toISOString() });
       await s.repository.resumeGoal({ inputId: resumeId,turnId: "resume-both" });
@@ -474,7 +551,7 @@ describe("goal question queue", () => {
       await s.repository.applyAnsweredGoalQuestion(question.questionId);
       const goal = await s.repository.loadInput(s.goal.inputId);
       const supplement = "[问答补充，不构成独立授权或本人签署]\n使用测试环境";
-      expect(goal?.body).toContain(supplement);
+      expect(goal?.body).not.toContain(supplement);
       expect(goal?.body).not.toContain(source);
       expect(goal?.body).not.toContain("[用户补充] 使用测试环境");
       const requirementSources = s.fixture.database.transaction(db => db.prepare(

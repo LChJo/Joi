@@ -20,7 +20,7 @@ class FakeInboxRepository implements JoiInboxRepository {
     if (record.status !== "CLARIFICATION_REQUIRED") return null;
     if (patch.expectedReasonCode !== undefined && record.clarificationReasonCode !== patch.expectedReasonCode) return null;
     const next: JoiInboxRecord = {
-      body: patch.text === undefined ? record.body : `${record.body}\n\n[用户补充] ${patch.text}`,
+      body: record.body,
       createdAt: record.createdAt,
       idempotencyKey: record.idempotencyKey,
       inputId: record.inputId,
@@ -101,11 +101,11 @@ class FakeInboxRepository implements JoiInboxRepository {
     return next;
   }
 
-  async retry(inputId: string, patch: { text?: string }): Promise<JoiInboxRecord | null> {
+  async retry(inputId: string, _patch: { text?: string }): Promise<JoiInboxRecord | null> {
     const record = this.records.get(inputId);
     if (record?.status !== "CONSUMED" || record.dismissedAt !== undefined) return null;
     const next: JoiInboxRecord = {
-      body: patch.text === undefined ? record.body : `${record.body}\n\n[用户补充] ${patch.text}`,
+      body: record.body,
       createdAt: record.createdAt,
       idempotencyKey: record.idempotencyKey,
       inputId: record.inputId,
@@ -213,7 +213,7 @@ describe("JoiInboxService.clarify", () => {
     const repository = new FakeInboxRepository();
     repository.records.set("clarify-2", record({ body: "归属？", inputId: "clarify-2" }));
     const dto = await serviceWith(repository).clarify({ inputId: "clarify-2", text: "是登录模块" });
-    expect(dto.textPreview).toBe("归属？ [用户补充] 是登录模块");
+    expect(dto.textPreview).toBe("归属？");
   });
 
   it("resumes a partner-selection clarification with a validated stable partner id", async () => {
@@ -223,10 +223,13 @@ describe("JoiInboxService.clarify", () => {
     }));
     const service = serviceWith(repository, [], { inspect: async () => selectablePartner });
 
+    const clarify = vi.spyOn(repository, "clarify");
     const dto = await service.clarify({ inputId: "partner-choice", partnerId: "partner-1" });
 
     expect(dto).toMatchObject({ inputId: "partner-choice", status: "PENDING" });
-    expect(repository.records.get("partner-choice")?.body).toContain("partnerId=partner-1");
+    expect(clarify.mock.calls[0]?.[0]).toBe("partner-choice");
+    expect(clarify.mock.calls[0]?.[1].text).toContain("partnerId=partner-1");
+    expect(dto.textPreview).toBe("分析附件");
   });
 
   it("rejects partner selection for the wrong clarification, unavailable partners and mixed resolutions", async () => {
@@ -363,7 +366,7 @@ describe("JoiInboxService.retry", () => {
     const repository = new FakeInboxRepository();
     repository.records.set("failed-2", record({ body: "分析沙堡项目", failedAt: "2026-08-01T00:00:04.000Z", failureCount: 8, failureReasonCode: "work_dispatch_failed", inputId: "failed-2", status: "CONSUMED" }));
     const dto = await serviceWith(repository).retry({ inputId: "failed-2", text: "已修复搭档技能配置" });
-    expect(dto.textPreview).toBe("分析沙堡项目 [用户补充] 已修复搭档技能配置");
+    expect(dto.textPreview).toBe("分析沙堡项目");
     expect(dto.status).toBe("PENDING");
   });
 });

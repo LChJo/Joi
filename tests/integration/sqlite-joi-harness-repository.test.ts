@@ -2319,7 +2319,7 @@ describe("SqliteJoiHarnessRepository", () => {
       const { goalInputId, question } = await seedQuarantinedReview(fixture, repository, "open");
       const patch = { text: "Only fill the evidence gap.", expectedQuestionId: question.questionId, expectedQuestionVersion: question.questionVersion };
       const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
-      expect(await inbox.clarify(goalInputId, patch)).toMatchObject({ status: "ROUTED", body: "goal body\n\n[用户补充] Only fill the evidence gap." });
+      expect(await inbox.clarify(goalInputId, patch)).toMatchObject({ status: "ROUTED", body: "goal body" });
       expect(await new SqliteJoiInboxRepository(fixture.database, fixture.clock).clarify(goalInputId, patch)).toBeNull();
       expect(fixture.database.transaction((db) => db.prepare("SELECT kind,body FROM joi_goal_requirement_sources WHERE goal_input_id = ? ORDER BY source_revision").all(goalInputId)))
         .toEqual([{ kind: "LEGACY", body: "goal body" }, { kind: "USER", body: "Only fill the evidence gap." }]);

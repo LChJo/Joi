@@ -1,3 +1,4 @@
+import { readableWorkAssignment } from "./work-assignment-presentation.js";
 import { abbreviateAbsolutePaths } from "../../domain/text/path-abbreviation.js";
 import type { AgentConversationEntryDto } from "../../../shared/joi.js";
 
@@ -161,6 +162,12 @@ function chunks(value: string): string[] {
   const result: string[] = [];
   for (let offset = 0; offset < value.length; offset += MAX_CHUNK) result.push(value.slice(offset, offset + MAX_CHUNK));
   return result;
+}
+
+export function normalizeWorkConversationEntries(context: { agentId: string; runId: string; startedAt: string }, drafts: AgentConversationDraft[]): NormalizedAgentConversationEntry[] {
+  return normalizeAgentConversationEntries(context, drafts.map(draft =>
+    draft.role === "USER" && draft.kind === "MARKDOWN" && draft.steeringTurnId === undefined && draft.text !== undefined
+      ? { ...draft, text: readableWorkAssignment(draft.text) } : draft));
 }
 
 export function normalizeAgentConversationEntries(

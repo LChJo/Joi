@@ -35,8 +35,8 @@ export interface RequirementsUpdate {
   workbenchId: string;
   expectedRevision: number;
   processedSourceRevision: number;
-  upserts: GoalRequirement[];
-  retirements: { id: string; source: RequirementSource; explicitUserCorrection?: true }[];
+  upserts: (GoalRequirement & { historyKind?: "LESSON" })[];
+  retirements: { id: string; summary?: string; source: RequirementSource; explicitUserCorrection?: true }[];
   expiredExecutionRepairs?: { id: string; source: RequirementSource; explicitOccurrenceScope: boolean }[];
 }
 

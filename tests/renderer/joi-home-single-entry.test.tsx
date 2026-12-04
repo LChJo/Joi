@@ -184,7 +184,7 @@ it("ASK-09 keeps the home question compact, then moves its receipt to collapsed 
   const answer = vi.spyOn(api, "answerQuestion").mockImplementation(async () => {
     await Promise.resolve();
     feed.mockResolvedValue({
-      goals: [{ ...base, status: "COMPLETED", completionSummary: "评估结果", questions: [answered] }],
+      goals: [{ ...base, status: "COMPLETED", completionSummary: "评估结果", requirementHistory: ["补充1：后续仅进行只读评估"], questions: [answered] }],
       thinking: [], unassignedActions: [],
     });
     return answered;
@@ -199,21 +199,22 @@ it("ASK-09 keeps the home question compact, then moves its receipt to collapsed 
   }));
   const result = await screen.findByRole("button", { name: "打开「架构评估」的最终结果全文" });
   expect(screen.queryByText(question.question)).not.toBeInTheDocument();
-  expect(screen.queryByText("问答记录")).not.toBeInTheDocument();
+  expect(screen.queryByText("需求变更")).not.toBeInTheDocument();
   fireEvent.click(result);
   const drawer = screen.getByRole("dialog");
-  const toggle = within(drawer).getByText("问答记录", { selector: "summary" });
-  expect(within(drawer).getByText("只读评估并给出建议")).not.toBeVisible();
+  const toggle = within(drawer).getByText("需求变更", { selector: "summary" });
+  expect(within(drawer).getByText("补充1：后续仅进行只读评估")).not.toBeVisible();
   fireEvent.click(toggle);
-  expect(within(drawer).getByText("只读评估并给出建议")).toBeVisible();
+  expect(within(drawer).getByText("补充1：后续仅进行只读评估")).toBeVisible();
   fireEvent.click(toggle);
-  expect(within(drawer).getByText("只读评估并给出建议")).not.toBeVisible();
+  expect(within(drawer).getByText("补充1：后续仅进行只读评估")).not.toBeVisible();
   fireEvent.click(within(drawer).getByRole("button", { name: "查看详情" }));
   const detail = screen.getByRole("dialog");
-  expect(within(detail).getByText("只读评估并给出建议")).not.toBeVisible();
-  fireEvent.click(within(detail).getByText("问答记录", { selector: "summary" }));
-  expect(within(detail).getByText("只读评估并给出建议")).toBeVisible();
+  expect(within(detail).getByText("补充1：后续仅进行只读评估")).not.toBeVisible();
+  fireEvent.click(within(detail).getByText("需求变更", { selector: "summary" }));
+  expect(within(detail).getByText("补充1：后续仅进行只读评估")).toBeVisible();
   expect(within(detail).queryByText("回答已交付。")).not.toBeInTheDocument();
+  expect(within(detail).queryByText("只读评估并给出建议")).not.toBeInTheDocument();
 });
 
 describe("Workbench context center", () => {

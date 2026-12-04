@@ -882,6 +882,11 @@
     "description": "chat.questionQueueLabel",
     "placeholders": {}
   },
+  "chatGoalRequirementHistory": "Requirement changes",
+  "@chatGoalRequirementHistory": {
+    "description": "chat.goalRequirementHistory",
+    "placeholders": {}
+  },
   "chatGoalQuestionHistory": "Question history",
   "@chatGoalQuestionHistory": {
     "description": "chat.goalQuestionHistory",

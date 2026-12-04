@@ -195,7 +195,7 @@ class _ResultReaderPageState extends State<ResultReaderPage> {
                 else
                   MessageBody(_body!),
                 if (!widget.fromHistory)
-                  GoalQuestionHistory(questions: widget.goal.questions),
+                  GoalRequirementHistory(entries: widget.goal.requirementHistory),
               ],
             ),
             if (_menu)

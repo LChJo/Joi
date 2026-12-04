@@ -176,8 +176,8 @@
       "location": {
         "path": "src/shared/joi.ts"
       },
-      "hash": "96071b8aa8b92701e9a37870a3089a2a0cd6cf5e77198a9bc3bd0783cf1f08f0",
-      "observedAt": "2026-12-03T04:40:35.011Z",
+      "hash": "29dc92428c3b6ab8770a0ae0099caa47cdda5a1974bcddd670d36aee61adcc5b",
+      "observedAt": "2026-12-03T10:10:10.906Z",
       "range": {
         "startLine": 1,
         "endLine": 926
@@ -568,8 +568,8 @@
         "path": "src/main/application/partners/agent-conversation-presentation.ts"
       },
       "claim": "Conversation normalization preserves explicit tool lifecycle facts alongside bounded secret-masked presentation text. Complete final goal answers retain Markdown and public sanitization without fixed character truncation. Verified steering drafts retain a stable supplemental turn identity and one sanitized display entry.",
-      "hash": "fac86d37010490c3aea06cb57d5066fb666cc2122005448b79b12ed408f177b5",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "398f639765ee872bbf26a077a72a2a9cfb5a8674aa8f9ed5a92282e8223b8dc8",
+      "observedAt": "2026-12-03T10:10:10.906Z",
       "range": {
         "startLine": 1,
         "endLine": 196
@@ -844,15 +844,15 @@
     {
       "id": "5bc37929-aa0f-458c-98ae-57aa0ea8090e",
       "kind": "document",
-      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained. AC-24/55/65 group enabled networks above disabled networks while retaining each group's configured order and toggling membership on status changes. AC-35/46/51/53 require reusable global partner templates and Work-only concrete briefs; obvious project binding facts are rejected before registration with bounded correction. AC-43/48/52/53 specify that the leader routing editor starts collapsed, shows the saved order mode and only changes configuration on save.",
+      "claim": "AC-50 and HIST-02 scope direct replies, including workbench-selection recovery, to the original input result. A first-source tool-free answer avoids Work contract processing and requires no roadmap, review, feedback, or historical settlement. AC-47 distinguishes first Workbench assignment from recovery. A confirmed fresh input is queued again under its own identity. AC-UPD-01 covers stable GitHub comparison, verified downloads, platform installation behavior and backup access. AC-55 uses the selected network's current model for new Pi runs, status and probes. AC-44/66 and AC-PERF-01 cover continued goal planning after layer 32, a durable automatic review allowance and the desktop 100-layer window. Android acceptance adds goal route map paging, recovery visibility, bounded Agent list refresh, task archive and restore, completed-turn branching and valid Flutter ICU resources. Large-goal performance acceptance independently bounds fixture setup, 40 live concurrency samples and individual HTTP requests. AC-24/55 cover compact provider buttons with General Platform last in initial connection and Add network. AC-65 covers explicit Antigravity region errors, unclassified 403 responses, editable Antigravity model suggestions, provider-side validation and documented Neon window and conservative output default, explicit output override subject to observed limits, thinking and output-aware compaction defaults. Antigravity manual sign-in remains available if the registered callback port is occupied or reserved. Sign-in and refresh require a configured desktop OAuth client. AC-66 covers scheduled top-ups, repeated gaps, and continuation with new instructions. AC-37/48 specifies a shared resizable conclusion and detail layout with full-height hit area and navigation bounds. AC-53 covers answered card state, safe same-goal scheduling priority, stale synthesis suppression and preloaded review receipts. Android negotiates the new continuation action and preserves the original question version. AC-40/53 requires goal-scoped recorded model identity without guessing unavailable history. AC-66 also covers explicit occurrence lifetimes, independently settled runs and advisory-only rejection. Links the planned Actor stability redesign and ACT-STAB acceptance; this link does not claim the redesign is implemented. Subsequent review records R-01 to R-05 as reproduced and unresolved; existing passing tests do not close these invariants. AC-GOAL-CONT-30 also bounds structured continuation to material current gaps and preserves occurrence-specific repair history. The AC-PERF-01 performance suite runs separately from unrelated test files after functional tests, preserving concurrent HTTP workload and thresholds. Long-goal efficiency acceptance maps AC-46/53/64/67 to terminal dispatch, scoped independent chains, revalidated prior coverage, incremental continuation, transactional progress timestamps and aggregated diagnostics. CHAT-51 supersedes the global managed run base for new Work; existing directory identities are retained. AC-24/55/65 group enabled networks above disabled networks while retaining each group's configured order and toggling membership on status changes. AC-35/46/51/53 require reusable global partner templates and Work-only concrete briefs; obvious project binding facts are rejected before registration with bounded correction. AC-43/48/52/53 specify that the leader routing editor starts collapsed, shows the saved order mode and only changes configuration on save. AC-37/44/48 and ASK-09 require source-backed historical splitting, goal-scoped unfinished reply recovery, independent mixed-reply provenance retention and Work failure recovery. Splitting requires the complete aggregate to match independently saved sources.",
       "location": {
         "path": "docs/07-roadmap-and-acceptance.md"
       },
-      "hash": "20973c1cf256607d0ebbf6028efca475bcd6c0caccca8d58f3a848eb4f7d6149",
-      "observedAt": "2026-12-03T09:06:23.232Z",
+      "hash": "f4ec2ab9a10fc14b3c85ef636cbd8f593c9b8d8d7a0a12898cec0bbcfd404a66",
+      "observedAt": "2026-12-03T15:43:45.363Z",
       "range": {
         "startLine": 1,
-        "endLine": 838
+        "endLine": 840
       }
     },
     {
@@ -1002,8 +1002,8 @@
       "location": {
         "path": "src/main/application/ports/primary-reasoning-runtime.ts"
       },
-      "hash": "b0552addc8a0ab9f9d2e15701239907e6dfa6e29b838583f562c319970cbbdb4",
-      "observedAt": "2026-11-30T06:41:14.602Z",
+      "hash": "b40484e2444634271f20191549bbee859ea9083f62e6f6915b86523f4e99b9a3",
+      "observedAt": "2026-12-03T10:10:10.907Z",
       "range": {
         "startLine": 1,
         "endLine": 102
@@ -1072,8 +1072,8 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-reasoning-runtime.ts"
       },
-      "hash": "d4854bd0d29e45d20bba863ebd325157de2ecb263ee09bf53974893605814fb8",
-      "observedAt": "2026-12-03T04:40:35.255Z",
+      "hash": "4a0da59335406784724b7c160d22d963e1efcbf40d41189744e1bfb4b8f2953c",
+      "observedAt": "2026-12-03T10:10:10.907Z",
       "range": {
         "startLine": 1,
         "endLine": 454
@@ -1618,8 +1618,8 @@
         "path": "src/renderer/JoiHome.tsx"
       },
       "claim": "Model forms preserve editable compaction occupancy and explicit reset. The Workbench displays write admission waits distinctly from read admission waits. The homepage, clarification and continuation composers share Enter submission, Shift+Enter line breaks and IME confirmation handling. The workbench and goal partner records share the ordinary Markdown and tool disclosure layout, retaining history, artifacts and explicit local trace actions. First and older pages read messages independently of card aggregation. Active refresh also reads live status and bridges missing pages. Goal detail, home and unassigned ordinary questions render the compact pending queue and versioned answers; resolved questions appear under a collapsed history in goal details and the result drawer, and independent structured confirmations retain their existing separate controls. Both Agent lists offer page navigation with the last successful view retained after errors and the selected transcript preserved across pages. Goal detail requests and displays at most 100 recent Agent cards. Goal failure notices localize recognized reason codes, show the completed Work count and give relevant recovery guidance. Model networks offer Codex subscription, desktop-only account facts and reauthorization. Saving edited settings invokes validation once, reflects the returned state, and preserves the saved revision on validation failure. Ordering and validation are on the card. Disabled connections offer Enable through the same probe. Editing, reauthorization, disable and delete are in the menu. The platform chooser places General Platform after the named providers and applicable desktop subscriptions. Antigravity model cards display region eligibility and generic 403 separately, and the editor offers editable recommended model IDs and retains operation notices on the relevant card. Paused goals support three actions and a retained supplement draft through the original question version. Home detail and conclusion drawers share the active width preference and use the same resize control. Agent cards display an answered queue and a historical continuation with their localized labels. Goal Agent card subtitles show the available recorded network and model, or the localized unrecorded state. Inspection countdown is rendered at the end of the Agent/Work progress row, refreshing only the timer element each second. Only active goals show queued suffix; terminal or unknown agent outcomes outrank stale wait/phase or historical continuation hints. Continuation controls display the host deadline countdown on home and detail without issuing a client-side automatic mutation. Model network settings partition the configured list by DISABLED status, keep original priority labels, and reorder only the neighboring visible source within the same partition while retaining all other slots.",
-      "hash": "99053a8e5c4d92e1189cc189718ad66c01ee6867153b1f9a87d0a7084dcb0ce0",
-      "observedAt": "2026-12-03T06:26:58.166Z",
+      "hash": "d5ed6f4de0b5d512100e29a5c795d3c578add866c91984d98d08792afe19ef2b",
+      "observedAt": "2026-12-03T10:10:10.907Z",
       "range": {
         "startLine": 1,
         "endLine": 2108
@@ -1632,8 +1632,8 @@
         "path": "tests/renderer/joi-home-single-entry.test.tsx"
       },
       "claim": "Direct renderer tests check editable model settings, safe Workbench projections and write-wait labels before Pi session startup. Clarification and continuation regressions preserve IME confirmation and submit the intended payload with Enter. Shared partner tool disclosures preserve artifact actions, opted-in trace access and safe live states. Goal detail opens a goal-scoped message page independently of live status. Goal question regression covers two-line home input, manual submission, and expandable question-and-answer pairs without delivery receipts in detail and result drawers. Goal detail requests only the recent 100 Agent cards on entry and from the result drawer. Report failure regressions cover legacy synthesis codes, specific reference rejection and model quota while preserving visible completed Work. Safety and content refusal cards show model policy guidance. The homepage route regression checks that historical paths mount after their layer is expanded. First-run tests verify that General Platform is last on desktop and browser. Model connection tests verify region and generic 403 copy, editable Antigravity recommendations, arbitrary and blank ID submission, and a card-local save error that survives list refreshes until the next action on that card. Drawer regression checks conclusion resize, width retention into details, navigation bounds, keyboard adjustment and responsive fallback. Goal card tests cover recorded network/model names and absent history. Current lifecycle cards show attributed queue state without duplicate anonymous rows; archived entries remain on the archive screen. Checks live one-second countdown, expiry, placement in progress, absence of explanatory line and busy main-owner suppression. Regresses terminal agent projection when stale active phase remains. Desktop renders an expired host deadline without client mutation and hides timer on older data. Model network regression verifies enabled-above-disabled grouping including degraded sources, in-group reorder payload and boundary controls, and membership changes on enable/disable without hidden order writes.",
-      "hash": "73061dd7bb283f66c534cccccffe5033e48583b1ef01f95aa92a414dc4706712",
-      "observedAt": "2026-12-03T06:26:58.167Z",
+      "hash": "2f24b256b4d9a8ff49b8bd2290c53d99856c00cb33551dbc4de38747ebf7561b",
+      "observedAt": "2026-12-03T10:10:10.908Z",
       "range": {
         "startLine": 1,
         "endLine": 2770
@@ -1660,8 +1660,8 @@
       "location": {
         "path": "apps/joi_mobile/l10n/app_en.arb"
       },
-      "hash": "89ac1db912872b3bd51f977da8e0485193fbffa6e3ce82995ef64977a275d85a",
-      "observedAt": "2026-12-03T09:10:58.060Z",
+      "hash": "ec9a67d9a40fa4bd6c6352f5a9f4fd628d7586d5b00cf586edb38a5d0128a560",
+      "observedAt": "2026-12-03T10:10:10.908Z",
       "range": {
         "startLine": 1,
         "endLine": 11160
@@ -1688,8 +1688,8 @@
       "location": {
         "path": "apps/joi_mobile/lib/i18n_messages.dart"
       },
-      "hash": "88389142e0113ed982618e278bffd42cd03a439c3ff711a129f18c984025d944",
-      "observedAt": "2026-12-03T09:10:58.065Z",
+      "hash": "93e26f9c9ab7e6481096068ed6db79a8edbdbbcc2826a48c2873f511130d32ef",
+      "observedAt": "2026-12-03T10:10:10.909Z",
       "range": {
         "startLine": 1,
         "endLine": 7788
@@ -1716,8 +1716,8 @@
       "location": {
         "path": "apps/joi_mobile/lib/remote_controller.dart"
       },
-      "hash": "1f0f4823c92f10e37fea8ed2efc28d63312845319758954a0c4e16086a217b0d",
-      "observedAt": "2026-11-28T17:04:11.741Z",
+      "hash": "2ba88344328f4dcb76e7cbb7ce0a7db84fcce1872ffbb4c10f07b4cbde1cf70a",
+      "observedAt": "2026-12-03T10:10:10.909Z",
       "range": {
         "startLine": 1,
         "endLine": 703
@@ -1772,8 +1772,8 @@
       "location": {
         "path": "resources/locales/en/chat.json"
       },
-      "hash": "01ca89635e82151c9c25568f4e2c7be170385ea277893d9474d2cc1536269775",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "2cd70f5ec06df57b6eb6e2eab5decef51fcd87d66b304aa964bd2eaa62822ba8",
+      "observedAt": "2026-12-03T10:10:10.909Z",
       "range": {
         "startLine": 1,
         "endLine": 246
@@ -1814,8 +1814,8 @@
       "location": {
         "path": "src/renderer/RemoteJoiApp.tsx"
       },
-      "hash": "861ac1b60578f02206e13f29a524fa4510fbe2f32fb351fb94b926bd5b31e612",
-      "observedAt": "2026-11-19T12:43:34.997Z",
+      "hash": "59851bdc36520a718a40ce8ed45d4e91883b51189b6541adb3af61492ee0ce40",
+      "observedAt": "2026-12-03T10:10:10.910Z",
       "range": {
         "startLine": 1,
         "endLine": 146
@@ -1842,8 +1842,8 @@
       "location": {
         "path": "src/shared/i18n/generated.ts"
       },
-      "hash": "305f897a60f60f2803b50e552ac02a4869ca86c468fe36adaa180a0073b3fd38",
-      "observedAt": "2026-12-03T09:10:58.066Z",
+      "hash": "650c2b7b521ae92da1c125335432ca64a3ccda44704c175fcac469cb99cd3942",
+      "observedAt": "2026-12-03T10:10:10.910Z",
       "range": {
         "startLine": 1,
         "endLine": 9835
@@ -1870,8 +1870,8 @@
       "location": {
         "path": "tests/renderer/remote-joi-app.test.tsx"
       },
-      "hash": "63d426a0d5e3215ba252ed168e5e4a7089c85e0ae93c47d525683ddf2cd3e8b8",
-      "observedAt": "2026-11-19T12:43:34.997Z",
+      "hash": "9ad6a0de5934e3391cb2edaddb2ffa33b79d7e1e4c02e752ac9c7c8702445961",
+      "observedAt": "2026-12-03T10:10:10.911Z",
       "range": {
         "startLine": 1,
         "endLine": 177
@@ -1982,8 +1982,8 @@
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "981d86fac8cb25b76d0a879e68b06f944161c092f97f78fd5b1a1dd6bbecbe76",
-      "observedAt": "2026-12-03T04:40:35.696Z",
+      "hash": "2e46ce71aacdbe798db09039402e35d1b2d74ef179176ace4dd95ab20f84ea5b",
+      "observedAt": "2026-12-03T10:10:10.911Z",
       "range": {
         "startLine": 1,
         "endLine": 73
@@ -2038,8 +2038,8 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-workbench-agent-repository.ts"
       },
-      "hash": "35c36da51c6dbfd0f9aafdb814bae6bbe37a9dfdff6959d0057c3ea9742c4a07",
-      "observedAt": "2026-11-28T06:21:02.275Z",
+      "hash": "d25fe01080ce160e0f985681d918ab7b9993677d3178eec343543255d81609ef",
+      "observedAt": "2026-12-03T10:10:10.911Z",
       "range": {
         "startLine": 1,
         "endLine": 533
@@ -2094,8 +2094,8 @@
       "location": {
         "path": "src/main/infrastructure/pi/joi-requirements-tools.ts"
       },
-      "hash": "822090815be8ca8724395200eb02250e81455e987ced70d6b2ca408e7e0c6e7d",
-      "observedAt": "2026-11-30T06:41:14.602Z",
+      "hash": "7a145970b78e0c56a462a9b0e13bbab3b8773e12232537dd1b243d6cf1c9dd1c",
+      "observedAt": "2026-12-03T10:10:10.926Z",
       "range": {
         "startLine": 1,
         "endLine": 132
@@ -2136,8 +2136,8 @@
       "location": {
         "path": "tests/integration/sqlite-partner-dispatch-instances.test.ts"
       },
-      "hash": "5cb6b09b4fe27265ad9a324b442ab543fbf9a42dcd73ff40e276f6fb3f8a3180",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "5df3754a644cca9d27997bae0acc924e6b731bb11d90a9238bed42682d914ff1",
+      "observedAt": "2026-12-03T10:10:10.927Z",
       "range": {
         "startLine": 1,
         "endLine": 1443
@@ -2412,15 +2412,15 @@
     {
       "id": "321ffa43-c02f-4ddb-aa43-6bd5a3b0546a",
       "kind": "source-code",
-      "claim": "Detail pagination and totals use canonical Work-path visibility before LIMIT/OFFSET while preserving safe Work and decision projections. The summary mode reads safe progress and versions only. Map pages omit progress and carry a separate path ordering revision. The desktop map projects at most the newest 100 populated layers. Its retired layer boundary never decreases. Joi can still navigate the stored history. Path totals, pages and fog links honor that boundary. Routine-created goal detail uses the saved display title without exposing internal execution instructions. Goal detail projects the actual leader source and model revision with its fallback reason.",
+      "claim": "Detail pagination and totals use canonical Work-path visibility before LIMIT/OFFSET while preserving safe Work and decision projections. The summary mode reads safe progress and versions only. Map pages omit progress and carry a separate path ordering revision. The desktop map projects at most the newest 100 populated layers. Its retired layer boundary never decreases. Joi can still navigate the stored history. Path totals, pages and fog links honor that boundary. Routine-created goal detail uses the saved display title without exposing internal execution instructions. Goal detail projects the actual leader source and model revision with its fallback reason. Full goal text appends the recorded requirement history to the independently preserved original.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-goal-detail.ts"
       },
-      "hash": "af434a7d177874dbb7f84c5790690172ba56fa9e818678bc15234c5fe89d88dc",
-      "observedAt": "2026-12-03T04:40:35.812Z",
+      "hash": "4a84529d0b984c2f300ba9a4a0ca7ddf9fec9623865dc95b54182811441333d9",
+      "observedAt": "2026-12-03T15:42:02.595Z",
       "range": {
         "startLine": 1,
-        "endLine": 69
+        "endLine": 70
       }
     },
     {
@@ -2430,8 +2430,8 @@
       "location": {
         "path": "tests/integration/sqlite-joi-harness-repository.test.ts"
       },
-      "hash": "22dde25897b08238dca73fbca92078d7fa227f316c28fbf83bb62d7d038f6e96",
-      "observedAt": "2026-11-28T17:04:11.746Z",
+      "hash": "aae410c57cf1c9b88fe04f3d0eac699930f06d6f7a8c2f5f966da24b882a0ef8",
+      "observedAt": "2026-12-03T10:10:10.927Z",
       "range": {
         "startLine": 1,
         "endLine": 2800
@@ -2678,15 +2678,15 @@
     {
       "id": "972b280a-98e7-48be-b81e-9086e58d83a3",
       "kind": "source-code",
-      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error. An exhausted partner template correction settles with its safe reason instead of a missing-outcome repair. Obsolete partner-answer reviews are consumed before selecting a model.",
+      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error. An exhausted partner template correction settles with its safe reason instead of a missing-outcome repair. Obsolete partner-answer reviews are consumed before selecting a model. Recovery requests reread classified reply sources and handle only unfinished one-time actions without reapplying lasting changes.",
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "553491fcddd0072e5de826da606d658687fd52ae03b70c7c89fe396bf4dfe734",
-      "observedAt": "2026-12-03T06:26:58.183Z",
+      "hash": "e3a5886309d8cd1d185782a932c642abc546ed47d74b6a1c2256be3ae8d68f11",
+      "observedAt": "2026-12-03T15:42:02.595Z",
       "range": {
         "startLine": 1,
-        "endLine": 1029
+        "endLine": 1035
       }
     },
     {
@@ -2706,12 +2706,12 @@
     {
       "id": "bb2f305f-a3a8-48f8-8374-aa0117dcad93",
       "kind": "source-code",
-      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections. Home goal clarification projects the ordinary persisted action deadline; exhausted recovery and user pause hide it. Routine-created goals use their independent saved display title; ordinary goals retain their body-derived title.",
+      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections. Home goal clarification projects the ordinary persisted action deadline; exhausted recovery and user pause hide it. Routine-created goals use their independent saved display title; ordinary goals retain their body-derived title. Original goal text and numbered requirement history are projected without heuristic legacy delimiter splitting.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.ts"
       },
-      "hash": "fba5239d11d8b96f0e3bd1447d8beca9a52e4237223f02492df2c82907c49e28",
-      "observedAt": "2026-11-30T11:24:52.802Z",
+      "hash": "538322033feafac83964625536ff17b8129a56b8a1596fc3c6e9f90619ab32f0",
+      "observedAt": "2026-12-03T15:42:02.595Z",
       "range": {
         "startLine": 1,
         "endLine": 599
@@ -2720,15 +2720,15 @@
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction. Settlement of a versioned answer review queues one reconciliation when a delivered answer still needs a disposition.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction. Settlement of a versioned answer review queues one reconciliation when a delivered answer still needs a disposition. Pending reply source revisions are selected for the goal across recovery inputs, ordered by source revision.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "06999c988f68bfb219047b34092db29c7cc858101484e374391e570b65fe297a",
-      "observedAt": "2026-12-03T06:26:58.184Z",
+      "hash": "13c3be13d3f3890179796b5178450026d5c61120caa0a645bca17c3ea5a9811f",
+      "observedAt": "2026-12-03T15:42:02.595Z",
       "range": {
         "startLine": 1,
-        "endLine": 2114
+        "endLine": 2122
       }
     },
     {
@@ -3186,8 +3186,8 @@
         "path": "src/main/infrastructure/a2a/partner-dispatch-delivery-adapter.ts"
       },
       "claim": "Work joins fair directory admission before engine startup, abandons capacity-only waits and releases generation-fenced resources after verification and durable result storage, before conversation projection. Native continuation and A2A contracts remain intact. Exclusive startup releases unstarted dispatch claims and acknowledges persisted starts for existing result recovery. WAITING_INPUT/WAITING_AUTH bypass completion verification; structured pending questions travel with the authoritative result into one result/queue/gate transaction, replacing post-commit clarification. A resumed question supplies the exact same-Work answer and authoritative pause receipts privately. The resumed Work context separates answer text and receipt source.",
-      "hash": "744f018677e640b41e28ffb2b759fdac9b6b7175d463e0c2158b4f69df70fd52",
-      "observedAt": "2026-11-30T23:24:26.898Z",
+      "hash": "171e5786f662237929133ace707958e74732c7885cd7d0c2b309c47e79ee2eee",
+      "observedAt": "2026-12-03T10:10:10.928Z",
       "range": {
         "startLine": 1,
         "endLine": 1295
@@ -3675,12 +3675,12 @@
       "location": {
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
-      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity. Migration 129 is included in the ordered legacy upgrade sequence. Legacy upgrade includes migration 130 without replaying queued or historical work.",
-      "hash": "859a936f308fd48ed8494e46589ccab7c136e7f51c85aac365a31cce50c03850",
-      "observedAt": "2026-12-03T06:26:58.204Z",
+      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity. Migration 129 is included in the ordered legacy upgrade sequence. Legacy upgrade includes migration 130 without replaying queued or historical work. Migration 134 preserves ambiguous legacy and literal delimiter text when no independent original is available. Incomplete reply-source coverage remains intact; exact reconstruction includes neutral default answers.",
+      "hash": "6ed7abe62addae112bbf0d85b96b2703d7f46f28c24f65b9435b01c4a37f9e92",
+      "observedAt": "2026-12-03T15:43:45.363Z",
       "range": {
         "startLine": 1,
-        "endLine": 1351
+        "endLine": 1391
       }
     },
     {
@@ -3718,8 +3718,8 @@
       "location": {
         "path": "apps/joi_mobile/lib/goal_detail.dart"
       },
-      "hash": "24179449965201401da1aa38bbeb9b87a9e9ed82b4633db833c8a2bcd8f78f44",
-      "observedAt": "2026-11-28T17:04:11.747Z",
+      "hash": "310cb055105958cbf6e80a1e533f55deec09ea60f68eea75c8daf927c551879a",
+      "observedAt": "2026-12-03T10:10:10.929Z",
       "range": {
         "startLine": 1,
         "endLine": 1147
@@ -3732,8 +3732,8 @@
       "location": {
         "path": "apps/joi_mobile/lib/result_reader.dart"
       },
-      "hash": "a27c1742b9eb3dffed4221524bf0e291a885afec5680cf9f6b1126ab79212c90",
-      "observedAt": "2026-11-19T12:43:34.997Z",
+      "hash": "60923fb5c33c68fe1899f4fe2fb3036e50e658e15e2f96d9aea222a283e2dea0",
+      "observedAt": "2026-12-03T10:10:10.929Z",
       "range": {
         "startLine": 1,
         "endLine": 276
@@ -4068,8 +4068,8 @@
       "location": {
         "path": "src/main/application/joi/user-question-service.ts"
       },
-      "hash": "5d6a16c53efcb9d92d5ee652fd5b582ed2a61f3cf8f61e05b3b94c177c19d666",
-      "observedAt": "2026-11-19T11:33:21.991Z",
+      "hash": "f36b2107368cda082e3a8aa7d01600df2cf2bf95ebb73040469966827d40ba29",
+      "observedAt": "2026-12-03T10:10:10.929Z",
       "range": {
         "startLine": 1,
         "endLine": 135
@@ -4166,8 +4166,8 @@
       "location": {
         "path": "src/renderer/UserQuestionCard.tsx"
       },
-      "hash": "d40b8fb69fa714ccc5bb69e5ee2eb3cfbc07ea153b7f890836c449f759a0964a",
-      "observedAt": "2026-11-28T12:47:10.738Z",
+      "hash": "c6431eea94da78689424512524163226521fb552295aa8299b7082b00cbfa3d8",
+      "observedAt": "2026-12-03T10:10:10.929Z",
       "range": {
         "startLine": 1,
         "endLine": 279
@@ -4180,8 +4180,8 @@
       "location": {
         "path": "apps/joi_mobile/lib/user_question_card.dart"
       },
-      "hash": "1be7eae1b2d85fd2d19937437afd6555d284e42a63938e0247aca7e6b4b220c9",
-      "observedAt": "2026-11-28T12:47:10.739Z",
+      "hash": "b6a5c131f0f7b7c0528305ac55c0221f8f8b270f80e79a7f4f83077942b5ed66",
+      "observedAt": "2026-12-03T10:10:10.930Z",
       "range": {
         "startLine": 1,
         "endLine": 666
@@ -4190,12 +4190,12 @@
     {
       "id": "5cc8dd07-5b08-4c9e-a9da-fc71b178abaa",
       "kind": "document",
-      "claim": "ASK-01-12 defines local Pi/child and goal question FIFO/CAS, ACTIVE-only defaults, independent authorization, original-call continuation, canonical delivery proof, atomic goal gate/result writes, safe cursor/history projections and explicit private interrupted recovery across desktop/LAN/negotiated remote/Flutter. It records synthetic SDK/HTTP and widget seams without claiming live-provider quality, physical Android or public-network validation; native and arbitrary A2A question bridges are excluded. Acceptance includes deadline fencing, release of interrupted queue slots, durable retry attempts, individual Work cancellation, and stale refresh handling. Merged migration coverage includes the parent ledger and older draft Ask databases. ASK-09 specifies compact pending forms and expandable one-line answered receipts in ordinary conversations. Goal questions use compact pending forms and a collapsed question history containing only answered pairs on detail and results views; stored question and answer data is unchanged. ASK-02/04/05 require identical actual default answer text for manual and timed-out recommendations, separate provenance, and independent signature and authorization boundaries. The HTTP synthetic provider regression covers direct selection, manual recommendation, and timeout.",
+      "claim": "ASK-01-12 defines local Pi/child and goal question FIFO/CAS, ACTIVE-only defaults, independent authorization, original-call continuation, canonical delivery proof, atomic goal gate/result writes, safe cursor/history projections and explicit private interrupted recovery across desktop/LAN/negotiated remote/Flutter. It records synthetic SDK/HTTP and widget seams without claiming live-provider quality, physical Android or public-network validation; native and arbitrary A2A question bridges are excluded. Acceptance includes deadline fencing, release of interrupted queue slots, durable retry attempts, individual Work cancellation, and stale refresh handling. Merged migration coverage includes the parent ledger and older draft Ask databases. ASK-09 specifies compact pending forms and expandable one-line answered receipts in ordinary conversations. Goal details and results present lasting AI-summarized changes. One-off replies are consumed after handling. ASK-02/04/05 require identical actual default answer text for manual and timed-out recommendations, separate provenance, and independent signature and authorization boundaries. The HTTP synthetic provider regression covers direct selection, manual recommendation, and timeout. Pending replies follow the goal through additional clarification; mixed reply provenance and pending handling are independent. Failed Work preserves its original answer until completion or cancellation.",
       "location": {
         "path": "docs/user-question-acceptance.md"
       },
-      "hash": "1c46ef74c26a936a8881fec04053d3428ecfbe12ec1208462f1eb27b3edb1866",
-      "observedAt": "2026-11-30T23:24:26.898Z",
+      "hash": "8a7e0814cc43a5044d1b3b1fe94f6d509af5f130de2cde8b70e26d8a3e7f6978",
+      "observedAt": "2026-12-03T15:42:02.595Z",
       "range": {
         "startLine": 1,
         "endLine": 40
@@ -4964,12 +4964,12 @@
     {
       "id": "f7f47733-6eb0-4e5b-9a55-3f0ed35829fa",
       "kind": "source-code",
-      "claim": "An actual SQLite dispatch receives only the answered question and paused progress for its own Work. Real requirements and Work gates validate focused first-turn answer receipts, with free text and other active Work retaining ordinary review. Goal queue regressions require the same ordinary recommendation text and neutral context for manual and timeout defaults, preserve the structured source and independent confirmation, and verify distinct answer and receipt fields for resumed Work. Exercises reconciliation alongside dependent and independent Work, concurrent resumption, cancellation and epoch fencing. A current blocked synthesis preserves the resumed Work lifecycle and pending-input liveness gate until Work settles, when the same synthesis becomes dispatchable.",
+      "claim": "An actual SQLite dispatch receives only the answered question and paused progress for its own Work. Real requirements and Work gates validate focused first-turn answer receipts, with free text and other active Work retaining ordinary review. Goal queue regressions require the same ordinary recommendation text and neutral context for manual and timeout defaults, preserve the structured source and independent confirmation, and verify distinct answer and receipt fields for resumed Work. Exercises reconciliation alongside dependent and independent Work, concurrent resumption, cancellation and epoch fencing. A current blocked synthesis preserves the resumed Work lifecycle and pending-input liveness gate until Work settles, when the same synthesis becomes dispatchable. Regressions cover pending replies across two clarification inputs, and preservation of temporary Work answers when failure precedes or follows leader settlement.",
       "location": {
         "path": "tests/integration/sqlite-goal-question-queue.test.ts"
       },
-      "hash": "84146f814165055995fcde19c0d9ae0af9d2e9a046d3cd50cbf679e05feb4f0b",
-      "observedAt": "2026-12-03T03:25:19.202Z"
+      "hash": "9f1459566c22c7d596ec50a3ba33d1c382d813d2a2677783c0f8be527c013e43",
+      "observedAt": "2026-12-03T15:42:02.595Z"
     },
     {
       "id": "dc22756b-ff00-4e66-81f7-f0a2f933a012",
@@ -5006,8 +5006,8 @@
       "location": {
         "path": "tests/integration/sqlite-workbench-agent-feed.test.ts"
       },
-      "hash": "98f605ad9898ba3765a3f1f2fb7d29470cb388437a47076ca041345879875285",
-      "observedAt": "2026-12-01T17:50:34.102Z",
+      "hash": "4752c761b07038c94ab9997b0b934e6605ebf572942aad5415938a4bce9601c9",
+      "observedAt": "2026-12-03T10:10:10.930Z",
       "range": {
         "startLine": 1,
         "endLine": 908
@@ -5034,8 +5034,8 @@
       "location": {
         "path": "src/main/domain/work/goal-requirements.ts"
       },
-      "hash": "7b63cab28d7b643b3f1b5bb99b296fa95b3f0ba102c6b8d134ff18bfb0eb441f",
-      "observedAt": "2026-12-03T06:26:58.221Z",
+      "hash": "a541b19a6467077377c472f21037fbf3cee4bf134bd565525f01cae99cc94407",
+      "observedAt": "2026-12-03T10:10:10.931Z",
       "range": {
         "startLine": 1,
         "endLine": 151
@@ -5562,12 +5562,12 @@
     {
       "id": "0f390eba-79e7-44ea-8352-cd2e5a75e9ce",
       "kind": "source-code",
-      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable.",
+      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable. Synthesis reads the saved goal body without inferring historical reply boundaries.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
       "hash": "eeaa216f559052e5579d06e5481b2b3dfc16c6cf1dd107d10b7e49643f876197",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "observedAt": "2026-12-03T15:42:02.595Z",
       "range": {
         "startLine": 1,
         "endLine": 150
@@ -5804,8 +5804,8 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-requirements-repository.ts"
       },
-      "hash": "6caf3feced56d10011cb623f87cea40a4cebc8a7b098ba42a8e936d176152749",
-      "observedAt": "2026-12-03T06:26:58.234Z",
+      "hash": "9ad930a05421479e6d5c7a5ace1dcf1620f03518e668f7f2e4fd8dee27432ad6",
+      "observedAt": "2026-12-03T10:10:10.943Z",
       "range": {
         "startLine": 1,
         "endLine": 185
@@ -5814,15 +5814,15 @@
     {
       "id": "99e78ddc-efd2-48bd-b2c5-d74eda1ba320",
       "kind": "source-code",
-      "claim": "Disposable SQLite tests prove delayed extraction cannot reactivate a previous occurrence and source-confirmed historical repair is bounded by a newer occurrence, exact source and explicit classification; the actual tool accepts the exact prior-source quote. Prior-Turn, absent and partial page receipts cannot authorize repair; the actual tool succeeds only after rereading the full span and persists the audit reference.",
+      "claim": "Disposable SQLite tests prove delayed extraction cannot reactivate a previous occurrence and source-confirmed historical repair is bounded by a newer occurrence, exact source and explicit classification; the actual tool accepts the exact prior-source quote. Prior-Turn, absent and partial page receipts cannot authorize repair; the actual tool succeeds only after rereading the full span and persists the audit reference. Mixed reply classification and failed-turn retry retain both the pending handling signal and the durable source, then consume only the pending signal on success.",
       "location": {
         "path": "tests/integration/goal-requirements.test.ts"
       },
-      "hash": "1ed9482a5aa3c574f907b4008d6f2a433c010e68f31373dae5dc512057d6247c",
-      "observedAt": "2026-12-03T06:26:58.247Z",
+      "hash": "7219d5690aaba2a0655644e9f8d7973593747e219402fe5b67cdd0a260867a60",
+      "observedAt": "2026-12-03T15:42:02.595Z",
       "range": {
         "startLine": 1,
-        "endLine": 402
+        "endLine": 473
       }
     },
     {
@@ -5888,8 +5888,8 @@
       "location": {
         "path": "src/main/application/ports/joi-coordinator.ts"
       },
-      "hash": "64b784c9c625a7a882147c1e4e1b24bb3510478ebebe311a030be10621c46bd7",
-      "observedAt": "2026-12-03T04:40:36.635Z",
+      "hash": "fd46a73ae56427bdb4f012ad611268778e2e112c7ca02fdf4b16457367ebdce7",
+      "observedAt": "2026-12-03T10:10:10.943Z",
       "range": {
         "startLine": 1,
         "endLine": 131
@@ -6168,8 +6168,8 @@
         "path": "apps/joi_mobile/l10n/app_zh.arb"
       },
       "claim": "Generated Chinese labels include enabled and disabled network groups. Generated messages include the leader model follow, custom and restore order states.",
-      "hash": "0faad6d3289c8a8ae4b90547ce35abb0449577495f4abb510c4b1ca45eb3bbaa",
-      "observedAt": "2026-12-03T09:10:58.063Z",
+      "hash": "bb6eb52416645d0d6a6ea5ee0121e3d736e6046a22f6d1dde747b16ae22085d2",
+      "observedAt": "2026-12-03T10:10:10.944Z",
       "range": {
         "startLine": 1,
         "endLine": 2037
@@ -6182,8 +6182,8 @@
         "path": "apps/joi_mobile/l10n/app_zh_CN.arb"
       },
       "claim": "Generated Chinese regional labels include enabled and disabled network groups. Generated messages include the leader model follow, custom and restore order states.",
-      "hash": "ea21bb262c23614ec03dea24266e22c46dbfe3eaf384e05d080bcbfb4b4d2857",
-      "observedAt": "2026-12-03T09:10:58.064Z",
+      "hash": "8f5603fd33665deb9559c74928d8e738248746df6c00a19692a510cd5f51da43",
+      "observedAt": "2026-12-03T10:10:10.944Z",
       "range": {
         "startLine": 1,
         "endLine": 2037
@@ -6314,6 +6314,26 @@
         "startLine": 1,
         "endLine": 108
       }
+    },
+    {
+      "id": "1cf1c98a-0351-43c6-a167-9b28a1442632",
+      "kind": "source-code",
+      "claim": "Goal reply history and source retention persist separately from pending handling. Legacy original text is recovered only when the complete aggregate matches independent original and reply source evidence. Temporary Work answers survive FAILED and are cleared after COMPLETED or CANCELED when their leader handling is settled.",
+      "location": {
+        "path": "resources/migrations/134_goal_reply_history.sql"
+      },
+      "hash": "65ac64971aa7ef70557cc90b9e21e62d1d8107a05b150fd65412d2d43ca9c07b",
+      "observedAt": "2026-12-03T15:43:45.363Z"
+    },
+    {
+      "id": "daa5a5cf-99a0-44da-b4e7-49dd0e6a9e48",
+      "kind": "source-code",
+      "claim": "Classified replies remain pending across input identities within the same goal, including mixed replies whose source is retained for provenance. Successful handling settles the pending receipt and clears consumed resume bodies, preserving cited sources.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-requirement-history.ts"
+      },
+      "hash": "c59529195fced60ccb6b7b209c37966825d17db05d3beb2ead0fcf04a5494b5b",
+      "observedAt": "2026-12-03T15:42:02.595Z"
     }
   ]
 }

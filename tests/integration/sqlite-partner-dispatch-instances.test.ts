@@ -519,7 +519,9 @@ describe("partner dispatch instance routing", () => {
       expect(dispatched[0]).not.toContain("改代码");
       expect(dispatched[0]).not.toContain("T26");
       const entries = database.transaction((connection) => connection.prepare("SELECT text FROM workbench_agent_conversation_entries WHERE role = 'USER'").all());
-      expect(entries).toEqual([{ text: dispatched[0] }]);
+      expect(entries).toHaveLength(1);
+      expect(entries[0]?.text).toContain(instructions);
+      expect(entries[0]?.text).not.toContain("Task instructions:");
     } finally { database.close(); await rm(root, { force: true, recursive: true }); }
   });
 
@@ -1006,7 +1008,7 @@ describe("partner dispatch instance routing", () => {
       const conversation = database.transaction((connection) => connection.prepare(`SELECT role, kind, text
         FROM workbench_agent_conversation_entries WHERE agent_id = 'instance_9' ORDER BY sequence`).all());
       expect(conversation).toEqual([
-        { kind: "MARKDOWN", role: "USER", text: "Work title: the task\n\nOriginal user request (authoritative):\nbody" },
+        { kind: "MARKDOWN", role: "USER", text: "**the task**\n\nbody" },
         { kind: "MARKDOWN", role: "AGENT", text: "done" },
       ]);
       expect(diagnostics.find((entry) => entry.event === "joi.partner.dispatch.started")?.fields).toMatchObject({
