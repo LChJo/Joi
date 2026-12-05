@@ -224,6 +224,7 @@ it("CHAT-14 retries unavailable archives, opens a formatted transcript with an u
   const guidance = within(dialog).getByText("Saved guidance");
   expect(guidance.closest(".chat-user")).not.toBeNull();
   expect(guidance.compareDocumentPosition(within(dialog).getByText("Later reply")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await waitFor(() => expect(within(dialog).getByRole("button",{ name: "关闭" })).toHaveFocus());
   fireEvent.click(within(dialog).getByText("思考完成",{ selector: ".chat-activity-brief" }));expect(within(dialog).getByText("Saved public summary")).toBeVisible();
   fireEvent.keyDown(document,{ key: "Escape" });expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   restore.mockRejectedValueOnce(new Error("Unavailable"));fireEvent.click(screen.getByRole("button",{ name: "恢复" }));await screen.findByRole("alert");expect(screen.getByRole("button",{ name: "讨论设计" })).toBeInTheDocument();
