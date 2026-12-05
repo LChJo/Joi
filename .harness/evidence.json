@@ -1493,7 +1493,7 @@
         "path": "tests/contract/http-route-manifest.test.ts"
       },
       "hash": "122d41951a8a9d5a3536a050d9b69ad091a8cfeeb1d6305147fd42f4ba43e29a",
-      "observedAt": "2026-12-05T06:49:02.940303+00:00",
+      "observedAt": "2026-12-05T06:49:02.940303Z",
       "range": {
         "startLine": 1,
         "endLine": 185
@@ -4281,7 +4281,7 @@
         "path": "tests/integration/runtime-workers.test.ts"
       },
       "hash": "14e810d469de647045b1c676a6d2604134668c4c7c277c131a1a4c1393f4a18f",
-      "observedAt": "2026-12-05T06:49:02.944663+00:00",
+      "observedAt": "2026-12-05T06:49:02.944663Z",
       "range": {
         "startLine": 1,
         "endLine": 436
@@ -5567,7 +5567,7 @@
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
       "hash": "063a719c066f3804e6340814e32ec51db22708f69d48b54ee5f21f91d62f8c2b",
-      "observedAt": "2026-12-05T06:49:02.947307+00:00",
+      "observedAt": "2026-12-05T06:49:02.947307Z",
       "range": {
         "startLine": 1,
         "endLine": 155
