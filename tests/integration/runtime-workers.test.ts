@@ -361,7 +361,7 @@ describe("runtime Workers (AC-PERF-01)", () => {
       expect(await reader.loadGoalDetail("goal", {})).toBeNull();
       writer.exec("COMMIT");
       expect((await reader.load(new Date())).goals).toHaveLength(1);
-      expect(await reader.loadGoalDetail("goal", {})).toEqual({ goalId: "goal", fullTitle: "synthetic" });
+      expect(await reader.loadGoalDetail("goal", {})).toEqual({ goalId: "goal", fullTitle: "synthetic", canInterject: false, interjectionCount: 0, interjectionReviewing: false, pendingInterjectionCount: 0 });
       writer.exec("BEGIN IMMEDIATE");
       const resultId = "a".repeat(32);
       writer.prepare(`INSERT INTO joi_goal_result_history(result_id,goal_input_id,source_key,completed_at,status,body)

@@ -15,7 +15,8 @@ describe("foreground runnable facts and evolution idle", () => {
         goal_input_id TEXT, result_revision INTEGER, requirements_revision INTEGER, canceled_at TEXT, dismissed_at TEXT, failed_at TEXT, created_at TEXT,
         turn_failure_count INTEGER NOT NULL DEFAULT 0,turn_failed_at TEXT,turn_failure_reason_code TEXT,
         turn_retry_at TEXT,session_generation INTEGER NOT NULL DEFAULT 0,turn_retry_epoch INTEGER NOT NULL DEFAULT 0);
-      CREATE TABLE joi_goal_execution_gates (goal_input_id TEXT, status TEXT, resume_input_id TEXT, answered_at TEXT);
+      CREATE TABLE joi_goal_interjections (goal_input_id TEXT NOT NULL, reviewed_at TEXT);
+    CREATE TABLE joi_goal_execution_gates (goal_input_id TEXT, status TEXT, resume_input_id TEXT, answered_at TEXT);
       CREATE TABLE joi_goal_result_sets (original_input_id TEXT PRIMARY KEY, revision INTEGER, synthetic_input_id TEXT);
       CREATE TABLE joi_goal_requirements (goal_input_id TEXT PRIMARY KEY, revision INTEGER);
       CREATE TABLE partner_result_events (work_id TEXT, run_id TEXT, status TEXT, event_id TEXT PRIMARY KEY);

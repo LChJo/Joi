@@ -1488,15 +1488,15 @@
     {
       "id": "25d2574d-1c15-4d09-85d8-982d6df10500",
       "kind": "source-code",
-      "claim": "The golden route manifest includes authenticated conversation SSE, fork, question answer and question resume, and the authenticated goal question answer endpoint. Desktop update reads and writes are included in the route manifest. The desktop workspace file open route is part of the protected write manifest.",
+      "claim": "The golden route manifest includes authenticated conversation SSE, fork, question answer and question resume, and the authenticated goal question answer endpoint. Desktop update reads and writes are included in the route manifest. The desktop workspace file open route is part of the protected write manifest. Golden surface includes authenticated goal interjection list and submit routes.",
       "location": {
         "path": "tests/contract/http-route-manifest.test.ts"
       },
-      "hash": "6bbf95a722facdc0c8fd9934ae54a5ab1717b24f037b39c3725190e56a44a2ce",
-      "observedAt": "2026-12-04T02:40:24.766Z",
+      "hash": "122d41951a8a9d5a3536a050d9b69ad091a8cfeeb1d6305147fd42f4ba43e29a",
+      "observedAt": "2026-12-05T06:49:02.940303+00:00",
       "range": {
         "startLine": 1,
-        "endLine": 180
+        "endLine": 185
       }
     },
     {
@@ -4276,12 +4276,12 @@
     {
       "id": "8ab8a550-f16e-4150-a15a-3e2b881ca7c4",
       "kind": "source-code",
-      "claim": "A disposable SQLite WAL fixture checks two HTTP sessions, concurrent Work updates, paging within the latest 100 of 1,001 goal Agents and across the latest 100 populated layers out of 128 layers and 1,001 paths with 50,000 newer historical Agents, and list and health P95 gates. The real read Worker acknowledges SQLite close and leaves termination to the owner. The latency benchmark uses 40 concurrent samples after warming connections, from a separate HTTP client event loop, with a dedicated keep-alive health connection and the same P95 limits. The bulk database fixture and cleanup have separate bounded hooks, while the original test deadline and per-request HTTP deadlines bound the live reads. Real read-worker HTTP verification includes adopted lifecycle projections on large goal and history data under concurrent writes, and coalescing overlapping home queries.",
+      "claim": "A disposable SQLite WAL fixture checks two HTTP sessions, concurrent Work updates, paging within the latest 100 of 1,001 goal Agents and across the latest 100 populated layers out of 128 layers and 1,001 paths with 50,000 newer historical Agents, and list and health P95 gates. The real read Worker acknowledges SQLite close and leaves termination to the owner. The latency benchmark uses 40 concurrent samples after warming connections, from a separate HTTP client event loop, with a dedicated keep-alive health connection and the same P95 limits. The bulk database fixture and cleanup have separate bounded hooks, while the original test deadline and per-request HTTP deadlines bound the live reads. Real read-worker HTTP verification includes adopted lifecycle projections on large goal and history data under concurrent writes, and coalescing overlapping home queries. WAL snapshot assertions include explicit interjection capability and count projection defaults.",
       "location": {
         "path": "tests/integration/runtime-workers.test.ts"
       },
-      "hash": "9216f0162e3fcf765cba4c307b6e6d158f914ff5509b5e011e90f37adfae0e74",
-      "observedAt": "2026-11-28T05:24:56.433Z",
+      "hash": "14e810d469de647045b1c676a6d2604134668c4c7c277c131a1a4c1393f4a18f",
+      "observedAt": "2026-12-05T06:49:02.944663+00:00",
       "range": {
         "startLine": 1,
         "endLine": 436
@@ -5562,12 +5562,12 @@
     {
       "id": "0f390eba-79e7-44ea-8352-cd2e5a75e9ce",
       "kind": "source-code",
-      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable. Synthesis reads the saved goal body without inferring historical reply boundaries. Result synthesis waits for pending interjection review. Fresh coverage judgments retain the coverage identity class with a distinct bounded epoch suffix; automatic review failure marks only the current consumed synthesis. Scoped synthesis tool availability cannot establish global execution failure; concrete supplemental evidence belongs to continuation rather than BLOCKED merely due to missing shell or an exhausted old Work ordinal. Synthesis instructions preserve explicit acceptance and request full evidence reads.",
+      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable. Synthesis reads the saved goal body without inferring historical reply boundaries. Result synthesis waits for pending interjection review. Fresh coverage judgments retain the coverage identity class with a distinct bounded epoch suffix; automatic review failure marks only the current consumed synthesis. Scoped synthesis tool availability cannot establish global execution failure; concrete supplemental evidence belongs to continuation rather than BLOCKED merely due to missing shell or an exhausted old Work ordinal. Synthesis instructions preserve explicit acceptance and request full evidence reads. Synthesis instructions preserve acceptance and gap semantics within the existing 6000-character bounded context budget.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
-      "hash": "9bd81742e7a7897b08f0e09516e0272988c6211c93cba73adf8b2d0fe0448866",
-      "observedAt": "2026-12-05T06:15:00.040Z",
+      "hash": "063a719c066f3804e6340814e32ec51db22708f69d48b54ee5f21f91d62f8c2b",
+      "observedAt": "2026-12-05T06:49:02.947307+00:00",
       "range": {
         "startLine": 1,
         "endLine": 155

@@ -58,6 +58,10 @@ function makeDatabase(): DatabaseSync {
       input_id TEXT NOT NULL,
       status TEXT NOT NULL
     );
+    CREATE TABLE joi_goal_interjections (goal_input_id TEXT NOT NULL, reviewed_at TEXT);
+    CREATE TABLE joi_goal_interjection_reviews (
+      turn_id TEXT PRIMARY KEY, goal_input_id TEXT, disposition TEXT, canceled_work_id TEXT, reviewed_at TEXT
+    );
     CREATE TABLE joi_goal_execution_gates (
       goal_input_id TEXT PRIMARY KEY,
       question_id TEXT NOT NULL,
