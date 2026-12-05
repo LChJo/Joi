@@ -112,6 +112,30 @@ describe("AutomationService", () => {
     expect(result.frequency).toMatchObject({ at: result.occurrences[0]?.at });
   });
 
+  it("resolves a local RRULE start and limits the preview to inclusive dates", () => {
+    const result = new AutomationService(dependencies({})).preview({
+      frequency: { kind: "rrule", rule: "FREQ=DAILY" }, localDtStart: "2027-06-01T09:15",
+      from: "2027-06-02", to: "2027-06-03",
+    });
+    expect(result.status).toBe("READY");
+    expect(result.occurrences.map(item => item.localTime.slice(0, 16))).toEqual(["2027-06-02 09:15", "2027-06-03 09:15"]);
+    expect(result.frequency).toMatchObject({ kind: "rrule", dtStart: expect.any(String) });
+  });
+
+  it("does not retarget an active routine, but resolves the new goal Workbench when idle", async () => {
+    const current = record();
+    const hasLiveRun = vi.fn(async () => true);
+    const update = vi.fn(async (_id: string, _patch: Parameters<AutomationStore["update"]>[1]) => current);
+    const inspectGoal = vi.fn(async () => ({ goalId: "new-goal", state: "COMPLETED" as const, workbenchId: "workbench_2" }));
+    const service = new AutomationService(dependencies({ get: vi.fn(async () => current), hasLiveRun, update, inspectGoal }));
+    const target = { kind: "GOAL_CONTINUATION" as const, goalId: "new-goal" };
+    await expect(service.update(current.routineId, { target })).rejects.toMatchObject({ code: "routine_target_busy" });
+    expect(update).not.toHaveBeenCalled();
+    hasLiveRun.mockResolvedValueOnce(false);
+    await service.update(current.routineId, { target });
+    expect(update).toHaveBeenCalledWith(current.routineId, expect.objectContaining({ target, workbenchId: "workbench_2" }), undefined);
+  });
+
   it("projects safe list and detail DTOs without prompt text", async () => {
     const full = record({ complete: true, optional: true, blocked: true });
     const minimal = record();

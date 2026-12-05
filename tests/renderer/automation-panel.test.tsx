@@ -68,6 +68,61 @@ function rowOf(element: HTMLElement): HTMLElement {
 }
 
 describe("AutomationPanel", () => {
+  it("preserves minute intervals that cannot be represented as whole hours", async () => {
+    const fixture = mockApi();
+    fixture.listAutomations.mockResolvedValue({ items: [{ ...routine, frequency: {
+      kind: "calendar", unit: "week", daysOfWeek: [0, 4], daySchedule: { kind: "window", start: "08:00", end: "18:00", everyMinutes: 30 },
+    } }] });
+    render(<AutomationPanel api={fixture.api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    await screen.findByText(/Asia\/Shanghai/);
+    expect(screen.getByLabelText("触发间隔")).toHaveValue(30);
+    const unit = screen.getByLabelText("间隔单位");
+    expect(unit).toHaveValue("minutes");
+    fireEvent.change(unit, { target: { value: "hours" } });
+    expect(screen.getByText("当前时长不能换算为整数小时，已保留分钟。")).toBeInTheDocument();
+    expect(unit).toHaveValue("minutes");
+    fireEvent.change(screen.getByLabelText("触发间隔"), { target: { value: "120" } });
+    fireEvent.change(unit, { target: { value: "hours" } });
+    expect(screen.getByLabelText("触发间隔")).toHaveValue(2);
+    fireEvent.change(unit, { target: { value: "minutes" } });
+    expect(screen.getByLabelText("触发间隔")).toHaveValue(120);
+    fireEvent.click(screen.getByRole("button", { name: "工作日" }));
+    fireEvent.click(screen.getByRole("button", { name: "每天都选" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "周日" }));
+    expect(screen.getByRole("checkbox", { name: "周日" })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalledWith(routine.routineId, expect.objectContaining({ frequency: {
+      kind: "calendar", unit: "week", daysOfWeek: [0, 1, 2, 3, 4, 5], daySchedule: { kind: "window", start: "08:00", end: "18:00", everyMinutes: 120 },
+    } })));
+  });
+
+  it("displays a saved absolute instant in host time and reports bounded preview results", async () => {
+    const fixture = mockApi();
+    fixture.listAutomations.mockResolvedValue({ items: [{ ...routine, lifecycle: "EXPIRED", frequency: { kind: "once", at: "2026-12-07T01:00:00.000Z" } }] });
+    fixture.previewAutomation.mockImplementation(body => Promise.resolve({
+      calculatedAt: routine.createdAt, frequency: body.frequency, hostDate: "2026-12-07", timezone: "Asia/Shanghai", status: "LIMIT",
+      occurrences: [{ at: "2026-12-07T01:00:00.000Z", localTime: "2026-12-07 09:00" }, { at: "2026-12-08T01:00:00.000Z", localTime: "2026-12-08 09:00" }],
+    }));
+    render(<AutomationPanel api={fixture.api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    expect(await screen.findByText("当前任务已过期；修改计划后可重新安排。")).toBeInTheDocument();
+    await screen.findByText("暂未在查询范围内找到更多触发时间。");
+    expect(screen.getByLabelText("一次时间")).toHaveValue("2026-12-07T09:00");
+    expect(within(screen.getByLabelText("下次执行预览")).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it.each([404, 501, 400])("reports host preview HTTP %i without silently changing the draft", async status => {
+    const fixture = mockApi();
+    fixture.previewAutomation.mockRejectedValueOnce(new ApiError("routine_no_future_occurrence", "No future occurrences", status));
+    render(<AutomationPanel api={fixture.api} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    expect(await screen.findByText(status === 400 ? "此范围内没有未来触发时间。" : "此计划需要更新 Joi 后才能编辑。")).toBeInTheDocument();
+    expect(screen.getByLabelText("第 1 个执行时间")).toHaveValue("09:00");
+    expect(screen.getByRole("button", { name: "重试预览" })).toBeInTheDocument();
+  });
+
   it("submits weekly multi-time schedules and preserves draft selections when switching modes", async () => {
     const fixture = mockApi();
     render(<AutomationPanel api={fixture.api} />);
