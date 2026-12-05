@@ -104,6 +104,8 @@ export function wireJoi(input: {
       goalInputId: turn.goalInputId ?? goalFromInputIdPrefix(turn.inputId),
       requirements: persistence.goalRequirements,
       inspection: persistence.goalLiveness,
+      ...(turn.inputId.startsWith("joi_stability:blocked-next-step:") && turn.prompt.includes("[joi blocked-next-step] The planned SYNTHESIS has no runnable input or live owner. reasonCode=goal_synthesis_coverage_incomplete;")
+        ? {legacyCoverageRecovery:true}:{}),
       harness: persistence.joiHarnessRepository,
       inputId: turn.inputId,
       instances: partnerStack.partnerInstances,

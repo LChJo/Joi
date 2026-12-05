@@ -61,6 +61,7 @@ const GOLDEN_ROUTES = [
   "GET /api/v1/joi/activity",
   "GET /api/v1/joi/home-feed",
   "GET /api/v1/joi/goals/:goalId/detail",
+  "GET /api/v1/joi/goals/:goalId/turns",
   "GET /api/v1/joi/goals/:goalId/results",
   "GET /api/v1/joi/goals/:goalId/artifacts",
   "GET /api/v1/joi/goals/:goalId/results/:resultId",

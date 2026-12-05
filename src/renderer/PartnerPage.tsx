@@ -584,19 +584,34 @@ export function PartnerPage({ api, onManageProviders, tab, onTabChange }: { api:
       {partnersLoaded && partners.length === 0 ? <div className="plain-empty"><h2>{t("partners.noPartnersYet")}</h2><p>{t("partners.create23LocalOrRemoteA2aPartnersSo")}</p><button className="button primary" onClick={() => setView({ mode: "editor", partner: null })} type="button">{t("partners.addYourFirstPartner")}</button></div> : null}
       {partners.length > 0 && partners.length < 2 ? <p className="inline-notice warning">{t("partners.startWith23PartnersSoJoiHasAlternatives")}</p> : null}
       <div className="partner-grid">{partners.map((partner) => <article className="partner-card" key={partner.partnerId}>
-        <div className="partner-card-head"><strong>{partner.displayName}</strong>{partner.createdBy === "joi" ? <span className="badge-joi">{t("partners.createdByJoi")}</span> : null}<span className="engine-badge">{partner.kind === "local-pi" ? t("partners.local") : t("partners.remoteA2a")} · {ENGINE_LABELS[partner.engine]}</span><CardActionsMenu label={partner.displayName} disabled={false} items={[
-          { label: t("common.edit"), run: () => { setNotice(null); setView({ mode: "editor", partner }); } },
-          { label: t("partners.copy"), run: () => void api.duplicatePartner(partner.partnerId).then(() => load()).then(() => setNotice(noticeMessage("partners.aNewPartnerHasBeenCopiedFromThisOne"))).catch(() => setNotice(noticeMessage("partners.couldNotCopyThePartner"))) },
-          { label: t("partners.deletePartner"), danger: true, disabled: partner.inFlightCount > 0, run: () => void api.deletePartner(partner.partnerId).then(() => load()).catch(() => setNotice(noticeMessage("partners.thisPartnerCannotBeDeletedYet"))) },
-        ]} /></div>
-        {partner.description === undefined ? <p className="partner-card-desc muted">{t("partners.noDescriptionYetAddASentenceSoJoiKnows")}</p> : <p className="partner-card-desc">{partner.description}</p>}
+        <button aria-label={`${t("common.edit")} ${partner.displayName}`} className="partner-card-open" onClick={() => { setNotice(null); setView({ mode: "editor", partner }); }} type="button">
+          <span className="partner-card-head">
+            <span aria-hidden="true" className="workbench-orb">{new Intl.Segmenter().segment(partner.displayName).containing(0)?.segment}</span>
+            <span className="partner-card-heading">
+              <strong title={partner.displayName}>{partner.displayName}</strong>
+              <span className="partner-card-meta"><span className="engine-badge">{partner.kind === "local-pi" ? t("partners.local") : t("partners.remoteA2a")} · {ENGINE_LABELS[partner.engine]}</span>{partner.createdBy === "joi" ? <span className="badge-joi">{t("partners.createdByJoi")}</span> : null}</span>
+            </span>
+          </span>
+          <span className="partner-card-desc" title={partner.description}>{partner.description ?? t("partners.noDescriptionYetAddASentenceSoJoiKnows")}</span>
+        </button>
         {partner.configuration?.status === "ACTION_REQUIRED" ? <p className="inline-notice warning" role="alert">{configurationMessage(partner.configuration.reasonCodes)}</p> : null}
-        {partner.inFlightCount > 0 ? <small>{partner.status === "DISABLED" ? t("partners.draining") + " " : ""} {String(partner.inFlightCount)}  {t("partners.workItemsInProgress")}</small> : null}
-        {partner.kind === "local-pi" ? <PartnerModelStatus engine={partner.engine} result={modelTests[partner.partnerId] ?? (partner.engine === "pi-core" && !sourceReadFailed ? persistedModelTest(partner, sources) : undefined)} /> : null}
-        <div className="partner-card-actions">
-          <label className="switch"><input aria-label={t("partners.enableOrDisableValue", { p0: partner.displayName })} checked={partner.status === "ACTIVE"} onChange={() => void api.setPartnerEnabled(partner.partnerId, partner.status !== "ACTIVE").then(() => load()).catch(() => setNotice(noticeMessage("partners.partnerStatusCouldNotBeChanged")))} type="checkbox" /><span>{partner.status === "ACTIVE" ? t("evolution.enabled") : t("status.disabled")}</span></label>
-          {partner.kind === "local-pi" ? <button className="button ghost" disabled={modelTests[partner.partnerId] === "TESTING"} onClick={() => testPartnerModel(partner.partnerId)} type="button">{partner.engine === "pi-core" ? t("partners.testModel") : t("partners.testAvailability")}</button> : null}
-        </div>
+        {partner.inFlightCount > 0 || partner.kind === "local-pi" ? <div className="partner-card-status">
+          {partner.inFlightCount > 0 ? <small>{partner.status === "DISABLED" ? t("partners.draining") + " " : ""} {String(partner.inFlightCount)}  {t("partners.workItemsInProgress")}</small> : null}
+          {partner.kind === "local-pi" ? <PartnerModelStatus engine={partner.engine} result={modelTests[partner.partnerId] ?? (partner.engine === "pi-core" && !sourceReadFailed ? persistedModelTest(partner, sources) : undefined)} /> : null}
+        </div> : null}
+        <footer className="partner-card-footer">
+          <div className="partner-card-actions">
+            <label className="switch"><input aria-label={t("partners.enableOrDisableValue", { p0: partner.displayName })} checked={partner.status === "ACTIVE"} onChange={() => void api.setPartnerEnabled(partner.partnerId, partner.status !== "ACTIVE").then(() => load()).catch(() => setNotice(noticeMessage("partners.partnerStatusCouldNotBeChanged")))} type="checkbox" /><span>{partner.status === "ACTIVE" ? t("evolution.enabled") : t("status.disabled")}</span></label>
+            <div className="partner-card-controls">
+              {partner.kind === "local-pi" ? <button className="button ghost partner-card-test" disabled={modelTests[partner.partnerId] === "TESTING"} onClick={() => testPartnerModel(partner.partnerId)} type="button">{partner.engine === "pi-core" ? t("partners.testModel") : t("partners.testAvailability")}</button> : null}
+              <CardActionsMenu label={partner.displayName} disabled={false} items={[
+                { label: t("common.edit"), run: () => { setNotice(null); setView({ mode: "editor", partner }); } },
+                { label: t("partners.copy"), run: () => void api.duplicatePartner(partner.partnerId).then(() => load()).then(() => setNotice(noticeMessage("partners.aNewPartnerHasBeenCopiedFromThisOne"))).catch(() => setNotice(noticeMessage("partners.couldNotCopyThePartner"))) },
+                { label: t("partners.deletePartner"), danger: true, disabled: partner.inFlightCount > 0, run: () => void api.deletePartner(partner.partnerId).then(() => load()).catch(() => setNotice(noticeMessage("partners.thisPartnerCannotBeDeletedYet"))) },
+              ]} />
+            </div>
+          </div>
+        </footer>
       </article>)}</div>
     </>}
   </section>;

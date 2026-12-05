@@ -1684,7 +1684,7 @@ function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef, initi
         </div>
       </header>
       <div className="joi-goal-drawer-body">
-        {detailState.detail?.harness !== undefined ? <GoalMap harness={detailState.detail.harness} hasMore={detailState.detail.nextOffset !== undefined} busy={detailState.busy} failed={detailState.failed} onLoadMore={detailState.loadMore} onRetry={detailState.retry} /> : goal.harness === undefined ? null : <article className="joi-route-map" aria-busy={!detailState.failed}>
+        {detailState.detail?.harness !== undefined ? <GoalMap harness={detailState.detail.harness} hasMore={detailState.detail.nextOffset !== undefined} busy={detailState.busy} failed={detailState.failed} onLoadMore={detailState.loadMore} onRetry={detailState.retry} onLoadTurns={(cursor) => api.joiGoalTurns(goal.goalId, cursor === undefined ? {} : { cursor })} /> : goal.harness === undefined ? null : <article className="joi-route-map" aria-busy={!detailState.failed}>
           <div className="joi-route-map-heading"><h2>{t("home.goalRouteMap")}</h2></div>
           <div className="joi-route-destination compact"><p>{goal.harness.destination ?? t("home.unnamedDestinationJoiWillNameItDuringReview")}</p></div>
           <p className="joi-route-counts">{t("home.routeLoading")}</p>

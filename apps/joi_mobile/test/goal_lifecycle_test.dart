@@ -216,6 +216,21 @@ void main() {
     },
   );
 
+  test('explains unknown effects without promising that continuing will fix them', () {
+    final goal = RemoteGoalCard.fromJson({
+      'status': 'FAILED',
+      'lifecycle': {
+        'version': 1,
+        'policyClass': 'PAUSED',
+        'detailedState': 'FAILED',
+        'executionState': 'NONE',
+        'reasonCode': 'goal_unknown_effects_unresolved',
+      },
+    });
+    expect(goalRecoveryHint(goal), contains('historical execution outcomes are unknown'));
+    expect(goalRecoveryHint(goal), contains('Select Continue to let Joi check the current state'));
+  });
+
   test('lifecycle owns grouping, actions and legacy stage hints', () {
     RemoteGoalCard card(String policy, String state, String status) =>
         RemoteGoalCard.fromJson({

@@ -12,8 +12,68 @@ import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/
 import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
 import { Type } from "typebox";
 import { setup, tick, facts } from "../support/goal-completion-fixture.js";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component.js";
 
 describe("CLOSE-03–11 obligation-driven completion scheduling", () => {
+  it("CLOSE-17: a stopped historical UNKNOWN run is reviewable, not an owner that vetoes review", async () => {
+    const fixture=await setup("SYNTHESIS",true,true,[{},{}]);
+    try {
+      fixture.database.transaction(db=>{
+        db.exec("UPDATE partner_runs SET status='UNKNOWN' WHERE run_id='run-2'; UPDATE dispatch_attempts SET status='UNKNOWN' WHERE dispatch_attempt_id='attempt-2'; UPDATE work_items SET status='FAILED',access_mode='WRITE' WHERE work_id='work-2'; UPDATE work_results SET status='UNKNOWN' WHERE result_id='result-2'; UPDATE partner_result_events SET status='UNKNOWN' WHERE run_id='run-2';");
+      });
+      await tick(fixture);
+      expect(facts(fixture).reviews).toBe(1);
+      expect(facts(fixture).map?.status).toBe("ACTIVE");
+      expect(fixture.database.transaction(db=>db.prepare("SELECT action FROM joi_goal_completion_decisions WHERE goal_input_id='goal'").get()?.action)).toBe("REVIEW");
+      const review=fixture.database.transaction(db=>db.prepare("SELECT input_id FROM joi_inbox_messages WHERE goal_input_id='goal' AND input_id LIKE 'joi_harness_review:%' AND status='PENDING'").get()?.input_id);
+      assert(typeof review==="string");
+      await fixture.inbox.createTurn({inputId:review,turnId:"historical-review",workbenchId:fixture.workbenchId,createdAt:fixture.now,sessionId:"historical-review",requirementsRevision:1});
+      expect(await fixture.harness.clearMap({goalInputId:"goal",turnId:"historical-review"})).toBe(true);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT status FROM partner_runs WHERE run_id='run-2'").get()?.status)).toBe("UNKNOWN");
+      expect(facts(fixture).work).toBe(2);
+    } finally { await fixture.close(); }
+  });
+  it("CLOSE-13: continuing a previously exhausted UNKNOWN history resumes the same goal without model reconciliation",async()=>{
+    const fixture=await setup("SYNTHESIS",true,true,[{},{}]);
+    try{
+      fixture.database.transaction(db=>db.exec("UPDATE partner_runs SET status='UNKNOWN' WHERE run_id='run-2'; UPDATE dispatch_attempts SET status='UNKNOWN' WHERE dispatch_attempt_id='attempt-2'; UPDATE work_items SET status='FAILED',access_mode='WRITE' WHERE work_id='work-2'; UPDATE work_results SET status='UNKNOWN' WHERE result_id='result-2'; UPDATE partner_result_events SET status='UNKNOWN' WHERE run_id='run-2'; UPDATE joi_goal_liveness SET paused_reason='goal_recovery_exhausted',no_progress_count=3 WHERE goal_input_id='goal';"));
+      expect(await fixture.inbox.retry("goal",{})).not.toBeNull();
+      fixture.clock.advance(180_000);
+      const store=new SqliteGoalLivenessStore(fixture.database);
+      const component=new GoalLivenessComponent({store,gate:{hasReadySource:()=>Promise.resolve(false)}});
+      await component.update({now:fixture.clock.now(),clock:fixture.clock,tickId:1});
+      await tick(fixture);
+      expect(facts(fixture).reviews).toBe(1);
+      expect(facts(fixture).work).toBe(2);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) n FROM joi_goal_intents WHERE goal_input_id='goal'").get()?.n)).toBe(0);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) n FROM user_questions WHERE scope_id='goal'").get()?.n)).toBe(0);
+    }finally{await fixture.close();}
+  });
+  it.each(["orphan-gate","completed-main-stop","terminal-partner-stop"] as const)("CLOSE-18: ignores unwitnessed %s without weakening valid completion",async kind=>{
+    const fixture=await setup();
+    try{
+      fixture.database.transaction(db=>{
+        if(kind==="orphan-gate")db.prepare("INSERT INTO joi_goal_execution_gates(goal_input_id,question_id,question_version,status,reason_code,created_at,updated_at) VALUES ('goal','orphan',1,'WAITING_INPUT','question_required',?,?)").run(fixture.now,fixture.now);
+        if(kind==="completed-main-stop")db.prepare("UPDATE joi_main_turn_supervision SET state='STOP_UNCONFIRMED' WHERE turn_id='synthesis-turn'").run();
+        if(kind==="terminal-partner-stop")db.prepare(`INSERT INTO partner_run_supervision(dispatch_attempt_id,state,last_progress_at,last_activity_at,output_bytes,updated_at)
+          VALUES ('attempt-1','STOP_UNCONFIRMED',?,?,0,?)`).run(fixture.now,fixture.now,fixture.now);
+      });
+      await tick(fixture);
+      expect(facts(fixture).map?.status).toBe("CLEARED");
+      expect(facts(fixture).reviews).toBe(0);
+      if(kind==="orphan-gate")expect(fixture.database.transaction(db=>db.prepare("SELECT status FROM joi_goal_execution_gates WHERE goal_input_id='goal'").get()?.status)).toBe("OPEN");
+    }finally{await fixture.close();}
+  });
+  it("CLOSE-17: current evidence lost to UNKNOWN schedules fresh coverage instead of closing or waiting",async()=>{
+    const fixture=await setup();
+    try{
+      fixture.database.transaction(db=>db.exec("UPDATE partner_runs SET status='UNKNOWN' WHERE run_id='run-1'; UPDATE dispatch_attempts SET status='UNKNOWN' WHERE dispatch_attempt_id='attempt-1'; UPDATE work_items SET status='FAILED',access_mode='WRITE' WHERE work_id='work-1'; UPDATE work_results SET status='UNKNOWN' WHERE result_id='result-1'; UPDATE partner_result_events SET status='UNKNOWN' WHERE run_id='run-1';"));
+      await tick(fixture);
+      expect(facts(fixture).map?.status).toBe("ACTIVE");
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) n FROM joi_inbox_messages WHERE input_id LIKE '%:coverage' AND status='PENDING'").get()?.n)).toBe(1);
+    }finally{await fixture.close();}
+  });
   it.each([false, true])("runs Pi, evidence reads, durable finalization and closure through the actual coordinator (empty final=%s)", async empty => {
     const fixture = await setup("SYNTHESIS", true, false);
     try {
@@ -94,7 +154,7 @@ describe("CLOSE-03–11 obligation-driven completion scheduling", () => {
   it("waits for an active user execution gate", async () => {
     const fixture = await setup();
     try {
-      fixture.database.transaction(db => db.prepare("INSERT INTO joi_goal_execution_gates(goal_input_id,question_id,question_version,status,reason_code,created_at,updated_at) VALUES ('goal','question',1,'WAITING_INPUT','question_required',?,?)").run(fixture.now, fixture.now));
+      await fixture.inbox.requireClarification("goal","question_required","A real pending question");
       await tick(fixture, new SqliteJoiHarnessRepository(fixture.database));
       expect(facts(fixture).map?.status).toBe("ACTIVE");
       expect(facts(fixture).reviews).toBe(0);
@@ -252,12 +312,15 @@ describe("CLOSE-03–11 obligation-driven completion scheduling", () => {
   it.each(["GATE", "PAUSED", "PENDING_FINALIZATION", "STOP_UNCONFIRMED", "PARTNER_UNCONFIRMED", "UNKNOWN_RUN", "NEW_SOURCE"] as const)("does not finalize through %s", async kind => {
     const fixture = await setup();
     try {
+      if(kind==="GATE")await fixture.inbox.requireClarification("goal","question_required","A real pending question");
       fixture.database.transaction(db => {
-        if (kind === "GATE") db.prepare("INSERT INTO joi_goal_execution_gates(goal_input_id,question_id,question_version,status,reason_code,created_at,updated_at) VALUES ('goal','question',1,'WAITING_INPUT','question_required',?,?)").run(fixture.now, fixture.now);
         if (kind === "PAUSED") db.prepare("UPDATE joi_goal_liveness SET user_paused=1 WHERE goal_input_id='goal'").run();
-        if (kind === "STOP_UNCONFIRMED") db.prepare("UPDATE joi_main_turn_supervision SET state='STOP_UNCONFIRMED' WHERE turn_id='synthesis-turn'").run();
-        if (kind === "PARTNER_UNCONFIRMED") db.prepare(`INSERT INTO partner_run_supervision(dispatch_attempt_id,state,last_progress_at,last_activity_at,output_bytes,updated_at)
-          VALUES ('attempt-1','STOP_UNCONFIRMED',?,?,0,?)`).run(fixture.now, fixture.now, fixture.now);
+        if (kind === "STOP_UNCONFIRMED") {
+          db.prepare("UPDATE joi_turns SET status='FAILED' WHERE turn_id='synthesis-turn'").run();
+          db.prepare("UPDATE joi_main_turn_supervision SET state='STOP_UNCONFIRMED' WHERE turn_id='synthesis-turn'").run();
+        }
+        if (kind === "PARTNER_UNCONFIRMED") db.prepare(`INSERT INTO partner_run_quarantines(dispatch_attempt_id,work_id,root_key,created_at)
+          VALUES ('attempt-1','work-1','synthetic-workspace',?)`).run(fixture.now);
         if (kind === "UNKNOWN_RUN") db.prepare("UPDATE partner_runs SET status='UNKNOWN' WHERE run_id='run-1'").run();
         if (kind === "PENDING_FINALIZATION") db.prepare(`INSERT INTO joi_turn_finalizations(turn_id,input_id,goal_input_id,epoch,completion_json,status,next_retry_at,created_at,updated_at)
           SELECT 'synthesis-turn',?,'goal',epoch,'null','PENDING',?,?,? FROM joi_goal_liveness WHERE goal_input_id='goal'`).run(fixture.inputId, fixture.now, fixture.now, fixture.now);

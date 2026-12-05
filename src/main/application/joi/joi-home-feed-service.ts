@@ -1,4 +1,4 @@
-import type { JoiGoalDetailDto, JoiGoalDetailPage, JoiHomeFeedDto } from "../../../shared/joi.js";
+import type { JoiGoalDetailDto, JoiGoalDetailPage, JoiGoalTurnPage, JoiGoalTurnPageDto, JoiHomeFeedDto } from "../../../shared/joi.js";
 import type { GoalResultDto, GoalResultPage, GoalResultPageDto } from "../../../shared/goal-results.js";
 import type { GoalArtifactPage, GoalArtifactPageDto } from "../../../shared/goal-artifacts.js";
 import type { JoiHomeFeedRepository } from "../ports/joi-home-feed.js";
@@ -14,6 +14,10 @@ export class JoiHomeFeedService {
 
   loadGoalDetail(goalId: string, page: JoiGoalDetailPage = {}): Promise<JoiGoalDetailDto | null> {
     return this.dependencies.repository.loadGoalDetail(goalId, goalDetailPage(page));
+  }
+
+  listGoalTurns(goalId: string, page: JoiGoalTurnPage = {}): Promise<JoiGoalTurnPageDto | null> {
+    return this.dependencies.repository.listGoalTurns?.(goalId,page) ?? Promise.resolve(null);
   }
 
   listGoalResults(goalId: string, page: GoalResultPage = {}): Promise<GoalResultPageDto | null> {

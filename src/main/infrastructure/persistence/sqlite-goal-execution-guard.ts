@@ -2,16 +2,31 @@ import type { DatabaseSync } from "node:sqlite";
 import { DomainError } from "../../domain/errors.js";
 
 /** Shared by claim and observation; a legacy WAITING record is not a running SDK owner. */
-export const GOAL_UNSETTLED_TURN_SQL = `(s.state IN ('STOPPING','STOP_UNCONFIRMED')
+export const GOAL_UNSETTLED_TURN_SQL = `(s.state IN ('STOPPING','STOP_UNCONFIRMED') AND t.status<>'COMPLETED'
   OR t.status IN ('PENDING','RUNNING','WAITING') AND s.state='RUNNING'
   OR s.turn_id IS NULL AND t.status='RUNNING')`;
+
+/** Retire only a waiting label with no current user-facing obligation or pending answer delivery. */
+export function retireOrphanedGoalWaits(db: DatabaseSync, scope: {goalId:string}|{workbenchId:string}, now:string): number {
+  const byGoal="goalId" in scope;
+  const match=byGoal?"i.input_id=?":"i.workbench_id=?";
+  return Number(db.prepare(`UPDATE joi_goal_execution_gates SET status='OPEN',resume_input_id=NULL,updated_at=?
+    WHERE status='WAITING_INPUT' AND goal_input_id IN (SELECT i.input_id FROM joi_inbox_messages i WHERE ${match}
+      AND i.status<>'CLARIFICATION_REQUIRED' AND i.canceled_at IS NULL AND i.failed_at IS NULL AND i.dismissed_at IS NULL
+      AND NOT EXISTS(SELECT 1 FROM user_questions q WHERE q.scope_kind='GOAL' AND q.scope_id=i.input_id
+        AND q.status IN ('ACTIVE','QUEUED','ANSWERED') AND q.delivery='PENDING')
+      AND NOT EXISTS(SELECT 1 FROM joi_user_action_requests a WHERE a.input_id=i.input_id AND a.status='OPEN'))`)
+    .run(now,byGoal?scope.goalId:scope.workbenchId).changes);
+}
 
 /** The expression is a repository-owned goal reference. */
 export function goalExecutionBlockedSql(goalId: string): string {
   return `(EXISTS(SELECT 1 FROM joi_goal_execution_gates gate WHERE gate.goal_input_id=${goalId} AND gate.status<>'OPEN')
     OR EXISTS(SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=${goalId} AND (l.paused_reason IS NOT NULL OR l.user_paused=1))
     OR EXISTS(SELECT 1 FROM joi_turn_finalizations f WHERE f.goal_input_id=${goalId} AND f.status='PENDING')
-    OR EXISTS(SELECT 1 FROM joi_main_turn_supervision s WHERE s.goal_input_id=${goalId} AND s.state IN ('STOPPING','STOP_UNCONFIRMED')))`;
+    OR EXISTS(SELECT 1 FROM joi_main_turn_supervision s JOIN joi_turns t ON t.turn_id=s.turn_id
+      JOIN joi_goal_liveness l ON l.goal_input_id=s.goal_input_id AND l.epoch=s.epoch
+      WHERE s.goal_input_id=${goalId} AND s.state IN ('STOPPING','STOP_UNCONFIRMED') AND t.status<>'COMPLETED'))`;
 }
 
 export function assertGoalTurnCurrent(db: DatabaseSync, turnId: string, mode: "ACTIVE" | "COMPLETION" = "ACTIVE"): void {

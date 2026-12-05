@@ -99,6 +99,8 @@ String? goalRecoveryHint(RemoteGoalCard goal) {
               'goal_inspection_failed': Msg.homeLifecycleInspectionFailed,
               'goal_no_progress': Msg.homeLifecycleNoProgressPaused,
               'goal_recovery_exhausted': Msg.homeLifecycleRecoveryExhausted,
+              'goal_unknown_effects_unresolved':
+                  Msg.homeLifecycleUnknownEffectsUnresolved,
               'goal_source_unavailable': Msg.homeLifecycleSourceUnavailable,
               'main_turn_stop_unconfirmed':
                   Msg.homeLifecycleStopUnconfirmedPaused,

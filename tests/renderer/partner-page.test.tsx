@@ -31,6 +31,33 @@ async function partnerAction(name: string) {
 }
 
 describe("partner page", () => {
+  it("opens settings from the catalog card body without intercepting its independent actions", async () => {
+    const api = new DigitalLifeApi("");
+    mockCatalog(api, [coder]);
+    const testModel = vi.spyOn(api, "testPartnerModel").mockResolvedValue({ partnerId: coder.partnerId, status: "READY" });
+    const setEnabled = vi.spyOn(api, "setPartnerEnabled").mockResolvedValue(coder);
+    render(<PartnerPage api={api} />);
+
+    const open = await screen.findByRole("button", { name: "编辑 Local Coder" });
+    const card = open.closest("article");
+    if (card === null) throw new Error("Expected a partner catalog card.");
+    const body = within(card);
+    expect(open).toHaveTextContent(coder.displayName);
+    expect(open).toHaveTextContent("写代码的搭档");
+    expect(open.querySelector(".workbench-orb")).toHaveTextContent("L");
+    fireEvent.click(body.getByRole("button", { name: "测试模型" }));
+    await waitFor(() => expect(testModel).toHaveBeenCalledWith(coder.partnerId));
+    expect(open).toBeInTheDocument();
+    fireEvent.click(body.getByRole("checkbox"));
+    await waitFor(() => expect(setEnabled).toHaveBeenCalledWith(coder.partnerId, false));
+    expect(open).toBeInTheDocument();
+    fireEvent.click(body.getByRole("button", { name: /更多操作$/u }));
+    expect(body.getByRole("menuitem", { name: "编辑" })).toBeInTheDocument();
+    fireEvent.keyDown(body.getByRole("menu"), { key: "Escape" });
+    fireEvent.click(open);
+    expect(await screen.findByRole("heading", { name: coder.displayName })).toBeInTheDocument();
+  });
+
   it.each(["new","existing"])("CHAT-43 groups browser permissions in one default-off switch for a %s partner",async mode => {
     const api = new DigitalLifeApi("");
     const partner = { ...coder,skills: [],toolPolicyMode: "ALL" as const,tools: [] };

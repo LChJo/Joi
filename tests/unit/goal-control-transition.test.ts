@@ -1,4 +1,4 @@
-import { transitionGoalControl, type GoalControlEvent, type GoalControlSnapshot } from "../../src/main/domain/work/goal-control-transition";
+import { decideGoalClaim, settleGoalInspection, transitionGoalControl, type GoalClaimSnapshot, type GoalControlEvent, type GoalControlSnapshot } from "../../src/main/domain/work/goal-control-transition";
 
 const now="2026-11-28T00:00:00.000Z";
 const snapshot=(): GoalControlSnapshot => ({ facts:{observedAt:now,enteredAt:now,detailedState:"IDLE",activeWorkCount:0},
@@ -50,4 +50,33 @@ it("requests supplementation only after real ineffective recovery and never when
   expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:false})).toMatchObject({kind:"REQUEST_CONTINUATION",noProgressCount:3});
   expect(transitionGoalControl({...state,hasKnownNextStep:true},{kind:"CHECK_DUE",now,sourceReady:true})).toMatchObject({kind:"SCHEDULE"});
   expect(transitionGoalControl({...state,businessChanged:true},{kind:"CHECK_DUE",now,sourceReady:true})).toMatchObject({kind:"SCHEDULE",noProgressCount:0,intent:"RECONCILE"});
+});
+it("CLOSE-17 admits a verified host review even after prior generic recovery exhaustion",()=>{
+  const state={...snapshot(),canAdmitReview:true,budgets:{noProgress:3,inspectionFailures:0}};
+  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:false})).toMatchObject({kind:"SCHEDULE",intent:"REVIEW"});
+  expect(transitionGoalControl({...state,hasPendingInput:true},{kind:"CHECK_DUE",now,sourceReady:true}).intent).toBeUndefined();
+});
+
+it("covers current claim, ownership contention and each independent fence",()=>{
+  const valid:GoalClaimSnapshot={inputStatus:"PENDING",inputRevoked:false,goalRevoked:false,goalPaused:false,scopeMatches:true,workbenchActive:true,goalEpoch:2,unsettledOwner:false};
+  expect(decideGoalClaim(valid)).toEqual({kind:"CLAIM"});
+  expect(decideGoalClaim({...valid,inputStatus:"ROUTED",intentEpoch:2,expectedEpoch:2})).toEqual({kind:"CLAIM"});
+  expect(decideGoalClaim({...valid,unsettledOwner:true})).toMatchObject({reasonCode:"joi_goal_owner_busy"});
+  for(const patch of [{inputRevoked:true},{goalRevoked:true},{goalPaused:true},{scopeMatches:false},{workbenchActive:false},
+    {inputStatus:"CONSUMED" as const},{inputStatus:"CLARIFICATION_REQUIRED" as const},{intentEpoch:1},{expectedEpoch:1}]) {
+    expect(decideGoalClaim({...valid,...patch})).toMatchObject({reasonCode:"joi_turn_fenced"});
+  }
+});
+
+it("retains a newer business signature as a real pending inspection",()=>{
+  expect(settleGoalInspection({inspectedSignature:"a",currentSignature:"a"})).toEqual({inspectedSignature:"a"});
+  expect(settleGoalInspection({inspectedSignature:"a",currentSignature:"b"})).toEqual({inspectedSignature:"a",pendingSignature:"b"});
+});
+
+it("routes interjections only to an available inspection without an existing owner",()=>{
+  const state={...snapshot(),hasPendingInterjections:true};
+  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:true}).intent).toBe("INSPECT");
+  expect(transitionGoalControl(state,{kind:"CHECK_DUE",now,sourceReady:false}).intent).toBeUndefined();
+  expect(transitionGoalControl({...state,hasQueuedInterjectionInspection:true},{kind:"CHECK_DUE",now,sourceReady:true}).intent).toBeUndefined();
+  expect(transitionGoalControl({...state,facts:{...state.facts,stopState:"STOP_UNCONFIRMED"}},{kind:"CHECK_DUE",now,sourceReady:true}).intent).toBeUndefined();
 });

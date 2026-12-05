@@ -2,6 +2,7 @@ import { createApiHandler } from "../../src/main/interfaces/http/api-handler.js"
 import { startRuntimeListeners } from "../../src/main/interfaces/http/runtime-listeners.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import type { GoalResultDto, GoalResultPageDto } from "../../src/shared/goal-results.js";
+import type { JoiGoalTurnPageDto } from "../../src/shared/joi.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
 
 it("authenticates history reads, returns body-free pages and scopes full snapshots to the original visible goal", async () => {
@@ -21,13 +22,23 @@ it("authenticates history reads, returns body-free pages and scopes full snapsho
       (input_id,idempotency_key,body,status,goal_input_id,created_at,updated_at)
       VALUES ('child','child','Synthetic internal message','PENDING','goal with space',?,?)`).run(now, now));
     const url = `${listeners.loopback.url}/api/v1/joi/goals/goal%20with%20space/results`;
+    const turnsUrl = `${listeners.loopback.url}/api/v1/joi/goals/goal%20with%20space/turns`;
     expect((await fetch(url)).status).toBe(401);
+    expect((await fetch(turnsUrl)).status).toBe(401);
     expect((await fetch(`${url}/missing`)).status).toBe(401);
     const bootstrap = await fixture.auth.issueDesktopBootstrap();
     const session = await fetch(`${listeners.loopback.url}/api/v1/auth/bootstrap`, {
       method: "POST", headers: { "content-type": "application/json", origin: "null" }, body: JSON.stringify({ nonce: bootstrap.nonce }),
     });
     const headers = { cookie: session.headers.get("set-cookie")?.split(";", 1)[0] ?? "" };
+    const turns = await fetch(`${turnsUrl}?limit=1`, { headers });
+    expect(turns.status).toBe(200);
+    const turnPage = await turns.json() as JoiGoalTurnPageDto;
+    expect(turnPage.items).toHaveLength(1);
+    expect(turnPage.items[0]).toMatchObject({ turnId: "turn-goal with space", status: "COMPLETED", summary: { outcome: "DIRECT_ANSWER" } });
+    expect(JSON.stringify(turnPage)).not.toContain("Synthetic goal with space result");
+    expect((await fetch(`${turnsUrl}?cursor=turn-other-goal`, { headers })).status).toBe(400);
+    expect((await fetch(`${listeners.loopback.url}/api/v1/joi/goals/child/turns`, { headers })).status).toBe(404);
     const response = await fetch(url, { headers });
     expect(response.status).toBe(200);
     const page = await response.json() as GoalResultPageDto;

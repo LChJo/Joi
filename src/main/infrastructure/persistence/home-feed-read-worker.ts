@@ -4,7 +4,7 @@ import { WorkerRpc } from "../runtime/worker-rpc.js";
 import { SqliteJoiHomeFeedRepository } from "./sqlite-joi-home-feed-repository.js";
 import { SqliteWorkbenchAgentRepository } from "./sqlite-workbench-agent-repository.js";
 import type { WorkbenchAgentListQuery } from "../../application/ports/workbench-agents.js";
-import type { JoiGoalDetailPage } from "../../../shared/joi.js";
+import type { JoiGoalDetailPage, JoiGoalTurnPage } from "../../../shared/joi.js";
 import type { GoalResultPage } from "../../../shared/goal-results.js";
 import type { GoalArtifactPage } from "../../../shared/goal-artifacts.js";
 
@@ -28,6 +28,10 @@ new WorkerRpc(input.port, {
   loadGoalDetail: (argument) => {
     const request = argument as { goalId: string; page: JoiGoalDetailPage };
     return repository.loadGoalDetail(request.goalId, request.page);
+  },
+  listGoalTurns: argument => {
+    const request = argument as { goalId: string; page: JoiGoalTurnPage };
+    return repository.listGoalTurns(request.goalId,request.page);
   },
   listGoalResults: argument => {
     const request = argument as { goalId: string; page: GoalResultPage };

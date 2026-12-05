@@ -1382,6 +1382,29 @@ export interface MessageParameters {
   "home.joiProgressWork": { "completed": string; "active": string; "failed": string; "total": string };
   "home.joiProgressRecent": undefined;
   "home.joiProgressRecentLimit": undefined;
+  "home.joiProgressAllTurns": undefined;
+  "home.joiProgressHistoryTitle": undefined;
+  "home.joiProgressHistoryCount": { "loaded": string; "total": string };
+  "home.joiProgressLoadMoreTurns": undefined;
+  "home.joiProgressHistoryFailed": undefined;
+  "home.joiProgressViewTurnSummary": undefined;
+  "home.joiProgressHideTurnSummary": undefined;
+  "home.joiProgressTurnSummary": undefined;
+  "home.joiProgressTurnSummaryUnavailable": undefined;
+  "home.joiProgressTurnSummaryNoFacts": undefined;
+  "home.joiProgressSummaryPlanned": undefined;
+  "home.joiProgressSummaryDispatches": undefined;
+  "home.joiProgressSummaryReads": undefined;
+  "home.joiProgressSummaryDecisions": undefined;
+  "home.joiProgressSummaryDirections": undefined;
+  "home.joiProgressSummaryFog": undefined;
+  "home.joiProgressSummaryWorkExamples": undefined;
+  "home.joiProgressSummaryDecisionExamples": undefined;
+  "home.joiProgressOutcomeDirect": undefined;
+  "home.joiProgressOutcomeTeamReady": undefined;
+  "home.joiProgressOutcomeSynthesized": undefined;
+  "home.joiProgressOutcomeContinue": undefined;
+  "home.joiProgressOutcomeBlocked": undefined;
   "home.joiProgressNoTurns": undefined;
   "home.joiProgressUnavailable": undefined;
   "home.joiProgressRefreshFailed": undefined;
@@ -1424,6 +1447,7 @@ export interface MessageParameters {
   "home.lifecycleQueueStalled": undefined;
   "home.lifecycleNoProgressPaused": undefined;
   "home.lifecycleRecoveryExhausted": undefined;
+  "home.lifecycleUnknownEffectsUnresolved": undefined;
   "home.lifecycleSourceUnavailable": undefined;
   "home.lifecycleStopUnconfirmedPaused": undefined;
   "home.lifecyclePausedHint": undefined;
@@ -3534,7 +3558,30 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.joiProgressCounts": "{turns} turns ? {reviews} reviews",
     "home.joiProgressWork": "Partner work: {completed} completed ? {active} active ? {failed} failed ? {total} total",
     "home.joiProgressRecent": "Recent turns",
-    "home.joiProgressRecentLimit": "Up to 12 recent turns, including active turns.",
+    "home.joiProgressRecentLimit": "Shows up to 12 recent turns by default, including active turns. Expand any turn to inspect its work summary.",
+    "home.joiProgressAllTurns": "View all turns",
+    "home.joiProgressHistoryTitle": "Turn history",
+    "home.joiProgressHistoryCount": "Loaded {loaded} / {total} turns. Expand a turn to inspect its work summary.",
+    "home.joiProgressLoadMoreTurns": "Load earlier turns",
+    "home.joiProgressHistoryFailed": "Could not load turn history. Existing records are retained.",
+    "home.joiProgressViewTurnSummary": "View turn work summary",
+    "home.joiProgressHideTurnSummary": "Hide turn work summary",
+    "home.joiProgressTurnSummary": "Turn work summary",
+    "home.joiProgressTurnSummaryUnavailable": "This version does not provide a work summary for this turn.",
+    "home.joiProgressTurnSummaryNoFacts": "No attributable work facts were recorded for this turn. This does not mean the turn did no work.",
+    "home.joiProgressSummaryPlanned": "Work created",
+    "home.joiProgressSummaryDispatches": "Dispatch attempts",
+    "home.joiProgressSummaryReads": "Evidence reads",
+    "home.joiProgressSummaryDecisions": "Route decisions",
+    "home.joiProgressSummaryDirections": "Work instructions",
+    "home.joiProgressSummaryFog": "Gap dispositions",
+    "home.joiProgressSummaryWorkExamples": "Work created (up to 3)",
+    "home.joiProgressSummaryDecisionExamples": "Route decisions (up to 3)",
+    "home.joiProgressOutcomeDirect": "Direct answer",
+    "home.joiProgressOutcomeTeamReady": "Team ready",
+    "home.joiProgressOutcomeSynthesized": "Synthesis submitted",
+    "home.joiProgressOutcomeContinue": "Continue supplementing results",
+    "home.joiProgressOutcomeBlocked": "Results blocked",
     "home.joiProgressNoTurns": "No JOI turns recorded yet.",
     "home.joiProgressUnavailable": "JOI progress is currently unavailable.",
     "home.joiProgressRefreshFailed": "Refresh failed. Showing the last successfully loaded progress.",
@@ -3576,7 +3623,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.lifecycleSnapshotStale": "State data is stale; showing the last observation.",
     "home.lifecycleQueueStalled": "Scheduling made no progress and has been paused.",
     "home.lifecycleNoProgressPaused": "Repeated checks found no goal progress; execution is paused.",
-    "home.lifecycleRecoveryExhausted": "Automatic recovery is exhausted; continuing will preserve existing results.",
+    "home.lifecycleRecoveryExhausted": "Automatic recovery is exhausted. Check the task's failure details, resolve the blocker, then select Continue with optional notes. Existing results will be preserved.",
+    "home.lifecycleUnknownEffectsUnresolved": "Some historical execution outcomes are unknown. Existing results are preserved. Select Continue to let Joi check the current state and attempt recovery. Joi will ask only about decisions that materially affect the current delivery, without repeating sends or writes.",
     "home.lifecycleSourceUnavailable": "No model source is available; automatic progress is paused.",
     "home.lifecycleStopUnconfirmedPaused": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.",
     "home.lifecyclePausedHint": "Check the blocker before continuing. Existing results will be preserved.",
@@ -5685,7 +5733,30 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.joiProgressCounts": "已运行 {turns} 个回合 · 其中 {reviews} 次评审",
     "home.joiProgressWork": "搭档工作：{completed} 完成 · {active} 进行中 · {failed} 失败 · 共 {total} 项",
     "home.joiProgressRecent": "近期回合",
-    "home.joiProgressRecentLimit": "最多显示最近 12 个回合，包含当前活动回合。",
+    "home.joiProgressRecentLimit": "默认显示最近 12 个回合，包含当前活动回合。可展开每轮的工作总结。",
+    "home.joiProgressAllTurns": "查看全部回合",
+    "home.joiProgressHistoryTitle": "回合历史",
+    "home.joiProgressHistoryCount": "已加载 {loaded} / {total} 个回合，可展开查看工作总结。",
+    "home.joiProgressLoadMoreTurns": "加载更早的回合",
+    "home.joiProgressHistoryFailed": "回合历史读取失败，已保留当前记录。",
+    "home.joiProgressViewTurnSummary": "查看本轮工作总结",
+    "home.joiProgressHideTurnSummary": "收起本轮工作总结",
+    "home.joiProgressTurnSummary": "本轮工作总结",
+    "home.joiProgressTurnSummaryUnavailable": "此版本没有提供本轮工作总结。",
+    "home.joiProgressTurnSummaryNoFacts": "未记录可归属于本轮的工作事实，不代表本轮没有执行。",
+    "home.joiProgressSummaryPlanned": "新增 Work",
+    "home.joiProgressSummaryDispatches": "派发尝试",
+    "home.joiProgressSummaryReads": "证据读回",
+    "home.joiProgressSummaryDecisions": "路线决策",
+    "home.joiProgressSummaryDirections": "工作指令",
+    "home.joiProgressSummaryFog": "雾区处置",
+    "home.joiProgressSummaryWorkExamples": "新增 Work（最多 3 项）",
+    "home.joiProgressSummaryDecisionExamples": "路线决策（最多 3 项）",
+    "home.joiProgressOutcomeDirect": "直接回答",
+    "home.joiProgressOutcomeTeamReady": "团队准备就绪",
+    "home.joiProgressOutcomeSynthesized": "已提交综合结果",
+    "home.joiProgressOutcomeContinue": "继续补充结果",
+    "home.joiProgressOutcomeBlocked": "结果存在阻塞",
     "home.joiProgressNoTurns": "尚无 JOI 回合记录。",
     "home.joiProgressUnavailable": "暂时无法获取 JOI 工作进展。",
     "home.joiProgressRefreshFailed": "状态刷新失败，当前显示上次成功获取的进展。",
@@ -5727,7 +5798,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.lifecycleSnapshotStale": "状态数据已过期，显示最近一次观测。",
     "home.lifecycleQueueStalled": "调度持续没有推进，已暂停。",
     "home.lifecycleNoProgressPaused": "连续检查没有实际进展，已暂停。",
-    "home.lifecycleRecoveryExhausted": "自动补救次数已用完；继续时将保留已有成果。",
+    "home.lifecycleRecoveryExhausted": "自动补救次数已用完。查看任务中的失败详情，排除阻塞后选择「继续」，可补充说明；已有成果将保留。",
+    "home.lifecycleUnknownEffectsUnresolved": "此前有历史执行结果未知。已有成果已保留。选择「继续」，Joi 将检查当前状态并尝试恢复；仅对确实影响本次交付且需要你决定的问题发起确认，不会重复发送或写入。",
     "home.lifecycleSourceUnavailable": "没有可用模型来源，已暂停。",
     "home.lifecycleStopUnconfirmedPaused": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。",
     "home.lifecyclePausedHint": "请检查阻塞原因后继续，已有成果将保留。",
@@ -8903,8 +8975,52 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "任务开始时间": "home.joiProgressStarted",
   "Recent turns": "home.joiProgressRecent",
   "近期回合": "home.joiProgressRecent",
-  "Up to 12 recent turns, including active turns.": "home.joiProgressRecentLimit",
-  "最多显示最近 12 个回合，包含当前活动回合。": "home.joiProgressRecentLimit",
+  "Shows up to 12 recent turns by default, including active turns. Expand any turn to inspect its work summary.": "home.joiProgressRecentLimit",
+  "默认显示最近 12 个回合，包含当前活动回合。可展开每轮的工作总结。": "home.joiProgressRecentLimit",
+  "View all turns": "home.joiProgressAllTurns",
+  "查看全部回合": "home.joiProgressAllTurns",
+  "Turn history": "home.joiProgressHistoryTitle",
+  "回合历史": "home.joiProgressHistoryTitle",
+  "Load earlier turns": "home.joiProgressLoadMoreTurns",
+  "加载更早的回合": "home.joiProgressLoadMoreTurns",
+  "Could not load turn history. Existing records are retained.": "home.joiProgressHistoryFailed",
+  "回合历史读取失败，已保留当前记录。": "home.joiProgressHistoryFailed",
+  "View turn work summary": "home.joiProgressViewTurnSummary",
+  "查看本轮工作总结": "home.joiProgressViewTurnSummary",
+  "Hide turn work summary": "home.joiProgressHideTurnSummary",
+  "收起本轮工作总结": "home.joiProgressHideTurnSummary",
+  "Turn work summary": "home.joiProgressTurnSummary",
+  "本轮工作总结": "home.joiProgressTurnSummary",
+  "This version does not provide a work summary for this turn.": "home.joiProgressTurnSummaryUnavailable",
+  "此版本没有提供本轮工作总结。": "home.joiProgressTurnSummaryUnavailable",
+  "No attributable work facts were recorded for this turn. This does not mean the turn did no work.": "home.joiProgressTurnSummaryNoFacts",
+  "未记录可归属于本轮的工作事实，不代表本轮没有执行。": "home.joiProgressTurnSummaryNoFacts",
+  "Work created": "home.joiProgressSummaryPlanned",
+  "新增 Work": "home.joiProgressSummaryPlanned",
+  "Dispatch attempts": "home.joiProgressSummaryDispatches",
+  "派发尝试": "home.joiProgressSummaryDispatches",
+  "Evidence reads": "home.joiProgressSummaryReads",
+  "证据读回": "home.joiProgressSummaryReads",
+  "Route decisions": "home.joiProgressSummaryDecisions",
+  "路线决策": "home.joiProgressSummaryDecisions",
+  "Work instructions": "home.joiProgressSummaryDirections",
+  "工作指令": "home.joiProgressSummaryDirections",
+  "Gap dispositions": "home.joiProgressSummaryFog",
+  "雾区处置": "home.joiProgressSummaryFog",
+  "Work created (up to 3)": "home.joiProgressSummaryWorkExamples",
+  "新增 Work（最多 3 项）": "home.joiProgressSummaryWorkExamples",
+  "Route decisions (up to 3)": "home.joiProgressSummaryDecisionExamples",
+  "路线决策（最多 3 项）": "home.joiProgressSummaryDecisionExamples",
+  "Direct answer": "home.joiProgressOutcomeDirect",
+  "直接回答": "home.joiProgressOutcomeDirect",
+  "Team ready": "home.joiProgressOutcomeTeamReady",
+  "团队准备就绪": "home.joiProgressOutcomeTeamReady",
+  "Synthesis submitted": "home.joiProgressOutcomeSynthesized",
+  "已提交综合结果": "home.joiProgressOutcomeSynthesized",
+  "Continue supplementing results": "home.joiProgressOutcomeContinue",
+  "继续补充结果": "home.joiProgressOutcomeContinue",
+  "Results blocked": "home.joiProgressOutcomeBlocked",
+  "结果存在阻塞": "home.joiProgressOutcomeBlocked",
   "No JOI turns recorded yet.": "home.joiProgressNoTurns",
   "尚无 JOI 回合记录。": "home.joiProgressNoTurns",
   "JOI progress is currently unavailable.": "home.joiProgressUnavailable",
@@ -8971,8 +9087,10 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "调度持续没有推进，已暂停。": "home.lifecycleQueueStalled",
   "Repeated checks found no goal progress; execution is paused.": "home.lifecycleNoProgressPaused",
   "连续检查没有实际进展，已暂停。": "home.lifecycleNoProgressPaused",
-  "Automatic recovery is exhausted; continuing will preserve existing results.": "home.lifecycleRecoveryExhausted",
-  "自动补救次数已用完；继续时将保留已有成果。": "home.lifecycleRecoveryExhausted",
+  "Automatic recovery is exhausted. Check the task's failure details, resolve the blocker, then select Continue with optional notes. Existing results will be preserved.": "home.lifecycleRecoveryExhausted",
+  "自动补救次数已用完。查看任务中的失败详情，排除阻塞后选择「继续」，可补充说明；已有成果将保留。": "home.lifecycleRecoveryExhausted",
+  "Some historical execution outcomes are unknown. Existing results are preserved. Select Continue to let Joi check the current state and attempt recovery. Joi will ask only about decisions that materially affect the current delivery, without repeating sends or writes.": "home.lifecycleUnknownEffectsUnresolved",
+  "此前有历史执行结果未知。已有成果已保留。选择「继续」，Joi 将检查当前状态并尝试恢复；仅对确实影响本次交付且需要你决定的问题发起确认，不会重复发送或写入。": "home.lifecycleUnknownEffectsUnresolved",
   "No model source is available; automatic progress is paused.": "home.lifecycleSourceUnavailable",
   "没有可用模型来源，已暂停。": "home.lifecycleSourceUnavailable",
   "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.": "home.lifecycleStopUnconfirmedPaused",

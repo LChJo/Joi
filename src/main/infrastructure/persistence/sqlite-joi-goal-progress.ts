@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { JoiGoalProgressDto, JoiGoalProgressStageDto, JoiGoalTurnProgressDto } from "../../../shared/joi.js";
+import type { JoiGoalProgressDto, JoiGoalProgressStageDto, JoiGoalTurnPage, JoiGoalTurnPageDto, JoiGoalTurnProgressDto, JoiGoalTurnWorkSummaryDto } from "../../../shared/joi.js";
+import { DomainError } from "../../domain/errors.js";
+import { sanitizeAgentConversationText, stripPathRedactions } from "../../application/partners/agent-conversation-presentation.js";
 import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 import { coverageSynthesisSql } from "./sqlite-goal-result-synthesis.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
@@ -9,11 +11,88 @@ import { queryWorkspaceWaits } from "./sqlite-workspace-waits.js";
 type Row = Record<string, string | number | null>;
 const LIVE = new Set(["PENDING", "RUNNING", "WAITING"]);
 
-function stage(inputId: string): JoiGoalProgressStageDto {
+function stage(inputId: string, intent?: string | number | null): JoiGoalProgressStageDto {
+  if (intent === "REVIEW") return "REVIEWING";
+  if (intent === "SYNTHESIZE" || intent === "FINALIZE") return "FINALIZING";
+  if (intent === "INSPECT" || intent === "RECOVER" || intent === "RECONCILE") return "RECOVERING";
   if (inputId.startsWith("joi_harness_review:goal:")) return "REVIEWING";
   if (inputId.startsWith("joi_result_input:")) return "FINALIZING";
   if (inputId.startsWith("joi_recovery:") || inputId.startsWith("joi_goal_resume:")) return "RECOVERING";
   return "PLANNING";
+}
+
+const TURN_SCOPE = `FROM joi_inbox_messages source JOIN joi_turns t ON t.input_id=source.input_id
+  LEFT JOIN joi_goal_intents intent ON intent.input_id=source.input_id AND intent.goal_input_id=?
+  WHERE (source.input_id=? OR source.goal_input_id=?)
+    AND source.workbench_id IS (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?)
+    AND t.workbench_id IS source.workbench_id`;
+
+const TURN_COLUMNS = "t.turn_id,t.input_id,t.status,t.created_at,t.updated_at,intent.kind AS intent_kind";
+const outcomeSet = new Set(["DIRECT_ANSWER","TEAM_READY","RESULT_SYNTHESIZED","RESULT_CONTINUE","RESULT_BLOCKED"]);
+
+function projectTurns(db: DatabaseSync, goalId: string, rows: Row[]): JoiGoalTurnProgressDto[] {
+  if (rows.length === 0) return [];
+  const ids = JSON.stringify(rows.map(row => row.turn_id));
+  // Count actual committed records once per bounded page. Work and decision previews reuse
+  // the same public text projection as the goal map; private completion text is never selected.
+  const facts = db.prepare(`WITH selected AS (SELECT value AS turn_id FROM json_each(?)), root AS
+    (SELECT input_id,workbench_id FROM joi_inbox_messages WHERE input_id=?),
+    planned AS (SELECT w.planned_by_turn_id AS turn_id,COUNT(*) AS count FROM work_items w JOIN root g ON w.input_id=g.input_id AND w.workbench_id IS g.workbench_id
+      WHERE w.planned_by_turn_id IN (SELECT turn_id FROM selected) GROUP BY w.planned_by_turn_id),
+    dispatched AS (SELECT p.turn_id,COUNT(*) AS count FROM work_items w JOIN root g ON w.input_id=g.input_id AND w.workbench_id IS g.workbench_id
+      JOIN dispatch_attempts a ON a.work_id=w.work_id JOIN dispatch_plans p ON p.dispatch_plan_id=a.dispatch_plan_id
+      WHERE p.turn_id IN (SELECT turn_id FROM selected) GROUP BY p.turn_id),
+    reads AS (SELECT e.turn_id,COUNT(*) AS count FROM joi_goal_evidence_reads e JOIN root g ON e.goal_input_id=g.input_id
+      WHERE e.turn_id IN (SELECT turn_id FROM selected) GROUP BY e.turn_id),
+    decisions AS (SELECT d.turn_id,COUNT(*) AS count FROM joi_harness_decisions d JOIN root g ON d.goal_input_id=g.input_id
+      WHERE d.turn_id IN (SELECT turn_id FROM selected) GROUP BY d.turn_id),
+    directions AS (SELECT d.turn_id,COUNT(*) AS count FROM joi_work_directions d JOIN partner_runs r ON r.run_id=d.run_id
+      JOIN work_items w ON w.work_id=r.work_id JOIN root g ON w.input_id=g.input_id AND w.workbench_id IS g.workbench_id
+      WHERE d.turn_id IN (SELECT turn_id FROM selected) GROUP BY d.turn_id),
+    fog AS (SELECT d.turn_id,COUNT(*) AS count FROM joi_fog_dispositions d JOIN joi_harness_fog f ON f.fog_id=d.fog_id
+      JOIN root g ON f.goal_input_id=g.input_id WHERE d.turn_id IN (SELECT turn_id FROM selected) GROUP BY d.turn_id)
+    SELECT s.turn_id,COALESCE(p.count,0) AS planned,COALESCE(a.count,0) AS dispatched,COALESCE(e.count,0) AS reads,
+      COALESCE(d.count,0) AS decisions,COALESCE(x.count,0) AS directions,COALESCE(fog.count,0) AS fog,
+      COALESCE(CASE WHEN final.status='COMPLETED' AND json_valid(final.completion_json) THEN json_extract(final.completion_json,'$.outcome') END, direct.outcome_kind) AS outcome
+    FROM selected s LEFT JOIN planned p USING(turn_id) LEFT JOIN dispatched a USING(turn_id) LEFT JOIN reads e USING(turn_id)
+    LEFT JOIN decisions d USING(turn_id) LEFT JOIN directions x USING(turn_id) LEFT JOIN fog USING(turn_id)
+    LEFT JOIN joi_turn_finalizations final ON final.turn_id=s.turn_id AND final.goal_input_id=(SELECT input_id FROM root)
+    LEFT JOIN joi_turn_completions direct ON direct.turn_id=s.turn_id`).all(ids,goalId) as Row[];
+  const byTurn = new Map(facts.map(row => [String(row.turn_id),row]));
+  const titles = db.prepare(`SELECT title FROM work_items WHERE planned_by_turn_id=? AND input_id=?
+    AND workbench_id IS (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?) ORDER BY created_at,work_id LIMIT 3`);
+  const decisions = db.prepare(`SELECT summary FROM joi_harness_decisions WHERE turn_id=? AND goal_input_id=? ORDER BY created_at,decision_id LIMIT 3`);
+  const display = (value: unknown) => stripPathRedactions(sanitizeAgentConversationText(typeof value === "string" ? value : "")).slice(0,160);
+  return rows.map(turn => {
+    const turnId = String(turn.turn_id);
+    const row = byTurn.get(turnId);
+    const outcome = typeof row?.outcome === "string" && outcomeSet.has(row.outcome) && turn.status === "COMPLETED"
+      ? row.outcome as NonNullable<JoiGoalTurnWorkSummaryDto["outcome"]> : undefined;
+    return { turnId, stage: stage(String(turn.input_id),turn.intent_kind), status: turn.status as JoiGoalTurnProgressDto["status"],
+      startedAt: String(turn.created_at),updatedAt: String(turn.updated_at), summary: {
+        plannedWork:Number(row?.planned ?? 0),dispatchAttempts:Number(row?.dispatched ?? 0),evidenceReads:Number(row?.reads ?? 0),
+        decisions:Number(row?.decisions ?? 0),directions:Number(row?.directions ?? 0),fogDispositions:Number(row?.fog ?? 0),
+        workTitles:titles.all(turnId,goalId,goalId).map(item=>display(item.title)),decisionSummaries:decisions.all(turnId,goalId).map(item=>display(item.summary)),
+        ...(outcome===undefined?{}:{outcome}),
+      } };
+  });
+}
+
+export function queryJoiGoalTurns(db: DatabaseSync, goalId: string, page: JoiGoalTurnPage): JoiGoalTurnPageDto | null {
+  const limit = page.limit ?? 24;
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50 || (page.cursor !== undefined && (page.cursor.length === 0 || page.cursor.length > 256))) {
+    throw new DomainError("goal_turn_page_invalid","JOI turn history paging is invalid.");
+  }
+  if (db.prepare(`SELECT 1 FROM joi_inbox_messages WHERE input_id=? AND goal_input_id IS NULL AND dismissed_at IS NULL
+    AND input_id NOT LIKE 'joi_result_input:%' AND input_id NOT LIKE 'joi_harness_review:%'`).get(goalId) === undefined) return null;
+  const scope = [goalId,goalId,goalId,goalId] as const;
+  const anchor = page.cursor === undefined ? undefined : db.prepare(`SELECT t.created_at,t.turn_id ${TURN_SCOPE} AND t.turn_id=?`).get(...scope,page.cursor);
+  if (page.cursor !== undefined && anchor === undefined) throw new DomainError("goal_turn_page_invalid","JOI turn history paging is invalid.");
+  const rows = db.prepare(`SELECT ${TURN_COLUMNS} ${TURN_SCOPE} AND (? IS NULL OR (t.created_at,t.turn_id)<(?,?))
+    ORDER BY t.created_at DESC,t.turn_id DESC LIMIT ?`).all(...scope,anchor?.created_at ?? null,anchor?.created_at ?? null,anchor?.turn_id ?? null,limit+1) as Row[];
+  const items = projectTurns(db,goalId,rows.slice(0,limit));
+  const last = items.at(-1);
+  return { items,...(rows.length>limit && last!==undefined?{nextCursor:last.turnId}:{}) };
 }
 
 /** The detail reader owns the snapshot. Queries select metadata, never private session messages. */
@@ -33,17 +112,12 @@ export function queryJoiGoalProgress(db: DatabaseSync, goalId: string): JoiGoalP
     LEFT JOIN joi_inbox_messages synth ON synth.input_id=rs.synthetic_input_id
     LEFT JOIN joi_current_goal_outcomes o ON o.input_id=i.input_id
     WHERE i.input_id=?`).get(goalId) as Row;
-  const recent = db.prepare(`SELECT t.turn_id,t.input_id,t.status,t.created_at,t.updated_at
-    FROM joi_inbox_messages source JOIN joi_turns t ON t.input_id=source.input_id
-    WHERE (source.input_id=? OR source.goal_input_id=?)
-      AND source.workbench_id IS (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?)
+  const recent = db.prepare(`SELECT ${TURN_COLUMNS} ${TURN_SCOPE}
     ORDER BY CASE WHEN t.status IN ('PENDING','RUNNING','WAITING') THEN 0 ELSE 1 END,
-      t.created_at DESC,t.turn_id DESC LIMIT 12`).all(goalId, goalId, goalId) as Row[];
+      t.created_at DESC,t.turn_id DESC LIMIT 12`).all(goalId, goalId, goalId,goalId) as Row[];
   const counts = db.prepare(`SELECT COUNT(*) AS turns,MAX(t.updated_at) AS updated_at,
-    COALESCE(SUM(CASE WHEN source.input_id LIKE 'joi_harness_review:goal:%' THEN 1 ELSE 0 END),0) AS reviews
-    FROM joi_inbox_messages source JOIN joi_turns t ON t.input_id=source.input_id
-    WHERE (source.input_id=? OR source.goal_input_id=?)
-      AND source.workbench_id IS (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?)`).get(goalId, goalId, goalId) as Row;
+    COALESCE(SUM(CASE WHEN intent.kind='REVIEW' OR source.input_id LIKE 'joi_harness_review:goal:%' THEN 1 ELSE 0 END),0) AS reviews
+    ${TURN_SCOPE}`).get(goalId, goalId, goalId,goalId) as Row;
   const pending = db.prepare(`SELECT input_id,created_at,updated_at FROM joi_inbox_messages
     WHERE (input_id=? OR goal_input_id=?) AND status='PENDING' AND canceled_at IS NULL
       AND dismissed_at IS NULL AND failed_at IS NULL
@@ -59,11 +133,7 @@ export function queryJoiGoalProgress(db: DatabaseSync, goalId: string): JoiGoalP
       AND ${workRecoveryHighWaterSql("w.work_id", "w.input_id")}<2 THEN 1 ELSE 0 END),0) AS recoverable
     FROM work_items w WHERE input_id=? AND workbench_id IS
       (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?)`).get(goalId, goalId) as Row;
-  const recentTurns: JoiGoalTurnProgressDto[] = recent.map((turn) => ({
-    turnId: String(turn.turn_id), stage: stage(String(turn.input_id)),
-    status: turn.status as JoiGoalTurnProgressDto["status"],
-    startedAt: String(turn.created_at), updatedAt: String(turn.updated_at),
-  }));
+  const recentTurns = projectTurns(db,goalId,recent);
   const live = recentTurns.find((turn) => LIVE.has(turn.status));
   const active = Number(work.active);
   const supervised = db.prepare(`SELECT w.work_id,s.state FROM work_items w

@@ -350,7 +350,8 @@ describe("joi reasoning tools", () => {
 
   it.each([
     ["goal", []],
-    ["joi_stability:blocked-next-step:goal:e1:n1", ["goal_recheck_coverage"]],
+    ["joi_stability:blocked-next-step:goal:e1:n1", []],
+    ["joi_stability:blocked-next-step:coverage:goal:e1:n1", ["goal_recheck_coverage"]],
     ["joi_stability:interjections:goal:e1:n1", ["goal_review_interjections"]],
     ["joi_goal_resume:goal:goal:v1", ["goal_review_interjections"]],
     ["joi_result_input:goal:goal:r1:q1:coverage", []],

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ArrowUpRightIcon, CaretDownIcon, CheckCircleIcon, CircleIcon, CopyIcon, FlagIcon, ProhibitIcon, WarningCircleIcon } from "@phosphor-icons/react";
-import type { JoiGoalMapDetailDto, JoiGoalMapPathDto } from "../shared/joi.js";
+import type { JoiGoalMapDetailDto, JoiGoalMapPathDto, JoiGoalTurnPageDto } from "../shared/joi.js";
 import { t, useI18n } from "./i18n";
 import { JoiGoalProgress } from "./JoiGoalProgress.js";
 import { WorkspaceWait } from "./WorkspaceWait.js";
@@ -174,8 +174,9 @@ function workStatus(status: NonNullable<JoiGoalMapPathDto["workStatus"]>) {
   return t(labels[status]);
 }
 
-export function GoalMap({ harness, hasMore = false, busy = false, failed = false, onLoadMore, onRetry }: {
+export function GoalMap({ harness, hasMore = false, busy = false, failed = false, onLoadMore, onRetry, onLoadTurns }: {
   harness: JoiGoalMapDetailDto; hasMore?: boolean; busy?: boolean; failed?: boolean; onLoadMore?: () => void; onRetry?: () => void;
+  onLoadTurns?: ((cursor?: string) => Promise<JoiGoalTurnPageDto>) | undefined;
 }) {
   useI18n();
   const workspaceWait = (path: JoiGoalMapPathDto) => harness.progress?.workspaceWaits === undefined ? path.workspaceWait
@@ -228,7 +229,7 @@ export function GoalMap({ harness, hasMore = false, busy = false, failed = false
     <div className="joi-route-destination compact"><small>{t("home.routeDestination")}</small><p>{harness.destination ?? t("home.unnamedDestinationJoiWillNameItDuringReview")}</p></div>
     <p className="joi-route-counts">{t("home.routeMapCounts", { paths: String(harness.pathCount), decisions: String(harness.decisionCount), fog: String(harness.fogCount) })}</p>
     <div className="joi-route-overview-actions"><small>{harness.pathCount === 0 ? t("home.routeMapEmpty") : t("home.routeCurrentLayer", { layer: String(harness.currentLayer) })}</small>
-      <JoiGoalProgress {...(harness.progress === undefined ? {} : { progress: harness.progress })} failed={failed} busy={busy} onRetry={onRetry} />
+      <JoiGoalProgress {...(harness.progress === undefined ? {} : { progress: harness.progress })} failed={failed} busy={busy} onRetry={onRetry} onLoadTurns={onLoadTurns} />
       <button ref={toggle} className="button ghost" type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => {
         setVisited(true); setExpanded(!expanded);
         if (expanded) requestAnimationFrame(() => toggle.current?.scrollIntoView({ block: "nearest" }));

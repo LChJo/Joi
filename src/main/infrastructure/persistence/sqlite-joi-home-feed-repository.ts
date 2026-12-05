@@ -12,10 +12,11 @@ import { maskSecretText, stripPathRedactions } from "../../application/partners/
 import type { GoalArtifactPage, GoalArtifactPageDto } from "../../../shared/goal-artifacts.js";
 import { GoalArtifactPreviewCache, queryGoalArtifacts } from "./sqlite-goal-artifacts.js";
 import { queryHarnessGoalProjections } from "./sqlite-joi-harness-repository.js";
-import type { JoiGoalDetailDto, JoiGoalDetailPage } from "../../../shared/joi.js";
+import type { JoiGoalDetailDto, JoiGoalDetailPage, JoiGoalTurnPage, JoiGoalTurnPageDto } from "../../../shared/joi.js";
 import { goalDetailPage } from "../../application/joi/goal-detail-page.js";
 import { goalExecutionHistory, goalRequirementHistory } from "./sqlite-goal-requirement-history.js";
 import { queryJoiGoalDetail } from "./sqlite-joi-goal-detail.js";
+import { queryJoiGoalTurns } from "./sqlite-joi-goal-progress.js";
 import type { GoalResultDto, GoalResultPage, GoalResultPageDto } from "../../../shared/goal-results.js";
 import { queryGoalResult, queryGoalResults } from "./sqlite-goal-result-history.js";
 import { canRedriveSynthesis, joiTurnRetryDelay } from "../../domain/work/joi-turn-recovery.js";
@@ -294,6 +295,10 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
   async loadGoalDetail(goalId: string, page: JoiGoalDetailPage): Promise<JoiGoalDetailDto | null> {
     const normalized = goalDetailPage(page);
     return this.database.transaction((connection) => queryJoiGoalDetail(connection, goalId, normalized));
+  }
+
+  async listGoalTurns(goalId: string, page: JoiGoalTurnPage = {}): Promise<JoiGoalTurnPageDto | null> {
+    return this.database.transaction(connection => queryJoiGoalTurns(connection,goalId,page));
   }
 
   async listGoalResults(goalId: string, page: GoalResultPage = {}): Promise<GoalResultPageDto | null> {

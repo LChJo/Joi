@@ -2,7 +2,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { GoalMap } from "../../src/renderer/GoalDetailPresentation.js";
 import { configureLocale } from "../../src/renderer/i18n.js";
-import type { JoiGoalMapDetailDto, JoiGoalProgressDto } from "../../src/shared/joi.js";
+import type { JoiGoalMapDetailDto, JoiGoalProgressDto, JoiGoalTurnPageDto } from "../../src/shared/joi.js";
 import { useEffect } from "react";
 
 const startedAt = "2026-11-02T00:00:00.000Z";
@@ -15,6 +15,33 @@ const harness: JoiGoalMapDetailDto = { revision: 1, currentLayer: 15, mapStatus:
   fogCount: 4, paths: [], decisions: [], fog: [], progress };
 
 beforeEach(() => configureLocale({ preference: "zh-CN", systemLanguages: ["zh-CN"] }));
+
+it("expands attributable turn work summaries and loads older turns independently", async () => {
+  const base=progress.recentTurns[0]; if(base===undefined) throw new Error("Missing fixture turn");
+  const recent={...base,summary:{plannedWork:2,dispatchAttempts:1,evidenceReads:3,decisions:1,directions:0,fogDispositions:0,
+    workTitles:["交付检查"],decisionSummaries:["核对回执"],outcome:"RESULT_CONTINUE" as const}};
+  const older={...base,turnId:"older",summary:{plannedWork:0,dispatchAttempts:0,evidenceReads:0,decisions:0,directions:0,fogDispositions:0,workTitles:[],decisionSummaries:[]}};
+  const earlier={...older,turnId:"earlier"};
+  const loadTurns=vi.fn<(cursor?:string)=>Promise<JoiGoalTurnPageDto>>()
+    .mockResolvedValueOnce({items:[recent,older],nextCursor:"older"}).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({items:[older,earlier]});
+  render(<GoalMap harness={{...harness,progress:{...progress,recentTurns:[recent]}}} onLoadTurns={loadTurns} />);
+  fireEvent.click(screen.getByRole("button",{name:"查看 JOI 工作进展"}));
+  fireEvent.click(screen.getByRole("button",{name:"查看本轮工作总结"}));
+  expect(screen.getByText("交付检查")).toBeVisible();
+  expect(screen.getByText("核对回执")).toBeVisible();
+  expect(screen.getByText("继续补充结果")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"查看全部回合"}));
+  await waitFor(()=>expect(loadTurns).toHaveBeenCalledWith(undefined));
+  fireEvent.click(await screen.findByRole("button",{name:"查看本轮工作总结"}));
+  expect(screen.getByText("未记录可归属于本轮的工作事实，不代表本轮没有执行。")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"加载更早的回合"}));
+  expect(await screen.findByText("回合历史读取失败，已保留当前记录。")).toBeVisible();
+  expect(screen.getByText("交付检查")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"重试"}));
+  expect(await screen.findByText("已加载 3 / 16 个回合，可展开查看工作总结。")).toBeVisible();
+  expect(loadTurns).toHaveBeenLastCalledWith("older");
+});
 
 it("shows a scheduled state inspection and its deadline without claiming active reasoning", () => {
   render(<GoalMap harness={{ ...harness,progress: { ...progress,stage: "PLANNING",lifecycle: {
@@ -40,6 +67,15 @@ it("explains an automatic pause and marks an old observation as stale", () => {
   expect(screen.getByText("状态数据已过期，显示最近一次观测。")).toBeVisible();
 });
 
+it("explains unresolved historical effects and provides a safe recovery path", () => {
+  render(<GoalMap harness={{ ...harness,progress: { ...progress,state: "FAILED",lifecycle: {
+    version: 1,policyClass: "PAUSED",detailedState: "FAILED",executionState: "NONE",reasonCode: "goal_unknown_effects_unresolved",
+    enteredAt: startedAt,observedAt: startedAt,noProgressCount: 3,noProgressLimit: 3,
+  } } }} />);
+  fireEvent.click(screen.getByRole("button", { name: "查看 JOI 工作进展" }));
+  expect(screen.getByText(/此前有历史执行结果未知/)).toBeVisible();
+  expect(screen.getByText(/选择「继续」，Joi 将检查当前状态并尝试恢复/)).toBeVisible();
+});
 it("labels an exhausted continuation as unfinished and needing supplementation", () => {
   render(<GoalMap harness={{ ...harness,progress: { ...progress,state: "WAITING_USER",lifecycle: {
     version: 1,policyClass: "WAITING_USER",detailedState: "NEEDS_SUPPLEMENT",executionState: "NONE",
@@ -111,10 +147,12 @@ it("keeps keyboard focus in the progress window and makes its scrollable facts r
   const dialog = screen.getByRole("dialog", { name: "JOI 工作进展" });
   const close = within(dialog).getByRole("button", { name: "关闭进展窗口" });
   const facts = within(dialog).getByRole("region", { name: "JOI 工作进展" });
+  const turnSummary = within(dialog).getByRole("button", { name: "查看本轮工作总结" });
   fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
-  expect(facts).toHaveFocus();
-  fireEvent.keyDown(facts, { key: "Tab" });
+  expect(turnSummary).toHaveFocus();
+  fireEvent.keyDown(turnSummary, { key: "Tab" });
   expect(close).toHaveFocus();
+  expect(facts).toHaveAttribute("tabindex","0");
 });
 
 it("shows a safe unavailable state for older detail responses and supports English", () => {

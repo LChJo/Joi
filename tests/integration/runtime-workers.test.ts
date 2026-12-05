@@ -262,6 +262,22 @@ describe("runtime Workers (AC-PERF-01)", () => {
     } finally { await reader.close(); await fixture.close(); }
   });
 
+  it("reads goal-scoped turn work summaries through the production read Worker",async()=>{
+    const fixture=await createRuntimeFixture();
+    const reader=new WorkerHomeFeedRepository(path.join(fixture.root,"runtime.sqlite"),readWorkerUrl);
+    try {
+      const wb=await fixture.workbenchRegistry.create({name:"Synthetic",personaSummary:"Synthetic",projectLabel:"Synthetic",scopeSummary:"Synthetic"});
+      const inbox=new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      const now=fixture.clock.now().toISOString();
+      await inbox.create({inputId:"turn-history-goal",idempotencyKey:"turn-history-goal",body:"Private fixture goal",status:"PENDING",workbenchId:wb.workbenchId,createdAt:now,updatedAt:now});
+      await inbox.createTurn({inputId:"turn-history-goal",turnId:"historical-turn",sessionId:"private-session",workbenchId:wb.workbenchId,createdAt:now});
+      const page=await reader.listGoalTurns("turn-history-goal",{limit:1});
+      expect(page?.items).toHaveLength(1);
+      expect(page?.items[0]).toMatchObject({turnId:"historical-turn",summary:{plannedWork:0,decisions:0}});
+      expect(JSON.stringify(page)).not.toMatch(/Private fixture goal|private-session/u);
+    }finally{await reader.close();await fixture.close();}
+  });
+
   it("serves HTTP health and home while multiple main Turns stream through real SQLite supervision",async()=>{
     const fixture=await createRuntimeFixture();
     const reader=new WorkerHomeFeedRepository(path.join(fixture.root,"runtime.sqlite"),readWorkerUrl);

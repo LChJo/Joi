@@ -11,6 +11,7 @@ import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { goalAcceptanceObligations } from "./sqlite-goal-acceptance.js";
 import { readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
 import { retireSupersededReviews, REVIEW_UNSEEN_SQL } from "./sqlite-joi-harness-review-identity.js";
+import { retireOrphanedGoalWaits } from "./sqlite-goal-execution-guard.js";
 
 export interface SettledGoalCompletion {
   action: "FINALIZED" | "REVIEW" | "WAIT";
@@ -18,7 +19,7 @@ export interface SettledGoalCompletion {
   reasonCode: string;
 }
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
-const POLICY_VERSION = 4;
+const POLICY_VERSION = 5;
 
 /** A delivery receipt belongs to the same durable execution as the committed outcome. */
 export function recordGoalDelivery(db: DatabaseSync, input: {
@@ -39,6 +40,7 @@ export function recordGoalDelivery(db: DatabaseSync, input: {
 
 /** The caller owns the transaction covering observation, receipt and map settlement. */
 export function settleGoalCompletion(db: DatabaseSync, digest: HarnessReviewDigest, now: string): SettledGoalCompletion {
+  retireOrphanedGoalWaits(db,{goalId:digest.goalInputId},now);
   const row = db.prepare(`SELECT m.revision AS map_revision,m.status AS map_status,m.review_recovery_epoch,
     rs.revision AS result_revision,rs.synthesized_revision,o.disposition,o.requirements_revision,o.synthesis_state_json,
     o.completion_summary,o.completion_key,o.completed_at,g.workbench_id,g.status AS goal_status,
@@ -94,7 +96,8 @@ export function settleGoalCompletion(db: DatabaseSync, digest: HarnessReviewDige
   const coverage = contract?.status === "READY" && hasCurrentGoalSynthesisCoverage(db, digest.goalInputId)
     && hasCompleteGoalEvidenceReads(db, { goalInputId: digest.goalInputId, resultRevision: digest.resultRevision, requirementsRevision: contract.revision, resultIds: ids })
     && goalAcceptanceObligations(db, digest.goalInputId).evidenceComplete;
-  const facts = { current: true, waiting, requirementsReady: contract?.status === "READY" && contract.revision === row.requirements_revision,
+  const facts = { current: true, waiting, reviewableUnknownEffects: obligations.reviewableUnknownEffects,
+    requirementsReady: contract?.status === "READY" && contract.revision === row.requirements_revision,
     requirements, finalDelivery: row.summary_hash === hash(String(row.completion_summary))
       && row.delivery_epoch === row.epoch && row.delivery_execution_key === row.execution_key
       && row.delivery_result_revision === row.result_revision && row.delivery_requirements_revision === row.requirements_revision,

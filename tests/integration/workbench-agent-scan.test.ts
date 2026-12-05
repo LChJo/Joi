@@ -36,13 +36,14 @@ function makeDatabase(): DatabaseSync {
     CREATE TABLE joi_goal_result_members (original_input_id TEXT, event_id TEXT, revision INTEGER,
       PRIMARY KEY (original_input_id, event_id));
     CREATE TABLE joi_goal_interjections (goal_input_id TEXT NOT NULL, reviewed_at TEXT);
-    CREATE TABLE joi_goal_execution_gates (goal_input_id TEXT PRIMARY KEY, status TEXT NOT NULL);
+    CREATE TABLE joi_goal_execution_gates (goal_input_id TEXT PRIMARY KEY, status TEXT NOT NULL,reason_code TEXT,resume_input_id TEXT,updated_at TEXT);
     CREATE TABLE workbench_change_requests (request_id TEXT PRIMARY KEY, kind TEXT, source_workbench_id TEXT,
       target_workbench_id TEXT, reason TEXT, turn_id TEXT, status TEXT, created_at TEXT, decided_at TEXT);
     CREATE TABLE invocations (invocation_id TEXT PRIMARY KEY, message_id TEXT);
     CREATE TABLE joi_user_action_requests (action_id TEXT PRIMARY KEY, input_id TEXT, work_id TEXT, run_id TEXT,
       kind TEXT, status TEXT, reason_code TEXT, prompt TEXT, decision TEXT, created_at TEXT, updated_at TEXT,
       resolved_at TEXT, applied_at TEXT);
+    CREATE TABLE user_questions (question_id TEXT PRIMARY KEY,scope_kind TEXT,scope_id TEXT,status TEXT,delivery TEXT);
     CREATE UNIQUE INDEX idx_test_user_action_open ON joi_user_action_requests(input_id) WHERE status = 'OPEN';
   `);
   return database;
@@ -106,7 +107,7 @@ describe("SqliteWorkbenchAgentScan traversal sources", () => {
   it("withholds a paused goal's result, then offers it again once the gate opens", async () => {
     const database = makeDatabase();
     seed(database);
-    database.prepare("INSERT INTO joi_goal_execution_gates VALUES ('input_goal', 'WAITING_INPUT')").run();
+    database.prepare("INSERT INTO joi_goal_execution_gates(goal_input_id,status) VALUES ('input_goal', 'WAITING_INPUT')").run();
     const scan = new SqliteWorkbenchAgentScan({ transaction: (op) => op(database) });
 
     // The store declines to admit a paused goal's result on purpose and leaves it unclaimed for a
@@ -168,7 +169,7 @@ describe("SqliteWorkbenchAgentScan traversal sources", () => {
       .toEqual({ clarification_reason_code: "partner_waiting_recovery_required", status: "CLARIFICATION_REQUIRED" });
   });
 
-  it("explains that authorization must be repaired before a waiting-auth Work resumes", async () => {
+  it("does not fabricate a user authorization action from a remote WAITING_AUTH status", async () => {
     const database = makeDatabase();
     seed(database);
     database.prepare("INSERT INTO work_items VALUES ('work_auth', 'workbench_1', 'input_goal', 'auth', 'WAITING')").run();
@@ -177,11 +178,28 @@ describe("SqliteWorkbenchAgentScan traversal sources", () => {
 
     await expect(reconciler.reconcile({
       prompt: "点击继续原工作。", reasonCode: "partner_waiting_recovery_required", workbenchId: "workbench_1",
-    })).resolves.toBe(1);
-    expect(database.prepare(`SELECT reason_code, prompt FROM joi_user_action_requests
-      WHERE input_id = 'input_goal'`).get()).toEqual({
-      prompt: "搭档需要重新授权。请先在搭档设置完成授权，然后点击“继续原工作”。",
-      reason_code: "partner_auth_required",
-    });
+    })).resolves.toBe(0);
+    expect(database.prepare("SELECT 1 FROM joi_user_action_requests WHERE input_id='input_goal'").get()).toBeUndefined();
+    expect(database.prepare("SELECT status FROM partner_runs WHERE run_id='run_auth'").get()).toMatchObject({status:"WAITING_AUTH"});
+    expect(database.prepare("SELECT status FROM work_items WHERE work_id='work_auth'").get()).toMatchObject({status:"WAITING"});
+    database.close();
+  });
+  it("retires a legacy authorization prompt without authenticating or replaying the waiting run",async()=>{
+    const database=makeDatabase();
+    seed(database);
+    database.prepare("INSERT INTO work_items VALUES ('work_auth','workbench_1','input_goal','auth','WAITING')").run();
+    database.prepare("INSERT INTO partner_runs VALUES ('run_auth','workbench_1','work_auth','WAITING_AUTH','A2A','action_auth','rev_1',?,?)").run(NOW,NOW);
+    database.exec("UPDATE joi_inbox_messages SET status='CLARIFICATION_REQUIRED',clarification_reason_code='partner_auth_required' WHERE input_id='input_goal'");
+    database.prepare(`INSERT INTO joi_user_action_requests(action_id,input_id,work_id,run_id,kind,status,reason_code,prompt,created_at,updated_at)
+      VALUES ('auth-action','input_goal','work_auth','run_auth','RECOVERY_DECISION','OPEN','partner_auth_required','Legacy resume prompt',?,?)`).run(NOW,NOW);
+    database.prepare("INSERT INTO joi_goal_execution_gates VALUES ('input_goal','WAITING_INPUT','partner_auth_required',NULL,?)").run(NOW);
+    const reconciler=new SqliteWorkbenchAttentionReconciler({transaction:op=>op(database)});
+    await expect(reconciler.reconcile({prompt:"Resume",reasonCode:"partner_waiting_recovery_required",workbenchId:"workbench_1"})).resolves.toBe(1);
+    expect(database.prepare("SELECT status FROM joi_user_action_requests WHERE action_id='auth-action'").get()?.status).toBe("CANCELED");
+    expect(database.prepare("SELECT status FROM joi_goal_execution_gates WHERE goal_input_id='input_goal'").get()?.status).toBe("OPEN");
+    expect(database.prepare("SELECT status FROM partner_runs WHERE run_id='run_auth'").get()?.status).toBe("WAITING_AUTH");
+    expect(database.prepare("SELECT status FROM work_items WHERE work_id='work_auth'").get()?.status).toBe("WAITING");
+    expect(database.prepare("SELECT status FROM joi_inbox_messages WHERE input_id='input_goal'").get()?.status).toBe("CONSUMED");
+    database.close();
   });
 });

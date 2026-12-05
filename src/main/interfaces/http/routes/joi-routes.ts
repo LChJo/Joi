@@ -94,6 +94,21 @@ export const JOI_READ_ROUTES: RouteDefinition[] = [
   },
   {
     auth: "read",
+    id: "GET /api/v1/joi/goals/:goalId/turns",
+    match: pattern("GET", /^\/api\/v1\/joi\/goals\/([^/]+)\/turns$/),
+    handle: async (ctx, match) => {
+      const service = joiHomeFeedService(ctx.dependencies);
+      if (service.listGoalTurns === undefined) throw new HttpError("joi_home_feed_unavailable", "JOI turn history is unavailable.", 503);
+      const cursor = ctx.url.searchParams.get("cursor");
+      const result = await service.listGoalTurns(decodeURIComponent((match as RegExpExecArray)[1] ?? ""), {
+        limit: Number(ctx.url.searchParams.get("limit") ?? "24"), ...(cursor === null ? {} : { cursor }),
+      });
+      if (result === null) throw new HttpError("goal_not_found", "Goal was not found.", 404);
+      sendJson(ctx.response, 200, result);
+    },
+  },
+  {
+    auth: "read",
     id: "GET /api/v1/joi/goals/:goalId/results",
     match: pattern("GET", /^\/api\/v1\/joi\/goals\/([^/]+)\/results$/),
     handle: async (ctx, match) => {

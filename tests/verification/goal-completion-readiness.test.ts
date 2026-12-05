@@ -208,7 +208,7 @@ describe("Experimental completion scheduling: enforce-mode release readiness", (
       const review = await startReview(fixture);
       fixture.database.transaction(db => {
         if (kind === "unknown-run") db.prepare("UPDATE partner_runs SET status='UNKNOWN' WHERE run_id='run-1'").run();
-        else db.prepare("INSERT INTO partner_run_supervision(dispatch_attempt_id,state,last_progress_at,last_activity_at,output_bytes,updated_at) VALUES ('attempt-1','STOP_UNCONFIRMED',?,?,0,?)").run(fixture.now, fixture.now, fixture.now);
+        else db.prepare("INSERT INTO partner_run_quarantines(dispatch_attempt_id,work_id,root_key,created_at) VALUES ('attempt-1','work-1','synthetic-workspace',?)").run(fixture.now);
       });
       expect(await fixture.harness.clearMap({ goalInputId: "goal", turnId: "review-turn" })).toBe(false);
       await fixture.inbox.completeInput(review, "review-turn");
@@ -223,7 +223,7 @@ describe("Experimental completion scheduling: enforce-mode release readiness", (
       fixture.database.transaction(db => {
         for (let index = 0; index < 10; index++) {
           const id = `waiting-${String(index)}`;
-          db.prepare("INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at) VALUES (?,?,'Synthetic','CONSUMED',?,'2020-01-01','2020-01-01')").run(id, id, fixture.workbenchId);
+          db.prepare("INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,clarification_reason_code,clarification_prompt,created_at,updated_at) VALUES (?,?,'Synthetic','CLARIFICATION_REQUIRED',?,'question_required','A pending user question','2020-01-01','2020-01-01')").run(id, id, fixture.workbenchId);
           db.prepare("INSERT INTO joi_harness_maps(goal_input_id,workbench_id,status,created_at,updated_at) VALUES (?,?,'ACTIVE','2020-01-01','2020-01-01')").run(id, fixture.workbenchId);
           db.prepare("INSERT INTO joi_goal_result_sets(original_input_id,revision,synthesized_revision,updated_at) VALUES (?,1,1,'2020-01-01')").run(id);
           db.prepare("INSERT INTO joi_goal_outcomes(input_id,result_revision,disposition,completion_summary,completed_at,updated_at) VALUES (?,1,'CONTINUE','Synthetic','2020-01-01','2020-01-01')").run(id);

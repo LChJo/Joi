@@ -395,8 +395,9 @@ it.each(["runtime","runtime-invalid-tool","recheck","exhaust","recheck-exhausted
     if (mode==="missing-review") {
       fixture.clock.advance(180_000);
       await new GoalLivenessComponent({store:liveness,gate:{hasReadySource:()=>Promise.resolve(true)}}).update({now:fixture.clock.now(),clock:fixture.clock,tickId:1});
-      const id=String(fixture.database.transaction(db=>db.prepare("SELECT input_id FROM joi_goal_intents WHERE goal_input_id='goal' AND status='PENDING'").get()?.input_id));
-      expect((await fixture.inbox.loadInput(id))?.body).toContain("goal_review_not_admitted");
+      const id=String(fixture.database.transaction(db=>db.prepare("SELECT input_id FROM joi_inbox_messages WHERE goal_input_id='goal' AND status='PENDING'").get()?.input_id));
+      expect(id).toMatch(/:coverage$/u);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM joi_goal_intents WHERE goal_input_id='goal'").get()?.n)).toBe(0);
       return;
     }
     expect(await harness.enqueueReview({digest,now})).toBeNull();

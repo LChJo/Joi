@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
 import type { GoalLivenessStore, GoalCheckIdentity, GoalCheckCandidate, GoalCheckDecision, GoalPartnerInspectionStore, GoalPartnerInspectionQuery, GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
-import { GOAL_CHECK_INTERVAL_MILLIS } from "../../domain/work/goal-lifecycle.js";
+import { GOAL_CHECK_INTERVAL_MILLIS, GOAL_NO_PROGRESS_LIMIT } from "../../domain/work/goal-lifecycle.js";
 import { transitionGoalControl } from "../../domain/work/goal-control-transition.js";
 import { loadGoalCheckCandidate, queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
@@ -16,6 +16,7 @@ import { enqueueGoalRequirementsReview } from './sqlite-goal-requirements-review
 import { assertGoalTurnCurrent } from "./sqlite-goal-execution-guard.js";
 import { DomainError } from "../../domain/errors.js";
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
+import { admitCurrentGoalReviewInTransaction } from "./sqlite-joi-harness-repository.js";
 
 interface Database { transaction<T>(operation: (db: DatabaseSync) => T): T }
 
@@ -144,6 +145,16 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
       if (decision.intent==='FINALIZE') {
         return finalizeGoalWithAvailableEvidence(db,candidate.goalInputId,now);
       }
+      if (decision.intent==='REVIEW') {
+        if(admitCurrentGoalReviewInTransaction(db,candidate.goalInputId,now)) revealGoal(db,candidate.goalInputId,now);
+        else if(loadGoalCheckCandidate(db,candidate.goalInputId,now,undefined,this.capacity)?.blockedNextStep?.reasonCode==="goal_review_not_admitted") {
+          db.prepare(`UPDATE joi_goal_liveness SET no_progress_count=no_progress_count+1,
+            paused_reason=CASE WHEN no_progress_count+1>=? THEN 'goal_recovery_exhausted' ELSE paused_reason END,
+            next_check_at=CASE WHEN no_progress_count+1>=? THEN NULL ELSE next_check_at END WHERE goal_input_id=? AND epoch=?`)
+            .run(GOAL_NO_PROGRESS_LIMIT,GOAL_NO_PROGRESS_LIMIT,candidate.goalInputId,candidate.epoch);
+        }
+        return true;
+      }
       const goal = db.prepare("SELECT workbench_id,reopened_at FROM joi_inbox_messages WHERE input_id=?").get(candidate.goalInputId);
       if (typeof goal?.workbench_id!=="string") return true;
       let intent=decision.intent;
@@ -155,7 +166,8 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         intent='RECONCILE';
       }
       const sequence = db.prepare("SELECT next_intent_no FROM joi_goal_liveness WHERE goal_input_id=?").get(candidate.goalInputId)?.next_intent_no;
-      const prefix=interjectionInspection ? INTERJECTION_INTENT_PREFIX : candidate.blockedNextStep===undefined ? "joi_stability:goal:" : "joi_stability:blocked-next-step:";
+      const coverage=candidate.blockedNextStep?.reasonCode==="goal_synthesis_coverage_incomplete";
+      const prefix=interjectionInspection ? INTERJECTION_INTENT_PREFIX : coverage ? "joi_stability:blocked-next-step:coverage:" : candidate.blockedNextStep===undefined ? "joi_stability:goal:" : "joi_stability:blocked-next-step:";
       let inputId = `${prefix}${candidate.goalInputId}:e${String(candidate.epoch)}:n${String(sequence)}`;
       let key = inputId;
       if (intent==="RECOVER") {
@@ -173,8 +185,8 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
         + (candidate.blockedNextStep===undefined ? "" : candidate.blockedNextStep.reasonCode === "goal_gaps_need_action"
           ? "[joi gap reconciliation] Mandatory delivery gaps remain. Inspect current requirements, authoritative results and the state left by interrupted actions. Exhausted recovery ordinals belong to the old failed Work; they do not prove a new bounded investigation or a distinct remaining deliverable is impossible. Preserve those ordinals and never replay unknown effects. Use work_dispatch for a scoped new gap, beginning with state inspection when side effects are uncertain. This turn's leader tools are inspection-only; unavailable leader bash does not mean partners lack execution capability. Arrange a concrete safe next action or ask about a real missing decision. Repeating a summary or changing map notes does not complete the requested continuation. RESULT_* dispositions belong only to synthesis turns. "
           : candidate.blockedNextStep.kind === "DISPATCH"
-          ? "[joi dispatch reconciliation] A current Work lacks a progressing resource blocker or a durable dispatch owner. A pending outbox alone is not progress. Call work_inspect_goal and inspect actual blockers, their progress, dependencies and capacity. Confirm an existing wait only when its blocker is progressing. Preserve the original Work, attempt, outbox and completed effects; never release an active lease, duplicate a queued task or ask the user to repair internal queue identifiers. Refresh only affected unstarted instructions when justified by current requirements, or commit another concrete safe repair. An unchanged wait with no progress proof is not a completed recovery. "
-          : `[joi blocked-next-step] The planned ${candidate.blockedNextStep.kind} has no runnable input or live owner. reasonCode=${candidate.blockedNextStep.reasonCode}; resultRevision=${String(candidate.blockedNextStep.resultRevision)}; requirementsRevision=${String(candidate.blockedNextStep.requirementsRevision)}. This is not a resource wait or a completed goal. Read current requirements, work_inspect_goal, and current evidence. If the failed coverage can be repaired using existing evidence, call goal_recheck_coverage with the exact versions to schedule one fresh synthesis judgment. Otherwise decide on targeted supplemental Work or a real user decision. Keep all prior valid evidence, do not blindly repeat a failed action, and do not claim success from the previous summary. Commit a concrete next action or a justified user question. `)
+          ? "[joi dispatch reconciliation] A current Work lacks a progressing resource blocker or a durable dispatch owner. A pending outbox alone is not progress. Call work_inspect_goal and inspect actual blockers, their progress, dependencies and capacity. Confirm an existing wait only when its blocker is progressing. WAITING_AUTH without an implemented authorization interaction is an external capability failure, not a user decision; do not invent an authorization form or request broader access. Choose an authorized alternate path or report the actual access blocker. Preserve the original Work, attempt, outbox and completed effects; never release an active lease, duplicate a queued task or ask the user to repair internal queue identifiers. Refresh only affected unstarted instructions when justified by current requirements, or commit another concrete safe repair. An unchanged wait with no progress proof is not a completed recovery. "
+          : `[joi blocked-next-step] The planned ${candidate.blockedNextStep.kind} has no runnable input or live owner. reasonCode=${candidate.blockedNextStep.reasonCode}; resultRevision=${String(candidate.blockedNextStep.resultRevision)}; requirementsRevision=${String(candidate.blockedNextStep.requirementsRevision)}. Read current requirements, work_inspect_goal, and current evidence. ${coverage?"If existing evidence can repair incomplete coverage, call goal_recheck_coverage with exact versions to schedule one fresh synthesis judgment. ":"Do not call a coverage repair, synthesis disposition or map-clear tool for a different obligation. "}Identify a real missing deliverable, verified target state or actionable user decision. Preserve all accepted evidence, never replay unknown effects and avoid repeating the same unsuccessful action. `)
         + `[joi ${intent.toLowerCase()}] Inspect the current goal facts and committed evidence. Reuse completed Work. `
         + "Read work_list_goal and work_read_evidence as needed. Check dependencies, partial deliverables and independent work that can run concurrently. "
         + "Never replay OBSERVED or UNKNOWN side effects; resource waits resume automatically. Supplement only verified remaining gaps. "

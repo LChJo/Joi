@@ -161,6 +161,91 @@ function reviewDigest(row: Row): HarnessReviewDigest {
   };
 }
 
+export function enqueueGoalReviewInTransaction(connection: DatabaseSync, input: { digest: HarnessReviewDigest; now: string }): string | null {
+  const { digest, now } = input;
+  const gate = connection.prepare(`
+    SELECT rs.revision AS result_revision,o.disposition,
+      CASE WHEN m.reviewed_revision<rs.revision AND json_valid(o.synthesis_state_json)
+        THEN json_type(o.synthesis_state_json,'$.continuationProgress')='true' ELSE 0 END AS continuation_progress
+      FROM joi_harness_maps m
+      JOIN joi_goal_result_sets rs ON rs.original_input_id = m.goal_input_id
+      JOIN joi_current_goal_outcomes o ON o.input_id = m.goal_input_id AND o.result_revision = rs.revision
+      JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
+     WHERE m.goal_input_id = ? AND m.status = 'ACTIVE'
+        AND ${REVIEW_UNSEEN_SQL}
+        AND NOT EXISTS (SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND (l.user_paused=1 OR l.paused_reason IS NOT NULL))
+        AND rs.revision = ? AND m.review_recovery_epoch IS ?
+        AND ${REVIEW_GATE_OPEN_SQL}
+       AND rs.synthesized_revision = rs.revision
+       AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
+       AND ${SYNTHESIS_IDLE_SQL}
+       AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
+       AND (o.disposition = 'COMPLETED' OR (
+         o.disposition = 'CONTINUE'
+         AND g.status = 'CONSUMED'
+         AND g.clarification_reason_code IS NULL
+         AND NOT ${CONTINUATION_PAUSED_SQL}
+        ))`).get(digest.goalInputId, digest.resultRevision, digest.recoveryEpoch ?? null) as Row | undefined;
+  if (gate === undefined) return null;
+  retireSupersededReviews(connection, digest.goalInputId, now);
+  const resultRevision = numberValue(gate, "result_revision");
+  const active = connection.prepare(`
+    SELECT 1 FROM work_items
+     WHERE input_id = ? AND status NOT IN ('COMPLETED', 'FAILED', 'CANCELED') LIMIT 1`)
+    .get(digest.goalInputId);
+  if (active !== undefined) return null;
+  const goal = connection.prepare(`
+    SELECT canceled_at, dismissed_at FROM joi_inbox_messages WHERE input_id = ?`)
+    .get(digest.goalInputId) as Row | undefined;
+  if (goal === undefined) return null;
+  if (goal.canceled_at !== null || goal.dismissed_at !== null) return null;
+  if (gate.disposition === "COMPLETED" && !hasCurrentGoalSynthesisCoverage(connection,digest.goalInputId)) {
+    enqueueGoalResultSynthesis(connection,digest.goalInputId,digest.workbenchId,now,undefined,true);
+    return null;
+  }
+  const requirementRevision = loadGoalRequirements(connection, digest.goalInputId)?.revision;
+  const inputId = reviewInputId(digest.goalInputId, resultRevision, requirementRevision, digest.recoveryEpoch);
+  const inserted = connection.prepare(`
+    INSERT OR IGNORE INTO joi_inbox_messages
+      (input_id, idempotency_key, body, status, workbench_id, goal_input_id, created_at, updated_at)
+    VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?)`).run(
+    inputId,
+    `harness_review_goal:${digest.goalInputId}:${String(resultRevision)}${requirementRevision === undefined ? "" : `:q${String(requirementRevision)}`}${digest.recoveryEpoch === undefined ? "" : `:resume:${digest.recoveryEpoch}`}`,
+    composeReviewBody({ ...digest, resultRevision }),
+    digest.workbenchId,
+    digest.goalInputId,
+    now,
+    now,
+  );
+  connection.prepare(`
+    UPDATE joi_harness_maps
+       SET reviewed_revision = ?, reviewed_requirements_revision = ?, continuation_used = continuation_used + ?,
+           revision = revision + 1, updated_at = ?
+      WHERE goal_input_id = ? AND (reviewed_revision < ? OR ?)`).run(
+    resultRevision, requirementRevision ?? null, gate.disposition === "CONTINUE" && gate.continuation_progress !== 1 && inserted.changes === 1 ? 1 : 0,
+    now, digest.goalInputId, resultRevision, digest.recoveryEpoch === undefined ? 0 : 1,
+  );
+  return inputId;
+}
+
+/** The same admission policy serves the periodic actor and a due recovery of a missing review. */
+export function admitCurrentGoalReviewInTransaction(connection: DatabaseSync, goalId: string, now: string): boolean {
+  const row=connection.prepare(`SELECT m.goal_input_id,m.workbench_id,m.review_recovery_epoch,rs.revision AS result_revision,
+    o.disposition AS outcome_disposition FROM joi_harness_maps m
+    JOIN joi_goal_result_sets rs ON rs.original_input_id=m.goal_input_id
+    JOIN joi_current_goal_outcomes o ON o.input_id=m.goal_input_id AND o.result_revision=rs.revision
+    WHERE m.goal_input_id=? AND m.status='ACTIVE' AND ${REVIEW_UNSEEN_SQL}`).get(goalId) as Row|undefined;
+  if(row===undefined)return false;
+  const digest=reviewDigest(row);
+  const decision=settleGoalCompletion(connection,digest,now);
+  if(decision.action==="FINALIZED")return true;
+  if(decision.action==="WAIT")return false;
+  const inputId=enqueueGoalReviewInTransaction(connection,{digest,now});
+  if(inputId!==null&&connection.prepare("SELECT 1 FROM joi_inbox_messages WHERE input_id=? AND status IN ('PENDING','ROUTED') AND failed_at IS NULL").get(inputId))return true;
+  return connection.prepare(`SELECT 1 FROM joi_goal_result_sets rs JOIN joi_inbox_messages i ON i.input_id=rs.synthetic_input_id
+    WHERE rs.original_input_id=? AND i.status IN ('PENDING','ROUTED') AND i.failed_at IS NULL`).get(goalId)!==undefined;
+}
+
 /**
  * Bounded per-goal harness projection. Exported so the home-feed repository can run
  * it inside its own transaction instead of nesting transactions.
@@ -622,72 +707,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
   }
 
   async enqueueReview(input: { digest: HarnessReviewDigest; now: string }): Promise<string | null> {
-    return this.database.transaction((connection) => {
-      const { digest, now } = input;
-      const gate = connection.prepare(`
-        SELECT rs.revision AS result_revision,o.disposition,
-          CASE WHEN m.reviewed_revision<rs.revision AND json_valid(o.synthesis_state_json)
-            THEN json_type(o.synthesis_state_json,'$.continuationProgress')='true' ELSE 0 END AS continuation_progress
-          FROM joi_harness_maps m
-          JOIN joi_goal_result_sets rs ON rs.original_input_id = m.goal_input_id
-          JOIN joi_current_goal_outcomes o ON o.input_id = m.goal_input_id AND o.result_revision = rs.revision
-          JOIN joi_inbox_messages g ON g.input_id = m.goal_input_id
-         WHERE m.goal_input_id = ? AND m.status = 'ACTIVE'
-            AND ${REVIEW_UNSEEN_SQL}
-            AND NOT EXISTS (SELECT 1 FROM joi_goal_liveness l WHERE l.goal_input_id=m.goal_input_id AND (l.user_paused=1 OR l.paused_reason IS NOT NULL))
-            AND rs.revision = ? AND m.review_recovery_epoch IS ?
-            AND ${REVIEW_GATE_OPEN_SQL}
-           AND rs.synthesized_revision = rs.revision
-           AND o.completed_at >= COALESCE(g.reopened_at, g.created_at)
-           AND ${SYNTHESIS_IDLE_SQL}
-           AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
-           AND (o.disposition = 'COMPLETED' OR (
-             o.disposition = 'CONTINUE'
-             AND g.status = 'CONSUMED'
-             AND g.clarification_reason_code IS NULL
-             AND NOT ${CONTINUATION_PAUSED_SQL}
-            ))`).get(digest.goalInputId, digest.resultRevision, digest.recoveryEpoch ?? null) as Row | undefined;
-      if (gate === undefined) return null;
-      retireSupersededReviews(connection, digest.goalInputId, now);
-      const resultRevision = numberValue(gate, "result_revision");
-      const active = connection.prepare(`
-        SELECT 1 FROM work_items
-         WHERE input_id = ? AND status NOT IN ('COMPLETED', 'FAILED', 'CANCELED') LIMIT 1`)
-        .get(digest.goalInputId);
-      if (active !== undefined) return null;
-      const goal = connection.prepare(`
-        SELECT canceled_at, dismissed_at FROM joi_inbox_messages WHERE input_id = ?`)
-        .get(digest.goalInputId) as Row | undefined;
-      if (goal === undefined) return null;
-      if (goal.canceled_at !== null || goal.dismissed_at !== null) return null;
-      if (gate.disposition === "COMPLETED" && !hasCurrentGoalSynthesisCoverage(connection,digest.goalInputId)) {
-        enqueueGoalResultSynthesis(connection,digest.goalInputId,digest.workbenchId,now,undefined,true);
-        return null;
-      }
-      const requirementRevision = loadGoalRequirements(connection, digest.goalInputId)?.revision;
-      const inputId = reviewInputId(digest.goalInputId, resultRevision, requirementRevision, digest.recoveryEpoch);
-      const inserted = connection.prepare(`
-        INSERT OR IGNORE INTO joi_inbox_messages
-          (input_id, idempotency_key, body, status, workbench_id, goal_input_id, created_at, updated_at)
-        VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?)`).run(
-        inputId,
-        `harness_review_goal:${digest.goalInputId}:${String(resultRevision)}${requirementRevision === undefined ? "" : `:q${String(requirementRevision)}`}${digest.recoveryEpoch === undefined ? "" : `:resume:${digest.recoveryEpoch}`}`,
-        composeReviewBody({ ...digest, resultRevision }),
-        digest.workbenchId,
-        digest.goalInputId,
-        now,
-        now,
-      );
-      connection.prepare(`
-        UPDATE joi_harness_maps
-           SET reviewed_revision = ?, reviewed_requirements_revision = ?, continuation_used = continuation_used + ?,
-               revision = revision + 1, updated_at = ?
-          WHERE goal_input_id = ? AND (reviewed_revision < ? OR ?)`).run(
-        resultRevision, requirementRevision ?? null, gate.disposition === "CONTINUE" && gate.continuation_progress !== 1 && inserted.changes === 1 ? 1 : 0,
-        now, digest.goalInputId, resultRevision, digest.recoveryEpoch === undefined ? 0 : 1,
-      );
-      return inputId;
-    });
+    return this.database.transaction(connection => enqueueGoalReviewInTransaction(connection,input));
   }
 
   async requestContinuationDecision(input: { now: string; seed: HarnessContinuationDecisionSeed }): Promise<boolean> {

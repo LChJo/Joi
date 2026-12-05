@@ -12,6 +12,7 @@ const DETAIL_KEYS={ ARRANGING: "home.planning",ARRANGED: "home.queued",RUNNING: 
 const REASON_KEYS={ goal_queue_stalled: "home.lifecycleQueueStalled",goal_no_progress: "home.lifecycleNoProgressPaused",
   goal_inspection_failed: "home.lifecycleInspectionFailed",
   goal_recovery_exhausted: "home.lifecycleRecoveryExhausted",goal_source_unavailable: "home.lifecycleSourceUnavailable",
+  goal_unknown_effects_unresolved: "home.lifecycleUnknownEffectsUnresolved",
   main_turn_stop_unconfirmed: "home.lifecycleStopUnconfirmedPaused" } as const;
 
 export function goalLifecycleLabel(lifecycle: JoiGoalLifecycleDto): string {

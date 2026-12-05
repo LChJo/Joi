@@ -527,7 +527,24 @@ export interface JoiGoalTurnProgressDto {
   status: "PENDING" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "ABORTED";
   startedAt: string;
   updatedAt: string;
+  summary?: JoiGoalTurnWorkSummaryDto;
 }
+
+/** Actual durable facts attributed to a turn, not its private reasoning or tool transcript. */
+export interface JoiGoalTurnWorkSummaryDto {
+  plannedWork: number;
+  dispatchAttempts: number;
+  evidenceReads: number;
+  decisions: number;
+  directions: number;
+  fogDispositions: number;
+  workTitles: string[];
+  decisionSummaries: string[];
+  outcome?: "DIRECT_ANSWER" | "TEAM_READY" | "RESULT_SYNTHESIZED" | "RESULT_CONTINUE" | "RESULT_BLOCKED";
+}
+
+export interface JoiGoalTurnPage { cursor?: string; limit?: number; }
+export interface JoiGoalTurnPageDto { items: JoiGoalTurnProgressDto[]; nextCursor?: string; }
 
 /** Safe execution facts only; private reasoning and tool bodies never enter this projection. */
 export interface JoiGoalProgressDto {

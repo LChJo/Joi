@@ -3,6 +3,7 @@ import type { GoalRequirement } from "./goal-requirements.js";
 export interface GoalCompletionFacts {
   current: boolean;
   waiting: boolean;
+  reviewableUnknownEffects?: boolean;
   requirementsReady: boolean;
   requirements: readonly GoalRequirement[];
   finalDelivery: boolean;
@@ -36,6 +37,7 @@ export function supportsAutomaticGoalCompletion(evidence: readonly CompletionEvi
 export function decideGoalCompletion(facts: GoalCompletionFacts): GoalCompletionDecision {
   if (!facts.current) return { action: "WAIT", reasonCode: "completion_snapshot_changed" };
   if (facts.waiting) return { action: "WAIT", reasonCode: "completion_obligation_pending" };
+  if (facts.reviewableUnknownEffects===true) return { action: "REVIEW", reasonCode: "completion_unknown_effects_review" };
   const mandatory = facts.requirements.filter(item => item.mandatory);
   if (!facts.requirementsReady || mandatory.length === 0) return { action: "REVIEW", reasonCode: "completion_contract_unknown" };
   if (mandatory.some(item => item.deliveryTarget !== undefined)) return { action: "REVIEW", reasonCode: "completion_evidence_outside_policy" };

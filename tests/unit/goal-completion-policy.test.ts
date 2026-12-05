@@ -9,6 +9,8 @@ const complete: GoalCompletionFacts = { current: true, waiting: false, requireme
 describe("CLOSE-03–05 pure completion policy", () => {
   it.each([
     [complete, "FINALIZE"], [{ ...complete, current: false }, "WAIT"], [{ ...complete, waiting: true }, "WAIT"],
+    [{ ...complete, reviewableUnknownEffects:true }, "REVIEW"],
+    [{ ...complete, reviewableUnknownEffects:true, waiting:true }, "WAIT"],
     [{ ...complete, requirementsReady: false }, "REVIEW"], [{ ...complete, requirements: [] }, "REVIEW"],
     [{ ...complete, finalDelivery: false }, "REVIEW"], [{ ...complete, coverage: false }, "REVIEW"],
     [{ ...complete, semanticAssessment: false }, "REVIEW"], [{ ...complete, materialGap: true }, "REVIEW"],

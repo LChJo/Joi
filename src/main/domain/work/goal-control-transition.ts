@@ -47,6 +47,7 @@ export interface GoalControlSnapshot {
   blockedNextStep?: { kind: "REVIEW" | "SYNTHESIS" | "CONTINUATION" | "DISPATCH"; reasonCode: string; resultRevision: number; requirementsRevision: number };
   stateContradiction?: boolean;
   canSynthesize?: boolean;
+  canAdmitReview?: boolean;
   canFinalize?: boolean;
   mustFinalize?: boolean;
   canRequestContinuation?: boolean;
@@ -88,6 +89,7 @@ export function transitionGoalControl(snapshot: GoalControlSnapshot, event: Goal
   }
   if (snapshot.hasPendingInput || snapshot.legitimateBackoff || snapshot.facts.stopState
     || !snapshot.stateContradiction && (snapshot.hasKnownNextStep || snapshot.healthyExecution)) return checked;
+  if (snapshot.canAdmitReview) return { ...checked, intent: "REVIEW" };
   if (count >= GOAL_NO_PROGRESS_LIMIT && snapshot.canRequestContinuation) return { ...checked, kind: "REQUEST_CONTINUATION" };
   if (snapshot.mustFinalize || count >= GOAL_NO_PROGRESS_LIMIT && snapshot.canFinalize) return { ...checked, intent: "FINALIZE" };
   if (snapshot.blockedNextStep !== undefined && count >= GOAL_NO_PROGRESS_LIMIT) return {kind:"PAUSE",pausedReason:"goal_recovery_exhausted",noProgressCount:count,inspectionFailureCount:0};

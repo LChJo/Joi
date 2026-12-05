@@ -326,6 +326,14 @@ test("Electron completes setup, native workbench creation, and responsive joi-co
     let joiProgressState: "QUEUED" | "RUNNING" = "QUEUED";
     const progressStartedAt = new Date(Date.now() - 12 * 60_000).toISOString();
     const progressUpdatedAt = new Date().toISOString();
+    const turnFacts = { plannedWork: 2, dispatchAttempts: 1, evidenceReads: 3, decisions: 1, directions: 0, fogDispositions: 1,
+      workTitles: ["核对交付状态"], decisionSummaries: ["明确证据缺口"] };
+    const turnSummary = { ...turnFacts, outcome: "RESULT_CONTINUE" };
+    await window.route("**/api/v1/joi/goals/stream-goal/turns?*", route => route.fulfill({ json: { items: [
+      { turnId: "joi-review", stage: "REVIEWING", status: "COMPLETED", startedAt: progressStartedAt, updatedAt: progressUpdatedAt, summary: turnSummary },
+      { turnId: "older-review", stage: "REVIEWING", status: "COMPLETED", startedAt: progressStartedAt, updatedAt: progressUpdatedAt,
+        summary: { plannedWork: 0, dispatchAttempts: 0, evidenceReads: 0, decisions: 0, directions: 0, fogDispositions: 0, workTitles: [], decisionSummaries: [] } },
+    ] } }));
     await window.route("**/api/v1/joi/goals/stream-goal/detail?*", route => {
       const offset = Number(new URL(route.request().url()).searchParams.get("offset") ?? 0);
       return route.fulfill({ json: {
@@ -335,7 +343,7 @@ test("Electron completes setup, native workbench creation, and responsive joi-co
         progress: {
           state: joiProgressState, stage: "REVIEWING", startedAt: progressStartedAt, updatedAt: progressUpdatedAt,
           turnCount: 16, reviewCount: 8, work: { active: 0, completed: 35, failed: 2, total: 38 },
-          recentTurns: [{ turnId: "joi-review", stage: "REVIEWING", status: joiProgressState === "RUNNING" ? "RUNNING" : "COMPLETED", startedAt: progressStartedAt, updatedAt: progressUpdatedAt }],
+          recentTurns: [{ turnId: "joi-review", stage: "REVIEWING", status: joiProgressState === "RUNNING" ? "RUNNING" : "COMPLETED", startedAt: progressStartedAt, updatedAt: progressUpdatedAt, summary: joiProgressState === "RUNNING" ? turnFacts : turnSummary }],
         },
         destination: "交付中英文 README，确保事实可追溯、图片引用有效。", mapStatus: "ACTIVE", revision: largeMap ? 4 : 3, currentLayer: largeMap ? 32 : 3,
         pathCount: largeMap ? 167 : 7, decisionCount: largeMap ? 32 : 1, fogCount: 2,
@@ -363,6 +371,14 @@ test("Electron completes setup, native workbench creation, and responsive joi-co
     await expect(joiProgress.getByText("等待调度", { exact: true })).toBeVisible();
     await expect(joiProgress.getByText("已运行 16 个回合 · 其中 8 次评审")).toBeVisible();
     await expect(joiProgress.getByText("回合已结束", { exact: true })).toBeVisible();
+    await joiProgress.getByRole("button", { name: "查看本轮工作总结" }).click();
+    await expect(joiProgress.getByText("核对交付状态")).toBeVisible();
+    await expect(joiProgress.getByText("明确证据缺口")).toBeVisible();
+    await joiProgress.getByRole("button", { name: "查看全部回合" }).click();
+    await expect(joiProgress.getByText("已加载 2 / 16 个回合，可展开查看工作总结。", { exact: true })).toBeVisible();
+    await joiProgress.getByRole("button", { name: "查看本轮工作总结" }).click();
+    await expect(joiProgress.getByText("未记录可归属于本轮的工作事实，不代表本轮没有执行。")).toBeVisible();
+    await window.screenshot({ animations: "disabled", path: path.resolve("test-results/e2e-joi-turn-summary.png") });
     joiProgressState = "RUNNING";
     await expect(joiProgress.locator(".joi-progress-state")).toHaveText("正在处理");
     await window.screenshot({ animations: "disabled", path: path.resolve("test-results/e2e-joi-progress.png") });

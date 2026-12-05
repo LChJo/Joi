@@ -7534,9 +7534,131 @@
     "description": "Goal-scoped JOI execution progress",
     "placeholders": {}
   },
-  "homeJoiProgressRecentLimit": "Up to 12 recent turns, including active turns.",
+  "homeJoiProgressRecentLimit": "Shows up to 12 recent turns by default, including active turns. Expand any turn to inspect its work summary.",
   "@homeJoiProgressRecentLimit": {
     "description": "Goal-scoped JOI execution progress",
+    "placeholders": {}
+  },
+  "homeJoiProgressAllTurns": "View all turns",
+  "@homeJoiProgressAllTurns": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressHistoryTitle": "Turn history",
+  "@homeJoiProgressHistoryTitle": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressHistoryCount": "Loaded {loaded} / {total} turns. Expand a turn to inspect its work summary.",
+  "@homeJoiProgressHistoryCount": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {
+      "loaded": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "homeJoiProgressLoadMoreTurns": "Load earlier turns",
+  "@homeJoiProgressLoadMoreTurns": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressHistoryFailed": "Could not load turn history. Existing records are retained.",
+  "@homeJoiProgressHistoryFailed": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressViewTurnSummary": "View turn work summary",
+  "@homeJoiProgressViewTurnSummary": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressHideTurnSummary": "Hide turn work summary",
+  "@homeJoiProgressHideTurnSummary": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressTurnSummary": "Turn work summary",
+  "@homeJoiProgressTurnSummary": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressTurnSummaryUnavailable": "This version does not provide a work summary for this turn.",
+  "@homeJoiProgressTurnSummaryUnavailable": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressTurnSummaryNoFacts": "No attributable work facts were recorded for this turn. This does not mean the turn did no work.",
+  "@homeJoiProgressTurnSummaryNoFacts": {
+    "description": "Goal-scoped JOI history",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryPlanned": "Work created",
+  "@homeJoiProgressSummaryPlanned": {
+    "description": "Turn work summary count",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryDispatches": "Dispatch attempts",
+  "@homeJoiProgressSummaryDispatches": {
+    "description": "Turn work summary count",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryReads": "Evidence reads",
+  "@homeJoiProgressSummaryReads": {
+    "description": "Turn work summary count",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryDecisions": "Route decisions",
+  "@homeJoiProgressSummaryDecisions": {
+    "description": "Turn work summary count",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryDirections": "Work instructions",
+  "@homeJoiProgressSummaryDirections": {
+    "description": "Turn work summary count",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryFog": "Gap dispositions",
+  "@homeJoiProgressSummaryFog": {
+    "description": "Turn work summary count",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryWorkExamples": "Work created (up to 3)",
+  "@homeJoiProgressSummaryWorkExamples": {
+    "description": "Turn work summary preview",
+    "placeholders": {}
+  },
+  "homeJoiProgressSummaryDecisionExamples": "Route decisions (up to 3)",
+  "@homeJoiProgressSummaryDecisionExamples": {
+    "description": "Turn work summary preview",
+    "placeholders": {}
+  },
+  "homeJoiProgressOutcomeDirect": "Direct answer",
+  "@homeJoiProgressOutcomeDirect": {
+    "description": "Committed turn outcome",
+    "placeholders": {}
+  },
+  "homeJoiProgressOutcomeTeamReady": "Team ready",
+  "@homeJoiProgressOutcomeTeamReady": {
+    "description": "Committed turn outcome",
+    "placeholders": {}
+  },
+  "homeJoiProgressOutcomeSynthesized": "Synthesis submitted",
+  "@homeJoiProgressOutcomeSynthesized": {
+    "description": "Committed turn outcome",
+    "placeholders": {}
+  },
+  "homeJoiProgressOutcomeContinue": "Continue supplementing results",
+  "@homeJoiProgressOutcomeContinue": {
+    "description": "Committed turn outcome",
+    "placeholders": {}
+  },
+  "homeJoiProgressOutcomeBlocked": "Results blocked",
+  "@homeJoiProgressOutcomeBlocked": {
+    "description": "Committed turn outcome",
     "placeholders": {}
   },
   "homeJoiProgressNoTurns": "No JOI turns recorded yet.",
@@ -7785,8 +7907,13 @@
     "description": "Goal lifecycle",
     "placeholders": {}
   },
-  "homeLifecycleRecoveryExhausted": "Automatic recovery is exhausted; continuing will preserve existing results.",
+  "homeLifecycleRecoveryExhausted": "Automatic recovery is exhausted. Check the task''s failure details, resolve the blocker, then select Continue with optional notes. Existing results will be preserved.",
   "@homeLifecycleRecoveryExhausted": {
+    "description": "Goal lifecycle",
+    "placeholders": {}
+  },
+  "homeLifecycleUnknownEffectsUnresolved": "Some historical execution outcomes are unknown. Existing results are preserved. Select Continue to let Joi check the current state and attempt recovery. Joi will ask only about decisions that materially affect the current delivery, without repeating sends or writes.",
+  "@homeLifecycleUnknownEffectsUnresolved": {
     "description": "Goal lifecycle",
     "placeholders": {}
   },

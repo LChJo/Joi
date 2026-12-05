@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ClockIcon, PulseIcon, XIcon } from "@phosphor-icons/react";
-import type { JoiGoalProgressDto, JoiGoalTurnProgressDto } from "../shared/joi.js";
+import { CaretDownIcon, ClockIcon, PulseIcon, XIcon } from "@phosphor-icons/react";
+import type { JoiGoalProgressDto, JoiGoalTurnPageDto, JoiGoalTurnProgressDto, JoiGoalTurnWorkSummaryDto } from "../shared/joi.js";
 import { t, useI18n } from "./i18n.js";
 import { goalLifecycleLabel, goalLifecycleExecutionLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
 import { WorkspaceWait } from "./WorkspaceWait.js";
@@ -33,8 +33,9 @@ function duration(start: string, end: number): string {
   return t("home.joiProgressHours", { value: String(Math.floor(seconds / 3_600)), minutes: String(Math.floor(seconds / 60) % 60) });
 }
 
-export function JoiGoalProgress({ progress, failed, busy, onRetry }: {
+export function JoiGoalProgress({ progress, failed, busy, onRetry, onLoadTurns }: {
   progress?: JoiGoalProgressDto; failed: boolean; busy: boolean; onRetry?: (() => void) | undefined;
+  onLoadTurns?: ((cursor?: string) => Promise<JoiGoalTurnPageDto>) | undefined;
 }) {
   const { locale } = useI18n();
   const [open, setOpen] = useState(false);
@@ -65,7 +66,8 @@ export function JoiGoalProgress({ progress, failed, busy, onRetry }: {
       <section ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId} className="joi-progress-dialog" onKeyDown={(event) => {
         if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); }
         if (event.key === "Tab") {
-          const focusable = Array.from(dialog.current?.querySelectorAll<HTMLElement>("button:not(:disabled),[tabindex='0']") ?? []);
+          const focusable = Array.from(dialog.current?.querySelectorAll<HTMLElement>("*") ?? [])
+            .filter(element=>element.matches("button:not(:disabled),[tabindex='0']"));
           const first = focusable[0]; const last = focusable.at(-1);
           if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
@@ -75,7 +77,7 @@ export function JoiGoalProgress({ progress, failed, busy, onRetry }: {
           <button ref={close} className="icon-button" type="button" aria-label={t("home.joiProgressClose")} onClick={() => setOpen(false)}><XIcon aria-hidden size={18} /></button>
         </header>
         <div className="joi-progress-body" tabIndex={0} role="region" aria-label={t("home.joiProgressTitle")}>
-          {progress === undefined ? <p className="plain-empty">{t("home.joiProgressUnavailable")}</p> : <ProgressFacts progress={progress} time={time} />}
+          {progress === undefined ? <p className="plain-empty">{t("home.joiProgressUnavailable")}</p> : <ProgressFacts progress={progress} time={time} onLoadTurns={onLoadTurns} />}
           {failed ? <p className="joi-detail-load-notice" role="alert">{t("home.joiProgressRefreshFailed")} <button className="button ghost" type="button" disabled={busy} onClick={onRetry}>{t("common.retry")}</button></p> : null}
         </div>
       </section>
@@ -83,9 +85,29 @@ export function JoiGoalProgress({ progress, failed, busy, onRetry }: {
   </>;
 }
 
-function ProgressFacts({ progress, time }: { progress: JoiGoalProgressDto; time: (value: string) => string }) {
+function ProgressFacts({ progress, time, onLoadTurns }: { progress: JoiGoalProgressDto; time: (value: string) => string;
+  onLoadTurns?: ((cursor?: string) => Promise<JoiGoalTurnPageDto>) | undefined }) {
   useI18n();
   const [now, setNow] = useState(() => Date.now());
+  const [history,setHistory]=useState<JoiGoalTurnPageDto | null>(null);
+  const [historyBusy,setHistoryBusy]=useState(false);
+  const [historyFailed,setHistoryFailed]=useState(false);
+  const historyInFlight=useRef(false);
+  const historyHeading=useRef<HTMLHeadingElement>(null);
+  const historyLoaded=history!==null;
+  useEffect(()=>{if(historyLoaded)historyHeading.current?.focus();},[historyLoaded]);
+  const loadHistory=async()=>{
+    if (onLoadTurns===undefined || historyInFlight.current) return;
+    historyInFlight.current=true;setHistoryBusy(true);setHistoryFailed(false);
+    try {
+      const page=await onLoadTurns(history?.nextCursor);
+      setHistory(current=>({ items:[...new Map([...(current?.items ?? []),...page.items].map(turn=>[turn.turnId,turn])).values()],
+        ...(page.nextCursor===undefined?{}:{nextCursor:page.nextCursor}) }));
+    } catch {setHistoryFailed(true);}
+    finally {historyInFlight.current=false;setHistoryBusy(false);}
+  };
+  const recentIds=new Set(progress.recentTurns.map(turn=>turn.turnId));
+  const turns=[...progress.recentTurns,...(history?.items.filter(turn=>!recentIds.has(turn.turnId)) ?? [])];
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1_000); return () => clearInterval(timer); }, []);
   const live = progress.recentTurns.find((turn) => ["RUNNING", "WAITING", "PENDING"].includes(turn.status));
   const lifecycle=progress.lifecycle;
@@ -123,19 +145,57 @@ function ProgressFacts({ progress, time }: { progress: JoiGoalProgressDto; time:
     <div className="joi-progress-counts"><p>{t("home.joiProgressCounts", { turns: String(progress.turnCount), reviews: String(progress.reviewCount) })}</p>
       <p>{t("home.joiProgressWork", { completed: String(progress.work.completed), active: String(progress.work.active), failed: String(progress.work.failed), total: String(progress.work.total) })}</p></div>
     {progress.workspaceWaits?.map(wait => <p key={wait.workId}><WorkspaceWait wait={wait} detailed /></p>)}
-    <section className="joi-progress-history" aria-label={t("home.joiProgressRecent")}>
-      <h3>{t("home.joiProgressRecent")}</h3><p>{t("home.joiProgressRecentLimit")}</p>
-      {progress.recentTurns.length === 0 ? <p className="plain-empty">{t("home.joiProgressNoTurns")}</p> : <ol>
-        {progress.recentTurns.map((turn) => <ProgressTurn key={turn.turnId} turn={turn} now={now} time={time} />)}
+    <section className="joi-progress-history" aria-label={t(history===null?"home.joiProgressRecent":"home.joiProgressHistoryTitle")}>
+      <div className="joi-progress-history-heading">
+        <h3 ref={historyHeading} tabIndex={-1}>{t(history===null?"home.joiProgressRecent":"home.joiProgressHistoryTitle")}</h3>
+        {onLoadTurns!==undefined && history===null && progress.turnCount>progress.recentTurns.length ? <button className="button ghost" disabled={historyBusy} type="button" onClick={()=>void loadHistory()}>{historyBusy?t("home.loading"):historyFailed?t("common.retry"):t("home.joiProgressAllTurns")}</button>:null}
+      </div>
+      <p>{history===null?t("home.joiProgressRecentLimit"):t("home.joiProgressHistoryCount",{loaded:String(turns.length),total:String(progress.turnCount)})}</p>
+      {historyFailed && history===null?<p role="alert">{t("home.joiProgressHistoryFailed")}</p>:null}
+      {turns.length === 0 ? <p className="plain-empty">{t("home.joiProgressNoTurns")}</p> : <ol>
+        {turns.map((turn) => <ProgressTurn key={turn.turnId} turn={turn} now={now} time={time} />)}
       </ol>}
+      {onLoadTurns!==undefined && history?.nextCursor!==undefined ? <div className="joi-progress-history-actions">
+        {historyFailed?<p role="alert">{t("home.joiProgressHistoryFailed")}</p>:null}
+        <button className="button ghost" disabled={historyBusy} type="button" onClick={()=>void loadHistory()}>{historyBusy?t("home.loading"):historyFailed?t("common.retry"):t("home.joiProgressLoadMoreTurns")}</button>
+      </div>:null}
     </section>
   </>;
 }
 
 function ProgressTurn({ turn, now, time }: { turn: JoiGoalTurnProgressDto; now: number; time: (value: string) => string }) {
   const active = ["PENDING", "RUNNING", "WAITING"].includes(turn.status);
+  const [expanded,setExpanded]=useState(false);
+  const id=useId();
   return <li className={`joi-progress-turn ${turn.status.toLowerCase()}`}>
-    <div><strong>{t(STAGE_KEYS[turn.stage])}</strong><span>{t(TURN_KEYS[turn.status])}</span></div>
+    <div className="joi-progress-turn-heading"><strong>{t(STAGE_KEYS[turn.stage])}</strong><span>{t(TURN_KEYS[turn.status])}</span></div>
     <small><time dateTime={turn.startedAt}>{time(turn.startedAt)}</time><span>{duration(turn.startedAt, active ? now : Date.parse(turn.updatedAt))}</span></small>
+    <button type="button" className="joi-progress-summary-toggle" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(value=>!value)}>
+      <CaretDownIcon aria-hidden size={14}/>{t(expanded?"home.joiProgressHideTurnSummary":"home.joiProgressViewTurnSummary")}
+    </button>
+    {expanded?<section className="joi-progress-turn-summary" id={id} aria-label={t("home.joiProgressTurnSummary")}>
+      {turn.summary===undefined?<p>{t("home.joiProgressTurnSummaryUnavailable")}</p>:<TurnSummary summary={turn.summary}/>}
+    </section>:null}
   </li>;
+}
+
+const OUTCOME_KEYS = {
+  DIRECT_ANSWER:"home.joiProgressOutcomeDirect",TEAM_READY:"home.joiProgressOutcomeTeamReady",RESULT_SYNTHESIZED:"home.joiProgressOutcomeSynthesized",
+  RESULT_CONTINUE:"home.joiProgressOutcomeContinue",RESULT_BLOCKED:"home.joiProgressOutcomeBlocked",
+} as const;
+
+function TurnSummary({summary}: {summary:JoiGoalTurnWorkSummaryDto}) {
+  const facts=[
+    ["home.joiProgressSummaryPlanned",summary.plannedWork],["home.joiProgressSummaryDispatches",summary.dispatchAttempts],
+    ["home.joiProgressSummaryReads",summary.evidenceReads],["home.joiProgressSummaryDecisions",summary.decisions],
+    ["home.joiProgressSummaryDirections",summary.directions],["home.joiProgressSummaryFog",summary.fogDispositions],
+  ] as const;
+  const recorded=summary.outcome!==undefined || facts.some(([,count])=>count>0);
+  return <>
+    {summary.outcome===undefined?null:<p className="joi-progress-summary-outcome">{t(OUTCOME_KEYS[summary.outcome])}</p>}
+    {!recorded?<p>{t("home.joiProgressTurnSummaryNoFacts")}</p>:null}
+    <dl className="joi-progress-summary-counts">{facts.map(([key,count])=><div key={key}><dt>{t(key)}</dt><dd>{count}</dd></div>)}</dl>
+    {summary.workTitles.length===0?null:<><h4>{t("home.joiProgressSummaryWorkExamples")}</h4><ul>{summary.workTitles.map((title,index)=><li key={`${String(index)}:${title}`}>{title}</li>)}</ul></>}
+    {summary.decisionSummaries.length===0?null:<><h4>{t("home.joiProgressSummaryDecisionExamples")}</h4><ul>{summary.decisionSummaries.map((decision,index)=><li key={`${String(index)}:${decision}`}>{decision}</li>)}</ul></>}
+  </>;
 }

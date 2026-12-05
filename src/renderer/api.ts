@@ -16,7 +16,7 @@ import type {
 } from "./types";
 import type { AgentConversationMessagesDto, AgentConversationPageDto, CodexPermissionsDto, WorkbenchAgentCardDto, WorkbenchChangeRequestDto, WorkbenchDetailDto, WorkbenchDto, WorkbenchToolTraceDto, WorkbenchWorkspaceDto, JoiAcceptedMessageDto, JoiActivityDto, JoiAttachmentDto, JoiHomeFeedDto, JoiSnapshotDto, ModelSourceAccessModeDto, ModelSourceDto, ModelSourceKindDto, ModelSourceProtocolDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, PartnerPromptDto, ScenarioDto, ScenarioPackDto, ScenarioPackInstallResultDto, ThinkingEffort } from "../shared/joi";
 import type { RemoteAccessStatusDto } from "../shared/remote";
-import type { GoalInterjectionReceiptDto,GoalInterjectionsPageDto } from '../shared/joi';
+import type { GoalInterjectionReceiptDto,GoalInterjectionsPageDto,JoiGoalTurnPage,JoiGoalTurnPageDto } from '../shared/joi';
 import type { AutomationDto, AutomationPreviewInput, AutomationPreviewDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
 import type { UpdateSystemSettingsInput } from "../shared/system-settings";
 import type { DesktopUpdateCommand, DesktopUpdateStatus } from "../shared/desktop-update";
@@ -231,6 +231,11 @@ export class DigitalLifeApi {
     const query = new URLSearchParams({ offset: String(page.offset ?? 0), limit: String(page.limit ?? 50) });
     if (page.view !== undefined) query.set("view", page.view);
     return this.request<JoiGoalDetailDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/detail?${query.toString()}`);
+  }
+  joiGoalTurns(goalId: string, page: JoiGoalTurnPage = {}) {
+    const query = new URLSearchParams({ limit: String(page.limit ?? 24) });
+    if (page.cursor !== undefined) query.set("cursor", page.cursor);
+    return this.request<JoiGoalTurnPageDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/turns?${query.toString()}`);
   }
   joiGoalResults(goalId: string, page: GoalResultPage = {}) {
     const query = new URLSearchParams({ limit: String(page.limit ?? 20) });

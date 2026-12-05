@@ -1,7 +1,7 @@
 import { MessageChannel, Worker } from "node:worker_threads";
 import type { JoiHomeFeedRepository } from "../../application/ports/joi-home-feed.js";
 import type { WorkbenchAgentListQuery, WorkbenchAgentRepository } from "../../application/ports/workbench-agents.js";
-import type { JoiGoalDetailDto, JoiGoalDetailPage, JoiHomeFeedDto } from "../../../shared/joi.js";
+import type { JoiGoalDetailDto, JoiGoalDetailPage, JoiGoalTurnPage, JoiGoalTurnPageDto, JoiHomeFeedDto } from "../../../shared/joi.js";
 import type { GoalResultDto, GoalResultPage, GoalResultPageDto } from "../../../shared/goal-results.js";
 import type { GoalArtifactPage, GoalArtifactPageDto } from "../../../shared/goal-artifacts.js";
 import { WorkerRpc } from "../runtime/worker-rpc.js";
@@ -38,6 +38,10 @@ export class WorkerHomeFeedRepository implements JoiHomeFeedRepository {
 
   loadGoalDetail(goalId: string, page: JoiGoalDetailPage): Promise<JoiGoalDetailDto | null> {
     return this.#rpc.call("loadGoalDetail", { goalId, page });
+  }
+
+  listGoalTurns(goalId: string, page: JoiGoalTurnPage): Promise<JoiGoalTurnPageDto | null> {
+    return this.#rpc.call("listGoalTurns", { goalId, page });
   }
 
   listGoalResults(goalId: string, page: GoalResultPage): Promise<GoalResultPageDto | null> {
