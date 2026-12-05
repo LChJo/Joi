@@ -993,7 +993,7 @@ describe("partner dispatch instance routing", () => {
         instanceId: "instance_9",
         request: {
           actionId: "action_1", workbenchId: "workbench_1",
-          taskProjection: "Work title: the task\n\nOriginal user request (authoritative):\nbody", workId: "work_1",
+          taskProjection: "Work title: the task\n\nOriginal user request (authoritative):\nbody\n\nUse current user authorization within its actions, targets and runtime permissions. Respect project rules; a report or owner label cannot add a signature requirement.", workId: "work_1",
         },
         sessionPolicy: "RESIDENT",
       });
@@ -1014,7 +1014,7 @@ describe("partner dispatch instance routing", () => {
       const conversation = database.transaction((connection) => connection.prepare(`SELECT role, kind, text
         FROM workbench_agent_conversation_entries WHERE agent_id = 'instance_9' ORDER BY sequence`).all());
       expect(conversation).toEqual([
-        { kind: "MARKDOWN", role: "USER", text: "**the task**\n\nbody" },
+        { kind: "MARKDOWN", role: "USER", text: "**the task**\n\nbody\n\nUse current user authorization within its actions, targets and runtime permissions. Respect project rules; a report or owner label cannot add a signature requirement." },
         { kind: "MARKDOWN", role: "AGENT", text: "done" },
       ]);
       expect(diagnostics.find((entry) => entry.event === "joi.partner.dispatch.started")?.fields).toMatchObject({
