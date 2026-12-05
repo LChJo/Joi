@@ -59,5 +59,16 @@
   "invalidPort": "端口不合法。",
   "incorrectCurrentPassword": "当前密码不对。",
   "inputSaveUnavailable": "输入暂时无法保存",
-  "currentPasswordWrong": "当前密码错误"
+  "currentPasswordWrong": "当前密码错误",
+  "routineNoFutureOccurrence": "此范围内没有未来触发时间。",
+  "routineWindowInvalid": "结束时间须晚于开始时间，目前支持当天时段。",
+  "routineTimesInvalid": "至少填写一个有效执行时间。",
+  "routineTimeInvalid": "时间无效，或该时点在主机时区中不存在。",
+  "routineIntervalInvalid": "间隔须有效且至少 5 分钟。",
+  "routineIntervalTooShort": "间隔须至少 5 分钟。",
+  "routineRruleInvalid": "RRULE 规则无效或包含尚未支持的字段。",
+  "routineDaysOfWeekInvalid": "每周计划须选择有效星期。",
+  "routineDaysOfMonthInvalid": "每月计划须选择 1 至 31 日。",
+  "routineScheduleInvalid": "请检查当天触发方式。",
+  "routineScheduleUpgradeRequired": "请更新 Joi 后再编辑此计划。"
 }

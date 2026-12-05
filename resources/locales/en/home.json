@@ -2243,6 +2243,9 @@
     "description": "Goal detail: No unknowns recorded.",
     "sourceText": "尚未记录雾区。"
   },
+  "routeFogResolved": { "message": "Resolved by evidence", "description": "Goal fog disposition", "sourceText": "已有证据解决" },
+  "routeFogAdvisory": { "message": "Advisory observation", "description": "Goal fog disposition", "sourceText": "建议项" },
+  "routeFogOutOfScope": { "message": "Outside current requirements", "description": "Goal fog disposition", "sourceText": "已退出当前需求范围" },
   "routeFogActive": {
     "message": "Unresolved",
     "description": "Goal detail: Unresolved",

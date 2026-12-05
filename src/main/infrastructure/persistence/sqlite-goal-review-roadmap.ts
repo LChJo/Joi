@@ -49,7 +49,7 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
   const counts = {
     paths: db.prepare("SELECT COUNT(*) AS n FROM joi_harness_paths WHERE goal_input_id=?").get(goalInputId)?.n as number,
     decisions: db.prepare("SELECT COUNT(*) AS n FROM joi_harness_decisions WHERE goal_input_id=?").get(goalInputId)?.n as number,
-    fog: db.prepare("SELECT COUNT(*) AS n FROM joi_harness_fog WHERE goal_input_id=?").get(goalInputId)?.n as number,
+    fog: db.prepare("SELECT COUNT(*) AS n FROM joi_current_fog WHERE goal_input_id=?").get(goalInputId)?.n as number,
     unmapped: db.prepare(`SELECT COUNT(*) AS n FROM work_items w WHERE w.input_id=? AND w.workbench_id=? AND ${unmapped}`).get(goalInputId,workbenchId)?.n as number,
     requirements: Number(db.prepare(`SELECT json_array_length(requirements_json) AS n FROM joi_goal_requirement_snapshots
       WHERE goal_input_id=? AND revision=?`).get(goalInputId,goal.requirementsRevision ?? 0)?.n ?? 0),
@@ -73,8 +73,8 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
       order = "created_at DESC,decision_id";
       break;
     case "fog":
-      select = "fog_id AS fogId,status,substr(note,1,480) AS note,graduated_path_id AS pathId";
-      from = "FROM joi_harness_fog WHERE goal_input_id=?";
+      select = "fog_id AS fogId,status,requirement_ids_json AS requirementScope,substr(note,1,480) AS note,graduated_path_id AS pathId";
+      from = "FROM joi_current_fog WHERE goal_input_id=?";
       order = "created_at DESC,fog_id";
       break;
     case "unmapped":
@@ -88,6 +88,9 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
         .get(workId,goalInputId,workbenchId) === undefined) throw new DomainError("goal_evidence_not_found","Evidence was not found in this goal.");
       select = `a.dispatch_attempt_id AS attemptId,a.status AS attemptStatus,run.run_id AS runId,
         run.kind AS engine,run.status AS runStatus,run.partner_revision_id AS partnerRevisionId,run.requirements_revision AS runRequirementsRevision,
+        EXISTS(SELECT 1 FROM joi_isolated_occurrence_runs isolated WHERE isolated.run_id=run.run_id) AS isolatedOccurrence,
+        (SELECT COUNT(*) FROM workbench_agent_tool_traces t WHERE t.run_id=run.run_id AND t.environment_observation='GIT_SPAWN_DENIED') AS gitSpawnDenied,
+        (SELECT COUNT(*) FROM workbench_agent_tool_traces t WHERE t.run_id=run.run_id AND t.environment_observation='GIT_REMOTE_UNAVAILABLE') AS gitRemoteUnavailable,
         r.result_id AS resultId,r.status AS resultStatus,r.is_late AS isLate,r.is_authoritative AS isAuthoritative,
         CASE WHEN r.result_id IS NOT NULL THEN COALESCE(v.status,'UNVERIFIED') END AS verification,
         COALESCE(json_array_length(r.artifacts_json),0) AS artifactCount,
@@ -128,7 +131,7 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
     case "requirements":
       select = `json_extract(item.value,'$.id') AS requirementId,json_extract(item.value,'$.kind') AS kind,
         json_extract(item.value,'$.mandatory') AS mandatory,substr(json_extract(item.value,'$.text'),1,400) AS preview,
-        json_extract(item.value,'$.source') AS source`;
+        json_extract(item.value,'$.deliveryTarget') AS deliveryTarget,json_extract(item.value,'$.source') AS source`;
       from = `FROM joi_goal_requirement_snapshots q JOIN json_each(q.requirements_json) item
         WHERE q.goal_input_id=? AND q.revision=?`;
       params.push(version.requirementsRevision);

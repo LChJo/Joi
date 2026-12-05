@@ -16,6 +16,7 @@ import type {
   GoalWorkListQuery,
   PartnerDispatchPin,
   PlannedDispatchAttempt,
+  RepositoryStage,
   WorkAcceptanceCheck,
   WorkPlanRepository,
   WorkRecoveryRepository,
@@ -23,6 +24,7 @@ import type {
 } from "../ports/work-orchestration.js";
 
 interface WorkRequest {
+  repositoryStage?: RepositoryStage;
   independentReview?: true;
   replyActionSources?: RequirementSource[];
   evidenceResultIds?: string[];
@@ -207,6 +209,7 @@ export class WorkOrchestrationService {
         }),
         ...((request.evidenceResultIds ?? input.recovery?.evidenceResultIds) === undefined ? {} : { evidenceResultIds: [...new Set(request.evidenceResultIds ?? input.recovery?.evidenceResultIds ?? [])] }),
         ...(instructions === undefined ? {} : { instructions }),
+        ...(request.repositoryStage === undefined ? {} : { repositoryStage: request.repositoryStage }),
         workId: item.workId,
       };
     });

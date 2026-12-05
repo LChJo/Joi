@@ -2,7 +2,12 @@ import { DomainError } from "../errors.js";
 
 export type RoutineCycleUnit = "day" | "week" | "month";
 
+export type RoutineDaySchedule =
+  | { kind: "times"; times: string[] }
+  | { kind: "window"; start: string; end: string; everyMinutes: number };
+
 export type RoutineFrequency =
+  | { kind: "calendar"; unit: RoutineCycleUnit; daySchedule: RoutineDaySchedule; daysOfMonth?: number[]; daysOfWeek?: number[] }
   | { kind: "cycle"; unit: RoutineCycleUnit; localTime: string; daysOfMonth?: number[]; daysOfWeek?: number[] }
   | { anchorAt?: string; hours: number; kind: "interval" }
   | { at: string; kind: "once" }
@@ -47,6 +52,7 @@ function text(value: unknown, max: number, code: string): string {
 
 function optionalDate(value: string | undefined, code: string): string | undefined {
   if (value === undefined) return undefined;
+  if (typeof value !== "string") throw new DomainError(code, "Routine date is invalid.");
   const normalized = value.trim();
   if (!ISO_DATE.test(normalized) || !validCalendarDate(normalized) || Number.isNaN(Date.parse(`${normalized}T00:00:00.000Z`))) {
     throw new DomainError(code, "Routine date is invalid.");
@@ -80,8 +86,20 @@ function normalizeFrequency(frequency: unknown, createdAt: string): RoutineFrequ
   if (frequency === null || typeof frequency !== "object" || Array.isArray(frequency)) {
     throw new DomainError("routine_frequency_invalid", "Routine frequency is invalid.");
   }
-  const value = frequency as RoutineFrequency;
-  if (value.kind === "cycle") {
+  const kind = (frequency as { kind?: unknown }).kind;
+  if (kind === "calendar") {
+    const value = frequency as Extract<RoutineFrequency, { kind: "calendar" }>;
+    const unit: unknown = value.unit;
+    if (unit !== "day" && unit !== "week" && unit !== "month") throw new DomainError("routine_frequency_invalid", "Routine cycle unit is invalid.");
+    const daysOfWeek = list(value.daysOfWeek, 0, 6, "routine_days_of_week_invalid");
+    const daysOfMonth = list(value.daysOfMonth, 1, 31, "routine_days_of_month_invalid");
+    if ((value.unit === "week") !== (daysOfWeek !== undefined)) throw new DomainError("routine_days_of_week_invalid", "Weekly routines require selected weekdays.");
+    if ((value.unit === "month") !== (daysOfMonth !== undefined)) throw new DomainError("routine_days_of_month_invalid", "Monthly routines require selected dates.");
+    return { kind: "calendar", unit: value.unit, daySchedule: normalizeDaySchedule(value.daySchedule),
+      ...(daysOfWeek === undefined ? {} : { daysOfWeek }), ...(daysOfMonth === undefined ? {} : { daysOfMonth }) };
+  }
+  if (kind === "cycle") {
+    const value = frequency as Extract<RoutineFrequency, { kind: "cycle" }>;
     const unit = (value as { unit?: unknown }).unit;
     if (unit !== "day" && unit !== "week" && unit !== "month") {
       throw new DomainError("routine_frequency_invalid", "Routine cycle unit is invalid.");
@@ -100,19 +118,40 @@ function normalizeFrequency(frequency: unknown, createdAt: string): RoutineFrequ
     if (cycleUnit !== "month" && value.daysOfMonth !== undefined) throw new DomainError("routine_days_of_month_invalid", "Days of month are only valid for monthly routines.");
     return normalized;
   }
-  if (value.kind === "interval") {
+  if (kind === "interval") {
+    const value = frequency as Extract<RoutineFrequency, { kind: "interval" }>;
     if (typeof value.hours !== "number" || !Number.isFinite(value.hours) || value.hours <= 0) throw new DomainError("routine_interval_invalid", "Routine interval is invalid.");
     if (value.hours * 60 < 5) throw new DomainError("routine_interval_too_short", "Routine interval must be at least five minutes.");
     return { kind: "interval", hours: value.hours, ...(value.anchorAt === undefined ? {} : { anchorAt: instant(value.anchorAt, "routine_anchor_invalid") }) };
   }
-  if (value.kind === "once") return { kind: "once", at: instant(value.at, "routine_at_invalid") };
-  {
+  if (kind === "once") return { kind: "once", at: instant((frequency as Extract<RoutineFrequency, { kind: "once" }>).at, "routine_at_invalid") };
+  if (kind === "rrule") {
+    const value = frequency as Extract<RoutineFrequency, { kind: "rrule" }>;
     const rawRule = text(value.rule, 1_000, "routine_rrule_invalid");
     const rule = rawRule.toUpperCase().startsWith("RRULE:") ? rawRule.slice(6).trim() : rawRule;
     parseRRule(rule);
     return { kind: "rrule", rule: rule.toUpperCase(), ...(value.dtStart === undefined ? {} : { dtStart: instant(value.dtStart, "routine_dtstart_invalid") }) };
   }
   throw new DomainError("routine_frequency_invalid", "Routine frequency is invalid.");
+}
+
+function normalizeDaySchedule(input: unknown): RoutineDaySchedule {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) throw new DomainError("routine_schedule_invalid", "Routine daily schedule is invalid.");
+  const kind = (input as { kind?: unknown }).kind;
+  if (kind === "times") {
+    const value = input as Extract<RoutineDaySchedule, { kind: "times" }>;
+    if (!Array.isArray(value.times) || value.times.length === 0 || value.times.length > 1440) throw new DomainError("routine_times_invalid", "Select at least one time.");
+    return { kind: "times", times: [...new Set(value.times.map(time => localTime(time)))].sort() };
+  }
+  if (kind === "window") {
+    const value = input as Extract<RoutineDaySchedule, { kind: "window" }>;
+    const start = localTime(value.start);
+    const end = localTime(value.end);
+    if (end <= start) throw new DomainError("routine_window_invalid", "The window must end after it starts on the same day.");
+    if (!Number.isSafeInteger(value.everyMinutes) || value.everyMinutes < 5) throw new DomainError("routine_interval_invalid", "The interval must be an integer of at least five minutes.");
+    return { kind: "window", start, end, everyMinutes: value.everyMinutes };
+  }
+  throw new DomainError("routine_schedule_invalid", "Routine daily schedule is invalid.");
 }
 
 export function createRoutine(input: {
@@ -158,7 +197,41 @@ export function routineOccurrence(routine: Routine, after: Date, timezone = Intl
   return occurrence === undefined ? undefined : { at: occurrence.at, key: occurrence.at.toISOString() };
 }
 
-function findOccurrence(routine: Routine, after: Date, timezone: string): RoutineOccurrence | undefined {
+interface SearchBudget { remaining: number; limited: boolean }
+
+/** User-entered local datetimes are resolved on the scheduler host, including DST ambiguity. */
+export function routineLocalInstant(value: string, timezone: string): string {
+  assertTimezone(timezone);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/u.test(value) || !validCalendarDate(value.slice(0, 10))) throw new DomainError("routine_time_invalid", "Routine local time is invalid.");
+  const time = localTime(value.slice(11));
+  const resolved = zonedDateTime(value.slice(0, 10), Number(time.slice(0, 2)), Number(time.slice(3)), timezone);
+  if (resolved === null) throw new DomainError("routine_time_invalid", "Routine local time does not exist in the host timezone.");
+  return resolved.toISOString();
+}
+
+/** Preview and execution share occurrence rules; preview work is bounded independently of persisted execution. */
+export function previewRoutineOccurrences(routine: Routine, after: Date, timezone: string): { occurrences: Date[]; status: "READY" | "EMPTY" | "LIMIT" } {
+  const budget: SearchBudget = { remaining: 20_000, limited: false };
+  const occurrences: Date[] = [];
+  let cursor = after;
+  for (let index = 0; index < 5; index += 1) {
+    const occurrence = findOccurrence(routine, cursor, timezone, budget);
+    if (occurrence === undefined) break;
+    occurrences.push(occurrence.at);
+    cursor = occurrence.at;
+  }
+  return { occurrences, status: budget.limited ? "LIMIT" : occurrences.length === 0 ? "EMPTY" : "READY" };
+}
+
+function spendSearch(budget: SearchBudget | undefined): boolean {
+  if (budget === undefined) return true;
+  budget.remaining -= 1;
+  if (budget.remaining >= 0) return true;
+  budget.limited = true;
+  return false;
+}
+
+function findOccurrence(routine: Routine, after: Date, timezone: string, budget?: SearchBudget): RoutineOccurrence | undefined {
   assertTimezone(timezone);
   const lowerBound = after.getTime();
   if (routine.from !== undefined && localDate(after, timezone) < routine.from) {
@@ -171,9 +244,33 @@ function findOccurrence(routine: Routine, after: Date, timezone: string): Routin
   if (routine.frequency.kind === "interval") {
     const anchor = new Date(routine.frequency.anchorAt ?? routine.createdAt).getTime();
     const interval = routine.frequency.hours * 60 * 60 * 1_000;
-    const count = lowerBound < anchor ? 0 : Math.floor((lowerBound - anchor) / interval) + 1;
+    const effectiveLowerBound = Math.max(lowerBound, after.getTime() - 1);
+    const count = effectiveLowerBound < anchor ? 0 : Math.floor((effectiveLowerBound - anchor) / interval) + 1;
     const at = new Date(anchor + count * interval);
     return isWithinBounds(routine, at, timezone) ? { at, key: at.toISOString() } : undefined;
+  }
+  if (routine.frequency.kind === "calendar") {
+    const frequency = routine.frequency;
+    const minutes = dailyMinutes(frequency.daySchedule);
+    const startDate = localDate(after, timezone);
+    const lowerDate = localDate(new Date(lowerBound), timezone);
+    const lowerParts = localParts(new Date(lowerBound), timezone);
+    for (let offset = 0; offset <= 366 * 2; offset += 1) {
+      if (!spendSearch(budget)) return undefined;
+      const date = addIsoDays(startDate, offset);
+      if (routine.to !== undefined && date > routine.to) return undefined;
+      const calendarDate = new Date(`${date}T12:00:00.000Z`);
+      if (frequency.unit === "week" && !frequency.daysOfWeek?.includes((calendarDate.getUTCDay() + 6) % 7)) continue;
+      if (frequency.unit === "month" && !frequency.daysOfMonth?.includes(calendarDate.getUTCDate())) continue;
+      for (const minute of minutes) {
+        if (date === lowerDate && minute <= lowerParts.hour * 60 + lowerParts.minute) continue;
+        if (!spendSearch(budget)) return undefined;
+        const at = zonedDateTime(date, Math.floor(minute / 60), minute % 60, timezone);
+        if (at !== null && at.getTime() > lowerBound && isWithinBounds(routine, at, timezone)) return { at, key: at.toISOString() };
+      }
+    }
+    if (budget !== undefined) budget.limited = true;
+    return undefined;
   }
   if (routine.frequency.kind === "cycle") {
     const [hourText, minuteText] = routine.frequency.localTime.split(":");
@@ -181,12 +278,14 @@ function findOccurrence(routine: Routine, after: Date, timezone: string): Routin
     const minute = Number(minuteText ?? "0");
     const startDate = localDate(after, timezone);
     for (let offset = 0; offset <= 366 * 2; offset += 1) {
+      if (!spendSearch(budget)) return undefined;
       const date = addIsoDays(startDate, offset);
-      if (routine.to !== undefined && date > routine.to) break;
+      if (routine.to !== undefined && date > routine.to) return undefined;
       const candidate = zonedDateTime(date, hour, minute, timezone);
       if (candidate === null || candidate.getTime() <= lowerBound || !matchesCycle(routine.frequency, localParts(candidate, timezone))) continue;
       if (isWithinBounds(routine, candidate, timezone)) return { at: candidate, key: candidate.toISOString() };
     }
+    if (budget !== undefined) budget.limited = true;
     return undefined;
   }
   const rule = parseRRule(routine.frequency.rule);
@@ -198,7 +297,9 @@ function findOccurrence(routine: Routine, after: Date, timezone: string): Routin
     const minute = rule.byMinute ?? (useStartTime ? anchorParts.minute : 0);
     const startDate = localDate(after, timezone);
     for (let offset = 0; offset <= 366 * 2; offset += 1) {
+      if (!spendSearch(budget)) return undefined;
       const date = addIsoDays(startDate, offset);
+      if ((routine.to !== undefined && date > routine.to) || (rule.until !== undefined && date > localDate(rule.until, timezone))) return undefined;
       const candidate = zonedDateTime(date, hour, minute, timezone);
       if (candidate === null || candidate.getTime() <= lowerBound) continue;
       const parts = localParts(candidate, timezone);
@@ -206,6 +307,7 @@ function findOccurrence(routine: Routine, after: Date, timezone: string): Routin
         return { at: candidate, key: candidate.toISOString() };
       }
     }
+    if (budget !== undefined) budget.limited = true;
     return undefined;
   }
   const start = new Date(after);
@@ -213,13 +315,26 @@ function findOccurrence(routine: Routine, after: Date, timezone: string): Routin
   if (start.getTime() <= after.getTime()) start.setTime(start.getTime() + 60_000);
   const maxMinutes = 366 * 24 * 60 * 2;
   for (let offset = 0; offset <= maxMinutes; offset += 1) {
+    if (!spendSearch(budget)) return undefined;
     const candidate = new Date(start.getTime() + offset * 60_000);
+    if ((routine.to !== undefined && localDate(candidate, timezone) > routine.to) || (rule.until !== undefined && candidate > rule.until)) return undefined;
     const parts = localParts(candidate, timezone);
     if (matchesRRule(rule, parts, candidate, anchor, useStartTime, timezone) && isWithinBounds(routine, candidate, timezone)) {
       return { at: candidate, key: candidate.toISOString() };
     }
   }
+  if (budget !== undefined) budget.limited = true;
   return undefined;
+}
+
+function timeMinutes(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
+function dailyMinutes(schedule: RoutineDaySchedule): number[] {
+  if (schedule.kind === "times") return schedule.times.map(timeMinutes);
+  const start = timeMinutes(schedule.start);
+  return Array.from({ length: Math.floor((timeMinutes(schedule.end) - start) / schedule.everyMinutes) + 1 }, (_, index) => start + index * schedule.everyMinutes);
 }
 
 function matchesCycle(frequency: Extract<RoutineFrequency, { kind: "cycle" }>, parts: LocalParts): boolean {
@@ -351,8 +466,11 @@ function addIsoDays(value: string, days: number): string {
 
 interface LocalParts { day: number; hour: number; minute: number; month: number; weekday: number; year: number }
 
+let partsFormatter: { timezone: string; value: Intl.DateTimeFormat } | undefined;
+
 function localParts(value: Date, timezone: string): LocalParts {
-  const parts = new Intl.DateTimeFormat("en-US", { day: "2-digit", hour: "2-digit", hourCycle: "h23", minute: "2-digit", month: "2-digit", timeZone: timezone, weekday: "short", year: "numeric" }).formatToParts(value);
+  if (partsFormatter?.timezone !== timezone) partsFormatter = { timezone, value: new Intl.DateTimeFormat("en-US", { day: "2-digit", hour: "2-digit", hourCycle: "h23", minute: "2-digit", month: "2-digit", timeZone: timezone, weekday: "short", year: "numeric" }) };
+  const parts = partsFormatter.value.formatToParts(value);
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "0";
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   return { day: Number(get("day")), hour: Number(get("hour")), minute: Number(get("minute")), month: Number(get("month")), weekday: days.indexOf(get("weekday")), year: Number(get("year")) };
@@ -369,13 +487,18 @@ function zonedDateTime(date: string, hour: number, minute: number, timezone: str
   const month = Number(monthText ?? "1");
   const day = Number(dayText ?? "1");
   const intended = Date.UTC(year, month - 1, day, hour, minute);
-  let candidate = new Date(intended);
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const parts = localParts(candidate, timezone);
-    candidate = new Date(candidate.getTime() + intended - Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute));
+  const offsets = new Set<number>();
+  for (const delta of [-86_400_000, 0, 86_400_000]) {
+    const at = intended + delta;
+    const parts = localParts(new Date(at), timezone);
+    offsets.add(Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute) - at);
   }
-  const resolved = localParts(candidate, timezone);
-  return resolved.year === year && resolved.month === month && resolved.day === day && resolved.hour === hour && resolved.minute === minute ? candidate : null;
+  for (const offset of [...offsets].sort((left, right) => right - left)) {
+    const candidate = new Date(intended - offset);
+    const resolved = localParts(candidate, timezone);
+    if (resolved.year === year && resolved.month === month && resolved.day === day && resolved.hour === hour && resolved.minute === minute) return candidate;
+  }
+  return null;
 }
 
 function assertTimezone(timezone: string): void {

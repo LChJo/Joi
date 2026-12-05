@@ -218,7 +218,10 @@ describe("CLOSE-03–11 obligation-driven completion scheduling", () => {
       });
       await tick(fixture);
       expect(facts(fixture).map?.status).toBe("ACTIVE");
-      expect(facts(fixture).reviews).toBe(1);
+      if (kind === "MATERIAL_GAP") {
+        expect(fixture.database.transaction(db => db.prepare(`SELECT COUNT(*) AS n FROM joi_inbox_messages
+          WHERE goal_input_id='goal' AND input_id LIKE '%:coverage' AND status='PENDING'`).get()?.n)).toBe(1);
+      } else expect(facts(fixture).reviews).toBe(1);
     } finally { await fixture.close(); }
   });
 

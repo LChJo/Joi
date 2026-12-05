@@ -106,7 +106,9 @@ export function partnerRunArtifactsFromError(error: unknown): PartnerRunOutput["
 
 export function safePartnerRunFailureBody(failure: PartnerRunFailure): string {
   const facts = `phase=${failure.phase}; reasonCode=${failure.reasonCode}; retryable=${String(failure.retryable)}; sideEffectState=${failure.sideEffectState}`;
-  const next = failure.phase === "CONFIGURATION" && failure.sideEffectState === "NONE"
+  const next = ["EPERM", "EACCES", "git_process_unavailable", "git_executable_unavailable"].includes(failure.reasonCode)
+    ? "Inspect executable access in the assigned execution channel. Recheck the target state before retrying the unfinished operation. Repeated environment errors are one recovery issue; preserve any uncertain effects."
+    : failure.phase === "CONFIGURATION" && failure.sideEffectState === "NONE"
     ? "No partner model or tool was started, so it is safe to retry after correction. Open Partner settings, reselect an installed Skill, and enable the read tool when using a narrowed tool list."
     // A capacity refusal that named the limit it refused on is not the same request when it is
     // replayed: the next attempt is sized to what the provider said it accepts, so reassigning the

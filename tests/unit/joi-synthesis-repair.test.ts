@@ -32,6 +32,8 @@ describe("synthesis outcome repair", () => {
     expect(new Set(turns.map(turn => turn.sessionId)).size).toBe(8);
     expect(turns.at(-1)?.sessionId).toBe(turns.at(-2)?.sessionId);
     for (const turn of turns) {
+      expect(turn.systemPrompt).toContain("You may submit a text-only decision");
+      expect(turn.prompt).not.toContain("You may submit a text-only decision");
       expect(turn.prompt).not.toContain("PRIVATE_PREVIOUS_CONCLUSION");
       expect(turn.backgroundContext).not.toContain("PRIVATE_PREVIOUS_CONCLUSION");
       expect(turn.backgroundContext).toContain("mode=roadmap");

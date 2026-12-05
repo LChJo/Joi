@@ -56,6 +56,62 @@ function input(overrides: Partial<Parameters<AutomationService["create"]>[0]> = 
 }
 
 describe("AutomationService", () => {
+  it("previews the current draft with the host timezone without touching persistence or IDs", () => {
+    const deps = dependencies({});
+    const ids = vi.spyOn(deps.ids, "next");
+    const lookup = vi.spyOn(deps.workbenches, "getWorkbench");
+    const service = new AutomationService(deps);
+    const preview = service.preview({ frequency: { kind: "calendar", unit: "day", daySchedule: { kind: "times", times: ["14:00", "08:00"] } } });
+    expect(preview).toMatchObject({ calculatedAt: NOW.toISOString(), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, status: "READY" });
+    expect(preview.occurrences).toHaveLength(5);
+    expect(preview.frequency).toMatchObject({ daySchedule: { times: ["08:00", "14:00"] } });
+    expect(ids).not.toHaveBeenCalled();
+    expect(lookup).not.toHaveBeenCalled();
+    expect(preview).not.toHaveProperty("prompt");
+  });
+
+  it("distinguishes finite empty plans from a bounded search and preserves legacy interval anchors", () => {
+    const service = new AutomationService(dependencies({}));
+    expect(service.preview({ frequency: { kind: "once", at: "2025-12-31T00:00:00.000Z" } })).toMatchObject({ status: "EMPTY", occurrences: [] });
+    expect(service.preview({ frequency: { kind: "rrule", rule: "FREQ=YEARLY;INTERVAL=100;BYMONTH=2;BYMONTHDAY=30" } }).status).toBe("LIMIT");
+    expect(service.preview({ frequency: { kind: "interval", hours: 2, anchorAt: "2026-01-01T00:15:00.000Z" }, createdAt: "2025-12-01T00:00:00.000Z" }).occurrences[0]?.at).toBe("2026-01-01T00:15:00.000Z");
+  });
+
+  it("keeps an overdue persisted occurrence during content edits and schedules changed calendar rules strictly after now", async () => {
+    const current: AutomationRecord = { ...record(), frequency: { kind: "calendar", unit: "day", daySchedule: { kind: "times", times: ["17:00"] } }, nextRunAt: "2025-12-31T08:00:00.000Z" };
+    const update = vi.fn(async (_routineId: string, _patch: Parameters<AutomationStore["update"]>[1], _key?: string) => current);
+    const service = new AutomationService(dependencies({ get: vi.fn(async () => current), update }));
+    await service.update(current.routineId, { name: "Renamed" });
+    expect(update).toHaveBeenLastCalledWith(current.routineId, expect.objectContaining({ nextRunAt: current.nextRunAt }), undefined);
+    const localNow = new Intl.DateTimeFormat("sv-SE", { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(NOW);
+    await service.update(current.routineId, { frequency: { kind: "calendar", unit: "day", daySchedule: { kind: "times", times: [localNow] } } });
+    const nextAt = update.mock.calls.at(-1)?.[1]?.nextRunAt;
+    expect(new Date(nextAt ?? "").getTime()).toBeGreaterThan(NOW.getTime());
+  });
+
+  it("rejects a new empty calendar while permitting content edits to an expired one", async () => {
+    const store: Partial<AutomationStore> = { countActive: vi.fn(async () => 0), create: vi.fn(async value => value) };
+    const service = new AutomationService(dependencies(store));
+    await expect(service.create(input({ frequency: { kind: "calendar", unit: "day", daySchedule: { kind: "times", times: ["08:00"] } }, to: "2025-12-31" }))).rejects.toMatchObject({ code: "routine_no_future_occurrence" });
+    const expired: AutomationRecord = { ...record(), frequency: { kind: "calendar", unit: "day", daySchedule: { kind: "times", times: ["08:00"] } }, to: "2025-12-31" };
+    await expect(new AutomationService(dependencies({ get: vi.fn(async () => expired), update: vi.fn(async () => expired) })).update(expired.routineId, { name: "History" })).resolves.toMatchObject({ lifecycle: "EXPIRED" });
+  });
+
+  it("requires calendar-aware clients to explicitly change a calendar to a legacy schedule", async () => {
+    const current: AutomationRecord = { ...record(), frequency: { kind: "calendar", unit: "day", daySchedule: { kind: "times", times: ["08:00", "10:00"] } } };
+    const service = new AutomationService(dependencies({ get: vi.fn(async () => current), update: vi.fn(async () => current) }));
+    await expect(service.update(current.routineId, { frequency: { kind: "cycle", unit: "day", localTime: "09:00" } })).rejects.toMatchObject({ code: "routine_schedule_upgrade_required" });
+    await expect(service.update(current.routineId, { frequency: { kind: "interval", hours: 1 }, scheduleVersion: 2 })).resolves.toMatchObject({ routineId: current.routineId });
+  });
+
+  it("resolves local one-time input in the host timezone through the preview calculator", () => {
+    const result = new AutomationService(dependencies({})).preview({ frequency: { kind: "once", at: "2000-01-01T00:00:00.000Z" }, localAt: "2027-06-01T09:15" });
+    expect(result.status).toBe("READY");
+    expect(result.occurrences).toHaveLength(1);
+    expect(result.occurrences[0]?.localTime).toContain("2027-06-01 09:15");
+    expect(result.frequency).toMatchObject({ at: result.occurrences[0]?.at });
+  });
+
   it("projects safe list and detail DTOs without prompt text", async () => {
     const full = record({ complete: true, optional: true, blocked: true });
     const minimal = record();

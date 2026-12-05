@@ -38,6 +38,7 @@ export function decideGoalCompletion(facts: GoalCompletionFacts): GoalCompletion
   if (facts.waiting) return { action: "WAIT", reasonCode: "completion_obligation_pending" };
   const mandatory = facts.requirements.filter(item => item.mandatory);
   if (!facts.requirementsReady || mandatory.length === 0) return { action: "REVIEW", reasonCode: "completion_contract_unknown" };
+  if (mandatory.some(item => item.deliveryTarget !== undefined)) return { action: "REVIEW", reasonCode: "completion_evidence_outside_policy" };
   if (mandatory.some(item => item.acceptanceReview !== "SYNTHESIS")) return { action: "REVIEW", reasonCode: "completion_review_required" };
   if (!facts.finalDelivery) return { action: "REVIEW", reasonCode: "completion_delivery_unproven" };
   if (!facts.coverage || !facts.semanticAssessment) return { action: "REVIEW", reasonCode: "completion_coverage_unproven" };

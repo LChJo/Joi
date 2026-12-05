@@ -36,6 +36,16 @@ export interface ToolTraceDraft {
   truncated: boolean;
 }
 
+/** Tool stderr is an observation for recovery, never proof of authorization or delivery. */
+export function gitEnvironmentObservation(trace: ToolTraceDraft): "GIT_SPAWN_DENIED" | "GIT_REMOTE_UNAVAILABLE" | null {
+  if (!trace.isError || !["bash", "shell", "git_read"].includes(trace.toolName.toLowerCase())) return null;
+  if (/\bspawn(?:Sync)?\s+git(?:\.exe)?\s+(?:EPERM|EACCES)\b/iu.test(trace.result)
+    || trace.toolName === "git_read" && trace.result.includes("git_process_unavailable")) return "GIT_SPAWN_DENIED";
+  if (/fatal: unable to access [^\r\n]*(?:could not resolve host|failed to connect|connection timed out)/iu.test(trace.result)
+    || /ssh: (?:could not resolve hostname|connect to host [^\r\n]*connection timed out)/iu.test(trace.result)) return "GIT_REMOTE_UNAVAILABLE";
+  return null;
+}
+
 export interface BoundedToolBody {
   body: string;
   truncated: boolean;

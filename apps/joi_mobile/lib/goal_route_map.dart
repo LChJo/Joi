@@ -177,9 +177,13 @@ class _GoalRouteMapPageState extends State<GoalRouteMapPage> {
                       title: Text(item['note'] as String? ?? ''),
                       subtitle: Text(
                         tr(
-                          item['status'] == 'GRADUATED'
-                              ? Msg.homeRouteFogGraduated
-                              : Msg.homeRouteFogActive,
+                          switch (item['status']) {
+                            'GRADUATED' => Msg.homeRouteFogGraduated,
+                            'RESOLVED' => Msg.homeRouteFogResolved,
+                            'OUT_OF_SCOPE' => Msg.homeRouteFogOutOfScope,
+                            'ADVISORY' => Msg.homeRouteFogAdvisory,
+                            _ => Msg.homeRouteFogActive,
+                          },
                         ),
                       ),
                     ),

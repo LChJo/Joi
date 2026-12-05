@@ -105,6 +105,7 @@ export interface JoiCoordinatorStore {
   loadInput(inputId: string): Promise<JoiPendingInput | null>;
   recordTurnProgress?(turnId: string, progress: { formalOutputStarted: boolean; sideEffectStarted: boolean }): Promise<void>;
   recordTurnActivity?(turnId: string, activity: { sequence: number; kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number; observedAt?: string; semanticObservedAt?: string }): Promise<void>;
+  askProjectRuleDecision?(inputId: string, question: UserQuestionPrompt & { toolCallId: string }): Promise<number | null>;
   requireClarification(inputId: string, reasonCode: string, prompt?: string, action?: {
     actionId: string;
     kind: "PARTNER_QUESTION";

@@ -13,6 +13,7 @@ describe("CLOSE-03–05 pure completion policy", () => {
     [{ ...complete, finalDelivery: false }, "REVIEW"], [{ ...complete, coverage: false }, "REVIEW"],
     [{ ...complete, semanticAssessment: false }, "REVIEW"], [{ ...complete, materialGap: true }, "REVIEW"],
     [{ ...complete, openRoutes: true }, "REVIEW"], [{ ...complete, supportedEvidence: false }, "REVIEW"],
+    [{ ...complete, requirements: [{ ...requirement, deliveryTarget: "document A" }] }, "REVIEW"],
   ] as const)("makes a deterministic decision for %o", (facts, action) => { expect(decideGoalCompletion(facts).action).toBe(action); });
 
   it.each([undefined, "INDEPENDENT_REVIEW", "USER_APPROVAL"] as const)("cannot discharge %s acceptance through synthesis self-report", acceptanceReview => {

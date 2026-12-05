@@ -92,6 +92,8 @@ describe("explicit continuation with remaining gaps", () => {
         .toMatchObject({ status: choice === "CONTINUE" ? "PENDING" : "CONSUMED" });
       expect(fixture.database.transaction(db => db.prepare("SELECT disposition FROM joi_goal_outcomes WHERE input_id='goal'").get()))
         .toEqual({ disposition: choice === "CONTINUE" ? "BLOCKED" : "ACCEPTED_WITH_GAPS" });
+      expect(fixture.database.transaction(db => db.prepare("SELECT status FROM joi_goal_result_history WHERE goal_input_id='goal'").all()))
+        .toEqual(choice === "CONTINUE" ? [] : [{ status: "COMPLETED_WITH_GAPS" }]);
       expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM work_recovery_attempts").get()?.n)).toBe(0);
       await expect(fixture.inbox.clarify("goal", answer)).resolves.toBeNull();
     } finally { await fixture.close(); }

@@ -37,7 +37,7 @@ export function queryJoiGoalDetail(db: DatabaseSync, goalId: string, page: Retur
     (SELECT COUNT(*) FROM joi_harness_paths p WHERE p.goal_input_id=m.goal_input_id
       AND p.layer>m.desktop_retired_through_layer AND ${visibleHarnessPathSql("p")}) AS path_count,
     (SELECT COUNT(*) FROM joi_harness_decisions WHERE goal_input_id=m.goal_input_id) AS decision_count,
-    (SELECT COUNT(*) FROM joi_harness_fog WHERE goal_input_id=m.goal_input_id) AS fog_count
+    (SELECT COUNT(*) FROM joi_current_fog WHERE goal_input_id=m.goal_input_id) AS fog_count
     FROM joi_harness_maps m WHERE m.goal_input_id=? AND m.workbench_id=?`).get(goalId, goal.workbench_id ?? null) as Row | undefined;
   if (map === undefined) return result;
   const harness: JoiGoalMapDetailDto = {
@@ -60,7 +60,7 @@ export function queryJoiGoalDetail(db: DatabaseSync, goalId: string, page: Retur
     .all(goalId, retiredThrough, page.limit, page.offset) as Row[];
   const decisions = db.prepare(`SELECT decision_id,kind,summary,detail,created_at FROM joi_harness_decisions
     WHERE goal_input_id=? ORDER BY created_at DESC,decision_id DESC LIMIT ? OFFSET ?`).all(goalId, page.limit, page.offset) as Row[];
-  const fog = db.prepare(`SELECT f.fog_id,f.note,f.status,p.path_id FROM joi_harness_fog f
+  const fog = db.prepare(`SELECT f.fog_id,f.note,f.status,p.path_id FROM joi_current_fog f
     LEFT JOIN joi_harness_paths p ON p.path_id=f.graduated_path_id AND p.goal_input_id=f.goal_input_id
       AND p.layer>? AND ${visibleHarnessPathSql("p")}
     WHERE f.goal_input_id=? ORDER BY f.created_at DESC,f.fog_id DESC LIMIT ? OFFSET ?`).all(retiredThrough, goalId, page.limit, page.offset) as Row[];

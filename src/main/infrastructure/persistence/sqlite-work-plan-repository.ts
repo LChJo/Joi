@@ -31,7 +31,7 @@ import { assertGoalRequirementsReady } from "./sqlite-goal-requirements-reposito
 import { DomainError } from "../../domain/errors.js";
 import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
 import { consumeSatisfiedRequirementsReviews } from "./sqlite-goal-requirements-review.js";
-import { nextWorkRecoveryOrdinal } from "./sqlite-work-recovery-state.js";
+import { assertHistoricalWriteNotReplayed, nextWorkRecoveryOrdinal } from "./sqlite-work-recovery-state.js";
 import { canReassignFailedPartnerRun } from "../../application/partners/partner-run-failure.js";
 import { assertGoalTurnCurrent, goalExecutionBlockedSql } from "./sqlite-goal-execution-guard.js";
 
@@ -158,6 +158,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
         }
         const existing = this.#findSupplement(connection, plan.recovery.sourceWorkId, plan.turnId);
         if (existing !== null) return existing;
+        if (plan.items.some(item => item.accessMode === "WRITE")) assertHistoricalWriteNotReplayed(connection, plan.recovery.sourceWorkId);
         const nextOrdinal = nextWorkRecoveryOrdinal(connection,plan.recovery.sourceWorkId,plan.turnId);
         if (nextOrdinal>2) throw new DomainError("work_recovery_exhausted", "Work recovery is limited to two rounds.");
         if (plan.recovery.attemptNo!==nextOrdinal) throw new DomainError("work_recovery_conflict", "The recovery generation has changed.");
@@ -202,6 +203,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
         insertWork.run(
         item.workId, item.workbenchId, plan.inputId, item.title, JSON.stringify({
           acceptanceChecks: brief.acceptanceChecks,
+          ...(brief.repositoryStage === undefined ? {} : { repositoryStage: brief.repositoryStage }),
           ...(brief.independentReview === true ? { independentReview: true } : {}),
           ...(brief.briefVersion === undefined ? {} : { briefVersion: brief.briefVersion }),
           ...(brief.evidenceResultIds === undefined ? {} : { evidenceResultIds: brief.evidenceResultIds }),
@@ -393,6 +395,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       const executionNeeds = readExecutionNeeds(input.executionNeeds ?? brief.executionNeeds);
       const revision = readStoredPartnerRevision(db, row.partner_revision_id as string);
       if (revision !== null) assertExecutionAccess(row.access_mode as WorkAccessMode, executionNeeds, localExecutionCapabilities(revision));
+      if (brief.requirementsRevision !== input.requirementsRevision || brief.instructions !== input.instructions) delete brief.repositoryStage;
       const refreshed={ ...brief, briefVersion: 3, instructions: input.instructions, requirementsRevision: input.requirementsRevision,
         requirementIds: input.requirementIds, allRequirements: input.allRequirements, ...(executionNeeds === undefined ? {} : { executionNeeds }) };
       const orderedIds=(value:unknown): unknown=>Array.isArray(value) ? value.filter((id):id is string=>typeof id==='string').sort() : value;
@@ -614,6 +617,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       }
       if (plan.recovery !== undefined) {
         if (!["FAILED", "WAITING", "READY"].includes(String(owner.status))) throw new DomainError("work_reassign_status_invalid", "Work cannot be reassigned in its current state.");
+        if ((plan.accessMode ?? owner.access_mode) === "WRITE") assertHistoricalWriteNotReplayed(connection, plan.workId);
         if (owner.status === "FAILED") {
           const failure = connection.prepare(`SELECT f.reason_code, f.retryable, f.side_effect_state
             FROM dispatch_attempts a JOIN work_results r ON r.action_id=a.action_id AND r.work_id=a.work_id
@@ -650,8 +654,10 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
         if (typeof row?.intent_json !== "string") throw new Error("work_brief_missing");
         const brief = JSON.parse(row.intent_json) as unknown;
         if (brief === null || typeof brief !== "object" || Array.isArray(brief)) throw new Error("work_brief_invalid");
+        const previous = brief as Record<string, unknown>;
+        if (previous.requirementsRevision !== plan.requirementsRevision || plan.instructions !== undefined && previous.instructions !== plan.instructions) delete previous.repositoryStage;
         connection.prepare("UPDATE work_items SET intent_json = ? WHERE work_id = ?")
-          .run(JSON.stringify({ ...brief, ...(plan.evidenceResultIds === undefined ? {} : { evidenceResultIds: plan.evidenceResultIds }), briefVersion: contract === null ? 2 : 3, ...(plan.instructions === undefined ? {} : { instructions: plan.instructions }),
+          .run(JSON.stringify({ ...previous, ...(plan.evidenceResultIds === undefined ? {} : { evidenceResultIds: plan.evidenceResultIds }), briefVersion: contract === null ? 2 : 3, ...(plan.instructions === undefined ? {} : { instructions: plan.instructions }),
             ...(plan.executionNeeds === undefined ? {} : { executionNeeds: readExecutionNeeds(plan.executionNeeds) }),
             ...(contract === null ? {} : { requirementsRevision: contract.revision, requirementIds: plan.requirementIds ?? [], allRequirements: plan.allRequirements ?? false }),
           }), plan.workId);

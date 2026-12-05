@@ -67,9 +67,13 @@ const askUserParameters = Type.Object({
   defaultAnswer: Type.Optional(Type.String({ maxLength: 8000 })), defaultOptionIds: Type.Optional(Type.Array(Type.String({ minLength: 1, maxLength: 100 }), { maxItems: 12 })),
 });
 const MUTATING_TOOLS = new Set(["bash", "edit", "write", ...PI_AGENT_BROWSER_TOOLS]);
+const workQuestionParameters = Type.Object({ ...askUserParameters.properties,
+  purpose: Type.Optional(Type.Union([Type.Literal("USER_DECISION"), Type.Literal("PROJECT_RULE_CONFLICT"),
+    Type.Literal("RESULT_SIGNOFF"), Type.Literal("EXECUTION_FAILURE")])),
+});
 
 function createWorkHandoffTool(tracker: RunTracker): AgentTool {
-  return { name: "work_handoff",label: "Record Work handoff",description: "Optionally record private result metadata: conclusion, requirement/evidence/artifact identifiers, unresolved issues and conflicts. For an expressly assigned independent review only, record reviewVerdict ACCEPTED or REJECTED for the exact assigned scope and evidence. This is a semantic review verdict, not host verifier acceptance. Deliver the user's answer normally.",
+  return { name: "work_handoff",label: "Record Work handoff",description: "Record private result metadata. For each assigned deliveryTarget, report deliveryReceipts with the exact requirementId, target and observed destination-side revision, receipt or read-back reference. Record unconfirmed delivery in unresolved. For an expressly assigned independent review only, record reviewVerdict ACCEPTED or REJECTED for the exact scope and evidence. Deliver the user's answer normally.",
     parameters: Type.Unsafe<WorkHandoff>(WORK_HANDOFF_SCHEMA),execute: (_id,parameters) => {
       tracker.handoff = parseWorkHandoff(parameters);
       return Promise.resolve({ content: [{ type: "text",text: "Private result metadata recorded. Acceptance is evaluated separately." }],details: {} });
@@ -176,10 +180,13 @@ export function piWorkspaceAccessLine(): string {
 }
 
 
-function createAskUserTool(tracker: { current: RunTracker }): AgentTool<typeof askUserParameters> {
+function createAskUserTool(tracker: { current: RunTracker }): AgentTool<typeof workQuestionParameters> {
   return {
-    description: "Ask the user one concrete blocking question when you cannot proceed without their judgement or missing information (for example a missing API key, credential or a decision only they can make). The run pauses until they answer on the workbench. Call it at most once per run, then stop.",
-    execute: (_toolCallId, parameters) => {
+    description: "Classify the blocker. Ask for a missing user decision. Report execution failures, acceptance status and project-rule conflicts to Joi in the Work result. An ordinary question pauses this Work.",
+    execute: (_toolCallId, { purpose, ...parameters }) => {
+      if (purpose !== undefined && purpose !== "USER_DECISION") {
+        throw new DomainError("goal_question_not_user_decision", "Continue available work. Report the affected stage and evidence to Joi. For a rule conflict include the clause, files and target so Joi can reuse the user's decision.");
+      }
       const question = parameters.question.trim();
       if (question.length === 0 || question.length > 1_000) {
         throw new DomainError("partner_question_invalid", "The question for the user is invalid.");
@@ -195,7 +202,7 @@ function createAskUserTool(tracker: { current: RunTracker }): AgentTool<typeof a
     },
     label: "Ask the user",
     name: "ask_user",
-    parameters: askUserParameters,
+    parameters: workQuestionParameters,
   };
 }
 

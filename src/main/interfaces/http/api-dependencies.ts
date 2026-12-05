@@ -56,7 +56,7 @@ export interface ApiDependencies {
   evolutionDryRun?: Pick<EvolutionDryRun, "run">;
   resultExports?: ResultExportService;
   agentOnboarding?: AgentOnboardingService;
-  automation?: Pick<AutomationService, "create" | "delete" | "get" | "list" | "revealPrompt" | "runNow" | "setEnabled" | "update">;
+  automation?: Pick<AutomationService, "create" | "delete" | "get" | "list" | "preview" | "revealPrompt" | "runNow" | "setEnabled" | "update">;
   agents: AgentService;
   artifacts?: ArtifactReadPort;
   workbenchRegistry?: Pick<WorkbenchRegistryService, "create">;

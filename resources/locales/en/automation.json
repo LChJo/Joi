@@ -302,5 +302,392 @@
     "message": "View prompt",
     "description": "automation: View prompt",
     "sourceText": "查看提示词"
+  },
+  "taskContent": {
+    "message": "Task details",
+    "description": "Automation scheduling: Task details",
+    "sourceText": "任务内容"
+  },
+  "schedule": {
+    "message": "Trigger schedule",
+    "description": "Automation scheduling: Trigger schedule",
+    "sourceText": "触发计划"
+  },
+  "validity": {
+    "message": "Date range and preview",
+    "description": "Automation scheduling: Date range and preview",
+    "sourceText": "生效范围与预览"
+  },
+  "executionMode": {
+    "message": "Execution mode",
+    "description": "Automation scheduling: Execution mode",
+    "sourceText": "执行方式"
+  },
+  "scheduled": {
+    "message": "Recurring schedule",
+    "description": "Automation scheduling: Recurring schedule",
+    "sourceText": "定期执行"
+  },
+  "single": {
+    "message": "Run once",
+    "description": "Automation scheduling: Run once",
+    "sourceText": "单次执行"
+  },
+  "dateCycle": {
+    "message": "Calendar cycle",
+    "description": "Automation scheduling: Calendar cycle",
+    "sourceText": "日期周期"
+  },
+  "executionDates": {
+    "message": "Run on",
+    "description": "Automation scheduling: Run on",
+    "sourceText": "执行日期"
+  },
+  "dayMode": {
+    "message": "Triggers within each day",
+    "description": "Automation scheduling: Triggers within each day",
+    "sourceText": "当天如何触发"
+  },
+  "exactTimes": {
+    "message": "At specific times",
+    "description": "Automation scheduling: At specific times",
+    "sourceText": "指定时间"
+  },
+  "windowInterval": {
+    "message": "At intervals within a window",
+    "description": "Automation scheduling: At intervals within a window",
+    "sourceText": "时间段内间隔"
+  },
+  "addTime": {
+    "message": "Add time",
+    "description": "Automation scheduling: Add time",
+    "sourceText": "添加时间"
+  },
+  "timeNumber": {
+    "message": "Run time {p0}",
+    "description": "Automation scheduling: Run time {p0}",
+    "sourceText": "第 {p0} 个执行时间",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "removeTime": {
+    "message": "Remove time {p0}: {p1}",
+    "description": "Automation scheduling: Remove time {p0}: {p1}",
+    "sourceText": "移除第 {p0} 个时间 {p1}",
+    "placeholders": {
+      "p0": "string",
+      "p1": "string"
+    }
+  },
+  "keepOneTime": {
+    "message": "Keep at least one run time",
+    "description": "Automation scheduling: Keep at least one run time",
+    "sourceText": "至少保留一个执行时间"
+  },
+  "duplicateTime": {
+    "message": "This time is already listed. Choose another.",
+    "description": "Automation scheduling: This time is already listed. Choose another.",
+    "sourceText": "此时间已添加，请修改。"
+  },
+  "missingTime": {
+    "message": "Enter a time or remove this row.",
+    "description": "Automation scheduling: Enter a time or remove this row.",
+    "sourceText": "填写时间或移除此行。"
+  },
+  "chooseDates": {
+    "message": "Select at least one run date.",
+    "description": "Automation scheduling: Select at least one run date.",
+    "sourceText": "至少选择一个执行日期。"
+  },
+  "weekdaysShortcut": {
+    "message": "Weekdays",
+    "description": "Automation scheduling: Weekdays",
+    "sourceText": "工作日"
+  },
+  "everyDayShortcut": {
+    "message": "Select every day",
+    "description": "Automation scheduling: Select every day",
+    "sourceText": "每天都选"
+  },
+  "clearWeekdays": {
+    "message": "Clear weekdays",
+    "description": "Automation scheduling: Clear weekdays",
+    "sourceText": "清空星期"
+  },
+  "clearMonthdays": {
+    "message": "Clear month dates",
+    "description": "Automation scheduling: Clear month dates",
+    "sourceText": "清空月日期"
+  },
+  "monthDates": {
+    "message": "Dates of the month",
+    "description": "Automation scheduling: Dates of the month",
+    "sourceText": "每月日期"
+  },
+  "monthDayLabel": {
+    "message": "Day {p0} of each month",
+    "description": "Automation scheduling: Day {p0} of each month",
+    "sourceText": "每月 {p0} 日",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "shortMonth": {
+    "message": "Months without a selected date skip that date.",
+    "description": "Automation scheduling: Months without a selected date skip that date.",
+    "sourceText": "没有该日期的月份会跳过该日。"
+  },
+  "windowStart": {
+    "message": "Window start",
+    "description": "Automation scheduling: Window start",
+    "sourceText": "时段开始"
+  },
+  "windowEnd": {
+    "message": "Window end",
+    "description": "Automation scheduling: Window end",
+    "sourceText": "时段结束"
+  },
+  "everyValue": {
+    "message": "Interval",
+    "description": "Automation scheduling: Interval",
+    "sourceText": "触发间隔"
+  },
+  "intervalUnit": {
+    "message": "Interval unit",
+    "description": "Automation scheduling: Interval unit",
+    "sourceText": "间隔单位"
+  },
+  "minutesUnit": {
+    "message": "minutes",
+    "description": "Automation scheduling: minutes",
+    "sourceText": "分钟"
+  },
+  "hoursUnit": {
+    "message": "hours",
+    "description": "Automation scheduling: hours",
+    "sourceText": "小时"
+  },
+  "windowInvalid": {
+    "message": "The end must be after the start on the same day.",
+    "description": "Automation scheduling: The end must be after the start on the same day.",
+    "sourceText": "结束时间须晚于开始时间，目前支持当天时段。"
+  },
+  "intervalInvalid": {
+    "message": "Use a whole-number interval of at least 5 minutes.",
+    "description": "Automation scheduling: Use a whole-number interval of at least 5 minutes.",
+    "sourceText": "间隔须为整数且至少 5 分钟。"
+  },
+  "keepMinutes": {
+    "message": "This duration is not a whole number of hours. Minutes were retained.",
+    "description": "Automation scheduling: This duration is not a whole number of hours. Minutes were retained.",
+    "sourceText": "当前时长不能换算为整数小时，已保留分钟。"
+  },
+  "resetsDaily": {
+    "message": "Each selected day starts its interval at the beginning of the window.",
+    "description": "Automation scheduling: Each selected day starts its interval at the beginning of the window.",
+    "sourceText": "每个选中日期从时段开始时间重新计算。"
+  },
+  "advanced": {
+    "message": "Continuous interval / RRULE",
+    "description": "Automation scheduling: Continuous interval / RRULE",
+    "sourceText": "连续间隔 / RRULE"
+  },
+  "continuous": {
+    "message": "Continuous interval",
+    "description": "Automation scheduling: Continuous interval",
+    "sourceText": "连续间隔"
+  },
+  "continuousHint": {
+    "message": "Repeat by elapsed time, including overnight.",
+    "description": "Automation scheduling: Repeat by elapsed time, including overnight.",
+    "sourceText": "按固定时长持续计时，不限制每天的时间段。"
+  },
+  "anchor": {
+    "message": "Interval anchor",
+    "description": "Automation scheduling: Interval anchor",
+    "sourceText": "连续间隔起点"
+  },
+  "rruleHint": {
+    "message": "Use supported advanced rule syntax. The original rule is preserved.",
+    "description": "Automation scheduling: Use supported advanced rule syntax. The original rule is preserved.",
+    "sourceText": "使用已支持的高级规则语法，原始规则保持不变。"
+  },
+  "rangeInvalid": {
+    "message": "The end date cannot be before the start date.",
+    "description": "Automation scheduling: The end date cannot be before the start date.",
+    "sourceText": "结束日期不能早于开始日期。"
+  },
+  "planSummary": {
+    "message": "Schedule summary",
+    "description": "Automation scheduling: Schedule summary",
+    "sourceText": "计划摘要"
+  },
+  "hostTimezone": {
+    "message": "Joi host timezone: {p0}",
+    "description": "Automation scheduling: Joi host timezone: {p0}",
+    "sourceText": "按 Joi 主机时区执行：{p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "timezonePending": {
+    "message": "Loading the Joi host timezone.",
+    "description": "Automation scheduling: Loading the Joi host timezone.",
+    "sourceText": "正在读取 Joi 主机时区。"
+  },
+  "previewUpdating": {
+    "message": "Updating scheduled times.",
+    "description": "Automation scheduling: Updating scheduled times.",
+    "sourceText": "正在更新计划时间。"
+  },
+  "previewIncomplete": {
+    "message": "Complete the schedule to preview it.",
+    "description": "Automation scheduling: Complete the schedule to preview it.",
+    "sourceText": "完善触发计划后可预览。"
+  },
+  "previewFailed": {
+    "message": "Preview is unavailable. Try again.",
+    "description": "Automation scheduling: Preview is unavailable. Try again.",
+    "sourceText": "暂时无法预览，请重试。"
+  },
+  "previewEmpty": {
+    "message": "There are no future occurrences within this date range.",
+    "description": "Automation scheduling: There are no future occurrences within this date range.",
+    "sourceText": "此范围内没有未来触发时间。"
+  },
+  "previewLimit": {
+    "message": "No more occurrences were found within the search limit.",
+    "description": "Automation scheduling: No more occurrences were found within the search limit.",
+    "sourceText": "暂未在查询范围内找到更多触发时间。"
+  },
+  "previewPaused": {
+    "message": "Previewing the rule. This task is paused.",
+    "description": "Automation scheduling: Previewing the rule. This task is paused.",
+    "sourceText": "按规则预览，任务当前已暂停。"
+  },
+  "previewExpired": {
+    "message": "This schedule has expired. Change its plan to schedule future runs.",
+    "description": "Automation scheduling: This schedule has expired. Change its plan to schedule future runs.",
+    "sourceText": "当前任务已过期；修改计划后可重新安排。"
+  },
+  "previewQueue": {
+    "message": "Triggers enter the Joi queue. Busy or missed triggers are merged under the existing policy.",
+    "description": "Automation scheduling: Triggers enter the Joi queue. Busy or missed triggers are merged under the existing policy.",
+    "sourceText": "触发后按 Joi 队列执行；任务忙碌或错过的触发会按现有规则合并。"
+  },
+  "futureFive": {
+    "message": "Next 5 scheduled occurrences",
+    "description": "Automation scheduling: Next 5 scheduled occurrences",
+    "sourceText": "未来 5 次计划触发"
+  },
+  "retryPreview": {
+    "message": "Retry preview",
+    "description": "Automation scheduling: Retry preview",
+    "sourceText": "重试预览"
+  },
+  "exactSummary": {
+    "message": "{p0}, at {p1}.",
+    "description": "Automation scheduling: {p0}, at {p1}.",
+    "sourceText": "{p0}，{p1}。",
+    "placeholders": {
+      "p0": "string",
+      "p1": "string"
+    }
+  },
+  "weeklySummary": {
+    "message": "Every week on {p0}",
+    "description": "Automation scheduling: Every week on {p0}",
+    "sourceText": "每周 {p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "monthlySummary": {
+    "message": "On day(s) {p0} of each month",
+    "description": "Automation scheduling: On day(s) {p0} of each month",
+    "sourceText": "每月 {p0} 日",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "windowSummary": {
+    "message": "{p0}, {p1} to {p2}, every {p3} minutes.",
+    "description": "Automation scheduling: {p0}, {p1} to {p2}, every {p3} minutes.",
+    "sourceText": "{p0}，{p1} 至 {p2}，每隔 {p3} 分钟。",
+    "placeholders": {
+      "p0": "string",
+      "p1": "string",
+      "p2": "string",
+      "p3": "string"
+    }
+  },
+  "windowCount": {
+    "message": "{p0} scheduled occurrences per run day; last at {p1}.",
+    "description": "Automation scheduling: {p0} scheduled occurrences per run day; last at {p1}.",
+    "sourceText": "每个执行日 {p0} 次，最后一次 {p1}。",
+    "placeholders": {
+      "p0": "string",
+      "p1": "string"
+    }
+  },
+  "continuousSummary": {
+    "message": "Continuously every {p0} hours.",
+    "description": "Automation scheduling: Continuously every {p0} hours.",
+    "sourceText": "每隔 {p0} 小时连续触发。",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "onceSummary": {
+    "message": "Run once: {p0}",
+    "description": "Automation scheduling: Run once: {p0}",
+    "sourceText": "单次执行：{p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "advancedSummary": {
+    "message": "Advanced RRULE: {p0}",
+    "description": "Automation scheduling: Advanced RRULE: {p0}",
+    "sourceText": "高级 RRULE：{p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "upgradeRequired": {
+    "message": "Update Joi to edit this schedule.",
+    "description": "Automation scheduling: Update Joi to edit this schedule.",
+    "sourceText": "此计划需要更新 Joi 后才能编辑。"
+  },
+  "unsavedChanges": {
+    "message": "This editor has unsaved changes.",
+    "description": "Automation scheduling: This editor has unsaved changes.",
+    "sourceText": "当前编辑有未保存的修改。"
+  },
+  "continueEditing": {
+    "message": "Keep editing",
+    "description": "Automation scheduling: Keep editing",
+    "sourceText": "继续编辑"
+  },
+  "discardChanges": {
+    "message": "Discard changes",
+    "description": "Automation scheduling: Discard changes",
+    "sourceText": "放弃修改"
+  },
+  "savePending": {
+    "message": "Saving…",
+    "description": "Automation scheduling: Saving…",
+    "sourceText": "正在保存…"
+  },
+  "timezoneChanges": {
+    "message": "Host timezone changes affect future schedules. Missing DST times are skipped; repeated times run at their earlier occurrence.",
+    "description": "Automation scheduling: Host timezone changes affect future schedules. Missing DST times are skipped; repeated times run at their earlier occurrence.",
+    "sourceText": "主机时区变化会影响未来计划；夏令时缺失时点跳过，重复时点只触发较早一次。"
+  },
+  "timezoneRules": {
+    "message": "Timezone and daylight saving rules",
+    "description": "Automation timezone explanation disclosure",
+    "sourceText": "时区与夏令时规则"
   }
 }

@@ -206,11 +206,12 @@ it.each(["CONSUMED","ROUTED"])("rechecks an active legacy synthesis (%s), surfac
   } finally { await fixture.close(); }
 });
 
-it.each(["valid","missing","withdrawn","recovered"])("applies the real coverage gate to a %s plain-text synthesis", async evidenceStatus => {
+it.each(["valid","missing","withdrawn","recovered","undelivered","repeated-undelivered"])("applies the real coverage gate to a %s plain-text synthesis", async evidenceStatus => {
   const fixture = await createGoalEvidenceFixture([{}]);
   try {
     const { workbenchId } = fixture;
     const now = fixture.clock.now().toISOString();
+    const missingDelivery = evidenceStatus.endsWith("undelivered");
     const draft = { version: 1,claims: [{ statement: "Report delivered",requirementIds: ["report"],resultIds: ["result-1"],verification: "VERIFIED" }],
       unresolved: [],conflicts: [],resultRevision: 1,requirementsRevision: 1,source: "MODEL" };
     fixture.database.transaction(db => {
@@ -218,7 +219,8 @@ it.each(["valid","missing","withdrawn","recovered"])("applies the real coverage 
       db.prepare(`INSERT INTO joi_goal_requirement_sources (goal_input_id,source_revision,kind,body,body_chars,read_offset)
         VALUES ('goal',1,'USER','Deliver the report',18,18)`).run();
       db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',1,?)").run(JSON.stringify([
-        { id: "report",kind: "DELIVERABLE",mandatory: true,scope: "SCOPED",text: "Deliver the report",source: { sourceRevision: 1,start: 0,end: 1 } },
+        { id: "report",kind: "DELIVERABLE",mandatory: true,scope: "SCOPED",text: "Deliver the report",source: { sourceRevision: 1,start: 0,end: 1 },
+          ...(missingDelivery ? { deliveryTarget: "Feishu document A" } : {}) },
       ]));
       db.prepare("UPDATE partner_runs SET requirements_revision=1,requirement_ids_json=?").run('["report"]');
       db.prepare("UPDATE joi_inbox_messages SET requirements_revision=1 WHERE input_id=?").run(fixture.inputId);
@@ -226,7 +228,7 @@ it.each(["valid","missing","withdrawn","recovered"])("applies the real coverage 
         VALUES ('goal',1,1,'CONTINUE','Uncommitted coverage',?,?,?)`).run(now,now,JSON.stringify(draft));
     });
     const results = new WorkResultService(fixture.repository,new SqliteGoalEvidenceRepository(fixture.database));
-    if (evidenceStatus === "valid" || evidenceStatus === "withdrawn") {
+    if (evidenceStatus === "valid" || evidenceStatus === "withdrawn" || missingDelivery) {
       await results.read({ goalInputId: "goal",workbenchId,resultId: "result-1",receipt: { turnId: "synthesis-turn",toolCallId: "prior-read" } });
     }
     fixture.database.transaction(db => {
@@ -252,10 +254,15 @@ it.each(["valid","missing","withdrawn","recovered"])("applies the real coverage 
         abort: () => undefined,followUp: () => undefined,steer: () => undefined,isRunning: () => false,
         restore: () => Promise.resolve(false),rollbackTurn: () => Promise.resolve(true),waitForIdle: () => Promise.resolve(),
         startTurn: async turn => {
+          expect(turn.compactSynthesis === true).toBe(evidenceStatus !== "withdrawn" && turn.repair === undefined);
           if (evidenceStatus === "recovered" && turn.repair === "synthesis-disposition") {
             await results.read({ goalInputId: "goal",workbenchId,resultId: "result-1",receipt: { turnId: turn.turnId,toolCallId: "recovery-read" } });
           }
-          const delta = evidenceStatus === "missing" && turn.repair === "synthesis-disposition"
+          const delta = missingDelivery
+            ? evidenceStatus === "undelivered" && turn.repair === "synthesis-disposition"
+              ? "[joi synthesis outcome=RESULT_CONTINUE]\nInspect the requested document and publish the existing draft if it is missing."
+              : "[joi synthesis outcome=RESULT_SYNTHESIZED]\n修订稿已完成。飞书页面尚未写回，本次交付为 Markdown 文件。"
+            : evidenceStatus === "missing" && turn.repair === "synthesis-disposition"
             ? "[joi synthesis outcome=RESULT_CONTINUE]\nThe report exists. The next review can read and verify it."
             : "[joi synthesis outcome=RESULT_SYNTHESIZED]\nComplete report.";
           turn.onEvent?.({ type: "text_delta",turnId: turn.turnId,delta });
@@ -266,10 +273,15 @@ it.each(["valid","missing","withdrawn","recovered"])("applies the real coverage 
     await coordinator.handle(fixture.inputId);
     const outcome = fixture.database.transaction(db => db.prepare("SELECT disposition,completion_summary FROM joi_goal_outcomes WHERE input_id='goal'").get());
     const covered = evidenceStatus === "valid" || evidenceStatus === "recovered";
-    expect(outcome?.disposition).toBe(covered ? "COMPLETED" : evidenceStatus === "missing" ? "CONTINUE" : "BLOCKED");
+    const continuing = evidenceStatus === "missing" || missingDelivery;
+    expect(outcome?.disposition).toBe(covered ? "COMPLETED" : continuing ? "CONTINUE" : "BLOCKED");
+    if (evidenceStatus === "repeated-undelivered") {
+      expect(fixture.database.transaction(db => db.prepare(`SELECT json_extract(synthesis_state_json,
+        '$.unresolved[0].requirementIds[0]') AS id FROM joi_goal_outcomes WHERE input_id='goal'`).get()?.id)).toBe("report");
+    }
     if (!covered) expect(outcome?.completion_summary).not.toBe("Complete report.");
     expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts").get())?.n).toBe(1);
-    if (evidenceStatus === "missing") {
+    if (continuing) {
       const harness = new SqliteJoiHarnessRepository(fixture.database);
       await harness.createMap({ goalInputId: "goal", workbenchId, now });
       const [digest] = await harness.listReviewDigests();

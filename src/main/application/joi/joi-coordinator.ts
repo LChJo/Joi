@@ -1,7 +1,7 @@
 import { joiToolCapability } from "../../domain/work/joi-tool-policy.js";
 import { DomainError } from "../../domain/errors.js";
 import { isSynthesisStateCorrection } from "../../domain/work/joi-turn-recovery.js";
-import { GoalSynthesisCoverageError, isGoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
+import { GoalSynthesisCoverageError, isGoalSynthesisOutcome, parseGoalSynthesisDraft, type GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
 import type { EvolutionService } from "../evolution/evolution-service.js";
 import type { WorkbenchCatalog } from "../ports/workbench-context.js";
 import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
@@ -65,6 +65,24 @@ const SYNTHESIS_DISPOSITION_PROMPT = [
 ].join(" ");
 
 const SYNTHESIS_BLOCKED_SUMMARY = "Final synthesis could not verify all required evidence. The completed Work results remain available in the task details.";
+
+/** After exhausted synthesis repair, a missing destination receipt still has a bounded inspection step. */
+async function pendingDeliveryInspection(store: JoiCoordinatorStore, inputId: string, draft?: GoalSynthesisDraft): Promise<GoalSynthesisDraft | undefined> {
+  try {
+    await store.validateSynthesisState?.(inputId, draft, "RESULT_SYNTHESIZED");
+  } catch (error) {
+    if (!(error instanceof GoalSynthesisCoverageError)) throw error;
+    const issues = error.issues;
+    const ids = issues.missingDeliveryRequirementIds;
+    if (issues.requirementsStatus !== "READY" || !ids?.length || issues.truncated || issues.unscopedGapCount
+      || issues.blockingConflicts.length || [...issues.missingRequirementIds, ...issues.unresolvedRequirementIds].some(id => !ids.includes(id))) return undefined;
+    const state = draft ?? { version: 1 as const, claims: [], unresolved: [], conflicts: [] };
+    const unresolved = [...state.unresolved, { description: "Inspect the requested destination and obtain its delivery receipt before any further write.",
+      requirementIds: ids, resultIds: [] }];
+    return parseGoalSynthesisDraft({ ...state, unresolved });
+  }
+  return undefined;
+}
 
 const JOI_OUTCOME_MARKER = /^\[joi (synthesis|direct) outcome=([A-Z_]+)\]\r?\n([\s\S]+)$/u;
 
@@ -275,6 +293,11 @@ export class JoiCoordinator {
     });
     if (input.automationRoutineId !== undefined && contract?.executionPrompt !== undefined) requestText = contract.executionPrompt;
     const requirementsStore = this.dependencies.requirements;
+    const ordinaryResultId = `joi_result_input:goal:${goalId}`;
+    const compactSynthesis = goalSynthesis !== null && contract?.status === "READY"
+      && input.requirementsRevision === contract.revision && input.synthesisContext?.gapCount === 0
+      && !input.pendingReplySources?.length
+      && (inputId === ordinaryResultId || inputId === `${ordinaryResultId}:r${String(goalSynthesis.resultRevision)}:q${String(contract.revision)}`);
     const renderTurnRequirements = (current: NonNullable<typeof contract>) =>
       renderGoalRequirements(current, undefined, true, 8_000, !isGoalSynthesis);
     let turnStrategyInstructions = "";
@@ -456,8 +479,8 @@ export class JoiCoordinator {
     }
     let repair: ReasoningRepair | undefined;
     let finalDelivery: { messageId: string } | undefined;
+    let hostDisposition = false;
     let partnerReviewContext: string | undefined;
-    if (isGoalSynthesis) prompt += `\n\n${SYNTHESIS_TEXT_DECISION_INSTRUCTIONS}`;
     if (input.resolvedAction !== undefined && contract !== undefined) {
       prompt += `\nPersisted user action: actionId=${input.resolvedAction.actionId} workId=${input.resolvedAction.workId}. Review current requirements and work_read_brief, then apply work_resume with this stable actionId and complete updated instructions; do not replay a resolved action.`;
     }
@@ -510,6 +533,7 @@ export class JoiCoordinator {
         const finishedTurnIds = new Set<string>();
         await this.dependencies.runtime.startTurn({
             executionScope: "turn",
+            ...(compactSynthesis && repair === undefined ? { compactSynthesis: true } : {}),
             ...(repair === undefined ? {} : { repair }),
             ...(contract === undefined
               ? input.synthesisContext === undefined ? {} : { requiredContext: input.synthesisContext.originalRequest }
@@ -851,10 +875,14 @@ export class JoiCoordinator {
           }) ?? null;
           if (fallback === null || attemptedSources.has(fallback.sourceId)) {
             if (!recoveryFailed || !rejection.coverageReady) throw error;
-            await this.dependencies.store.validateSynthesisState?.(inputId, undefined, "RESULT_BLOCKED");
-            committedTurnOutcome = "RESULT_BLOCKED";
-            committedSynthesisState = undefined;
-            completionText = SYNTHESIS_BLOCKED_SUMMARY;
+            const inspection = contract?.requirements.some(item => item.mandatory && item.deliveryTarget !== undefined)
+              ? await pendingDeliveryInspection(this.dependencies.store, inputId, committedSynthesisState) : undefined;
+            committedSynthesisState = inspection;
+            committedTurnOutcome = inspection === undefined ? "RESULT_BLOCKED" : "RESULT_CONTINUE";
+            await this.dependencies.store.validateSynthesisState?.(inputId, inspection, committedTurnOutcome);
+            hostDisposition = true;
+            completionText = inspection === undefined ? SYNTHESIS_BLOCKED_SUMMARY
+              : "指定目的地的交付仍待确认。已保留现有产物，下一步将核对目标端的实际状态。 / Delivery is pending confirmation. The next step is to inspect the requested destination.";
             break;
           }
           if (providerFailure === "auth" || providerFailure === "balance" || providerFailure === "configuration" || providerFailure === "access") {
@@ -908,7 +936,7 @@ export class JoiCoordinator {
       persistingOutcome = true;
       const complete=this.dependencies.store.finalizeInput?.bind(this.dependencies.store) ?? this.dependencies.store.completeInput.bind(this.dependencies.store);
       const completion = await complete(inputId, turnId, isGoalSynthesis ? {
-        ...(finalDelivery === undefined ? {} : { finalDelivery }),
+        ...(hostDisposition || finalDelivery === undefined ? {} : { finalDelivery }),
         ...(committedSynthesisState === undefined ? {} : { synthesisState: committedSynthesisState }),
         completionSummary,
         outcome: synthesisOutcome ?? "RESULT_BLOCKED",
@@ -1044,4 +1072,3 @@ export class JoiCoordinator {
     }
   }
 }
-import type { GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";

@@ -36,8 +36,12 @@ export function createGitReadTool(cwd: string, environment: NodeJS.ProcessEnv): 
         });
         const truncated = stdout.length > 120_000;
         return { content: [{ type: "text", text: stdout.slice(0, 120_000) + (truncated ? "\n[Git output truncated]" : "") }], details: { truncated } };
-      } catch {
+      } catch (error) {
         signal?.throwIfAborted();
+        const code = (error as NodeJS.ErrnoException).code;
+        if (code === "EPERM" || code === "EACCES") throw new DomainError("git_process_unavailable",
+          "The runtime denied the Git process. Inspect the execution channel before retrying the outstanding step.");
+        if (code === "ENOENT") throw new DomainError("git_executable_unavailable", "Check the Git executable and working directory in this execution channel.");
         throw new DomainError("git_read_failed", "The local Git read failed or exceeded its time/output limit. Check the repository and revision with the available read tools.");
       }
     },

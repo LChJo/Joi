@@ -36,7 +36,10 @@ export type WorkAcceptanceCheck =
   | { kind: "FILE_CONTAINS_EXACT"; expectedText: string; relativePath: string }
   | { kind: "FILE_EXISTS"; relativePath: string };
 
+export type RepositoryStage = "IMPLEMENT" | "COMMIT" | "PUSH" | "PUBLISH";
+
 export interface WorkBrief {
+  repositoryStage?: RepositoryStage;
   independentReview?: true;
   replyActionSources?: RequirementSource[];
   plannedLayer?: number;

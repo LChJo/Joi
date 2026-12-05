@@ -142,7 +142,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       // Page contents are available to this model request; the SDK transcript keeps a rereadable receipt.
       const replyPages = new Map<string, Awaited<ReturnType<AgentTool["execute"]>>["content"]>();
       const replyMarker = "Read the current user reply for this turn (" + input.turnId + ").";
-      const tools: AgentTool[] = [...(typeof this.options.tools === "function" ? this.options.tools(input) : this.options.tools),
+      const registeredTools: AgentTool[] = [...(typeof this.options.tools === "function" ? this.options.tools(input) : this.options.tools),
         ...(this.options.memory === undefined ? [] : historicalMemoryTools(this.options.memory,input.workbenchId,true)),
         createContextHistoryTool(async () => {
           const current = session.sessionManager.getEntries().flatMap(entry => entry.type === "message" ? [entry.message] : []);
@@ -174,7 +174,10 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
           } };
         })
         .map(tool => joiToolCapability(tool.name).sequential === true ? { ...tool,executionMode: "sequential" as const } : tool);
-      validateToolNames(tools);
+      validateToolNames(registeredTools);
+      const tools = input.compactSynthesis
+        ? registeredTools.filter(tool => joiToolCapability(tool.name).compactSynthesis === true)
+        : registeredTools;
       const memory = renderHistoricalContext("joi",this.options.memory?.entries("joi",JOI_MEMORY_OWNER) ?? []).text;
       const factories: ExtensionFactory[] = [pi => {
         pi.on("tool_call", event => { runtime?.validatedToolCalls.add(event.toolCallId); });
@@ -360,7 +363,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       && (event.result as { terminate?: unknown } | undefined)?.terminate === true
       && safeTurnOutcome(event.toolName, event.result) !== undefined) runtime.completionTerminated = true;
     if (event.type === "tool_execution_end" && ((event.result as { terminate?: unknown } | undefined)?.terminate === true
-      || event.toolName === "user_ask" && !event.isError
+      || event.toolName === "user_ask" && !event.isError && (event.result as { isError?: unknown } | undefined)?.isError !== true
       || event.toolName === "work_dispatch" && event.isError && (safeToolResultReasonCode(event.result) !== undefined
         || runtime.dispatchAcceptanceCalls.has(event.toolCallId) && runtime.dispatchAcceptanceFailures >= 2))) {
       runtime.cancelled = true;
@@ -410,7 +413,8 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
         ...(correctionExhausted ? { synthesisCorrectionExhausted: true } : {}),
         ...(correctionExhausted && details.synthesisCoverageExhausted === true ? { synthesisCoverageExhausted: true } : {}),
         ...(reasonCode === undefined && isError ? { reasonCode: "tool_execution_error" } : reasonCode === undefined ? {} : { reasonCode }),
-        ...(rejectedBeforeExecution || (event.toolName === "work_dispatch" || isError && event.toolName === "goal_resume"
+        ...(rejectedBeforeExecution || (event.toolName === "work_dispatch" || isError && event.toolName === "user_ask"
+          && (reasonCode === "goal_question_not_user_decision" || reasonCode === "goal_rule_decision_available") || isError && event.toolName === "goal_resume"
           && (reasonCode === "goal_resume_not_allowed" || reasonCode === "goal_resume_conflict"))
           && (event.result as { details?: { replaySafeRejection?: unknown } } | undefined)?.details?.replaySafeRejection === true
           ? { replaySafeRejection: true as const } : {}),

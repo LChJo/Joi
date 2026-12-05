@@ -19,6 +19,8 @@ export function readGoalClosureFacts(db: DatabaseSync, goalId: string, owner: { 
     EXISTS(SELECT 1 FROM joi_main_turn_supervision WHERE goal_input_id=$goal AND state IN ('STOPPING','STOP_UNCONFIRMED')) AS stopping,
     (EXISTS(SELECT 1 FROM partner_runs run JOIN work_items w ON w.work_id=run.work_id
       WHERE w.input_id=$goal AND run.status NOT IN ('COMPLETED','FAILED','CANCELED')
+        AND NOT (run.status='UNKNOWN' AND w.status IN ('COMPLETED','FAILED','CANCELED') AND EXISTS (
+          SELECT 1 FROM joi_isolated_occurrence_runs isolated WHERE isolated.run_id=run.run_id))
         AND NOT (run.status IN ('WAITING_INPUT','WAITING_AUTH') AND w.status IN ('COMPLETED','FAILED','CANCELED')
           AND EXISTS (SELECT 1 FROM work_results terminal JOIN dispatch_attempts latest ON latest.action_id=terminal.action_id
             WHERE terminal.work_id=w.work_id AND terminal.run_id<>run.run_id AND terminal.is_authoritative=1 AND terminal.is_late=0
@@ -33,7 +35,7 @@ export function readGoalClosureFacts(db: DatabaseSync, goalId: string, owner: { 
         AND r.status IN ('COMPLETED','FAILED','UNKNOWN')
         AND NOT EXISTS(SELECT 1 FROM joi_goal_result_members member WHERE member.event_id=e.event_id)) AS pending_result,
     EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=$goal AND status='OPEN') AS open_path,
-    EXISTS(SELECT 1 FROM joi_harness_fog WHERE goal_input_id=$goal AND status='ACTIVE') AS fog,
+    EXISTS(SELECT 1 FROM joi_current_fog WHERE goal_input_id=$goal AND status='ACTIVE') AS fog,
     EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=$goal
       AND NOT EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id AND p.goal_input_id=$goal)) AS unmapped_work`)
     .get({ goal: goalId, input: typeof ownInput === "string" ? ownInput : "", turn: owner.turnId ?? "" });

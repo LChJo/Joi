@@ -609,6 +609,7 @@ describe("Pi partner engine runtime", () => {
     const faux = fauxProvider({ provider: "local-partner-question-correction" });
     const prompt = { question:"Choose a route",options:[{ id:"valid",label:"Route A" }] };
     faux.setResponses([
+      fauxAssistantMessage([fauxToolCall("ask_user",{ question:"Sign off on a Git startup failure?",purpose:"EXECUTION_FAILURE" })],{ stopReason:"toolUse" }),
       fauxAssistantMessage([fauxToolCall("ask_user",{ ...prompt,defaultOptionIds:["missing"] })],{ stopReason:"toolUse" }),
       fauxAssistantMessage([fauxToolCall("ask_user",{ ...prompt,defaultOptionIds:["valid"] })],{ stopReason:"toolUse" }),
     ]);
@@ -626,7 +627,7 @@ describe("Pi partner engine runtime", () => {
       revision,{ knowledgeSection:"",skillSection:"",skillEnvironmentKeys:[] });
     expect(result.status).toBe("WAITING_INPUT");
     expect(result.output.pendingQuestionSpec?.defaultOptionIds).toEqual(["valid"]);
-    expect(faux.state.callCount).toBe(2);
+    expect(faux.state.callCount).toBe(3);
   });
 
   it("PI-SESSION-07 lets the model request missing Skill input through the explicit business tool", async () => {

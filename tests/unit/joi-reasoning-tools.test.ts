@@ -366,6 +366,19 @@ describe("joi reasoning tools", () => {
     expect(names.filter(name => name === "goal_recheck_coverage" || name === "goal_review_interjections")).toEqual(scopedTools);
   });
 
+  it.each([
+    { kind: "times", times: ["08:00", "10:00", "14:00"] },
+    { kind: "window", start: "08:00", end: "18:00", everyMinutes: 120 },
+  ])("advertises and passes calendar day schedules to the automation service: $kind", async daySchedule => {
+    const automationCalls: { input: Record<string, unknown>; key?: string; method: string }[] = [];
+    const harness = makeTools({ automationCalls });
+    const frequency = { kind: "calendar", unit: "week", daysOfWeek: [0, 1, 2], daySchedule };
+    const args = { frequency, name: "Calendar fixture", prompt: "Synthetic instruction" };
+    await harness.validate("create_automation", args);
+    await harness.call("create_automation", args);
+    expect(automationCalls[0]?.input).toMatchObject({ frequency });
+  });
+
   it("can schedule a fixed continuation against the current goal context", async () => {
     const automationCalls: { input: Record<string, unknown>; key?: string; method: string }[] = [];
     const fixture = makeTools({ automationCalls, goalInputId: "goal-root", inputId: "joi_harness_review:goal:goal-root:r1" });
@@ -800,6 +813,13 @@ describe("joi reasoning tools", () => {
     expect(planned).toMatchObject({ partnerId: "partner_1", sessionPolicy: "EPHEMERAL" });
     expect(planned).not.toHaveProperty("instanceId");
     expect(harness.clarificationCalls).toEqual([]);
+  });
+
+  it.each(["RESULT_SIGNOFF", "EXECUTION_FAILURE"])("GOV-04 routes %s without creating a generic approval card", async purpose => {
+    const harness = makeTools();
+    const response = await harness.tools.find(tool => tool.name === "user_ask")?.execute("test", { purpose, question: "Request approval" });
+    expect(harness.clarificationCalls).toEqual([]);
+    expect(response).toMatchObject({ isError: true, details: { replaySafeRejection: true } });
   });
 
   it("persists a concrete blocking question through user_ask", async () => {

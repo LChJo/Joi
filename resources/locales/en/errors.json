@@ -217,5 +217,16 @@
     "message": "The current password is wrong.",
     "description": "Approved compatibility error: The current password is wrong.",
     "sourceText": "当前密码错误"
-  }
+  },
+  "routineNoFutureOccurrence": {"message":"There are no future occurrences within this date range.","errorCode":"routine_no_future_occurrence"},
+  "routineWindowInvalid": {"message":"The window must end after it starts on the same day.","errorCode":"routine_window_invalid"},
+  "routineTimesInvalid": {"message":"Enter at least one valid run time.","errorCode":"routine_times_invalid"},
+  "routineTimeInvalid": {"message":"The time is invalid or does not exist in the host timezone.","errorCode":"routine_time_invalid"},
+  "routineIntervalInvalid": {"message":"Use a valid interval of at least 5 minutes.","errorCode":"routine_interval_invalid"},
+  "routineIntervalTooShort": {"message":"Use an interval of at least 5 minutes.","errorCode":"routine_interval_too_short"},
+  "routineRruleInvalid": {"message":"The RRULE is invalid or uses unsupported fields.","errorCode":"routine_rrule_invalid"},
+  "routineDaysOfWeekInvalid": {"message":"Select valid weekdays for a weekly schedule.","errorCode":"routine_days_of_week_invalid"},
+  "routineDaysOfMonthInvalid": {"message":"Select dates from 1 through 31 for a monthly schedule.","errorCode":"routine_days_of_month_invalid"},
+  "routineScheduleInvalid": {"message":"Check the daily trigger configuration.","errorCode":"routine_schedule_invalid"},
+  "routineScheduleUpgradeRequired": {"message":"Update Joi before editing this schedule.","errorCode":"routine_schedule_upgrade_required"}
 }

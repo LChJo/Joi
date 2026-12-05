@@ -64,6 +64,41 @@ class MemoryCredentialStore implements CredentialStore {
 }
 
 describe("Pi reasoning runtime contract", () => {
+  it("CAP-02 projects the compact tool set after registration and restores other tools on the next turn", async () => {
+    const faux = fauxProvider({ provider: "compact-synthesis" });
+    const models = createModels();
+    models.setProvider(faux.provider);
+    const requests: string[][] = [];
+    faux.setResponses(Array.from({ length: 3 }, () => context => {
+      requests.push(getCurrentTools(context.messages).map(tool => tool.name).sort());
+      return fauxAssistantMessage([fauxText("Synthetic result")]);
+    }));
+    const core = ["goal_read_inputs", "work_list_goal", "work_read_brief", "work_read_result", "work_read_evidence", "turn_complete"];
+    const tool = (name: string) => ({ name, label: name, description: "Synthetic tool", parameters: Type.Object({}),
+      execute: async () => ({ content: [], details: {} }) });
+    const close = vi.fn(async () => undefined);
+    let skillSelected = false;
+    const runtime = new ConfiguredPiReasoningRuntime({
+      resolver: { resolve: async () => ({ model: faux.getModel(), models, thinkingLevel: "off" as const }) },
+      sessionStore: new MemorySessionStore(),
+      memory: { entries: () => [], listPublishedResults: () => null, readEvidence: () => null },
+      tools: turn => [...core, ...(turn.attachmentIds?.length ? ["attachment_read"] : []), "work_reassign", "goal_update_requirements"].map(tool),
+      prepareTools: () => ({ tools: [tool("work_inspect_goal")], close }),
+      skills: { prepare: async () => ({ tools: skillSelected ? [tool("joi_read_skill")] : [], promptSection: "" }) },
+    });
+    const input = { inputId: "joi_result_input:goal:g:r1:q1", goalInputId: "g", workbenchId: "wb", sessionId: "compact",
+      sourceId: "fake", sourceRevisionId: "fake", modelId: "fake", modelRevisionId: "fake", systemPrompt: "Policy", prompt: "Inspect" };
+    await runtime.startTurn({ ...input, compactSynthesis: true, turnId: "settlement" });
+    skillSelected = true;
+    await runtime.startTurn({ ...input, compactSynthesis: true, attachmentIds: ["attachment"], turnId: "bound-inputs" });
+    await runtime.startTurn({ ...input, inputId: "joi_harness_review:goal:g:r1", turnId: "planning" });
+    const standardTools = [...core, "workbench_read_history", "context_read_history"];
+    expect(requests[0]).toEqual(standardTools.sort());
+    expect(requests[1]).toEqual([...standardTools, "joi_read_skill", "attachment_read"].sort());
+    expect(requests[2]).toEqual(expect.arrayContaining(["goal_update_requirements", "work_reassign", "work_inspect_goal"]));
+    expect(close).toHaveBeenCalledTimes(3);
+  });
+
   it("CAP-02 keeps scoped observations in an actual evidence-only correction request", async () => {
     const faux = fauxProvider({provider:"capability-correction"});
     let offered: string[] = [];

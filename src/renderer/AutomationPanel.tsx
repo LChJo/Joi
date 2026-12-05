@@ -1,11 +1,11 @@
 import { currentLocale, noticeMessage, t, useI18n, useNotice } from "./i18n";
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 
-import type { AutomationDto, AutomationFrequency, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
+import type { AutomationDto, AutomationPreviewDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
 import type { JoiGoalCardDto, PartnerDto, WorkbenchDto } from "../shared/joi";
 import { ApiError, type DigitalLifeApi } from "./api";
-
-const WEEKDAYS = () => [t("common.weekdayMonday"), t("common.weekdayTuesday"), t("common.weekdayWednesday"), t("common.weekdayThursday"), t("common.weekdayFriday"), t("common.weekdaySaturday"), t("common.weekdaySunday")];
+import { AutomationScheduleEditor } from "./AutomationScheduleEditor";
+import { buildSchedule, scheduleDraft, scheduleSummary } from "./automation-schedule";
 
 // Recent runs are history, not the Routine's current state: keep them folded so
 // the list stays scannable, and let the summary carry the latest outcome.
@@ -25,35 +25,6 @@ function formText(form: FormData, key: string, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
 
-function datetimeLocal(value: string | undefined): string {
-  if (value === undefined) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
-function frequencyFromForm(form: FormData): AutomationFrequency {
-  const kind = formText(form, "kind", "cycle");
-  if (kind === "interval") return { kind, hours: Number(formText(form, "hours", "1")) };
-  if (kind === "once") return { kind, at: new Date(formText(form, "at")).toISOString() };
-  if (kind === "rrule") return {
-    kind,
-    rule: formText(form, "rule"),
-    ...(formText(form, "dtStart") === "" ? {} : { dtStart: new Date(formText(form, "dtStart")).toISOString() }),
-  };
-  const unit = formText(form, "unit", "day") as "day" | "week" | "month";
-  const daysOfWeek = form.getAll("daysOfWeek").map(Number);
-  const daysOfMonth = formText(form, "daysOfMonth").split(",").filter((value) => value.trim() !== "").map((value) => Number(value.trim()));
-  return {
-    kind: "cycle",
-    localTime: formText(form, "localTime", "09:00"),
-    unit,
-    ...(unit === "week" && daysOfWeek.length > 0 ? { daysOfWeek } : {}),
-    ...(unit === "month" && daysOfMonth.length > 0 ? { daysOfMonth } : {}),
-  };
-}
-
 function continuationGoalId(item: AutomationDto): string {
   return item.target.kind === "GOAL_CONTINUATION" ? item.target.goalId : "";
 }
@@ -67,37 +38,53 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
   const [selected, setSelected] = useState<string | null>(null);
   const [targetKind, setTargetKind] = useState<"NEW_GOAL" | "GOAL_CONTINUATION">("NEW_GOAL");
   const [targetGoalId, setTargetGoalId] = useState("");
-  const [frequencyKind, setFrequencyKind] = useState<AutomationFrequency["kind"]>("cycle");
-  const [cycleUnit, setCycleUnit] = useState<"day" | "week" | "month">("day");
+  const [schedule, setSchedule] = useState(() => scheduleDraft());
+  const [schedulePreview, setSchedulePreview] = useState<{ key: string; value: AutomationPreviewDto } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
+  const [editorOpener, setEditorOpener] = useState<HTMLElement | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [notice, setNotice] = useNotice();
   const [prompt, setPrompt] = useState<Record<string, string>>({});
   const consumedInitialGoal = useRef<string | undefined>(undefined);
   const selectedItem = items.find((item) => item.routineId === selected);
-  const selectedFrequency = selectedItem?.frequency;
   const selectedBusy = selectedItem?.runs.some((run) => run.status === "PENDING" || run.status === "RUNNING" || run.status === "BLOCKED") ?? false;
 
   const openNewEditor = () => {
+    setEditorOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setDirty(false);
     setSelected(null);
     setTargetKind("NEW_GOAL");
     setTargetGoalId("");
-    setFrequencyKind("cycle");
-    setCycleUnit("day");
+    setSchedule(scheduleDraft());
+    setSchedulePreview(null);
     setFormOpen(true);
   };
 
   const closeEditor = () => {
     setFormOpen(false);
     setSelected(null);
+    setDirty(false);
+    setPendingSwitch(null);
+    setTimeout(() => editorOpener?.focus(), 0);
   };
 
   const openExistingEditor = (item: AutomationDto) => {
-    setFrequencyKind(item.frequency.kind);
-    setCycleUnit(item.frequency.kind === "cycle" ? item.frequency.unit : "day");
+    setEditorOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setDirty(false);
+    setSchedule(scheduleDraft(item));
+    setSchedulePreview(null);
     setTargetKind(item.target.kind);
     setTargetGoalId(continuationGoalId(item));
     setSelected(item.routineId);
     setFormOpen(true);
+  };
+
+  const requestEditor = (action: () => void) => {
+    if (saving) return;
+    if (formOpen && dirty) { setPendingSwitch(() => action); return; }
+    action();
   };
 
   const revealPrompt = async (item: AutomationDto) => {
@@ -128,22 +115,39 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
     setSelected(null);
     setTargetKind("GOAL_CONTINUATION");
     setTargetGoalId(initialGoalId);
-    setFrequencyKind("cycle");
-    setCycleUnit("day");
+    setSchedule(scheduleDraft());
     setFormOpen(true);
   }, [goals, initialGoalId]);
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (saving) return;
+    const built = buildSchedule(schedule, selectedItem?.createdAt);
+    if (built.input === undefined) {
+      event.currentTarget.querySelector<HTMLElement>(`[data-schedule-field="${built.errors[0]?.field ?? "mode"}"]`)?.focus();
+      return;
+    }
+    const initialPlan = selectedItem === undefined ? undefined : buildSchedule(scheduleDraft(selectedItem), selectedItem.createdAt).input;
+    if (schedulePreview?.key === JSON.stringify(built.input) && schedulePreview.value.status === "EMPTY" && JSON.stringify(built.input) !== JSON.stringify(initialPlan)) {
+      setNotice(noticeMessage("automation.previewEmpty"));
+      return;
+    }
     const form = new FormData(event.currentTarget);
     const promptValue = formText(form, "prompt");
     const partnerId = formText(form, "preferredPartnerId");
+    setSaving(true);
     try {
+      const needsResolution = built.input.localAt !== undefined || built.input.localDtStart !== undefined;
+      let frequency = needsResolution ? (await api.previewAutomation(built.input)).frequency : built.input.frequency;
+      const old = selectedItem?.frequency;
+      if (old?.kind === "cycle" && frequency.kind === "calendar" && frequency.unit === old.unit && frequency.daySchedule.kind === "times"
+        && frequency.daySchedule.times.length === 1 && frequency.daySchedule.times[0] === old.localTime
+        && JSON.stringify(frequency.daysOfWeek) === JSON.stringify(old.daysOfWeek) && JSON.stringify(frequency.daysOfMonth) === JSON.stringify(old.daysOfMonth)) frequency = old;
       const common = {
-        frequency: frequencyFromForm(form),
+        frequency,
         name: formText(form, "name"),
-        ...(formText(form, "from") === "" ? {} : { from: formText(form, "from") }),
-        ...(formText(form, "to") === "" ? {} : { to: formText(form, "to") }),
+        ...(built.input.from === undefined ? {} : { from: built.input.from }),
+        ...(built.input.to === undefined ? {} : { to: built.input.to }),
       };
       const target = targetKind === "GOAL_CONTINUATION"
         ? { goalId: targetGoalId, kind: "GOAL_CONTINUATION" as const }
@@ -156,7 +160,10 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
       }
       else {
         const update: UpdateAutomationInput = {
+          scheduleVersion: 2,
           ...common,
+          from: built.input.from ?? null,
+          to: built.input.to ?? null,
           target,
           ...(promptValue === "" ? {} : { prompt: promptValue }),
           ...(target.kind === "GOAL_CONTINUATION" ? {} : {
@@ -168,11 +175,12 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
       }
       setFormOpen(false);
       setSelected(null);
+      setDirty(false);
       await load();
       setNotice(noticeMessage("automation.scheduledTaskSaved"));
     } catch (error) {
       setNotice(error instanceof ApiError ? error.displayMessage : noticeMessage("automation.scheduledTaskCouldNotBeSaved"));
-    }
+    } finally { setSaving(false); }
   };
 
   const toggle = async (item: AutomationDto) => {
@@ -189,7 +197,10 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
     catch { setNotice(noticeMessage("automation.scheduledTaskCouldNotBeDeleted")); }
   };
 
-  const editor = formOpen ? <form className="automation-editor" key={selected ?? "new"} onSubmit={(event) => void save(event)}>
+  const editor = formOpen ? <form className="automation-editor" key={selected ?? "new"} aria-busy={saving} onChange={() => setDirty(true)} onSubmit={(event) => void save(event)}>
+      <fieldset className="automation-editor-fields" disabled={saving}>
+      <section aria-label={t("automation.taskContent")} className="automation-form-section automation-task-content">
+      <h2>{t("automation.taskContent")}</h2>
       <label>{t("automation.taskType")}<select disabled={selectedBusy} name="targetKind" onChange={(event) => setTargetKind(event.target.value as "NEW_GOAL" | "GOAL_CONTINUATION")} value={targetKind}><option value="NEW_GOAL">{t("automation.createANewTask")}</option><option value="GOAL_CONTINUATION">{t("automation.continueAnExistingTask")}</option></select></label>
       {targetKind === "GOAL_CONTINUATION" ? <>
         <label>{t("automation.linkedTask")}<select disabled={selectedBusy} name="targetGoalId" onChange={(event) => setTargetGoalId(event.target.value)} required value={targetGoalId}><option value="">{t("automation.chooseATaskCard")}</option>{goals.map((goal) => <option key={goal.goalId} value={goal.goalId}>{goal.title}</option>)}</select></label>
@@ -201,22 +212,10 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
         <label>Workbench<select defaultValue={selectedItem?.workbenchId ?? workbenches[0]?.workbenchId} name="workbenchId" required>{workbenches.map((workbench) => <option key={workbench.workbenchId} value={workbench.workbenchId}>{workbench.name}</option>)}</select></label>
         <label>{t("automation.preferredPartner")}<select defaultValue={selectedItem?.preferredPartnerId ?? ""} name="preferredPartnerId"><option value="">{t("automation.useTheCurrentJoiPolicy")}</option>{partners.map((partner) => <option key={partner.partnerId} value={partner.partnerId}>{partner.displayName}</option>)}</select></label>
       </> : null}
-      <label>{t("automation.frequency")}<select onChange={(event) => setFrequencyKind(event.target.value as AutomationFrequency["kind"])} value={frequencyKind} name="kind"><option value="cycle">{t("automation.recurring")}</option><option value="interval">{t("automation.interval")}</option><option value="once">{t("automation.once")}</option><option value="rrule">RRULE</option></select></label>
-      {frequencyKind === "cycle" ? <>
-        <label>{t("automation.recurrenceUnit")}<select onChange={(event) => setCycleUnit(event.target.value as "day" | "week" | "month")} value={cycleUnit} name="unit"><option value="day">{t("automation.daily")}</option><option value="week">{t("automation.weekly")}</option><option value="month">{t("automation.monthly")}</option></select></label>
-        <label>{t("automation.localTime")}<input defaultValue={selectedFrequency?.kind === "cycle" ? selectedFrequency.localTime : "09:00"} name="localTime" pattern="[0-9]{2}:[0-9]{2}" required type="time" /></label>
-        {cycleUnit === "week" ? <fieldset className="automation-weekdays"><legend>{t("automation.weekdayMondayIs0")}</legend>{WEEKDAYS().map((label, index) => <label key={label}><input defaultChecked={selectedFrequency?.kind === "cycle" && selectedFrequency.daysOfWeek?.includes(index)} name="daysOfWeek" type="checkbox" value={index} />{label}</label>)}</fieldset> : null}
-        {cycleUnit === "month" ? <label>{t("automation.dayOfMonth")}<input defaultValue={selectedFrequency?.kind === "cycle" ? selectedFrequency.daysOfMonth?.join(",") : ""} inputMode="numeric" name="daysOfMonth" placeholder="1,15,31" required /></label> : null}
-      </> : null}
-      {frequencyKind === "interval" ? <label>{t("automation.intervalInHours")}<input defaultValue={selectedFrequency?.kind === "interval" ? selectedFrequency.hours : 1} min="0.083334" name="hours" required step="any" type="number" /></label> : null}
-      {frequencyKind === "once" ? <label>{t("automation.runAt")}<input defaultValue={selectedFrequency?.kind === "once" ? datetimeLocal(selectedFrequency.at) : ""} name="at" required type="datetime-local" /></label> : null}
-      {frequencyKind === "rrule" ? <>
-        <label>RRULE<input defaultValue={selectedFrequency?.kind === "rrule" ? selectedFrequency.rule : ""} name="rule" placeholder="FREQ=DAILY;BYHOUR=9;BYMINUTE=0" required /></label>
-        <label>{t("automation.rruleStart")}<input defaultValue={selectedFrequency?.kind === "rrule" ? datetimeLocal(selectedFrequency.dtStart) : ""} name="dtStart" type="datetime-local" /></label>
-      </> : null}
-      <label>{t("automation.startDate")}<input defaultValue={selectedItem?.from ?? ""} name="from" type="date" /></label><label>{t("automation.endDate")}<input defaultValue={selectedItem?.to ?? ""} name="to" type="date" /></label>
-      <output aria-label={t("automation.nextRunPreview")} className="automation-preview">{selectedItem?.nextRunAt === undefined ? t("automation.theNextRunAppearsAfterSaving") : t("automation.nextRunValue", { p0: new Date(selectedItem.nextRunAt).toLocaleString(currentLocale()) })}</output>
-      <div className="row-actions"><button className="button primary" type="submit">{t("common.save")}</button><button className="button ghost" onClick={closeEditor} type="button">{t("common.cancel")}</button></div>
+      </section>
+      <AutomationScheduleEditor api={api} draft={schedule} item={selectedItem} onChange={setSchedule} onDirty={() => setDirty(true)} onPreview={setSchedulePreview} />
+      <div className="row-actions"><button className="button primary" disabled={saving || schedule.mode === "unsupported"} type="submit">{saving ? t("automation.savePending") : t("common.save")}</button><button className="button ghost" disabled={saving} onClick={closeEditor} type="button">{t("common.cancel")}</button></div>
+      </fieldset>
     </form> : null;
 
   const groups = [
@@ -225,15 +224,16 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
   ];
 
   return <section className="page-section automation-page">
-    <header className="page-title-row"><div><p className="eyebrow">{t("automation.keepWorkMoving")}</p><h1>{t("common.scheduledTasks")}</h1><p>{t("automation.startANewTaskOnScheduleOrContinueAn")}</p></div><button className="button primary" onClick={openNewEditor} type="button">{t("automation.newScheduledTask")}</button></header>
+    <header className="page-title-row"><div><p className="eyebrow">{t("automation.keepWorkMoving")}</p><h1>{t("common.scheduledTasks")}</h1><p>{t("automation.startANewTaskOnScheduleOrContinueAn")}</p></div><button className="button primary" onClick={() => requestEditor(openNewEditor)} type="button">{t("automation.newScheduledTask")}</button></header>
     {notice === null ? null : <div className="inline-notice info" role="status">{notice}</div>}
+    {pendingSwitch === null ? null : <div className="inline-notice info" role="alert"><p>{t("automation.unsavedChanges")}</p><div className="row-actions"><button className="button quiet" onClick={() => setPendingSwitch(null)} type="button">{t("automation.continueEditing")}</button><button className="button danger" onClick={() => { const next = pendingSwitch; setPendingSwitch(null); next(); }} type="button">{t("automation.discardChanges")}</button></div></div>}
     {selected === null ? editor : null}
     <div className="automation-list">{items.length === 0 ? <p className="empty-line">{t("automation.noScheduledTasksYet")}</p> : groups.filter((group) => group.items.length > 0).map((group) => <section aria-label={group.title} className="automation-group" key={group.key}>
       <h2>{group.title}</h2>
       {group.items.map((item) => <article className="automation-row" key={item.routineId}>
         {selected === item.routineId ? editor : null}
-        <div className="automation-row-info"><strong>{item.name}</strong><small>{item.target.kind === "NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue", { p0: (goals.find((goal) => goal.goalId === continuationGoalId(item))?.title ?? t("automation.removedTask")) })} · {item.lifecycle} · {item.nextRunAt === undefined ? t("automation.noNextRun") : t("automation.nextValue", { p0: new Date(item.nextRunAt).toLocaleString(currentLocale()) })}</small><span>{item.promptConfigured ? t("automation.promptConfigured") : t("automation.promptMissing")}</span><AutomationRuns item={item} onOpenJoi={onOpenJoi} /></div>
-        <div className="row-actions"><button className="button quiet" onClick={() => void revealPrompt(item)} type="button">{t("automation.viewPrompt")}</button><button aria-expanded={formOpen && selected === item.routineId} className="button quiet" onClick={() => openExistingEditor(item)} type="button">{t("common.edit")}</button><button className="button quiet" onClick={() => void toggle(item)} type="button">{item.enabled ? t("common.pause") : t("common.resume")}</button><button className="button quiet" onClick={() => void runNow(item)} type="button">{t("common.runNow")}</button><button className="button danger" onClick={() => void remove(item)} type="button">{t("common.delete")}</button></div>
+        <div className="automation-row-info"><strong>{item.name}</strong><small>{item.target.kind === "NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue", { p0: (goals.find((goal) => goal.goalId === continuationGoalId(item))?.title ?? t("automation.removedTask")) })} · {item.lifecycle} · {item.nextRunAt === undefined ? t("automation.noNextRun") : t("automation.nextValue", { p0: new Date(item.nextRunAt).toLocaleString(currentLocale()) })}</small><p className="automation-plan-summary">{scheduleSummary(item.frequency)}</p><span>{item.promptConfigured ? t("automation.promptConfigured") : t("automation.promptMissing")}</span><AutomationRuns item={item} onOpenJoi={onOpenJoi} /></div>
+        <div className="row-actions"><button className="button quiet" onClick={() => requestEditor(() => void revealPrompt(item))} type="button">{t("automation.viewPrompt")}</button><button aria-expanded={formOpen && selected === item.routineId} className="button quiet" onClick={() => requestEditor(() => openExistingEditor(item))} type="button">{t("common.edit")}</button><button className="button quiet" onClick={() => void toggle(item)} type="button">{item.enabled ? t("common.pause") : t("common.resume")}</button><button className="button quiet" onClick={() => void runNow(item)} type="button">{t("common.runNow")}</button><button className="button danger" onClick={() => void remove(item)} type="button">{t("common.delete")}</button></div>
       </article>)}
     </section>)}</div>
   </section>;

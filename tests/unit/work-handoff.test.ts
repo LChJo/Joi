@@ -41,4 +41,13 @@ describe("private semantic Work handoff", () => {
     expect(parseWorkHandoff(review)).toEqual({ status: "PROVIDED", handoff: review });
     expect(parseWorkHandoff({ ...review, reviewVerdict: "PASSED" })).toEqual({ status: "INVALID" });
   });
+
+  it("retains a destination receipt only with a reference and an assigned requirement", () => {
+    const receipt = { requirementId: "req-1", target: "document A", reference: "revision 42" };
+    const source = { ...handoff, deliveryReceipts: [receipt] };
+    expect(parseWorkHandoff(source)).toEqual({ status: "PROVIDED", handoff: source });
+    for (const invalid of [{ ...receipt, reference: " " }, { ...receipt, requirementId: "other" }]) {
+      expect(parseWorkHandoff({ ...source, deliveryReceipts: [invalid] })).toEqual({ status: "INVALID" });
+    }
+  });
 });

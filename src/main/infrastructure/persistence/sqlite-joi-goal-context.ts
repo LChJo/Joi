@@ -17,7 +17,7 @@ export function loadJoiGoalContext(connection: DatabaseSync, goalInputId: string
     .get(goalInputId, workbenchId);
   const decisions = connection.prepare(`SELECT kind, summary, detail FROM joi_harness_decisions
     WHERE goal_input_id = ? ORDER BY created_at DESC, decision_id DESC LIMIT 8`).all(goalInputId) as JoiGoalContext["decisions"];
-  const fog = connection.prepare(`SELECT note FROM joi_harness_fog WHERE goal_input_id = ? AND status = 'ACTIVE'
+  const fog = connection.prepare(`SELECT note FROM joi_current_fog WHERE goal_input_id = ? AND status = 'ACTIVE'
     ORDER BY created_at DESC, fog_id DESC LIMIT 6`).all(goalInputId);
   if (results.length === 0 && completion === undefined && decisions.length === 0) return undefined;
   return {

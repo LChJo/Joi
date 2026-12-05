@@ -17,7 +17,7 @@ import type {
 import type { AgentConversationMessagesDto, AgentConversationPageDto, CodexPermissionsDto, WorkbenchAgentCardDto, WorkbenchChangeRequestDto, WorkbenchDetailDto, WorkbenchDto, WorkbenchToolTraceDto, WorkbenchWorkspaceDto, JoiAcceptedMessageDto, JoiActivityDto, JoiAttachmentDto, JoiHomeFeedDto, JoiSnapshotDto, ModelSourceAccessModeDto, ModelSourceDto, ModelSourceKindDto, ModelSourceProtocolDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, PartnerPromptDto, ScenarioDto, ScenarioPackDto, ScenarioPackInstallResultDto, ThinkingEffort } from "../shared/joi";
 import type { RemoteAccessStatusDto } from "../shared/remote";
 import type { GoalInterjectionReceiptDto,GoalInterjectionsPageDto } from '../shared/joi';
-import type { AutomationDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
+import type { AutomationDto, AutomationPreviewInput, AutomationPreviewDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
 import type { UpdateSystemSettingsInput } from "../shared/system-settings";
 import type { DesktopUpdateCommand, DesktopUpdateStatus } from "../shared/desktop-update";
 import { randomUuid } from "./random-uuid";
@@ -206,6 +206,7 @@ export class DigitalLifeApi {
   }
   dryRunEvolution(workbenchId: string) { return this.request<EvolutionDryRunReportDto>(`/api/v1/workbenches/${encodeURIComponent(workbenchId)}/evolution/dry-run`, { method: "POST" }); }
   listAutomations() { return this.request<{ items: AutomationDto[] }>("/api/v1/automations"); }
+  previewAutomation(body: AutomationPreviewInput, signal?: AbortSignal) { return this.request<AutomationPreviewDto>("/api/v1/automations/preview", { body: { ...body }, method: "POST", ...(signal === undefined ? {} : { signal }) }); }
   getAutomation(routineId: string) { return this.request<AutomationDto>(`/api/v1/automations/${encodeURIComponent(routineId)}`); }
   createAutomation(body: CreateAutomationInput) { return this.request<AutomationDto>("/api/v1/automations", { body: body as unknown as Record<string, unknown>, idempotencyKey: randomUuid(), method: "POST" }); }
   revealAutomationPrompt(routineId: string) { return this.request<{ prompt: string }>(`/api/v1/automations/${encodeURIComponent(routineId)}/prompt/reveal`, { idempotencyKey: randomUuid(), method: "POST" }); }

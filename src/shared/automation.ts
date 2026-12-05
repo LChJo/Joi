@@ -1,9 +1,32 @@
 /** Shared, non-sensitive Routine contracts used by HTTP, renderer and Joi tools. */
 export type AutomationFrequency =
+  | { kind: "calendar"; unit: "day" | "week" | "month"; daysOfWeek?: number[]; daysOfMonth?: number[]; daySchedule: AutomationDaySchedule }
   | { kind: "cycle"; unit: "day" | "week" | "month"; localTime: string; daysOfWeek?: number[]; daysOfMonth?: number[] }
   | { kind: "interval"; hours: number; anchorAt?: string }
   | { kind: "once"; at: string }
   | { kind: "rrule"; rule: string; dtStart?: string };
+
+export type AutomationDaySchedule =
+  | { kind: "times"; times: string[] }
+  | { kind: "window"; start: string; end: string; everyMinutes: number };
+
+export interface AutomationPreviewInput {
+  createdAt?: string;
+  frequency: AutomationFrequency;
+  from?: string;
+  localAt?: string;
+  localDtStart?: string;
+  to?: string;
+}
+
+export interface AutomationPreviewDto {
+  calculatedAt: string;
+  frequency: AutomationFrequency;
+  hostDate: string;
+  occurrences: { at: string; localTime: string }[];
+  status: "READY" | "EMPTY" | "LIMIT";
+  timezone: string;
+}
 
 export type AutomationLifecycle = "ACTIVE" | "PAUSED" | "EXPIRED" | "BLOCKED" | "DELETED";
 export type AutomationRunStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "BLOCKED" | "CANCELED";
@@ -56,6 +79,7 @@ export interface CreateAutomationInput {
 }
 
 export interface UpdateAutomationInput {
+  scheduleVersion?: 2;
   enabled?: boolean;
   from?: string | null;
   frequency?: AutomationFrequency;

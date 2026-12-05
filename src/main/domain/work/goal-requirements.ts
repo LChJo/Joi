@@ -7,6 +7,8 @@ export interface RequirementSource {
 }
 
 export interface GoalRequirement {
+  /** User-requested destination whose delivered state needs confirmation. */
+  deliveryTarget?: string;
   /** The acceptance authority extracted from the same trusted source as this requirement. */
   acceptanceReview?: "SYNTHESIS" | "INDEPENDENT_REVIEW" | "USER_APPROVAL";
   id: string;
@@ -46,11 +48,12 @@ export interface RequirementsUpdate {
 
 export function sameGoalRequirement(left: GoalRequirement, right: GoalRequirement): boolean {
   return left.text === right.text && left.kind === right.kind && left.mandatory === right.mandatory && left.scope === right.scope
-    && left.lifetime === right.lifetime && left.acceptanceReview === right.acceptanceReview;
+    && left.lifetime === right.lifetime && left.acceptanceReview === right.acceptanceReview && left.deliveryTarget === right.deliveryTarget;
 }
 
-export function requiresDistinctAcceptance(requirements: readonly GoalRequirement[]): boolean {
-  return requirements.some(item => item.mandatory && (item.acceptanceReview === "INDEPENDENT_REVIEW" || item.acceptanceReview === "USER_APPROVAL"));
+export function requiresWorkBackedAcceptance(requirements: readonly GoalRequirement[]): boolean {
+  return requirements.some(item => item.mandatory && (item.deliveryTarget !== undefined
+    || item.acceptanceReview === "INDEPENDENT_REVIEW" || item.acceptanceReview === "USER_APPROVAL"));
 }
 
 export function assertCurrentRequirements(contract: GoalRequirements, expectedRevision?: number): void {
@@ -81,6 +84,8 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
     if (candidate !== undefined) {
       if (!candidate.text.trim() || !["OBJECTIVE", "DELIVERABLE", "CONSTRAINT", "PREFERENCE"].includes(candidate.kind)
         || !["GLOBAL", "SCOPED"].includes(candidate.scope) || typeof candidate.mandatory !== "boolean"
+        || (candidate.deliveryTarget !== undefined && (candidate.kind !== "DELIVERABLE" || typeof candidate.deliveryTarget !== "string"
+          || !candidate.deliveryTarget.trim() || candidate.deliveryTarget.length > 512))
         || (candidate.lifetime !== undefined && !["EXECUTION"].includes(candidate.lifetime))
         || (candidate.acceptanceReview !== undefined && !["SYNTHESIS", "INDEPENDENT_REVIEW", "USER_APPROVAL"].includes(candidate.acceptanceReview))) {
         throw new DomainError("goal_requirements_invalid", "A requirement must have text, kind and scope.");
@@ -136,7 +141,7 @@ export function renderGoalRequirements(contract: GoalRequirements, selectedIds?:
   ];
   const guidance = contract.status === "DIRTY" ? ["Before dispatch, resume or a versioned completion tool: page through all unprocessed goal_read_inputs sources, merge goal_update_requirements, preserve every unmentioned requirement. Only an explicit user correction may replace or retire one, except a source-confirmed expired occurrence repair. Read pages sequentially; checkpoint newly extracted requirements from each page while keeping processedSourceRevision unchanged until that entire source is read. Acknowledge even inputs that do not change requirements."] : [];
   const lines = requirements.map(item => ({ priority: item.mandatory ? item.kind === "CONSTRAINT" ? 0 : 1 : 2,
-    text: JSON.stringify({ id: item.id, kind: item.kind, mandatory: item.mandatory, scope: item.scope, lifetime: item.lifetime ?? "GOAL", acceptanceReview: item.acceptanceReview ?? "UNKNOWN", text: item.text }) }));
+    text: JSON.stringify({ id: item.id, kind: item.kind, mandatory: item.mandatory, scope: item.scope, lifetime: item.lifetime ?? "GOAL", acceptanceReview: item.acceptanceReview ?? "UNKNOWN", deliveryTarget: item.deliveryTarget, text: item.text, ...(selectedIds === undefined ? {} : { source: item.source }) }) }));
   const rendered = [...header, ...lines.map(line => line.text), ...guidance].join("\n");
   if (maxCharacters === undefined || characterCount(rendered) <= maxCharacters) return rendered;
   const omission = (count: number) => `omittedRequirements=${String(count)}. Read work_read_evidence(mode=roadmap,section=requirements) to enumerate all requirements and goal_read_inputs for their complete source text.`;

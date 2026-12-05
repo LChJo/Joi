@@ -57,6 +57,20 @@ export const AUTOMATION_READ_ROUTES: RouteDefinition[] = [
 
 export const AUTOMATION_WRITE_ROUTES: RouteDefinition[] = [
   {
+    auth: "write", id: "POST /api/v1/automations/preview", match: exact("POST", "/api/v1/automations/preview"),
+    handle: async (ctx) => {
+      const body = await readJson(ctx.request);
+      const from = optionalNewString(body, "from");
+      const to = optionalNewString(body, "to");
+      const createdAt = optionalNewString(body, "createdAt");
+      const localAt = optionalNewString(body, "localAt");
+      const localDtStart = optionalNewString(body, "localDtStart");
+      sendJson(ctx.response, 200, automationService(ctx.dependencies).preview({ frequency: frequency(body),
+        ...(from === undefined ? {} : { from }), ...(to === undefined ? {} : { to }), ...(createdAt === undefined ? {} : { createdAt }),
+        ...(localAt === undefined ? {} : { localAt }), ...(localDtStart === undefined ? {} : { localDtStart }) }));
+    },
+  },
+  {
     auth: "write", id: "POST /api/v1/automations", match: exact("POST", "/api/v1/automations"),
     handle: async (ctx) => {
       const key = idempotencyKey(ctx.request.headers);
@@ -85,6 +99,7 @@ export const AUTOMATION_WRITE_ROUTES: RouteDefinition[] = [
       const key = idempotencyKey(ctx.request.headers);
       const body = await readJson(ctx.request);
       const enabled = optionalBoolean(body, "enabled");
+      if (body.scheduleVersion !== undefined && body.scheduleVersion !== 2) throw new HttpError("routine_schedule_upgrade_required", "Update Joi before editing this schedule.", 400);
       const name = optionalNewString(body, "name");
       const prompt = optionalNewString(body, "prompt");
       const workbenchId = optionalNewString(body, "workbenchId");
@@ -93,6 +108,7 @@ export const AUTOMATION_WRITE_ROUTES: RouteDefinition[] = [
       const preferredPartnerId = optionalStringField(body, "preferredPartnerId");
       const automationTarget = target(body);
       sendJson(ctx.response, 200, await automationService(ctx.dependencies).update(decodeURIComponent((match as RegExpExecArray)[1] ?? ""), {
+        ...(body.scheduleVersion === 2 ? { scheduleVersion: 2 as const } : {}),
         ...(enabled === undefined ? {} : { enabled }), ...(from === undefined ? {} : { from }),
         ...(body.frequency === undefined ? {} : { frequency: frequency(body) }),
         ...(name === undefined ? {} : { name }), ...(preferredPartnerId === undefined ? {} : { preferredPartnerId }),

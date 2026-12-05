@@ -191,3 +191,5 @@ npm run build:electron
 npm run build:renderer
 npx playwright test tests/e2e/goal-final-delivery.spec.ts
 ```
+
+历史评审、雾区回执、旧执行未知效果与搭档授权的当前适用范围见[目标收束与派发权限治理](goal-obligation-dispatch-governance-spec.md)。

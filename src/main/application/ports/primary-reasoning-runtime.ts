@@ -37,6 +37,8 @@ export interface StartReasoningTurnInput {
   privateReplyPrompt?: string;
   /** Identifies a bounded repair request within the same business turn. */
   repair?: ReasoningRepair;
+  /** Limit a current, ready settlement pass to its evidence readers and outcome tool. */
+  compactSynthesis?: true;
   /** Refreshed private reference data for this request, excluded from the durable transcript. */
   backgroundContext?: string;
   /** Richer bounded alternatives, ordered from smaller to larger; selected only with spare capacity. */

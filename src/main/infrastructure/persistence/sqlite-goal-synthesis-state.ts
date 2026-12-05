@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DomainError } from "../../domain/errors.js";
+import { parseWorkHandoff } from "../../domain/work/work-handoff.js";
 import { sameGoalRequirement, type GoalRequirement, type GoalRequirements } from "../../domain/work/goal-requirements.js";
 import { GoalSynthesisCoverageError, hasNewMandatoryDelivery, hasRepeatedSynthesisGaps, parseGoalSynthesisDraft, type GoalSynthesisCoverageIssues, type GoalSynthesisDraft, type GoalSynthesisState } from "../../domain/work/goal-synthesis-state.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
@@ -9,7 +10,7 @@ export function readStoredSynthesisState(value: unknown): GoalSynthesisState | u
   try {
     const stored = JSON.parse(value) as GoalSynthesisState;
     const draft = parseGoalSynthesisDraft({ version: stored.version,
-      claims: stored.claims.map(({ statement, requirementIds, resultIds }) => ({ statement, requirementIds, resultIds })),
+      claims: stored.claims.map(({ verification: _verification, ...claim }) => claim),
       unresolved: stored.unresolved, conflicts: stored.conflicts });
     if (draft === undefined || !Number.isSafeInteger(stored.resultRevision) || !Number.isSafeInteger(stored.requirementsRevision)
       || !["MODEL", "LEGACY"].includes(stored.source)) return undefined;
@@ -37,7 +38,10 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
   const fallback: GoalSynthesisDraft = previous === undefined ? { version: 1, claims: [], unresolved: [], conflicts: [] } : {
     version: 1,
     claims: previous.claims.map(({ statement, resultIds, requirementIds }) => ({ statement, resultIds, requirementIds: requirementIds.filter(id => knownRequirements.has(id)) })),
-    unresolved: previous.unresolved.map(gap => ({ ...gap, requirementIds: gap.requirementIds.filter(id => knownRequirements.has(id)) })),
+    unresolved: previous.unresolved.flatMap(({ fogId: _fogId, ...gap }) => {
+      const requirementIds = gap.requirementIds.filter(id => knownRequirements.has(id));
+      return gap.requirementIds.length === 0 || requirementIds.length > 0 ? [{ ...gap, requirementIds }] : [];
+    }),
     conflicts: previous.conflicts.map(conflict => conflict.requirementIds === undefined ? conflict
       : { ...conflict, requirementIds: conflict.requirementIds.filter(id => knownRequirements.has(id)) }),
   };
@@ -58,6 +62,24 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
       return { ...claim, verification: verified ? "VERIFIED" : "UNVERIFIED" };
     }),
   };
+  const seenFog = new Set<string>();
+  for (const item of [...draft.claims, ...draft.unresolved]) {
+    if (item.fogId === undefined) continue;
+    const advisory = "description" in item;
+    const hasScope = item.requirementIds.length > 0 && item.requirementIds.every(id =>
+      item.resultIds.some(resultId => evidence.get(resultId)?.requirementIds.has(id)));
+    const fog = connection.prepare(`SELECT requirement_ids_json FROM joi_harness_fog
+      WHERE goal_input_id=? AND fog_id=? AND status='ACTIVE'`).get(input.goalInputId, item.fogId);
+    const bound = resultRequirementIds(fog?.requirement_ids_json);
+    if (bound === undefined || bound.some(id => knownRequirements.has(id) && !item.requirementIds.includes(id))
+      || (bound.length > 0 && !bound.some(id => item.requirementIds.includes(id)))
+      || seenFog.has(item.fogId) || !hasScope || !item.resultIds.every(id => evidence.get(id)?.eligible)
+      || (advisory && (item.advisory !== true || item.requirementIds.some(id => contract?.requirements.some(r => r.id === id && r.mandatory))))
+      || !hasCompleteGoalEvidenceReads(connection, { ...input, resultIds: item.resultIds })) {
+      throw new DomainError("goal_synthesis_reference_invalid", "Link each active fog once to fully read, verified evidence for its requirement scope. Advisory fog requires optional scope.");
+    }
+    seenFog.add(item.fogId);
+  }
   if (input.requireCoverage === true) assertGoalSynthesisCoverage(connection, contract, state, evidence);
   const convergenceReadIds = previousContinuation === undefined && input.progressAfterRevision === undefined ? new Set<string>()
     : validResultReadIds(connection, input.goalInputId, state, new Set(state.claims.flatMap(claim => claim.resultIds)));
@@ -142,10 +164,14 @@ function verifySynthesisResults(connection: DatabaseSync, input: {
   goalInputId: string; workbenchId: string; resultRevision: number; requirementsRevision: number;
 }, draft: GoalSynthesisDraft, contract: GoalRequirements | null, allowMissingReferences = false): Map<string, ResultEvidence> {
   const ids = new Set([...draft.claims, ...draft.unresolved, ...draft.conflicts].flatMap(item => item.resultIds));
+  const deliveryTargets = new Map(contract?.requirements.filter(r => r.deliveryTarget !== undefined).map(r => [r.id, r.deliveryTarget]));
+  // Ordinary coverage reads only identifier and verification metadata.
+  const handoffColumn = deliveryTargets.size === 0 ? "NULL" : `CASE WHEN r.handoff_status='PROVIDED' AND run.created_at >=
+    (SELECT COALESCE(g.reopened_at,g.created_at) FROM joi_inbox_messages g WHERE g.input_id=w.input_id) THEN r.handoff_json END`;
   for (const conflict of draft.conflicts) for (const id of conflict.resolution?.resultIds ?? []) ids.add(id);
   const rows = ids.size === 0 ? [] : connection.prepare(`WITH requested AS (SELECT value AS result_id FROM json_each(?))
       SELECT r.result_id AS resultId,r.status,r.is_late,r.is_authoritative,COALESCE(v.status,'UNVERIFIED') AS verification,
-      run.requirements_revision,run.requirement_ids_json,
+      run.requirements_revision,run.requirement_ids_json,${handoffColumn} AS delivery_handoff,
       (w.status='COMPLETED' AND r.action_id=(SELECT action_id FROM dispatch_attempts a WHERE a.work_id=w.work_id ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1)) AS eligible
       FROM requested JOIN work_results r ON r.result_id=requested.result_id JOIN work_items w ON w.work_id=r.work_id
       JOIN partner_runs run ON run.run_id=r.run_id
@@ -174,6 +200,18 @@ function verifySynthesisResults(connection: DatabaseSync, input: {
           (unchanged.get(revision)?.has(id) === true ? requirementIds : changedRequirementIds).add(id);
         }
         eligible = requirementIds.size > 0;
+      }
+    }
+    if (deliveryTargets.size > 0) {
+      let handoff: unknown;
+      if (typeof row.delivery_handoff === "string") {
+        try { handoff = JSON.parse(row.delivery_handoff) as unknown; } catch { /* A damaged handoff proves no delivery. */ }
+      }
+      const parsed = parseWorkHandoff(handoff);
+      const receipts = parsed.status === "PROVIDED" ? parsed.handoff.deliveryReceipts : undefined;
+      for (const id of requirementIds) {
+        const target = deliveryTargets.get(id);
+        if (target !== undefined && !receipts?.some(receipt => receipt.requirementId === id && receipt.target === target)) requirementIds.delete(id);
       }
     }
     return [String(row.resultId), { eligible, requirementIds, changedRequirementIds }];
@@ -275,11 +313,16 @@ export function priorGoalSynthesisCoverage(connection: DatabaseSync, input: Goal
 
 function assertGoalSynthesisCoverage(connection: DatabaseSync, contract: GoalRequirements | null, state: GoalSynthesisState,
   evidence: Map<string, ResultEvidence>): void {
+  const unscopedGapCount = state.unresolved.filter(gap => gap.advisory !== true && gap.requirementIds.length === 0).length;
+  if (unscopedGapCount > 0 && !contract?.requirements.some(requirement => requirement.mandatory)) {
+    throw new GoalSynthesisCoverageError({ requirementsStatus: contract?.status ?? "READY", unscopedGapCount,
+      missingRequirementIds: [], unresolvedRequirementIds: [], blockingConflicts: [], citations: [], truncated: false });
+  }
   if (!contract?.requirements.some(requirement => requirement.mandatory)) return;
   const { missingRequirementIds, unresolvedRequirementIds, blockingConflicts, relevantCitations, readIds } = collectMandatoryCoverage(connection, contract, state, evidence);
   const requirementsStatus = contract.revision === state.requirementsRevision ? contract.status : "STALE";
   if (requirementsStatus === "READY" && missingRequirementIds.length === 0 && unresolvedRequirementIds.length === 0
-    && blockingConflicts.length === 0) return;
+    && blockingConflicts.length === 0 && unscopedGapCount === 0) return;
 
   const citations: GoalSynthesisCoverageIssues["citations"] = [];
   for (const [resultId, requirementIds] of relevantCitations) {
@@ -292,8 +335,11 @@ function assertGoalSynthesisCoverage(connection: DatabaseSync, contract: GoalReq
   }
   const limit = 12;
   const perIssueLimit = 4;
+  const missingDelivery = contract.requirements.filter(item => item.deliveryTarget !== undefined && missingRequirementIds.includes(item.id));
   throw new GoalSynthesisCoverageError({
     requirementsStatus,
+    ...(unscopedGapCount > 0 ? { unscopedGapCount } : {}),
+    ...(missingDelivery.length ? { missingDeliveryRequirementIds: missingDelivery.slice(0, limit).map(item => item.id) } : {}),
     missingRequirementIds: missingRequirementIds.slice(0, limit),
     unresolvedRequirementIds: unresolvedRequirementIds.slice(0, limit),
     blockingConflicts: blockingConflicts.slice(0, limit).map(issue => ({ ...issue, requirementIds: issue.requirementIds.slice(0, perIssueLimit) })),
@@ -306,14 +352,16 @@ function assertGoalSynthesisCoverage(connection: DatabaseSync, contract: GoalReq
 
 export function hasCurrentGoalSynthesisCoverage(connection: DatabaseSync, goalInputId: string): boolean {
   const contract = loadGoalRequirements(connection,goalInputId);
-  if (!contract?.requirements.some(requirement => requirement.mandatory)) return true;
   const outcome = connection.prepare(`SELECT result_revision,synthesis_state_json FROM joi_current_goal_outcomes
     WHERE input_id=? AND disposition='COMPLETED'`).get(goalInputId);
   const stored = readStoredSynthesisState(outcome?.synthesis_state_json);
+  if (!contract?.requirements.some(requirement => requirement.mandatory)) {
+    return !stored?.unresolved.some(gap => gap.advisory !== true && gap.requirementIds.length === 0);
+  }
   if (stored === undefined || stored.resultRevision !== outcome?.result_revision || stored.requirementsRevision !== contract.revision) return false;
   const draft: GoalSynthesisDraft = {
-    version: 1,claims: stored.claims.map(({ verification: _verification,...claim }) => claim),
-    unresolved: stored.unresolved,conflicts: stored.conflicts,
+    version: 1,claims: stored.claims.map(({ verification: _verification, fogId: _fogId, ...claim }) => claim),
+    unresolved: stored.unresolved.map(({ fogId: _fogId, ...gap }) => gap),conflicts: stored.conflicts,
   };
   try {
     buildGoalSynthesisState(connection,{ goalInputId,workbenchId: contract.workbenchId,

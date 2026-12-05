@@ -1,5 +1,5 @@
-import type { AutomationDto, AutomationRunDto, AutomationTarget, CreateAutomationInput, UpdateAutomationInput } from "../../../shared/automation.js";
-import { createRoutine, nextRoutineOccurrence, routineLifecycle, type RoutineTarget } from "../../domain/automation/routine.js";
+import type { AutomationDto, AutomationPreviewInput, AutomationPreviewDto, AutomationRunDto, AutomationTarget, CreateAutomationInput, UpdateAutomationInput } from "../../../shared/automation.js";
+import { createRoutine, nextRoutineOccurrence, previewRoutineOccurrences, routineLifecycle, routineLocalInstant, type RoutineTarget } from "../../domain/automation/routine.js";
 import { DomainError } from "../../domain/errors.js";
 import type { AutomationRecord, AutomationStore } from "../ports/automation.js";
 import type { Clock, IdGenerator } from "../ports/runtime-store.js";
@@ -17,6 +17,21 @@ export class AutomationService {
     workspaces?: { getWorkspace(workbenchId: string): Promise<{ status: string } | null> };
     partners?: Pick<PartnerRegistryService, "inspect">;
   }) {}
+
+  preview(input: AutomationPreviewInput): AutomationPreviewDto {
+    const now = this.dependencies.clock.now();
+    const timezone = systemTimezone();
+    let frequency = input.frequency;
+    if (frequency.kind === "once" && input.localAt !== undefined) frequency = { kind: "once", at: routineLocalInstant(input.localAt, timezone) };
+    if (frequency.kind === "rrule" && input.localDtStart !== undefined) frequency = { ...frequency, dtStart: routineLocalInstant(input.localDtStart, timezone) };
+    const routine = createRoutine({ createdAt: input.createdAt ?? now.toISOString(), frequency,
+      ...(input.from === undefined ? {} : { from: input.from }), ...(input.to === undefined ? {} : { to: input.to }),
+      name: "Preview", prompt: "Preview", routineId: "preview", workbenchId: "preview" });
+    const preview = previewRoutineOccurrences(routine, now, timezone);
+    const formatter = new Intl.DateTimeFormat("sv-SE", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "longOffset" });
+    return { calculatedAt: now.toISOString(), frequency: routine.frequency, hostDate: formatter.format(now).slice(0, 10), timezone, status: preview.status,
+      occurrences: preview.occurrences.map(at => ({ at: at.toISOString(), localTime: formatter.format(at) })) };
+  }
 
   async list(): Promise<AutomationDto[]> {
     return (await this.dependencies.store.list()).map((record) => toDto(record));
@@ -55,6 +70,7 @@ export class AutomationService {
       workbenchId,
     });
     const nextRunAt = nextRoutineOccurrence(routine, new Date(now), systemTimezone());
+    if (routine.frequency.kind === "calendar" && nextRunAt === undefined) throw new DomainError("routine_no_future_occurrence", "This date range has no future occurrences.");
     return toDto(await this.dependencies.store.create({ ...routine, ...(normalizedKey === undefined || normalizedKey === "" ? {} : { createIdempotencyKey: normalizedKey }), ...(nextRunAt === undefined ? {} : { nextRunAt: nextRunAt.toISOString() }), runs: [] }));
   }
 
@@ -68,6 +84,9 @@ export class AutomationService {
       const replay = mutationKey === undefined ? null : await this.dependencies.store.update(cleanRoutineId, {}, mutationKey);
       if (replay === null) throw new DomainError("routine_not_found", "Routine was not found.");
       return toDto(replay);
+    }
+    if (current.frequency.kind === "calendar" && input.frequency !== undefined && input.frequency.kind !== "calendar" && input.scheduleVersion !== 2) {
+      throw new DomainError("routine_schedule_upgrade_required", "Update Joi before editing this schedule.");
     }
     const target = normalizeTarget(input.target ?? current.target);
     const targetChanged = JSON.stringify(target) !== JSON.stringify(current.target);
@@ -96,10 +115,15 @@ export class AutomationService {
       ...(input.to === null ? {} : { to: input.to ?? current.to }),
       workbenchId: targetWorkbenchId,
     });
-    const nextRun = nextRoutineOccurrence(candidate, new Date(this.dependencies.clock.now().getTime() - 1), systemTimezone());
+    const effectiveFrequency = (routine: typeof candidate) => routine.frequency.kind === "interval"
+      ? { ...routine.frequency, anchorAt: routine.frequency.anchorAt ?? routine.createdAt } : routine.frequency;
+    const scheduleChanged = JSON.stringify(effectiveFrequency(candidate)) !== JSON.stringify(effectiveFrequency(current)) || candidate.from !== current.from || candidate.to !== current.to;
+    const resuming = candidate.enabled && !current.enabled;
+    const nextRun = scheduleChanged || resuming ? nextRoutineOccurrence(candidate, this.dependencies.clock.now(), systemTimezone())?.toISOString() : current.nextRunAt;
+    if (scheduleChanged && candidate.frequency.kind === "calendar" && nextRun === undefined) throw new DomainError("routine_no_future_occurrence", "This date range has no future occurrences.");
     const updated = await this.dependencies.store.update(current.routineId, {
       enabled: candidate.enabled, frequency: candidate.frequency, name: candidate.name, prompt: candidate.prompt, target: candidate.target, workbenchId: candidate.workbenchId,
-      ...(nextRun === undefined ? { nextRunAt: null } : { nextRunAt: nextRun.toISOString() }),
+      nextRunAt: nextRun ?? null,
       ...(input.from === null ? { from: null } : candidate.from === undefined ? {} : { from: candidate.from }),
       ...(candidate.pendingTriggerAt === undefined ? {} : { pendingTriggerAt: candidate.pendingTriggerAt }),
       ...(target.kind === "GOAL_CONTINUATION" || input.preferredPartnerId === null

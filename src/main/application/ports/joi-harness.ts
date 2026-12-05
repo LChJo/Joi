@@ -171,7 +171,7 @@ export interface JoiHarnessStore {
     workId?: string;
   }): Promise<{ fogId: string; pathId: string }>;
   nameDestination(input: { destination: string; goalInputId: string; turnId: string }): Promise<{ destination: string; revision: number }>;
-  noteFog(input: { goalInputId: string; note: string; turnId: string }): Promise<{ fogId: string }>;
+  noteFog(input: { goalInputId: string; note: string; requirementIds?: string[]; turnId: string }): Promise<{ fogId: string }>;
   recordDecision(input: {
     closePathId?: string;
     detail?: string;

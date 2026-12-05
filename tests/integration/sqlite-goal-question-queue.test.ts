@@ -54,6 +54,26 @@ async function setup() {
   return { fixture,repository,inbox,store,questions,workbench,goal,ask,list,resumes };
 }
 
+it("GOV-04 reuses the real answer to an identical rule conflict, including a denial, only within its scope", async () => {
+  const s = await setup();
+  onTestFinished(async () => { s.questions.close(); await s.fixture.close(); });
+  const prompt = { question: "Allow the other session's edit of app.ts in refs/heads/main?", toolCallId: "first" };
+  const ask = (question: string, toolCallId: string) =>
+    s.repository.askProjectRuleDecision(s.goal.inputId, { question, toolCallId });
+  expect(await ask(prompt.question, "first")).toBeNull();
+  expect(await ask(prompt.question, "second")).toBeNull();
+  const queue = await s.list();
+  expect(queue).toHaveLength(1);
+  const [item] = queue;
+  if (!item) throw new Error("Missing conflict question");
+  await s.questions.answer(item.scope, item.questionId, { version: item.version, text: "Keep the session restriction." });
+  const revision = await ask(prompt.question, "third");
+  expect(revision).toEqual(expect.any(Number));
+  expect(await s.list()).toHaveLength(1);
+  expect(await ask(prompt.question.replace("main", "release"), "fourth")).toBeNull();
+  expect(await s.list()).toHaveLength(2);
+});
+
 async function setupAnsweredDependency(currentSnapshot = false) {
   const s = await setup();
   onTestFinished(async () => { s.questions.close(); await s.fixture.close(); });

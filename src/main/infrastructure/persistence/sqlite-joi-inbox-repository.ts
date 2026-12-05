@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/require-await */
 import { enqueueBranchReview } from "./sqlite-joi-leader-store.js";
 import type { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
 
 import type { JoiInboxRecord, JoiInboxRepository, JoiInboxStatus } from "../../application/ports/joi-inbox.js";
 import type { JoiCoordinatorStore, JoiPendingInput } from "../../application/ports/joi-coordinator.js";
@@ -10,12 +11,13 @@ import type { GoalInspectionCapacityReader } from "../../application/ports/goal-
 import type { JoiActivityDto, WorkbenchProposalDto } from "../../../shared/joi.js";
 import { needsWorkbenchChoice, parseWorkbenchProposal } from "../../../shared/workbench-choice.js";
 import { DomainError } from "../../domain/errors.js";
-import { assertCurrentRequirements, hasOnlyInitialRequirementSource, requiresDistinctAcceptance } from "../../domain/work/goal-requirements.js";
+import { assertCurrentRequirements, hasOnlyInitialRequirementSource, requiresWorkBackedAcceptance } from "../../domain/work/goal-requirements.js";
 import { assessGoalSynthesis, hasCurrentGoalSynthesisCoverage, buildGoalSynthesisState, readStoredSynthesisState } from "./sqlite-goal-synthesis-state.js";
 import { assertMaterialContinuationDraft, type GoalSynthesisDraft, type GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import { normalizeCompletionSummary } from "../../application/partners/agent-conversation-presentation.js";
 import { recordGoalDelivery } from "./sqlite-goal-completion.js";
 import { ensureGoalAcceptanceQuestion, goalAcceptanceObligations, isGoalAcceptanceQuestionId } from "./sqlite-goal-acceptance.js";
+import { retireSupersededReviews } from "./sqlite-joi-harness-review-identity.js";
 import { readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
 import type { JoiInputCompletion } from "../../application/ports/joi-coordinator.js";
 import { normalizeJoiFailureReasonCode } from "../../application/joi/joi-input-failure.js";
@@ -39,7 +41,7 @@ import { assertGoalTurnCurrent, GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-ex
 import { assertGoalTurnClaim } from "./sqlite-goal-turn-claim.js";
 import type { GoalIntentKind } from "../../domain/work/goal-lifecycle.js";
 import { enqueueUserQuestionInTransaction, answerUserQuestionInTransaction, listUserQuestionsInTransaction, activateUserQuestionInTransaction } from "./sqlite-user-question-store.js";
-import { normalizeUserQuestion } from "../../application/joi/user-question-service.js";
+import { normalizeUserQuestion, normalizeUserQuestionPrompt } from "../../application/joi/user-question-service.js";
 import { consumeObsoletePartnerAnswerReview, enqueuePartnerAnswerReview, pendingPartnerAnswers } from "./sqlite-partner-answer-review.js";
 import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
@@ -152,7 +154,7 @@ export function retireCanceledWorkQuestionsInTransaction(connection: DatabaseSyn
 export function enqueueGoalQuestionInTransaction(connection: DatabaseSync, input: {
   inputId: string; prompt: string; question?: UserQuestionPrompt & { toolCallId?: string };
   action?: { actionId: string; workId: string; runId: string };
-}, now: string): void {
+}, now: string): UserQuestionRecord | undefined {
   const source = connection.prepare(`SELECT goal.input_id FROM joi_inbox_messages source
     JOIN joi_inbox_messages goal ON goal.input_id = COALESCE(source.goal_input_id, source.input_id)
     WHERE source.input_id = ? AND goal.canceled_at IS NULL AND goal.dismissed_at IS NULL AND goal.failed_at IS NULL`).get(input.inputId);
@@ -184,6 +186,7 @@ export function enqueueGoalQuestionInTransaction(connection: DatabaseSync, input
     ...(action === undefined ? {} : { actionId: action.actionId, workId: action.workId, runId: action.runId }),
   }, now), version }, now, !independentChoice);
   projectActiveGoalQuestion(connection, saved, now);
+  return saved;
 }
 
 function activateQueuedGoalQuestion(connection: DatabaseSync, goalId: string, now: string): JoiInboxRecord | null {
@@ -1062,6 +1065,34 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     return inputId;
   }
 
+  async askProjectRuleDecision(inputId: string, question: UserQuestionPrompt & { toolCallId: string }): Promise<number | null> {
+    return this.database.transaction(db => {
+      const goal = db.prepare(`SELECT g.input_id,g.workbench_id,g.reopened_at,b.workspace_ref,b.updated_at AS binding_version
+        FROM joi_inbox_messages i JOIN joi_inbox_messages g ON g.input_id=COALESCE(i.goal_input_id,i.input_id)
+        LEFT JOIN workbench_workspace_bindings b ON b.workbench_id=g.workbench_id
+        WHERE i.input_id=? AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL`).get(inputId);
+      if (typeof goal?.input_id !== "string") throw new DomainError("goal_question_scope_invalid", "The goal is no longer available.");
+      const safePrompt = normalizeUserQuestionPrompt({ ...question, defaultOptionIds: [], defaultAnswer: "Keep the existing project rule in force." });
+      const digest = createHash("sha256").update(JSON.stringify([goal.workbench_id, goal.workspace_ref, goal.binding_version, goal.reopened_at, safePrompt])).digest("hex");
+      const previous = db.prepare(`SELECT q.status,q.delivery,q.payload_json->>'$.answer.source' AS source,s.source_revision,
+          (SELECT MAX(source_revision) FROM joi_goal_requirement_sources WHERE goal_input_id=k.goal_input_id) AS latest
+        FROM joi_project_rule_questions k JOIN user_questions q USING(question_id)
+        LEFT JOIN joi_goal_requirement_sources s ON s.goal_input_id=k.goal_input_id AND s.source_key='question:'||q.question_id
+        WHERE k.goal_input_id=? AND k.scope_digest=? ORDER BY q.version DESC LIMIT 1`).get(goal.input_id, digest);
+      if (previous?.status === "QUEUED" || previous?.status === "ACTIVE") return null;
+      if (previous?.status === "ANSWERED" && previous.delivery === "DELIVERED" && previous.source === "USER"
+          && typeof previous.source_revision === "number" && previous.source_revision === previous.latest
+          && !db.prepare("SELECT 1 FROM joi_goal_interjections WHERE goal_input_id=? AND reviewed_at IS NULL").get(goal.input_id)) {
+        return previous.source_revision;
+      }
+      const saved = enqueueGoalQuestionInTransaction(db, { inputId, prompt: safePrompt.question,
+        question: { ...safePrompt, toolCallId: question.toolCallId } }, this.#clock.now().toISOString());
+      if (saved) db.prepare("INSERT INTO joi_project_rule_questions(question_id,goal_input_id,scope_digest) VALUES (?,?,?)")
+        .run(saved.questionId, goal.input_id, digest);
+      return null;
+    });
+  }
+
   async requireClarification(inputId: string, reasonCode: string, prompt?: string, action?: {
     actionId: string;
     kind: "PARTNER_QUESTION";
@@ -1395,8 +1426,8 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       }
       if ((completion?.outcome === "DIRECT_ANSWER" || completion?.outcome === "TEAM_READY")
         && (checkpoint?.goal_input_id === inputId || inputId.startsWith("joi_goal_resume:goal:"))
-        && requiresDistinctAcceptance(requirements?.requirements ?? [])) {
-        throw new DomainError("goal_requirements_distinct_acceptance_required", "Use a Work-backed delivery and its required independent review or explicit human approval before completing this goal.");
+        && requiresWorkBackedAcceptance(requirements?.requirements ?? [])) {
+        throw new DomainError("goal_requirements_distinct_acceptance_required", "Use Work to obtain the required delivery receipt, review or approval before completing this goal.");
       }
       // A user retry reuses the goal id, so its prior result row remains present. A Turn that
       // finishes without adding Work must not inherit that old completion as its own outcome.
@@ -1541,6 +1572,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(
           synthesis.goal_input_id, synthesis.result_revision, requirements?.revision ?? 0, disposition, summary, committedAt, JSON.stringify(synthesisState),
         );
+        for (const item of [...synthesisState.claims, ...synthesisState.unresolved]) {
+          if (item.fogId !== undefined) connection.prepare(`INSERT INTO joi_fog_dispositions (fog_id,turn_id,disposition)
+            VALUES (?,?,?) ON CONFLICT DO NOTHING`).run(item.fogId, turnId, "statement" in item ? "RESOLVED" : "ADVISORY");
+        }
         recordGoalDelivery(connection, { goalId: synthesis.goal_input_id, turnId, resultRevision: synthesis.result_revision,
           requirementsRevision: requirements?.revision ?? 0, completion, now });
         connection.prepare(`UPDATE joi_goal_result_sets SET synthesized_revision = ?, synthesized_requirements_revision = ?, updated_at = ?
@@ -1553,6 +1588,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
             WHERE goal_input_id=? AND status='ACTIVE' AND review_recovery_epoch IS NOT ?`)
             .run(reviewEpoch,now,synthesis.goal_input_id,reviewEpoch);
         }
+        retireSupersededReviews(connection, synthesis.goal_input_id, now);
         connection.prepare(`UPDATE joi_inbox_messages SET status = 'CONSUMED', updated_at = ?
           WHERE goal_input_id = ? AND result_revision = ? AND requirements_revision IS ?
             AND input_id LIKE 'joi_result_input:%' AND status = 'PENDING'`).run(now, synthesis.goal_input_id, synthesis.result_revision, requirements?.revision ?? null);

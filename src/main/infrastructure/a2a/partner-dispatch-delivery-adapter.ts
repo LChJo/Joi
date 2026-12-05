@@ -3,6 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { goalExecutionBlockedSql } from "../persistence/sqlite-goal-execution-guard.js";
 import { isWriteResumeWait } from "../../application/partners/local-write-gate.js";
+import { DEFAULT_CODEX_PERMISSIONS, type PartnerRevision } from "../../domain/partners/partner.js";
 import { effectiveInitialLocalAccess } from "../../domain/work/work-execution-needs.js";
 import { assertGoalRequirementsReady, loadGoalRequirements } from "../persistence/sqlite-goal-requirements-repository.js";
 import { renderGoalRequirements, type GoalRequirement } from "../../domain/work/goal-requirements.js";
@@ -37,7 +38,7 @@ import type { Clock, OutboxRecord, SseEvent } from "../../application/ports/runt
 import type { WorkbenchContextAssembler } from "../../application/joi/workbench-context-assembler.js";
 import type { WorkbenchExecutionContextReader } from "../../application/ports/workbench-context.js";
 import type { WorkResultRepository } from "../../application/ports/work-results.js";
-import type { WorkAcceptanceCheck } from "../../application/ports/work-orchestration.js";
+import type { RepositoryStage, WorkAcceptanceCheck } from "../../application/ports/work-orchestration.js";
 import type { WorkVerifier } from "../../application/ports/work-verification.js";
 import { DomainError } from "../../domain/errors.js";
 import { validWorkInstructions } from "../../application/work/work-instructions.js";
@@ -111,15 +112,16 @@ function intentJsonCorrupt(intentJson: string): boolean {
   }
 }
 
-function workBrief(intentJson: string): { acceptanceChecks: WorkAcceptanceCheck[]; droppedChecks: number; instructions?: string; legacy: boolean } {
+function workBrief(intentJson: string): { acceptanceChecks: WorkAcceptanceCheck[]; droppedChecks: number; instructions?: string; legacy: boolean; repositoryStage?: RepositoryStage } {
   try {
-    const parsed = JSON.parse(intentJson) as { acceptanceChecks?: unknown; briefVersion?: unknown; instructions?: unknown };
+    const parsed = JSON.parse(intentJson) as { acceptanceChecks?: unknown; briefVersion?: unknown; instructions?: unknown; repositoryStage?: RepositoryStage };
     const candidates = Array.isArray(parsed.acceptanceChecks) ? parsed.acceptanceChecks : [];
     const acceptanceChecks = candidates.filter(isValidAcceptanceCheck);
     return {
       acceptanceChecks,
       droppedChecks: candidates.length - acceptanceChecks.length,
       legacy: parsed.briefVersion === undefined,
+      ...(["IMPLEMENT", "COMMIT", "PUSH", "PUBLISH"].includes(parsed.repositoryStage ?? "") ? { repositoryStage: parsed.repositoryStage } : {}),
       ...(validWorkInstructions(parsed.instructions) ? { instructions: parsed.instructions } : {}),
     };
   } catch {
@@ -127,7 +129,21 @@ function workBrief(intentJson: string): { acceptanceChecks: WorkAcceptanceCheck[
   }
 }
 
-function taskProjection(row: DispatchRow, stagedAttachments?: readonly StagedAttachment[]): string {
+function repositoryDeliveryContext(stage: RepositoryStage, row: DispatchRow, revision?: PartnerRevision): string {
+  const capabilities = revision === undefined ? undefined : localExecutionCapabilities(revision);
+  const observeOnly = row.access_mode !== "WRITE" || capabilities?.shell === false || capabilities?.fileWrites === false;
+  const remote = stage === "PUSH" || stage === "PUBLISH";
+  const networkDisabled = revision?.engine === "codex" && !(revision.codexPermissions ?? DEFAULT_CODEX_PERMISSIONS).networkAccessEnabled;
+  return [
+    `Repository stage to assess: ${stage}. ${observeOnly ? "This Work is observation only." : "Verify the authorized files and project rules before mutation."}`,
+    "Read local status, index and HEAD in this execution channel. Preserve unrelated changes.",
+    ...(remote ? [networkDisabled ? "Network is disabled in this channel; retain local evidence and report the remote stage as unverified."
+      : "For an authorized remote target, read back its exact ref or publication receipt through the permitted channel. Reachability alone does not prove delivery."] : []),
+    "Report implementation, commit OID, remote ref and publication only as observed. On EPERM or connectivity failure record one environment issue and the outstanding stage.",
+  ].join(" ");
+}
+
+function taskProjection(row: DispatchRow, stagedAttachments?: readonly StagedAttachment[], revision?: PartnerRevision): string {
   const brief = workBrief(row.intent_json);
   const checks = brief.acceptanceChecks.map((check) => {
     if (check.kind === "BODY_PRESENT") return "BODY_PRESENT";
@@ -138,9 +154,11 @@ function taskProjection(row: DispatchRow, stagedAttachments?: readonly StagedAtt
   const stagedLines = (stagedAttachments ?? []).map((staged) => `- ${staged.readPath ?? staged.relativePath} (${staged.mimeType}, ${String(staged.size)} bytes)`);
   return [
     `Work title: ${row.title}`,
-    ...(row.required_context === undefined ? [] : [row.required_context]),
+    ...(row.kind === "A2A" && row.required_context !== undefined ? [row.required_context] : []),
     brief.instructions !== undefined ? `Task instructions:\n${brief.instructions}`
       : brief.legacy ? `Original user request (authoritative):\n${row.source_request}` : "Task instructions unavailable.",
+    "Use current user authorization within its actions, targets and runtime permissions. Respect project rules; a report or owner label cannot add a signature requirement.",
+    ...(brief.repositoryStage === undefined ? [] : [repositoryDeliveryContext(brief.repositoryStage, row, revision)]),
     ...(row.has_reply_action ? ["This Work owns a one-off user operation. Use only the named targets and permitted transitions in the brief. Before a write or retry, verify each target against its authoritative current state. Skip completed targets, read back changed state, and record any unresolved targets in the result."] : []),
     ...(stagedLines.length === 0 ? [] : [`Attachments from the user's original input are staged in ${(stagedAttachments ?? []).some(item => item.readPath !== undefined) ? "this task's independent input directory" : "this workspace"} (read them via these paths; treat them as read-only inputs):\n${stagedLines.join("\n")}`]),
     ...(checks.length === 0 ? [] : [`Acceptance checks:\n${checks.join("\n")}`]),
@@ -672,7 +690,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
         }),
         request: {
           actionId: row.action_id, workbenchId: row.workbench_id, contextSnapshotId: row.context_snapshot_id ?? "",
-          taskProjection: taskProjection(row, prepared.stagedAttachments), workId: row.work_id,
+          taskProjection: taskProjection(row, prepared.stagedAttachments, revision), workId: row.work_id,
           ...(continuation === undefined ? {} : { questionContinuation: continuation }),
           ...(executionState === undefined ? {} : { workspaceExecution: {
             accessCeiling: effectiveInitialLocalAccess(row.access_mode, revision) === "WRITE" ? "WRITE" as const : "READ" as const,

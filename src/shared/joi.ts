@@ -448,7 +448,7 @@ export interface JoiGoalMapDetailDto {
   fog: {
     fogId: string;
     note: string;
-    status: "ACTIVE" | "GRADUATED";
+    status: "ACTIVE" | "GRADUATED" | "ADVISORY" | "RESOLVED" | "OUT_OF_SCOPE";
     graduatedPathId?: string;
   }[];
 }

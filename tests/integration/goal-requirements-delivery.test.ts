@@ -181,7 +181,7 @@ describe("requirements dispatch and start gates", () => {
         const claim = fixture.database.transaction(db => db.prepare("SELECT outbox_id,payload_json FROM outbox WHERE kind='partner.dispatch' AND json_extract(payload_json,'$.workId')=?").get(id));
         if (!claim) throw new Error("Missing dispatch claim");
         let context = "";
-        await delivery(fixture, text => { context = text; }).handle({ ...ctx.claim, outboxId: String(claim.outbox_id), payload: JSON.parse(String(claim.payload_json)) as typeof ctx.claim.payload });
+        await delivery(fixture, (text, request) => { context = [text, request?.requiredContext].join("\n"); }).handle({ ...ctx.claim, outboxId: String(claim.outbox_id), payload: JSON.parse(String(claim.payload_json)) as typeof ctx.claim.payload });
         expect(context).toContain(report);
         expect(context.includes(operation)).toBe(id === owner);
         expect(context.includes("verify each target")).toBe(id === owner);
@@ -241,7 +241,7 @@ describe("requirements dispatch and start gates", () => {
       const ctx = await setup(fixture, "local-pi", selection);
       await ctx.inbox.completeInput("goal", "turn");
       let context = "";
-      await delivery(fixture, (text) => { context = text; }).handle(ctx.claim);
+      await delivery(fixture, (text, request) => { context = [text, request?.requiredContext].join("\n"); }).handle(ctx.claim);
       expect(context).toContain("Read the prior report before writing.");
       const event = fixture.database.transaction(db => db.prepare("SELECT e.event_id, r.result_id FROM partner_result_events e JOIN work_results r ON r.run_id=e.run_id").get());
       const resultId = String(event?.result_id);
@@ -353,11 +353,33 @@ describe("requirements dispatch and start gates", () => {
       let text = "";
       let required = "";
       await delivery(fixture, (value, request) => { text = value; required = request?.requiredContext ?? ""; }).handle(ctx.claim);
-      expect(text).toContain("Only reply to today's conversations.");
+      expect(text + required).toContain("Only reply to today's conversations.");
       expect(text).toContain("Reply to the assigned conversation.");
-      expect(text).not.toContain("Unrelated personal background.");
+      expect(text + required).not.toContain("Unrelated personal background.");
       expect(text).not.toContain("Original user request");
-      if (kind === "local-pi") expect(required).toContain("Only reply to today's conversations.");
+      expect((text + required).split("Only reply to today's conversations.")).toHaveLength(2);
+      expect(text + required).toContain("sourceRevision");
+    } finally { await fixture.close(); }
+  });
+
+  it("GOV-05 carries the requested Git stage through planning and checks execution capability without starting a write", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const tool = ctx.dispatchTool();
+      const scoped = { ...ctx.item, key: "inspect-push", repositoryStage: "PUSH", requirementIds: ["day"] };
+      const result = await tool.execute("plan-readback", { requirementsRevision: 1, work: [scoped] });
+      const content = result.content[0];
+      assert(content?.type === "text");
+      const id = (JSON.parse(content.text) as {waves:string[][]}).waves[0]?.[0];
+      assert(typeof id === "string");
+      const record = fixture.database.transaction(db=>db.prepare("SELECT outbox_id,payload_json FROM outbox WHERE kind='partner.dispatch' AND json_extract(payload_json,'$.workId')=?").get(id));
+      assert(record);
+      let task = "";
+      await delivery(fixture, value => {task=value;}).handle({ ...ctx.claim,outboxId:String(record.outbox_id),payload:JSON.parse(String(record.payload_json)) as typeof ctx.claim.payload });
+      expect(task).toContain("PUSH");
+      expect(task).toContain("observation only");
+      expect(task).not.toContain("Push the changes");
     } finally { await fixture.close(); }
   });
 
@@ -381,7 +403,7 @@ describe("requirements dispatch and start gates", () => {
       expect((await ctx.work.listForGoal("goal", ctx.wb.workbenchId))[0]).toMatchObject({ requirementsRevision: 2 });
       expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind = 'partner.dispatch'").get())?.n).toBe(1);
       let actual = "";
-      await delivery(fixture, value => { actual = value; }).handle(ctx.claim);
+      await delivery(fixture, (value, request) => { actual = [value, request?.requiredContext].join("\n"); }).handle(ctx.claim);
       expect(actual).toContain("yesterday");
       expect(actual).not.toContain("Duplicate must not overwrite");
       await expect(ctx.work.refreshBrief({ ...update, actionId: "late" })).rejects.toMatchObject({ code: "work_brief_update_not_allowed" });

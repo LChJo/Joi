@@ -4,6 +4,7 @@ export type JoiToolEffect = "OBSERVATION" | "IDEMPOTENT" | "ACTION";
 export interface JoiToolCapability {
   effect: JoiToolEffect;
   synthesis?: true;
+  compactSynthesis?: true;
   coverage?: true;
   correction?: true;
   outcome?: true;
@@ -14,6 +15,7 @@ export interface JoiToolCapability {
 
 const observe = { effect: "OBSERVATION" } as const;
 const evidence = { ...observe, synthesis: true, coverage: true, correction: true } as const;
+const settlementEvidence = { ...evidence, compactSynthesis: true } as const;
 const synthesisObserve = { ...observe, synthesis: true } as const;
 const action = { effect: "ACTION" } as const;
 const outcome = { ...action, outcome: true } as const;
@@ -26,12 +28,12 @@ const scoped = { requirements: "SCOPED" } as const;
 
 /** Internal reasoning capabilities; projection does not grant handler or resource access. */
 export const JOI_INTERNAL_CAPABILITIES = {
-  context_read_history: evidence,
-  workbench_read_history: evidence,
-  goal_read_inputs: { ...evidence, ...scoped },
+  context_read_history: settlementEvidence,
+  workbench_read_history: settlementEvidence,
+  goal_read_inputs: { ...settlementEvidence, ...scoped },
   goal_update_requirements: { effect: "IDEMPOTENT", synthesis: true, coverage: true, ...scoped },
-  work_list_goal: evidence,
-  work_read_brief: evidence,
+  work_list_goal: settlementEvidence,
+  work_read_brief: settlementEvidence,
   work_update_brief: { ...synthesisOutcome, ...versioned },
   work_inspect_goal: evidence,
   goal_review_interjections: internalDecision,
@@ -42,7 +44,7 @@ export const JOI_INTERNAL_CAPABILITIES = {
   workbench_suggest_archive: outcome,
   model_list_sources: synthesisObserve,
   partner_list_skills: synthesisObserve,
-  joi_read_skill: evidence,
+  joi_read_skill: settlementEvidence,
   partner_list_available: synthesisObserve,
   partner_inspect_revision: synthesisObserve,
   partner_create: action,
@@ -54,9 +56,9 @@ export const JOI_INTERNAL_CAPABILITIES = {
   partner_dispose_instance: action,
   work_dispatch: { ...outcome, ...versioned, sequential: true },
   work_supplement: { ...synthesisOutcome, ...versioned },
-  work_read_result: evidence,
-  work_read_evidence: evidence,
-  attachment_read: evidence,
+  work_read_result: settlementEvidence,
+  work_read_evidence: settlementEvidence,
+  attachment_read: settlementEvidence,
   work_cancel: { ...synthesisOutcome, ...scoped },
   work_reassign: { ...synthesisOutcome, ...versioned },
   work_resume: { ...synthesisOutcome, ...versioned },
@@ -69,7 +71,7 @@ export const JOI_INTERNAL_CAPABILITIES = {
   run_automation_now: outcome,
   goal_resume: { ...outcome, ...versioned },
   user_ask: { ...outcome, sequential: true },
-  turn_complete: { ...outcome, ...versioned, synthesis: true, coverage: true, correction: true, sequential: true },
+  turn_complete: { ...outcome, ...versioned, synthesis: true, compactSynthesis: true, coverage: true, correction: true, sequential: true },
   harness_name_destination: reviewFact,
   harness_chart_path: reviewFact,
   harness_record_decision: reviewFact,

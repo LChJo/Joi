@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import { DigitalLifeApi } from "../../src/renderer/api";
+import { ApiError, DigitalLifeApi } from "../../src/renderer/api";
 import { AutomationPanel } from "../../src/renderer/AutomationPanel";
-import type { AutomationDto } from "../../src/shared/automation";
+import type { AutomationDto, AutomationPreviewDto } from "../../src/shared/automation";
 
 const routine: AutomationDto = {
   createdAt: "2026-01-01T00:00:00.000Z", enabled: true,
@@ -38,11 +38,15 @@ function mockApi() {
     thinking: [], unassignedActions: [],
   });
   const createAutomation = vi.spyOn(api, "createAutomation").mockResolvedValue(routine);
+  const previewAutomation = vi.spyOn(api, "previewAutomation").mockImplementation(body => Promise.resolve({
+    calculatedAt: "2026-12-07T00:00:00.000Z", frequency: body.frequency, hostDate: "2026-12-07", timezone: "Asia/Shanghai", status: "READY",
+    occurrences: [{ at: "2026-12-07T06:00:00.000Z", localTime: "2026-12-07 14:00 GMT+08:00" }],
+  }));
   const updateAutomation = vi.spyOn(api, "updateAutomation").mockResolvedValue(routine);
   const revealAutomationPrompt = vi.spyOn(api, "revealAutomationPrompt").mockResolvedValue({ prompt: "秘密提示词" });
   const runAutomationNow = vi.spyOn(api, "runAutomationNow").mockResolvedValue(routine);
   const deleteAutomation = vi.spyOn(api, "deleteAutomation").mockResolvedValue(undefined);
-  return { api, createAutomation, deleteAutomation, listAutomations, revealAutomationPrompt, runAutomationNow, updateAutomation };
+  return { api, createAutomation, deleteAutomation, listAutomations, previewAutomation, revealAutomationPrompt, runAutomationNow, updateAutomation };
 }
 
 function formOf(element: HTMLElement): HTMLFormElement {
@@ -64,6 +68,133 @@ function rowOf(element: HTMLElement): HTMLElement {
 }
 
 describe("AutomationPanel", () => {
+  it("submits weekly multi-time schedules and preserves draft selections when switching modes", async () => {
+    const fixture = mockApi();
+    render(<AutomationPanel api={fixture.api} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "每周检查" } });
+    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "检查合成数据" } });
+    await screen.findByText(/Asia\/Shanghai/);
+    fireEvent.click(screen.getByRole("radio", { name: "每周" }));
+    fireEvent.click(screen.getByRole("button", { name: "清空星期" }));
+    for (const name of ["周一", "周二", "周三"]) fireEvent.click(screen.getByRole("checkbox", { name }));
+    fireEvent.change(screen.getByLabelText("第 1 个执行时间"), { target: { value: "08:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加时间" }));
+    expect(screen.getByLabelText("第 2 个执行时间")).toHaveFocus();
+    fireEvent.change(screen.getByLabelText("第 2 个执行时间"), { target: { value: "10:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加时间" }));
+    fireEvent.change(screen.getByLabelText("第 3 个执行时间"), { target: { value: "14:00" } });
+    fireEvent.click(screen.getByRole("radio", { name: "每天" }));
+    fireEvent.click(screen.getByRole("radio", { name: "时间段内间隔" }));
+    fireEvent.click(screen.getByRole("radio", { name: "指定时间" }));
+    fireEvent.click(screen.getByRole("radio", { name: "每周" }));
+    expect(screen.getByRole("checkbox", { name: "周三" })).toBeChecked();
+    expect(screen.getByLabelText("第 3 个执行时间")).toHaveValue("14:00");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(fixture.createAutomation).toHaveBeenCalledWith(expect.objectContaining({ frequency: {
+      kind: "calendar", unit: "week", daysOfWeek: [0, 1, 2], daySchedule: { kind: "times", times: ["08:00", "10:00", "14:00"] },
+    } })));
+    expect(fixture.previewAutomation.mock.calls.at(-1)?.[0]).not.toHaveProperty("prompt");
+  });
+
+  it("submits monthly window intervals and rejects invalid windows and duplicate times", async () => {
+    const fixture = mockApi();
+    render(<AutomationPanel api={fixture.api} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "月度检查" } });
+    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "合成检查" } });
+    fireEvent.click(screen.getByRole("button", { name: "添加时间" }));
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(screen.getByText("此时间已添加，请修改。")).toBeInTheDocument();
+    expect(fixture.createAutomation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "时间段内间隔" }));
+    fireEvent.click(screen.getByRole("radio", { name: "每月" }));
+    fireEvent.click(screen.getByRole("button", { name: "清空月日期" }));
+    for (const day of [1, 15, 31]) fireEvent.click(screen.getByRole("checkbox", { name: `每月 ${String(day)} 日` }));
+    expect(screen.getByText("没有该日期的月份会跳过该日。")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("时段结束"), { target: { value: "02:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(screen.getByText("结束时间须晚于开始时间，目前支持当天时段。")).toBeInTheDocument();
+    expect(fixture.createAutomation).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("时段结束"), { target: { value: "18:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(fixture.createAutomation).toHaveBeenCalledWith(expect.objectContaining({ frequency: {
+      kind: "calendar", unit: "month", daysOfMonth: [1, 15, 31], daySchedule: { kind: "window", start: "08:00", end: "18:00", everyMinutes: 120 },
+    } })));
+  });
+
+  it("shows a host preview and ignores stale responses after a draft change", async () => {
+    const fixture = mockApi();
+    let resolveOld: (value: AutomationPreviewDto) => void = () => undefined;
+    fixture.previewAutomation.mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve; }));
+    render(<AutomationPanel api={fixture.api} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    await waitFor(() => expect(fixture.previewAutomation).toHaveBeenCalledOnce());
+    fireEvent.change(screen.getByLabelText("第 1 个执行时间"), { target: { value: "14:00" } });
+    await screen.findByText(/Asia\/Shanghai/);
+    resolveOld({ calculatedAt: routine.createdAt, hostDate: "2026-01-01", timezone: "UTC", frequency: routine.frequency, status: "EMPTY", occurrences: [] });
+    await waitFor(() => expect(screen.getByLabelText("下次执行预览")).toHaveTextContent("2026"));
+    expect(screen.queryByText("此范围内没有未来触发时间。")).not.toBeInTheDocument();
+    expect(screen.getByText(/Asia\/Shanghai/)).toBeInTheDocument();
+  });
+
+  it("blocks a known empty draft, retries failed previews and retains a failed save draft", async () => {
+    const fixture = mockApi();
+    fixture.previewAutomation.mockRejectedValueOnce(new Error("offline"));
+    render(<AutomationPanel api={fixture.api} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "保留草稿" } });
+    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "合成检查" } });
+    expect(await screen.findByText("暂时无法预览，请重试。")).toBeInTheDocument();
+    fixture.previewAutomation.mockImplementationOnce(body => Promise.resolve({ calculatedAt: routine.createdAt, frequency: body.frequency, hostDate: "2026-12-07", timezone: "Asia/Shanghai", status: "EMPTY", occurrences: [] }));
+    fireEvent.click(screen.getByRole("button", { name: "重试预览" }));
+    await screen.findByText("此范围内没有未来触发时间。");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(fixture.createAutomation).not.toHaveBeenCalled();
+    fixture.createAutomation.mockRejectedValueOnce(new ApiError("routine_no_future_occurrence", "No future occurrences", 400));
+    fireEvent.change(screen.getByLabelText("第 1 个执行时间"), { target: { value: "10:00" } });
+    await waitFor(() => expect(screen.getByLabelText("下次执行预览").querySelector("li")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await screen.findByText("此范围内没有未来触发时间。", { selector: ".inline-notice" });
+    expect(screen.getByLabelText("名称")).toHaveValue("保留草稿");
+    expect(screen.getByLabelText("第 1 个执行时间")).toHaveValue("10:00");
+  });
+
+  it("keeps additions behind the unsaved guard and moves focus when removing a time", async () => {
+    const fixture = mockApi();
+    render(<AutomationPanel api={fixture.api} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    fireEvent.click(screen.getByRole("button", { name: "添加时间" }));
+    fireEvent.change(screen.getByLabelText("第 2 个执行时间"), { target: { value: "10:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "移除第 1 个时间 09:00" }));
+    expect(screen.getByLabelText("第 1 个执行时间")).toHaveFocus();
+    expect(screen.getByLabelText("第 1 个执行时间")).toHaveValue("10:00");
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    expect(screen.getByText("当前编辑有未保存的修改。")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "继续编辑" }));
+    expect(screen.getByLabelText("第 1 个执行时间")).toHaveValue("10:00");
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    fireEvent.click(screen.getByRole("button", { name: "放弃修改" }));
+    expect(screen.getByLabelText("第 1 个执行时间")).toHaveValue("09:00");
+  });
+
+  it("clears saved date bounds explicitly and preserves a legacy cycle on a metadata edit", async () => {
+    const fixture = mockApi();
+    fixture.listAutomations.mockResolvedValue({ items: [{ ...routine, from: "2026-01-01", to: "2027-01-01" }] });
+    render(<AutomationPanel api={fixture.api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    fireEvent.change(screen.getByLabelText("开始日期"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("结束日期"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "更新名称" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalledWith(routine.routineId, expect.objectContaining({ from: null, to: null, frequency: routine.frequency, name: "更新名称" })));
+  });
+
   it("groups enabled routines above paused routines and moves them when their state changes", async () => {
     const fixture = mockApi();
     const paused: AutomationDto = { ...routine, enabled: false, lifecycle: "PAUSED", routineId: "routine_paused", name: "暂停检查", runs: [] };
@@ -249,7 +380,7 @@ describe("AutomationPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
 
     await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalledWith("routine_continuation", expect.objectContaining({
-      frequency: { kind: "interval", hours: 6 },
+      frequency: { kind: "interval", hours: 6, anchorAt: routine.createdAt },
       name: "定期检查",
       prompt: "继续核对最新证据",
       target: { goalId: "goal-running", kind: "GOAL_CONTINUATION" },
@@ -267,7 +398,12 @@ describe("AutomationPanel", () => {
       fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
       fireEvent.change(screen.getByLabelText("名称"), { target: { value: `${kind} task` } });
       fireEvent.change(screen.getByLabelText("提示词"), { target: { value: `${kind} prompt` } });
-      fireEvent.change(screen.getByLabelText("频率"), { target: { value: kind } });
+      await screen.findByText(/Asia\/Shanghai/);
+      if (kind === "once") fireEvent.click(screen.getByRole("radio", { name: "单次执行" }));
+      else {
+        fireEvent.click(screen.getByText("连续间隔 / RRULE"));
+        fireEvent.click(screen.getByRole("radio", { name: kind === "interval" ? "连续间隔" : "RRULE" }));
+      }
       const form = formOf(screen.getByRole("button", { name: "保存" }));
       extra(form);
       fireEvent.submit(form);
@@ -302,44 +438,32 @@ describe("AutomationPanel", () => {
     await waitFor(() => expect(screen.getByText("定时任务未删除。")).toBeInTheDocument());
   });
 
-  it("shows only the configuration fields for the selected frequency", async () => {
+  it("shows only fields for the active visual schedule and restores date and time drafts", async () => {
     const fixture = mockApi();
     render(<AutomationPanel api={fixture.api} />);
-    await screen.findByRole("heading", { name: "定时任务" });
+    await screen.findByText(routine.name);
     fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
-
-    expect(screen.getByLabelText("周期单位")).toBeInTheDocument();
-    expect(screen.getByLabelText("本地时间")).toBeInTheDocument();
-    expect(screen.queryByText("星期（周一为 0）")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("月日")).not.toBeInTheDocument();
+    await screen.findByText(/Asia\/Shanghai/);
+    expect(screen.getByRole("radio", { name: "每天" })).toBeChecked();
+    expect(screen.getByLabelText("第 1 个执行时间")).toBeInTheDocument();
     expect(screen.queryByLabelText("间隔小时")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("一次时间")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("RRULE")).not.toBeInTheDocument();
-
-    const frequency = screen.getByLabelText("频率");
-    fireEvent.change(frequency, { target: { value: "interval" } });
-    expect(screen.getByLabelText("间隔小时")).toBeInTheDocument();
-    expect(screen.queryByLabelText("周期单位")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("本地时间")).not.toBeInTheDocument();
-    expect(screen.queryByText("星期（周一为 0）")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("月日")).not.toBeInTheDocument();
-
-    fireEvent.change(frequency, { target: { value: "once" } });
+    fireEvent.click(screen.getByRole("radio", { name: "每周" }));
+    expect(screen.getByRole("checkbox", { name: "周一" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "每月" }));
+    expect(screen.getByRole("checkbox", { name: "每月 1 日" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "周一" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "单次执行" }));
     expect(screen.getByLabelText("一次时间")).toBeInTheDocument();
-    expect(screen.queryByLabelText("间隔小时")).not.toBeInTheDocument();
-
-    fireEvent.change(frequency, { target: { value: "rrule" } });
-    expect(screen.getByLabelText("RRULE")).toBeInTheDocument();
+    expect(screen.queryByLabelText("开始日期")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "每天" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("连续间隔 / RRULE"));
+    fireEvent.click(screen.getByRole("radio", { name: "RRULE" }));
+    expect(screen.getByLabelText("RRULE", { selector: "input[name=rule]" })).toBeInTheDocument();
     expect(screen.getByLabelText("RRULE 起点")).toBeInTheDocument();
     expect(screen.queryByLabelText("一次时间")).not.toBeInTheDocument();
-
-    fireEvent.change(frequency, { target: { value: "cycle" } });
-    fireEvent.change(screen.getByLabelText("周期单位"), { target: { value: "week" } });
-    expect(screen.getByText("星期（周一为 0）")).toBeInTheDocument();
-    expect(screen.queryByLabelText("月日")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("周期单位"), { target: { value: "month" } });
-    expect(screen.getByLabelText("月日")).toBeInTheDocument();
-    expect(screen.queryByText("星期（周一为 0）")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "定期执行" }));
+    expect(screen.getByRole("radio", { name: "每月" })).toBeChecked();
+    expect(screen.getByLabelText("第 1 个执行时间")).toHaveValue("09:00");
   });
 
   it("shows a load error and a saved editor preview without a next run", async () => {
@@ -353,6 +477,7 @@ describe("AutomationPanel", () => {
     const noNextRun: AutomationDto = { ...routineWithoutNextRun, runs: [] };
     fixture.listAutomations.mockResolvedValue({ items: [noNextRun] });
     fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
-    expect(screen.getByLabelText("下次执行预览")).toHaveTextContent("保存后显示下次执行时间");
+    expect(screen.getByLabelText("下次执行预览")).toHaveTextContent("正在更新计划时间。");
+    await screen.findByText(/Asia\/Shanghai/);
   });
 });

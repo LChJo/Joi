@@ -307,6 +307,417 @@
     "description": "automation: View prompt",
     "placeholders": {}
   },
+  "automationTaskContent": "Task details",
+  "@automationTaskContent": {
+    "description": "Automation scheduling: Task details",
+    "placeholders": {}
+  },
+  "automationSchedule": "Trigger schedule",
+  "@automationSchedule": {
+    "description": "Automation scheduling: Trigger schedule",
+    "placeholders": {}
+  },
+  "automationValidity": "Date range and preview",
+  "@automationValidity": {
+    "description": "Automation scheduling: Date range and preview",
+    "placeholders": {}
+  },
+  "automationExecutionMode": "Execution mode",
+  "@automationExecutionMode": {
+    "description": "Automation scheduling: Execution mode",
+    "placeholders": {}
+  },
+  "automationScheduled": "Recurring schedule",
+  "@automationScheduled": {
+    "description": "Automation scheduling: Recurring schedule",
+    "placeholders": {}
+  },
+  "automationSingle": "Run once",
+  "@automationSingle": {
+    "description": "Automation scheduling: Run once",
+    "placeholders": {}
+  },
+  "automationDateCycle": "Calendar cycle",
+  "@automationDateCycle": {
+    "description": "Automation scheduling: Calendar cycle",
+    "placeholders": {}
+  },
+  "automationExecutionDates": "Run on",
+  "@automationExecutionDates": {
+    "description": "Automation scheduling: Run on",
+    "placeholders": {}
+  },
+  "automationDayMode": "Triggers within each day",
+  "@automationDayMode": {
+    "description": "Automation scheduling: Triggers within each day",
+    "placeholders": {}
+  },
+  "automationExactTimes": "At specific times",
+  "@automationExactTimes": {
+    "description": "Automation scheduling: At specific times",
+    "placeholders": {}
+  },
+  "automationWindowInterval": "At intervals within a window",
+  "@automationWindowInterval": {
+    "description": "Automation scheduling: At intervals within a window",
+    "placeholders": {}
+  },
+  "automationAddTime": "Add time",
+  "@automationAddTime": {
+    "description": "Automation scheduling: Add time",
+    "placeholders": {}
+  },
+  "automationTimeNumber": "Run time {p0}",
+  "@automationTimeNumber": {
+    "description": "Automation scheduling: Run time {p0}",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationRemoveTime": "Remove time {p0}: {p1}",
+  "@automationRemoveTime": {
+    "description": "Automation scheduling: Remove time {p0}: {p1}",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "automationKeepOneTime": "Keep at least one run time",
+  "@automationKeepOneTime": {
+    "description": "Automation scheduling: Keep at least one run time",
+    "placeholders": {}
+  },
+  "automationDuplicateTime": "This time is already listed. Choose another.",
+  "@automationDuplicateTime": {
+    "description": "Automation scheduling: This time is already listed. Choose another.",
+    "placeholders": {}
+  },
+  "automationMissingTime": "Enter a time or remove this row.",
+  "@automationMissingTime": {
+    "description": "Automation scheduling: Enter a time or remove this row.",
+    "placeholders": {}
+  },
+  "automationChooseDates": "Select at least one run date.",
+  "@automationChooseDates": {
+    "description": "Automation scheduling: Select at least one run date.",
+    "placeholders": {}
+  },
+  "automationWeekdaysShortcut": "Weekdays",
+  "@automationWeekdaysShortcut": {
+    "description": "Automation scheduling: Weekdays",
+    "placeholders": {}
+  },
+  "automationEveryDayShortcut": "Select every day",
+  "@automationEveryDayShortcut": {
+    "description": "Automation scheduling: Select every day",
+    "placeholders": {}
+  },
+  "automationClearWeekdays": "Clear weekdays",
+  "@automationClearWeekdays": {
+    "description": "Automation scheduling: Clear weekdays",
+    "placeholders": {}
+  },
+  "automationClearMonthdays": "Clear month dates",
+  "@automationClearMonthdays": {
+    "description": "Automation scheduling: Clear month dates",
+    "placeholders": {}
+  },
+  "automationMonthDates": "Dates of the month",
+  "@automationMonthDates": {
+    "description": "Automation scheduling: Dates of the month",
+    "placeholders": {}
+  },
+  "automationMonthDayLabel": "Day {p0} of each month",
+  "@automationMonthDayLabel": {
+    "description": "Automation scheduling: Day {p0} of each month",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationShortMonth": "Months without a selected date skip that date.",
+  "@automationShortMonth": {
+    "description": "Automation scheduling: Months without a selected date skip that date.",
+    "placeholders": {}
+  },
+  "automationWindowStart": "Window start",
+  "@automationWindowStart": {
+    "description": "Automation scheduling: Window start",
+    "placeholders": {}
+  },
+  "automationWindowEnd": "Window end",
+  "@automationWindowEnd": {
+    "description": "Automation scheduling: Window end",
+    "placeholders": {}
+  },
+  "automationEveryValue": "Interval",
+  "@automationEveryValue": {
+    "description": "Automation scheduling: Interval",
+    "placeholders": {}
+  },
+  "automationIntervalUnit": "Interval unit",
+  "@automationIntervalUnit": {
+    "description": "Automation scheduling: Interval unit",
+    "placeholders": {}
+  },
+  "automationMinutesUnit": "minutes",
+  "@automationMinutesUnit": {
+    "description": "Automation scheduling: minutes",
+    "placeholders": {}
+  },
+  "automationHoursUnit": "hours",
+  "@automationHoursUnit": {
+    "description": "Automation scheduling: hours",
+    "placeholders": {}
+  },
+  "automationWindowInvalid": "The end must be after the start on the same day.",
+  "@automationWindowInvalid": {
+    "description": "Automation scheduling: The end must be after the start on the same day.",
+    "placeholders": {}
+  },
+  "automationIntervalInvalid": "Use a whole-number interval of at least 5 minutes.",
+  "@automationIntervalInvalid": {
+    "description": "Automation scheduling: Use a whole-number interval of at least 5 minutes.",
+    "placeholders": {}
+  },
+  "automationKeepMinutes": "This duration is not a whole number of hours. Minutes were retained.",
+  "@automationKeepMinutes": {
+    "description": "Automation scheduling: This duration is not a whole number of hours. Minutes were retained.",
+    "placeholders": {}
+  },
+  "automationResetsDaily": "Each selected day starts its interval at the beginning of the window.",
+  "@automationResetsDaily": {
+    "description": "Automation scheduling: Each selected day starts its interval at the beginning of the window.",
+    "placeholders": {}
+  },
+  "automationAdvanced": "Continuous interval / RRULE",
+  "@automationAdvanced": {
+    "description": "Automation scheduling: Continuous interval / RRULE",
+    "placeholders": {}
+  },
+  "automationContinuous": "Continuous interval",
+  "@automationContinuous": {
+    "description": "Automation scheduling: Continuous interval",
+    "placeholders": {}
+  },
+  "automationContinuousHint": "Repeat by elapsed time, including overnight.",
+  "@automationContinuousHint": {
+    "description": "Automation scheduling: Repeat by elapsed time, including overnight.",
+    "placeholders": {}
+  },
+  "automationAnchor": "Interval anchor",
+  "@automationAnchor": {
+    "description": "Automation scheduling: Interval anchor",
+    "placeholders": {}
+  },
+  "automationRruleHint": "Use supported advanced rule syntax. The original rule is preserved.",
+  "@automationRruleHint": {
+    "description": "Automation scheduling: Use supported advanced rule syntax. The original rule is preserved.",
+    "placeholders": {}
+  },
+  "automationRangeInvalid": "The end date cannot be before the start date.",
+  "@automationRangeInvalid": {
+    "description": "Automation scheduling: The end date cannot be before the start date.",
+    "placeholders": {}
+  },
+  "automationPlanSummary": "Schedule summary",
+  "@automationPlanSummary": {
+    "description": "Automation scheduling: Schedule summary",
+    "placeholders": {}
+  },
+  "automationHostTimezone": "Joi host timezone: {p0}",
+  "@automationHostTimezone": {
+    "description": "Automation scheduling: Joi host timezone: {p0}",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationTimezonePending": "Loading the Joi host timezone.",
+  "@automationTimezonePending": {
+    "description": "Automation scheduling: Loading the Joi host timezone.",
+    "placeholders": {}
+  },
+  "automationPreviewUpdating": "Updating scheduled times.",
+  "@automationPreviewUpdating": {
+    "description": "Automation scheduling: Updating scheduled times.",
+    "placeholders": {}
+  },
+  "automationPreviewIncomplete": "Complete the schedule to preview it.",
+  "@automationPreviewIncomplete": {
+    "description": "Automation scheduling: Complete the schedule to preview it.",
+    "placeholders": {}
+  },
+  "automationPreviewFailed": "Preview is unavailable. Try again.",
+  "@automationPreviewFailed": {
+    "description": "Automation scheduling: Preview is unavailable. Try again.",
+    "placeholders": {}
+  },
+  "automationPreviewEmpty": "There are no future occurrences within this date range.",
+  "@automationPreviewEmpty": {
+    "description": "Automation scheduling: There are no future occurrences within this date range.",
+    "placeholders": {}
+  },
+  "automationPreviewLimit": "No more occurrences were found within the search limit.",
+  "@automationPreviewLimit": {
+    "description": "Automation scheduling: No more occurrences were found within the search limit.",
+    "placeholders": {}
+  },
+  "automationPreviewPaused": "Previewing the rule. This task is paused.",
+  "@automationPreviewPaused": {
+    "description": "Automation scheduling: Previewing the rule. This task is paused.",
+    "placeholders": {}
+  },
+  "automationPreviewExpired": "This schedule has expired. Change its plan to schedule future runs.",
+  "@automationPreviewExpired": {
+    "description": "Automation scheduling: This schedule has expired. Change its plan to schedule future runs.",
+    "placeholders": {}
+  },
+  "automationPreviewQueue": "Triggers enter the Joi queue. Busy or missed triggers are merged under the existing policy.",
+  "@automationPreviewQueue": {
+    "description": "Automation scheduling: Triggers enter the Joi queue. Busy or missed triggers are merged under the existing policy.",
+    "placeholders": {}
+  },
+  "automationFutureFive": "Next 5 scheduled occurrences",
+  "@automationFutureFive": {
+    "description": "Automation scheduling: Next 5 scheduled occurrences",
+    "placeholders": {}
+  },
+  "automationRetryPreview": "Retry preview",
+  "@automationRetryPreview": {
+    "description": "Automation scheduling: Retry preview",
+    "placeholders": {}
+  },
+  "automationExactSummary": "{p0}, at {p1}.",
+  "@automationExactSummary": {
+    "description": "Automation scheduling: {p0}, at {p1}.",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "automationWeeklySummary": "Every week on {p0}",
+  "@automationWeeklySummary": {
+    "description": "Automation scheduling: Every week on {p0}",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationMonthlySummary": "On day(s) {p0} of each month",
+  "@automationMonthlySummary": {
+    "description": "Automation scheduling: On day(s) {p0} of each month",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationWindowSummary": "{p0}, {p1} to {p2}, every {p3} minutes.",
+  "@automationWindowSummary": {
+    "description": "Automation scheduling: {p0}, {p1} to {p2}, every {p3} minutes.",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      },
+      "p2": {
+        "type": "String"
+      },
+      "p3": {
+        "type": "String"
+      }
+    }
+  },
+  "automationWindowCount": "{p0} scheduled occurrences per run day; last at {p1}.",
+  "@automationWindowCount": {
+    "description": "Automation scheduling: {p0} scheduled occurrences per run day; last at {p1}.",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      },
+      "p1": {
+        "type": "String"
+      }
+    }
+  },
+  "automationContinuousSummary": "Continuously every {p0} hours.",
+  "@automationContinuousSummary": {
+    "description": "Automation scheduling: Continuously every {p0} hours.",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationOnceSummary": "Run once: {p0}",
+  "@automationOnceSummary": {
+    "description": "Automation scheduling: Run once: {p0}",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationAdvancedSummary": "Advanced RRULE: {p0}",
+  "@automationAdvancedSummary": {
+    "description": "Automation scheduling: Advanced RRULE: {p0}",
+    "placeholders": {
+      "p0": {
+        "type": "String"
+      }
+    }
+  },
+  "automationUpgradeRequired": "Update Joi to edit this schedule.",
+  "@automationUpgradeRequired": {
+    "description": "Automation scheduling: Update Joi to edit this schedule.",
+    "placeholders": {}
+  },
+  "automationUnsavedChanges": "This editor has unsaved changes.",
+  "@automationUnsavedChanges": {
+    "description": "Automation scheduling: This editor has unsaved changes.",
+    "placeholders": {}
+  },
+  "automationContinueEditing": "Keep editing",
+  "@automationContinueEditing": {
+    "description": "Automation scheduling: Keep editing",
+    "placeholders": {}
+  },
+  "automationDiscardChanges": "Discard changes",
+  "@automationDiscardChanges": {
+    "description": "Automation scheduling: Discard changes",
+    "placeholders": {}
+  },
+  "automationSavePending": "Saving…",
+  "@automationSavePending": {
+    "description": "Automation scheduling: Saving…",
+    "placeholders": {}
+  },
+  "automationTimezoneChanges": "Host timezone changes affect future schedules. Missing DST times are skipped; repeated times run at their earlier occurrence.",
+  "@automationTimezoneChanges": {
+    "description": "Automation scheduling: Host timezone changes affect future schedules. Missing DST times are skipped; repeated times run at their earlier occurrence.",
+    "placeholders": {}
+  },
+  "automationTimezoneRules": "Timezone and daylight saving rules",
+  "@automationTimezoneRules": {
+    "description": "Automation timezone explanation disclosure",
+    "placeholders": {}
+  },
   "brandThinkPlanDelegate": "Think, plan, delegate",
   "@brandThinkPlanDelegate": {
     "description": "brand: Think, plan, delegate",
@@ -2534,6 +2945,61 @@
   "errorsCurrentPasswordWrong": "The current password is wrong.",
   "@errorsCurrentPasswordWrong": {
     "description": "Approved compatibility error: The current password is wrong.",
+    "placeholders": {}
+  },
+  "errorsRoutineNoFutureOccurrence": "There are no future occurrences within this date range.",
+  "@errorsRoutineNoFutureOccurrence": {
+    "description": "errors.routineNoFutureOccurrence",
+    "placeholders": {}
+  },
+  "errorsRoutineWindowInvalid": "The window must end after it starts on the same day.",
+  "@errorsRoutineWindowInvalid": {
+    "description": "errors.routineWindowInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineTimesInvalid": "Enter at least one valid run time.",
+  "@errorsRoutineTimesInvalid": {
+    "description": "errors.routineTimesInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineTimeInvalid": "The time is invalid or does not exist in the host timezone.",
+  "@errorsRoutineTimeInvalid": {
+    "description": "errors.routineTimeInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineIntervalInvalid": "Use a valid interval of at least 5 minutes.",
+  "@errorsRoutineIntervalInvalid": {
+    "description": "errors.routineIntervalInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineIntervalTooShort": "Use an interval of at least 5 minutes.",
+  "@errorsRoutineIntervalTooShort": {
+    "description": "errors.routineIntervalTooShort",
+    "placeholders": {}
+  },
+  "errorsRoutineRruleInvalid": "The RRULE is invalid or uses unsupported fields.",
+  "@errorsRoutineRruleInvalid": {
+    "description": "errors.routineRruleInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineDaysOfWeekInvalid": "Select valid weekdays for a weekly schedule.",
+  "@errorsRoutineDaysOfWeekInvalid": {
+    "description": "errors.routineDaysOfWeekInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineDaysOfMonthInvalid": "Select dates from 1 through 31 for a monthly schedule.",
+  "@errorsRoutineDaysOfMonthInvalid": {
+    "description": "errors.routineDaysOfMonthInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineScheduleInvalid": "Check the daily trigger configuration.",
+  "@errorsRoutineScheduleInvalid": {
+    "description": "errors.routineScheduleInvalid",
+    "placeholders": {}
+  },
+  "errorsRoutineScheduleUpgradeRequired": "Update Joi before editing this schedule.",
+  "@errorsRoutineScheduleUpgradeRequired": {
+    "description": "errors.routineScheduleUpgradeRequired",
     "placeholders": {}
   },
   "evolutionCollectingEvaluableExperience": "Collecting evaluable experience",
@@ -6757,6 +7223,21 @@
   "homeRouteNoFog": "No unknowns recorded.",
   "@homeRouteNoFog": {
     "description": "Goal detail: No unknowns recorded.",
+    "placeholders": {}
+  },
+  "homeRouteFogResolved": "Resolved by evidence",
+  "@homeRouteFogResolved": {
+    "description": "Goal fog disposition",
+    "placeholders": {}
+  },
+  "homeRouteFogAdvisory": "Advisory observation",
+  "@homeRouteFogAdvisory": {
+    "description": "Goal fog disposition",
+    "placeholders": {}
+  },
+  "homeRouteFogOutOfScope": "Outside current requirements",
+  "@homeRouteFogOutOfScope": {
+    "description": "Goal fog disposition",
     "placeholders": {}
   },
   "homeRouteFogActive": "Unresolved",

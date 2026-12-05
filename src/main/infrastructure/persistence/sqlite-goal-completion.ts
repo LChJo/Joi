@@ -10,7 +10,7 @@ import { hasCompleteGoalEvidenceReads, hasCurrentGoalSynthesisCoverage, readStor
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { goalAcceptanceObligations } from "./sqlite-goal-acceptance.js";
 import { readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
-import { REVIEW_UNSEEN_SQL } from "./sqlite-joi-harness-review-identity.js";
+import { retireSupersededReviews, REVIEW_UNSEEN_SQL } from "./sqlite-joi-harness-review-identity.js";
 
 export interface SettledGoalCompletion {
   action: "FINALIZED" | "REVIEW" | "WAIT";
@@ -18,7 +18,7 @@ export interface SettledGoalCompletion {
   reasonCode: string;
 }
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
-const POLICY_VERSION = 3;
+const POLICY_VERSION = 4;
 
 /** A delivery receipt belongs to the same durable execution as the committed outcome. */
 export function recordGoalDelivery(db: DatabaseSync, input: {
@@ -72,6 +72,7 @@ export function settleGoalCompletion(db: DatabaseSync, digest: HarnessReviewDige
     && (item.requirementIds.length === 0 || item.requirementIds.some(id => mandatory.has(id))))
     || state.conflicts.some(item => item.resolution === undefined
       && (item.requirementIds === undefined || item.requirementIds.some(id => mandatory.has(id))));
+  retireSupersededReviews(db, digest.goalInputId, now);
   const obligations = readGoalClosureFacts(db, digest.goalInputId);
   const ids = [...new Set(state?.claims.filter(claim => claim.requirementIds.some(id => mandatory.has(id))).flatMap(claim => claim.resultIds) ?? [])];
   const evidence = db.prepare(`SELECT r.result_id,r.run_id,r.is_authoritative,r.is_late,v.status AS verification,
@@ -104,7 +105,8 @@ export function settleGoalCompletion(db: DatabaseSync, digest: HarnessReviewDige
   const reasonCode = candidate.reasonCode;
   const snapshot = { epoch: row.epoch, resultRevision: row.result_revision, requirementsRevision: row.requirements_revision,
     mapRevision: row.map_revision, completionKey: row.completion_key, policyVersion: POLICY_VERSION,
-    obligations: { ...facts, requirements: requirements.map(item => ({ id: item.id, mandatory: item.mandatory, acceptanceReview: item.acceptanceReview ?? "UNKNOWN" })) },
+    obligations: { ...facts, requirements: requirements.map(item => ({ id: item.id, mandatory: item.mandatory, acceptanceReview: item.acceptanceReview ?? "UNKNOWN",
+      ...(item.deliveryTarget === undefined ? {} : { requiresDeliveryReceipt: true }) })) },
     evidenceHash: hash(JSON.stringify(evidence)) };
   const decisionId = hash(JSON.stringify([digest.goalInputId, snapshot]));
   db.prepare(`INSERT INTO joi_goal_completion_decisions

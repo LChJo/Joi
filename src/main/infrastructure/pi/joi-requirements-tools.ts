@@ -1,5 +1,5 @@
 import { joiToolCapability, type JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
-import { requiresDistinctAcceptance, type GoalRequirements, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
+import { requiresWorkBackedAcceptance, type GoalRequirements, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { } from "@earendil-works/pi-ai";
@@ -23,6 +23,7 @@ function result(value: unknown, terminate = false) {
 }
 
 const requirementUpdateDescription = [
+  "When the user requires delivery to a named external destination, record it as a separate mandatory DELIVERABLE with deliveryTarget copied from the request. Assign Work to confirm the actual destination and return its receipt. Keep conditional actions conditional.",
   "Merge effective user requirements after reading every new input page. Keep unmentioned requirements. Replacement/retirement requires a new explicit user correction cited by sourceRevision and an exact quote (preferred) or UTF-16 start/end offsets.",
   "Mark explicitUserCorrection=true only for a clear user correction; checkpoint requirements from long sources page by page. Split durable rules from corrections limited to a named edition, draft or occurrence.",
   "Use lifetime=EXECUTION only when the cited input explicitly limits the requirement to the occurrence or recovery in which it was given; omit it for durable, future-directed or ambiguous scope.",
@@ -68,6 +69,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
     upserts: Type.Array(Type.Object({ id: Type.String({ minLength: 1, maxLength: 120 }), text: Type.String({ minLength: 1 }),
       kind: Type.Union([Type.Literal("OBJECTIVE"), Type.Literal("DELIVERABLE"), Type.Literal("CONSTRAINT"), Type.Literal("PREFERENCE")]),
       mandatory: Type.Boolean(), scope: Type.Union([Type.Literal("GLOBAL"), Type.Literal("SCOPED")]),
+      deliveryTarget: Type.Optional(Type.String({ minLength: 1, maxLength: 512, description: "Destination for a required external write or publication. Omit for a draft or an action whose condition has not been established." })),
       acceptanceReview: Type.Optional(Type.Union([Type.Literal("SYNTHESIS"), Type.Literal("INDEPENDENT_REVIEW"), Type.Literal("USER_APPROVAL")])),
       lifetime: Type.Optional(Type.Literal("EXECUTION")), historyKind: Type.Optional(Type.Literal("LESSON")),
       goalImpact: Type.Optional(Type.Union([Type.Literal("FINAL_ACCEPTANCE"), Type.Literal("CONTINUING_RULE"), Type.Literal("CONTINUING_PREFERENCE")],
@@ -130,7 +132,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
           const argsRecord = args as { workId?: string; sourceWorkId?: string; reason?: string; outcome?: string };
           if (tool.name === "turn_complete" && (argsRecord.outcome === "DIRECT_ANSWER" || argsRecord.outcome === "TEAM_READY")
             && (input.inputId === input.goalInputId || input.inputId?.startsWith("joi_goal_resume:goal:") === true)
-            && requiresDistinctAcceptance(readyContract?.requirements ?? [])) throw new DomainError("goal_requirements_distinct_acceptance_required", "Use a Work-backed delivery followed by the required review or explicit approval.");
+            && requiresWorkBackedAcceptance(readyContract?.requirements ?? [])) throw new DomainError("goal_requirements_distinct_acceptance_required", "Use Work to obtain the required delivery receipt, review or approval.");
           const targetId = argsRecord.workId ?? argsRecord.sourceWorkId;
           if (targetId !== undefined && tool.name.startsWith("work_")) {
             const target = (await matchingWork({ workId: targetId }))[0];
@@ -169,7 +171,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
               ? "Read assignedWork for the cited reply. Reuse its Work and inspect its result or remaining targets before recovery. A completed batch is already handled."
               : error.code === "goal_requirements_repair_source_unread"
               ? "Reread the entire cited original source span using goal_read_inputs in this Turn, including every page it crosses. Then retry the repair, or leave the requirement unchanged if its expired scope is uncertain. Do not ask the user to supply internal fields."
-              : error.code === "goal_requirements_distinct_acceptance_required" ? "Do not complete directly. Arrange a Work-backed deliverable; the current acceptance authority requires independent review or explicit user approval."
+              : error.code === "goal_requirements_distinct_acceptance_required" ? "Arrange a Work-backed deliverable with the contracted delivery receipt, independent review or explicit user approval."
               : "Read remaining trusted source pages, incrementally merge requirements, refresh outdated queued Work using work_list_goal/work_read_brief/work_update_brief, then retry with requirementsRevision copied exactly from contract.revision or goal_update_requirements' returned revision. Do not use sourceRevision or processedSourceRevision and do not infer an increment. Do not ask the user to supply internal fields." });
         }
       },

@@ -72,6 +72,75 @@ export interface MessageParameters {
   "automation.thePromptIsNowVisibleInTheEditor": undefined;
   "automation.thePromptCouldNotBeLoaded": undefined;
   "automation.viewPrompt": undefined;
+  "automation.taskContent": undefined;
+  "automation.schedule": undefined;
+  "automation.validity": undefined;
+  "automation.executionMode": undefined;
+  "automation.scheduled": undefined;
+  "automation.single": undefined;
+  "automation.dateCycle": undefined;
+  "automation.executionDates": undefined;
+  "automation.dayMode": undefined;
+  "automation.exactTimes": undefined;
+  "automation.windowInterval": undefined;
+  "automation.addTime": undefined;
+  "automation.timeNumber": { "p0": string };
+  "automation.removeTime": { "p0": string; "p1": string };
+  "automation.keepOneTime": undefined;
+  "automation.duplicateTime": undefined;
+  "automation.missingTime": undefined;
+  "automation.chooseDates": undefined;
+  "automation.weekdaysShortcut": undefined;
+  "automation.everyDayShortcut": undefined;
+  "automation.clearWeekdays": undefined;
+  "automation.clearMonthdays": undefined;
+  "automation.monthDates": undefined;
+  "automation.monthDayLabel": { "p0": string };
+  "automation.shortMonth": undefined;
+  "automation.windowStart": undefined;
+  "automation.windowEnd": undefined;
+  "automation.everyValue": undefined;
+  "automation.intervalUnit": undefined;
+  "automation.minutesUnit": undefined;
+  "automation.hoursUnit": undefined;
+  "automation.windowInvalid": undefined;
+  "automation.intervalInvalid": undefined;
+  "automation.keepMinutes": undefined;
+  "automation.resetsDaily": undefined;
+  "automation.advanced": undefined;
+  "automation.continuous": undefined;
+  "automation.continuousHint": undefined;
+  "automation.anchor": undefined;
+  "automation.rruleHint": undefined;
+  "automation.rangeInvalid": undefined;
+  "automation.planSummary": undefined;
+  "automation.hostTimezone": { "p0": string };
+  "automation.timezonePending": undefined;
+  "automation.previewUpdating": undefined;
+  "automation.previewIncomplete": undefined;
+  "automation.previewFailed": undefined;
+  "automation.previewEmpty": undefined;
+  "automation.previewLimit": undefined;
+  "automation.previewPaused": undefined;
+  "automation.previewExpired": undefined;
+  "automation.previewQueue": undefined;
+  "automation.futureFive": undefined;
+  "automation.retryPreview": undefined;
+  "automation.exactSummary": { "p0": string; "p1": string };
+  "automation.weeklySummary": { "p0": string };
+  "automation.monthlySummary": { "p0": string };
+  "automation.windowSummary": { "p0": string; "p1": string; "p2": string; "p3": string };
+  "automation.windowCount": { "p0": string; "p1": string };
+  "automation.continuousSummary": { "p0": string };
+  "automation.onceSummary": { "p0": string };
+  "automation.advancedSummary": { "p0": string };
+  "automation.upgradeRequired": undefined;
+  "automation.unsavedChanges": undefined;
+  "automation.continueEditing": undefined;
+  "automation.discardChanges": undefined;
+  "automation.savePending": undefined;
+  "automation.timezoneChanges": undefined;
+  "automation.timezoneRules": undefined;
   "brand.thinkPlanDelegate": undefined;
   "catalog.payAsYouGoPlatform": undefined;
   "catalog.platformApi": undefined;
@@ -504,6 +573,17 @@ export interface MessageParameters {
   "errors.incorrectCurrentPassword": undefined;
   "errors.inputSaveUnavailable": undefined;
   "errors.currentPasswordWrong": undefined;
+  "errors.routineNoFutureOccurrence": undefined;
+  "errors.routineWindowInvalid": undefined;
+  "errors.routineTimesInvalid": undefined;
+  "errors.routineTimeInvalid": undefined;
+  "errors.routineIntervalInvalid": undefined;
+  "errors.routineIntervalTooShort": undefined;
+  "errors.routineRruleInvalid": undefined;
+  "errors.routineDaysOfWeekInvalid": undefined;
+  "errors.routineDaysOfMonthInvalid": undefined;
+  "errors.routineScheduleInvalid": undefined;
+  "errors.routineScheduleUpgradeRequired": undefined;
   "evolution.collectingEvaluableExperience": undefined;
   "evolution.automaticEvolutionIsNotEnabled": undefined;
   "evolution.todaySBudgetIsUsedUpContinuingNextBilling": undefined;
@@ -1247,6 +1327,9 @@ export interface MessageParameters {
   "home.routeFog": undefined;
   "home.routeNoDecisions": undefined;
   "home.routeNoFog": undefined;
+  "home.routeFogResolved": undefined;
+  "home.routeFogAdvisory": undefined;
+  "home.routeFogOutOfScope": undefined;
   "home.routeFogActive": undefined;
   "home.routeFogGraduated": undefined;
   "home.routeViewPromotedPath": undefined;
@@ -2142,6 +2225,75 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "automation.thePromptIsNowVisibleInTheEditor": "The prompt is now visible in the editor.",
     "automation.thePromptCouldNotBeLoaded": "The prompt could not be loaded.",
     "automation.viewPrompt": "View prompt",
+    "automation.taskContent": "Task details",
+    "automation.schedule": "Trigger schedule",
+    "automation.validity": "Date range and preview",
+    "automation.executionMode": "Execution mode",
+    "automation.scheduled": "Recurring schedule",
+    "automation.single": "Run once",
+    "automation.dateCycle": "Calendar cycle",
+    "automation.executionDates": "Run on",
+    "automation.dayMode": "Triggers within each day",
+    "automation.exactTimes": "At specific times",
+    "automation.windowInterval": "At intervals within a window",
+    "automation.addTime": "Add time",
+    "automation.timeNumber": "Run time {p0}",
+    "automation.removeTime": "Remove time {p0}: {p1}",
+    "automation.keepOneTime": "Keep at least one run time",
+    "automation.duplicateTime": "This time is already listed. Choose another.",
+    "automation.missingTime": "Enter a time or remove this row.",
+    "automation.chooseDates": "Select at least one run date.",
+    "automation.weekdaysShortcut": "Weekdays",
+    "automation.everyDayShortcut": "Select every day",
+    "automation.clearWeekdays": "Clear weekdays",
+    "automation.clearMonthdays": "Clear month dates",
+    "automation.monthDates": "Dates of the month",
+    "automation.monthDayLabel": "Day {p0} of each month",
+    "automation.shortMonth": "Months without a selected date skip that date.",
+    "automation.windowStart": "Window start",
+    "automation.windowEnd": "Window end",
+    "automation.everyValue": "Interval",
+    "automation.intervalUnit": "Interval unit",
+    "automation.minutesUnit": "minutes",
+    "automation.hoursUnit": "hours",
+    "automation.windowInvalid": "The end must be after the start on the same day.",
+    "automation.intervalInvalid": "Use a whole-number interval of at least 5 minutes.",
+    "automation.keepMinutes": "This duration is not a whole number of hours. Minutes were retained.",
+    "automation.resetsDaily": "Each selected day starts its interval at the beginning of the window.",
+    "automation.advanced": "Continuous interval / RRULE",
+    "automation.continuous": "Continuous interval",
+    "automation.continuousHint": "Repeat by elapsed time, including overnight.",
+    "automation.anchor": "Interval anchor",
+    "automation.rruleHint": "Use supported advanced rule syntax. The original rule is preserved.",
+    "automation.rangeInvalid": "The end date cannot be before the start date.",
+    "automation.planSummary": "Schedule summary",
+    "automation.hostTimezone": "Joi host timezone: {p0}",
+    "automation.timezonePending": "Loading the Joi host timezone.",
+    "automation.previewUpdating": "Updating scheduled times.",
+    "automation.previewIncomplete": "Complete the schedule to preview it.",
+    "automation.previewFailed": "Preview is unavailable. Try again.",
+    "automation.previewEmpty": "There are no future occurrences within this date range.",
+    "automation.previewLimit": "No more occurrences were found within the search limit.",
+    "automation.previewPaused": "Previewing the rule. This task is paused.",
+    "automation.previewExpired": "This schedule has expired. Change its plan to schedule future runs.",
+    "automation.previewQueue": "Triggers enter the Joi queue. Busy or missed triggers are merged under the existing policy.",
+    "automation.futureFive": "Next 5 scheduled occurrences",
+    "automation.retryPreview": "Retry preview",
+    "automation.exactSummary": "{p0}, at {p1}.",
+    "automation.weeklySummary": "Every week on {p0}",
+    "automation.monthlySummary": "On day(s) {p0} of each month",
+    "automation.windowSummary": "{p0}, {p1} to {p2}, every {p3} minutes.",
+    "automation.windowCount": "{p0} scheduled occurrences per run day; last at {p1}.",
+    "automation.continuousSummary": "Continuously every {p0} hours.",
+    "automation.onceSummary": "Run once: {p0}",
+    "automation.advancedSummary": "Advanced RRULE: {p0}",
+    "automation.upgradeRequired": "Update Joi to edit this schedule.",
+    "automation.unsavedChanges": "This editor has unsaved changes.",
+    "automation.continueEditing": "Keep editing",
+    "automation.discardChanges": "Discard changes",
+    "automation.savePending": "Saving…",
+    "automation.timezoneChanges": "Host timezone changes affect future schedules. Missing DST times are skipped; repeated times run at their earlier occurrence.",
+    "automation.timezoneRules": "Timezone and daylight saving rules",
     "brand.thinkPlanDelegate": "Think, plan, delegate",
     "catalog.payAsYouGoPlatform": "Pay-as-you-go platform",
     "catalog.platformApi": "Platform API",
@@ -2574,6 +2726,17 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "errors.incorrectCurrentPassword": "The current password is incorrect.",
     "errors.inputSaveUnavailable": "Your input cannot be saved right now.",
     "errors.currentPasswordWrong": "The current password is wrong.",
+    "errors.routineNoFutureOccurrence": "There are no future occurrences within this date range.",
+    "errors.routineWindowInvalid": "The window must end after it starts on the same day.",
+    "errors.routineTimesInvalid": "Enter at least one valid run time.",
+    "errors.routineTimeInvalid": "The time is invalid or does not exist in the host timezone.",
+    "errors.routineIntervalInvalid": "Use a valid interval of at least 5 minutes.",
+    "errors.routineIntervalTooShort": "Use an interval of at least 5 minutes.",
+    "errors.routineRruleInvalid": "The RRULE is invalid or uses unsupported fields.",
+    "errors.routineDaysOfWeekInvalid": "Select valid weekdays for a weekly schedule.",
+    "errors.routineDaysOfMonthInvalid": "Select dates from 1 through 31 for a monthly schedule.",
+    "errors.routineScheduleInvalid": "Check the daily trigger configuration.",
+    "errors.routineScheduleUpgradeRequired": "Update Joi before editing this schedule.",
     "evolution.collectingEvaluableExperience": "Collecting evaluable experience",
     "evolution.automaticEvolutionIsNotEnabled": "Automatic evolution is not enabled",
     "evolution.todaySBudgetIsUsedUpContinuingNextBilling": "Today''s budget is used up. Continuing next billing day",
@@ -3317,6 +3480,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.routeFog": "Unknowns",
     "home.routeNoDecisions": "No decisions recorded yet.",
     "home.routeNoFog": "No unknowns recorded.",
+    "home.routeFogResolved": "Resolved by evidence",
+    "home.routeFogAdvisory": "Advisory observation",
+    "home.routeFogOutOfScope": "Outside current requirements",
     "home.routeFogActive": "Unresolved",
     "home.routeFogGraduated": "Promoted to a path",
     "home.routeViewPromotedPath": "View promoted path",
@@ -4210,6 +4376,75 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "automation.thePromptIsNowVisibleInTheEditor": "提示词已显示在编辑器中。",
     "automation.thePromptCouldNotBeLoaded": "提示词未读取。",
     "automation.viewPrompt": "查看提示词",
+    "automation.taskContent": "任务内容",
+    "automation.schedule": "触发计划",
+    "automation.validity": "生效范围与预览",
+    "automation.executionMode": "执行方式",
+    "automation.scheduled": "定期执行",
+    "automation.single": "单次执行",
+    "automation.dateCycle": "日期周期",
+    "automation.executionDates": "执行日期",
+    "automation.dayMode": "当天如何触发",
+    "automation.exactTimes": "指定时间",
+    "automation.windowInterval": "时间段内间隔",
+    "automation.addTime": "添加时间",
+    "automation.timeNumber": "第 {p0} 个执行时间",
+    "automation.removeTime": "移除第 {p0} 个时间 {p1}",
+    "automation.keepOneTime": "至少保留一个执行时间",
+    "automation.duplicateTime": "此时间已添加，请修改。",
+    "automation.missingTime": "填写时间或移除此行。",
+    "automation.chooseDates": "至少选择一个执行日期。",
+    "automation.weekdaysShortcut": "工作日",
+    "automation.everyDayShortcut": "每天都选",
+    "automation.clearWeekdays": "清空星期",
+    "automation.clearMonthdays": "清空月日期",
+    "automation.monthDates": "每月日期",
+    "automation.monthDayLabel": "每月 {p0} 日",
+    "automation.shortMonth": "没有该日期的月份会跳过该日。",
+    "automation.windowStart": "时段开始",
+    "automation.windowEnd": "时段结束",
+    "automation.everyValue": "触发间隔",
+    "automation.intervalUnit": "间隔单位",
+    "automation.minutesUnit": "分钟",
+    "automation.hoursUnit": "小时",
+    "automation.windowInvalid": "结束时间须晚于开始时间，目前支持当天时段。",
+    "automation.intervalInvalid": "间隔须为整数且至少 5 分钟。",
+    "automation.keepMinutes": "当前时长不能换算为整数小时，已保留分钟。",
+    "automation.resetsDaily": "每个选中日期从时段开始时间重新计算。",
+    "automation.advanced": "连续间隔 / RRULE",
+    "automation.continuous": "连续间隔",
+    "automation.continuousHint": "按固定时长持续计时，不限制每天的时间段。",
+    "automation.anchor": "连续间隔起点",
+    "automation.rruleHint": "使用已支持的高级规则语法，原始规则保持不变。",
+    "automation.rangeInvalid": "结束日期不能早于开始日期。",
+    "automation.planSummary": "计划摘要",
+    "automation.hostTimezone": "按 Joi 主机时区执行：{p0}",
+    "automation.timezonePending": "正在读取 Joi 主机时区。",
+    "automation.previewUpdating": "正在更新计划时间。",
+    "automation.previewIncomplete": "完善触发计划后可预览。",
+    "automation.previewFailed": "暂时无法预览，请重试。",
+    "automation.previewEmpty": "此范围内没有未来触发时间。",
+    "automation.previewLimit": "暂未在查询范围内找到更多触发时间。",
+    "automation.previewPaused": "按规则预览，任务当前已暂停。",
+    "automation.previewExpired": "当前任务已过期；修改计划后可重新安排。",
+    "automation.previewQueue": "触发后按 Joi 队列执行；任务忙碌或错过的触发会按现有规则合并。",
+    "automation.futureFive": "未来 5 次计划触发",
+    "automation.retryPreview": "重试预览",
+    "automation.exactSummary": "{p0}，{p1}。",
+    "automation.weeklySummary": "每周 {p0}",
+    "automation.monthlySummary": "每月 {p0} 日",
+    "automation.windowSummary": "{p0}，{p1} 至 {p2}，每隔 {p3} 分钟。",
+    "automation.windowCount": "每个执行日 {p0} 次，最后一次 {p1}。",
+    "automation.continuousSummary": "每隔 {p0} 小时连续触发。",
+    "automation.onceSummary": "单次执行：{p0}",
+    "automation.advancedSummary": "高级 RRULE：{p0}",
+    "automation.upgradeRequired": "此计划需要更新 Joi 后才能编辑。",
+    "automation.unsavedChanges": "当前编辑有未保存的修改。",
+    "automation.continueEditing": "继续编辑",
+    "automation.discardChanges": "放弃修改",
+    "automation.savePending": "正在保存…",
+    "automation.timezoneChanges": "主机时区变化会影响未来计划；夏令时缺失时点跳过，重复时点只触发较早一次。",
+    "automation.timezoneRules": "时区与夏令时规则",
     "brand.thinkPlanDelegate": "思考、安排、派发",
     "catalog.payAsYouGoPlatform": "开放平台按量计费",
     "catalog.platformApi": "开放平台 API",
@@ -4642,6 +4877,17 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "errors.incorrectCurrentPassword": "当前密码不对。",
     "errors.inputSaveUnavailable": "输入暂时无法保存",
     "errors.currentPasswordWrong": "当前密码错误",
+    "errors.routineNoFutureOccurrence": "此范围内没有未来触发时间。",
+    "errors.routineWindowInvalid": "结束时间须晚于开始时间，目前支持当天时段。",
+    "errors.routineTimesInvalid": "至少填写一个有效执行时间。",
+    "errors.routineTimeInvalid": "时间无效，或该时点在主机时区中不存在。",
+    "errors.routineIntervalInvalid": "间隔须有效且至少 5 分钟。",
+    "errors.routineIntervalTooShort": "间隔须至少 5 分钟。",
+    "errors.routineRruleInvalid": "RRULE 规则无效或包含尚未支持的字段。",
+    "errors.routineDaysOfWeekInvalid": "每周计划须选择有效星期。",
+    "errors.routineDaysOfMonthInvalid": "每月计划须选择 1 至 31 日。",
+    "errors.routineScheduleInvalid": "请检查当天触发方式。",
+    "errors.routineScheduleUpgradeRequired": "请更新 Joi 后再编辑此计划。",
     "evolution.collectingEvaluableExperience": "正在积累可评价的经验",
     "evolution.automaticEvolutionIsNotEnabled": "尚未启用自动进化",
     "evolution.todaySBudgetIsUsedUpContinuingNextBilling": "今日预算已用完，下个计费日继续",
@@ -5385,6 +5631,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.routeFog": "雾区",
     "home.routeNoDecisions": "尚未记录决策。",
     "home.routeNoFog": "尚未记录雾区。",
+    "home.routeFogResolved": "已有证据解决",
+    "home.routeFogAdvisory": "建议项",
+    "home.routeFogOutOfScope": "已退出当前需求范围",
     "home.routeFogActive": "待探索",
     "home.routeFogGraduated": "已晋升为路径",
     "home.routeViewPromotedPath": "查看晋升路径",
@@ -6284,7 +6533,7 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "频率": "automation.frequency",
   "Recurring": "automation.recurring",
   "周期": "automation.recurring",
-  "Interval": "automation.interval",
+  "Interval": "automation.everyValue",
   "间隔": "automation.interval",
   "Once": "automation.once",
   "一次": "automation.once",
@@ -6332,6 +6581,119 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "提示词未读取。": "automation.thePromptCouldNotBeLoaded",
   "View prompt": "automation.viewPrompt",
   "查看提示词": "automation.viewPrompt",
+  "Task details": "mobile.taskDetails",
+  "任务内容": "automation.taskContent",
+  "Trigger schedule": "automation.schedule",
+  "触发计划": "automation.schedule",
+  "Date range and preview": "automation.validity",
+  "生效范围与预览": "automation.validity",
+  "Execution mode": "automation.executionMode",
+  "执行方式": "automation.executionMode",
+  "Recurring schedule": "automation.scheduled",
+  "定期执行": "automation.scheduled",
+  "Run once": "automation.single",
+  "单次执行": "automation.single",
+  "Calendar cycle": "automation.dateCycle",
+  "日期周期": "automation.dateCycle",
+  "Run on": "automation.executionDates",
+  "执行日期": "automation.executionDates",
+  "Triggers within each day": "automation.dayMode",
+  "当天如何触发": "automation.dayMode",
+  "At specific times": "automation.exactTimes",
+  "指定时间": "automation.exactTimes",
+  "At intervals within a window": "automation.windowInterval",
+  "时间段内间隔": "automation.windowInterval",
+  "Add time": "automation.addTime",
+  "添加时间": "automation.addTime",
+  "Keep at least one run time": "automation.keepOneTime",
+  "至少保留一个执行时间": "automation.keepOneTime",
+  "This time is already listed. Choose another.": "automation.duplicateTime",
+  "此时间已添加，请修改。": "automation.duplicateTime",
+  "Enter a time or remove this row.": "automation.missingTime",
+  "填写时间或移除此行。": "automation.missingTime",
+  "Select at least one run date.": "automation.chooseDates",
+  "至少选择一个执行日期。": "automation.chooseDates",
+  "Weekdays": "automation.weekdaysShortcut",
+  "工作日": "automation.weekdaysShortcut",
+  "Select every day": "automation.everyDayShortcut",
+  "每天都选": "automation.everyDayShortcut",
+  "Clear weekdays": "automation.clearWeekdays",
+  "清空星期": "automation.clearWeekdays",
+  "Clear month dates": "automation.clearMonthdays",
+  "清空月日期": "automation.clearMonthdays",
+  "Dates of the month": "automation.monthDates",
+  "每月日期": "automation.monthDates",
+  "Months without a selected date skip that date.": "automation.shortMonth",
+  "没有该日期的月份会跳过该日。": "automation.shortMonth",
+  "Window start": "automation.windowStart",
+  "时段开始": "automation.windowStart",
+  "Window end": "automation.windowEnd",
+  "时段结束": "automation.windowEnd",
+  "触发间隔": "automation.everyValue",
+  "Interval unit": "automation.intervalUnit",
+  "间隔单位": "automation.intervalUnit",
+  "minutes": "automation.minutesUnit",
+  "分钟": "automation.minutesUnit",
+  "hours": "automation.hoursUnit",
+  "小时": "statistics.hour",
+  "The end must be after the start on the same day.": "automation.windowInvalid",
+  "结束时间须晚于开始时间，目前支持当天时段。": "errors.routineWindowInvalid",
+  "Use a whole-number interval of at least 5 minutes.": "automation.intervalInvalid",
+  "间隔须为整数且至少 5 分钟。": "automation.intervalInvalid",
+  "This duration is not a whole number of hours. Minutes were retained.": "automation.keepMinutes",
+  "当前时长不能换算为整数小时，已保留分钟。": "automation.keepMinutes",
+  "Each selected day starts its interval at the beginning of the window.": "automation.resetsDaily",
+  "每个选中日期从时段开始时间重新计算。": "automation.resetsDaily",
+  "Continuous interval / RRULE": "automation.advanced",
+  "连续间隔 / RRULE": "automation.advanced",
+  "Continuous interval": "automation.continuous",
+  "连续间隔": "automation.continuous",
+  "Repeat by elapsed time, including overnight.": "automation.continuousHint",
+  "按固定时长持续计时，不限制每天的时间段。": "automation.continuousHint",
+  "Interval anchor": "automation.anchor",
+  "连续间隔起点": "automation.anchor",
+  "Use supported advanced rule syntax. The original rule is preserved.": "automation.rruleHint",
+  "使用已支持的高级规则语法，原始规则保持不变。": "automation.rruleHint",
+  "The end date cannot be before the start date.": "automation.rangeInvalid",
+  "结束日期不能早于开始日期。": "statistics.theEndDateCannotBeEarlierThanTheStart",
+  "Schedule summary": "automation.planSummary",
+  "计划摘要": "automation.planSummary",
+  "Loading the Joi host timezone.": "automation.timezonePending",
+  "正在读取 Joi 主机时区。": "automation.timezonePending",
+  "Updating scheduled times.": "automation.previewUpdating",
+  "正在更新计划时间。": "automation.previewUpdating",
+  "Complete the schedule to preview it.": "automation.previewIncomplete",
+  "完善触发计划后可预览。": "automation.previewIncomplete",
+  "Preview is unavailable. Try again.": "automation.previewFailed",
+  "暂时无法预览，请重试。": "automation.previewFailed",
+  "There are no future occurrences within this date range.": "errors.routineNoFutureOccurrence",
+  "此范围内没有未来触发时间。": "errors.routineNoFutureOccurrence",
+  "No more occurrences were found within the search limit.": "automation.previewLimit",
+  "暂未在查询范围内找到更多触发时间。": "automation.previewLimit",
+  "Previewing the rule. This task is paused.": "automation.previewPaused",
+  "按规则预览，任务当前已暂停。": "automation.previewPaused",
+  "This schedule has expired. Change its plan to schedule future runs.": "automation.previewExpired",
+  "当前任务已过期；修改计划后可重新安排。": "automation.previewExpired",
+  "Triggers enter the Joi queue. Busy or missed triggers are merged under the existing policy.": "automation.previewQueue",
+  "触发后按 Joi 队列执行；任务忙碌或错过的触发会按现有规则合并。": "automation.previewQueue",
+  "Next 5 scheduled occurrences": "automation.futureFive",
+  "未来 5 次计划触发": "automation.futureFive",
+  "Retry preview": "automation.retryPreview",
+  "重试预览": "automation.retryPreview",
+  "Update Joi to edit this schedule.": "automation.upgradeRequired",
+  "此计划需要更新 Joi 后才能编辑。": "automation.upgradeRequired",
+  "This editor has unsaved changes.": "automation.unsavedChanges",
+  "当前编辑有未保存的修改。": "automation.unsavedChanges",
+  "Keep editing": "automation.continueEditing",
+  "继续编辑": "automation.continueEditing",
+  "Discard changes": "automation.discardChanges",
+  "放弃修改": "automation.discardChanges",
+  "Saving…": "settings.saving",
+  "正在保存…": "exportState.save",
+  "Host timezone changes affect future schedules. Missing DST times are skipped; repeated times run at their earlier occurrence.": "automation.timezoneChanges",
+  "主机时区变化会影响未来计划；夏令时缺失时点跳过，重复时点只触发较早一次。": "automation.timezoneChanges",
+  "Timezone and daylight saving rules": "automation.timezoneRules",
+  "时区与夏令时规则": "automation.timezoneRules",
   "Think, plan, delegate": "brand.thinkPlanDelegate",
   "思考、安排、派发": "brand.thinkPlanDelegate",
   "Pay-as-you-go platform": "catalog.payAsYouGoPlatform",
@@ -7153,6 +7515,25 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "输入暂时无法保存": "errors.inputSaveUnavailable",
   "The current password is wrong.": "errors.currentPasswordWrong",
   "当前密码错误": "errors.currentPasswordWrong",
+  "The window must end after it starts on the same day.": "errors.routineWindowInvalid",
+  "Enter at least one valid run time.": "errors.routineTimesInvalid",
+  "至少填写一个有效执行时间。": "errors.routineTimesInvalid",
+  "The time is invalid or does not exist in the host timezone.": "errors.routineTimeInvalid",
+  "时间无效，或该时点在主机时区中不存在。": "errors.routineTimeInvalid",
+  "Use a valid interval of at least 5 minutes.": "errors.routineIntervalInvalid",
+  "间隔须有效且至少 5 分钟。": "errors.routineIntervalInvalid",
+  "Use an interval of at least 5 minutes.": "errors.routineIntervalTooShort",
+  "间隔须至少 5 分钟。": "errors.routineIntervalTooShort",
+  "The RRULE is invalid or uses unsupported fields.": "errors.routineRruleInvalid",
+  "RRULE 规则无效或包含尚未支持的字段。": "errors.routineRruleInvalid",
+  "Select valid weekdays for a weekly schedule.": "errors.routineDaysOfWeekInvalid",
+  "每周计划须选择有效星期。": "errors.routineDaysOfWeekInvalid",
+  "Select dates from 1 through 31 for a monthly schedule.": "errors.routineDaysOfMonthInvalid",
+  "每月计划须选择 1 至 31 日。": "errors.routineDaysOfMonthInvalid",
+  "Check the daily trigger configuration.": "errors.routineScheduleInvalid",
+  "请检查当天触发方式。": "errors.routineScheduleInvalid",
+  "Update Joi before editing this schedule.": "errors.routineScheduleUpgradeRequired",
+  "请更新 Joi 后再编辑此计划。": "errors.routineScheduleUpgradeRequired",
   "Collecting evaluable experience": "evolution.collectingEvaluableExperience",
   "正在积累可评价的经验": "evolution.collectingEvaluableExperience",
   "Automatic evolution is not enabled": "evolution.automaticEvolutionIsNotEnabled",
@@ -7582,8 +7963,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "已取消导出。": "exportState.cancelled",
   "Laying out the document…": "exportState.layout",
   "正在排版…": "exportState.layout",
-  "Saving…": "settings.saving",
-  "正在保存…": "exportState.save",
   "Initial pairing (pair)": "exportState.pair",
   "首次配对 pair": "exportState.pair",
   "Resume connection (resume)": "exportState.resume",
@@ -8435,6 +8814,12 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "尚未记录决策。": "home.routeNoDecisions",
   "No unknowns recorded.": "home.routeNoFog",
   "尚未记录雾区。": "home.routeNoFog",
+  "Resolved by evidence": "home.routeFogResolved",
+  "已有证据解决": "home.routeFogResolved",
+  "Advisory observation": "home.routeFogAdvisory",
+  "建议项": "home.routeFogAdvisory",
+  "Outside current requirements": "home.routeFogOutOfScope",
+  "已退出当前需求范围": "home.routeFogOutOfScope",
   "Unresolved": "home.routeFogActive",
   "待探索": "home.routeFogActive",
   "Promoted to a path": "home.routeFogGraduated",
@@ -8711,7 +9096,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "更多操作": "mobile.moreActions",
   "Could not load the latest details. The task may have changed or the connection was lost.": "mobile.couldNotLoadTheLatestDetailsTheTaskMay",
   "未能读取最新详情，任务可能已变化或连接中断。": "mobile.couldNotLoadTheLatestDetailsTheTaskMay",
-  "Task details": "mobile.taskDetails",
   "任务详情": "mobile.taskDetails",
   "Task content": "mobile.taskContent",
   "任务正文": "mobile.taskContent",
@@ -9711,7 +10095,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Choose both a start date and an end date.": "statistics.chooseBothAStartDateAndAnEndDate",
   "请选择完整的开始和结束日期。": "statistics.chooseBothAStartDateAndAnEndDate",
   "The end date cannot be earlier than the start date.": "statistics.theEndDateCannotBeEarlierThanTheStart",
-  "结束日期不能早于开始日期。": "statistics.theEndDateCannotBeEarlierThanTheStart",
   "The date range cannot exceed 366 days.": "statistics.theDateRangeCannotExceed366Days",
   "日期范围最多 366 天。": "statistics.theDateRangeCannotExceed366Days",
   "Loading statistics": "statistics.loadingStatistics",
@@ -9793,7 +10176,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Weekday and hour token heatmap": "statistics.weekdayAndHourTokenHeatmap",
   "星期小时 Token 热图": "statistics.weekdayAndHourTokenHeatmap",
   "Hour": "statistics.hour",
-  "小时": "statistics.hour",
   "View time period data table": "statistics.viewTimePeriodDataTable",
   "查看时段数据表": "statistics.viewTimePeriodDataTable",
   "Weekday and hour token details": "statistics.weekdayAndHourTokenDetails",
@@ -9975,5 +10357,16 @@ export const errorKeys: Readonly<Record<string, MessageKey>> = {
   "export_not_found": "errors.exportNotFound",
   "lan_bind_failed": "errors.lanBindFailed",
   "lan_not_applied": "errors.lanNotApplied",
-  "lan_runtime_unavailable": "errors.lanRuntimeUnavailable"
+  "lan_runtime_unavailable": "errors.lanRuntimeUnavailable",
+  "routine_no_future_occurrence": "errors.routineNoFutureOccurrence",
+  "routine_window_invalid": "errors.routineWindowInvalid",
+  "routine_times_invalid": "errors.routineTimesInvalid",
+  "routine_time_invalid": "errors.routineTimeInvalid",
+  "routine_interval_invalid": "errors.routineIntervalInvalid",
+  "routine_interval_too_short": "errors.routineIntervalTooShort",
+  "routine_rrule_invalid": "errors.routineRruleInvalid",
+  "routine_days_of_week_invalid": "errors.routineDaysOfWeekInvalid",
+  "routine_days_of_month_invalid": "errors.routineDaysOfMonthInvalid",
+  "routine_schedule_invalid": "errors.routineScheduleInvalid",
+  "routine_schedule_upgrade_required": "errors.routineScheduleUpgradeRequired"
 };

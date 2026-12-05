@@ -283,7 +283,7 @@ export function GoalMap({ harness, hasMore = false, busy = false, failed = false
         {harness.decisions.length === 0 ? <p>{harness.decisionCount === 0 ? t("home.routeNoDecisions") : t("home.routeRelatedNotLoaded")}</p> : harness.decisions.map((item) => <details key={item.decisionId}><summary>{item.summary}</summary><p>{item.detail || item.summary}</p></details>)}
       </div><div className="joi-route-note-list" hidden={tab !== "fog"}>
         {harness.fog.length === 0 ? <p>{harness.fogCount === 0 ? t("home.routeNoFog") : t("home.routeRelatedNotLoaded")}</p> : harness.fog.map((fog) => <div className="joi-route-fog" key={fog.fogId}><p>{fog.note}</p>
-          <small>{fog.status === "ACTIVE" ? t("home.routeFogActive") : t("home.routeFogGraduated")}</small>
+          <small>{t(({ ACTIVE: "home.routeFogActive", GRADUATED: "home.routeFogGraduated", ADVISORY: "home.routeFogAdvisory", RESOLVED: "home.routeFogResolved", OUT_OF_SCOPE: "home.routeFogOutOfScope" } as const)[fog.status])}</small>
           {fog.graduatedPathId === undefined ? null : <button className="button ghost" disabled={!harness.paths.some((path) => path.pathId === fog.graduatedPathId)} title={harness.paths.some((path) => path.pathId === fog.graduatedPathId) ? undefined : t("home.routeLoadMore")} onClick={() => { if (fog.graduatedPathId !== undefined) selectPath(fog.graduatedPathId); }} type="button"><ArrowUpRightIcon aria-hidden />{t("home.routeViewPromotedPath")}</button>}
         </div>)}
       </div>

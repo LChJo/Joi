@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/require-await */
 import { Buffer } from "node:buffer";
 import { realpath, stat } from "node:fs/promises";
+import { gitEnvironmentObservation } from "../../application/partners/tool-trace-presentation.js";
 import type { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 
@@ -379,11 +380,11 @@ export class SqliteWorkbenchAgentRepository implements WorkbenchAgentRepository 
   async appendToolTrace(input: WorkbenchToolTraceInput): Promise<void> {
     this.database.transaction((connection) => {
       connection.prepare(`INSERT OR REPLACE INTO workbench_agent_tool_traces
-        (agent_id, run_id, tool_call_id, tool_name, command, result, is_error, truncated, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        (agent_id, run_id, tool_call_id, tool_name, command, result, is_error, truncated, created_at, environment_observation)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         input.agentId, input.runId, input.trace.toolCallId.slice(0, 200), input.trace.toolName,
         input.trace.command, input.trace.result, input.trace.isError ? 1 : 0,
-        input.trace.truncated ? 1 : 0, input.createdAt,
+        input.trace.truncated ? 1 : 0, input.createdAt, gitEnvironmentObservation(input.trace),
       );
     });
   }

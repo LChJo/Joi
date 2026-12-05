@@ -126,7 +126,7 @@ export function createJoiReasoningTools(input: {
   attachmentIds?: readonly string[];
   /** Verified attachment reader; attachment_read is only registered together with attachmentIds. */
   attachments?: Pick<JoiAttachmentPort, "read">;
-  clarifications: Pick<JoiCoordinatorStore, "requireClarification" | "resumeGoal" | "validateSynthesisState">;
+  clarifications: Pick<JoiCoordinatorStore, "requireClarification" | "askProjectRuleDecision" | "resumeGoal" | "validateSynthesisState">;
   diagnostics?: RuntimeDiagnostics;
   /** Original goal input id; harness tools and goal-binding fall back to inputId when absent. */
   goalInputId?: string | undefined;
@@ -185,6 +185,10 @@ export function createJoiReasoningTools(input: {
     return input.harness;
   };
   const automationFrequencyParameters = Type.Object({
+    daySchedule: Type.Optional(Type.Union([
+      Type.Object({ kind: Type.Literal("times"), times: Type.Array(Type.String()) }),
+      Type.Object({ kind: Type.Literal("window"), start: Type.String(), end: Type.String(), everyMinutes: Type.Integer({ minimum: 5 }) }),
+    ])),
     anchorAt: Type.Optional(Type.String()), at: Type.Optional(Type.String()),
     daysOfMonth: Type.Optional(Type.Array(Type.Number())), daysOfWeek: Type.Optional(Type.Array(Type.Number())),
     dtStart: Type.Optional(Type.String()), hours: Type.Optional(Type.Number()), kind: Type.String(),
@@ -202,7 +206,7 @@ export function createJoiReasoningTools(input: {
     to: Type.Optional(Type.String()), from: Type.Optional(Type.String()), workbenchId: Type.Optional(Type.String()),
   });
   const automationMutation = (name: JoiInternalToolName, execute: (toolCallId: string, args: Record<string, unknown>) => Promise<unknown>): AgentTool => ({
-    description: "Manage a recurring Routine through the single joi scheduler.", execute: async (toolCallId, args) => {
+    description: "Manage a recurring Routine through the single joi scheduler. Calendar frequency uses kind=calendar, unit=day/week/month, daysOfWeek (Monday=0) or daysOfMonth, and daySchedule: {kind:times,times:[HH:mm,...]} or {kind:window,start:HH:mm,end:HH:mm,everyMinutes:integer>=5}. Window intervals reset each selected day; end is included only when aligned. Legacy cycle/interval/once/rrule remain supported.", execute: async (toolCallId, args) => {
       if (input.automation === undefined) throw new DomainError("automation_runtime_unavailable", "Automation runtime is unavailable.");
       return result(await execute(toolCallId, args as Record<string, unknown>));
     }, label: name, name, parameters: automationParameters,
@@ -240,6 +244,7 @@ export function createJoiReasoningTools(input: {
         const { routineId, targetKind, ...patch } = args;
         return result(await automation.update(routineId as string, {
           ...patch,
+          scheduleVersion: 2,
           ...(targetKind === "GOAL_CONTINUATION" ? { target: { goalId: goalContext(), kind: "GOAL_CONTINUATION" as const } }
             : targetKind === "NEW_GOAL" ? { target: { kind: "NEW_GOAL" as const } } : {}),
         }, `${input.inputId}:${toolCallId}`));
@@ -279,13 +284,15 @@ export function createJoiReasoningTools(input: {
       replyActionSources: Type.Optional(Type.Array(Type.Object({ sourceRevision: Type.Integer({ minimum: 2 }), start: Type.Integer({ minimum: 0 }), end: Type.Integer({ minimum: 1 }) },
         { description: "Bind a delegated one-off operation to its exact user reply span (UTF-16). Only this Work owns the batch. Include targets, authorization limits, per-target read-back and recovery in instructions." }), { minItems: 1, maxItems: 16 })),
       evidenceResultIds: Type.Optional(Type.Array(Type.String(), { uniqueItems: true, description: "Explicit stored result ids from this goal; these precede automatically selected dependency evidence." })),
+      repositoryStage: Type.Optional(Type.Union([Type.Literal("IMPLEMENT"), Type.Literal("COMMIT"), Type.Literal("PUSH"), Type.Literal("PUBLISH")],
+        { description: "For repository delivery or read-back, identify the requested stage. This is a planning hint; attach the current user scope with requirementIds." })),
       independentReview: Type.Optional(Type.Literal(true, { description: "Only for an expressly required independent review. Use a different partner from all evidence producers, fresh ephemeral READ Work, exact requirementIds and evidenceResultIds; ask for the typed reviewVerdict in the handoff." })),
       requirementIds: Type.Optional(Type.Array(Type.String())),
       allRequirements: Type.Optional(Type.Boolean()),
       executionNeeds: Type.Array(Type.Union([Type.Literal("SHELL"), Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2, description: "Local execution needs: SHELL for CLI/commands; FILE_WRITE for creating or editing files including temporary scripts. [] for built-in reads or a text answer. Pi/Claude SHELL and every FILE_WRITE require WRITE accessMode. All new local WRITE Work acquires WRITE admission before execution. Respect explicit user read-only restrictions." }),
       accessMode: Type.Union([Type.Literal("NONE"), Type.Literal("READ"), Type.Literal("WRITE")], { description: "Permission ceiling: READ forbids writes and unrestricted shell; use it with built-in reads and git_read for observation. NONE needs no local files. New local WRITE admission precedes the entire SDK execution, including reasoning and validation, and serializes overlapping physical roots. Scope writable Work to bounded deliverables and directly affected checks; never downgrade implementation, move a bound workspace or bypass its lease for concurrency." }),
       instanceId: Type.Optional(Type.String()),
-      instructions: Type.Optional(Type.String({ description: "Required self-contained task brief. Include only applicable effective requirements, corrections, facts, boundaries and deliverable. The cumulative user request is not attached automatically.", maxLength: WORK_INSTRUCTIONS_MAX_CHARS })),
+      instructions: Type.Optional(Type.String({ description: "State the action, named targets, deliverable and checks. Select applicable requirementIds; Host attaches their scope once. Reference prior evidence by ID.", maxLength: WORK_INSTRUCTIONS_MAX_CHARS })),
       key: Type.String(),
       // pi-schema truncates fractional values for integer types before validating them.
       layer: Type.Optional(Type.Number({ multipleOf: 1, minimum: 1, maximum: Number.MAX_SAFE_INTEGER,
@@ -317,6 +324,7 @@ export function createJoiReasoningTools(input: {
             ...(item.replyActionSources === undefined ? {} : { replyActionSources: item.replyActionSources }),
             ...(item.evidenceResultIds === undefined ? {} : { evidenceResultIds: item.evidenceResultIds }),
             ...(item.requirementIds === undefined ? {} : { requirementIds: item.requirementIds }),
+            ...(item.repositoryStage === undefined ? {} : { repositoryStage: item.repositoryStage }),
             ...(item.independentReview === true ? { independentReview: true as const } : {}),
             ...(item.allRequirements === undefined ? {} : { allRequirements: item.allRequirements }),
             acceptanceChecks: item.acceptanceChecks,
@@ -805,6 +813,8 @@ export function createJoiReasoningTools(input: {
     },
   };
   const userAskParameters = Type.Object({ question: Type.String(),
+    purpose: Type.Optional(Type.Union([Type.Literal("USER_DECISION"), Type.Literal("PROJECT_RULE_CONFLICT"),
+      Type.Literal("RESULT_SIGNOFF"), Type.Literal("EXECUTION_FAILURE")], { description: "Classify the actual blocker. Only the first two require a user decision." })),
     options: Type.Optional(Type.Array(Type.Object({ id: Type.String(), label: Type.String(), description: Type.Optional(Type.String()), recommended: Type.Optional(Type.Boolean()) }))),
     multiSelect: Type.Optional(Type.Boolean()), allowCustom: Type.Optional(Type.Boolean()),
     defaultAnswer: Type.Optional(Type.String()), defaultOptionIds: Type.Optional(Type.Array(Type.String())),
@@ -827,14 +837,31 @@ export function createJoiReasoningTools(input: {
     parameters: Type.Object({}),
   };
   const userAskTool: AgentTool<typeof userAskParameters> = {
-    description: "Persist one concrete blocking information or preference question for the user, then stop planning until the card is answered. The displayed default may be applied after timeout. Use the answer within existing permissions; this tool is not proof of a person's presence or signature and never replaces independent confirmation or authorization.",
+    description: "Classify the blocker. For PROJECT_RULE_CONFLICT state the exact rule, files, action and target in the question; read an existing decision if returned. Ordinary information or preference questions pause the goal. Timeout preserves project rules. Execution failures and result signoff belong to recovery and acceptance.",
     execute: async (_toolCallId, arguments_) => {
-      const question = arguments_.question.trim();
+      const { purpose, ...prompt } = arguments_;
+      if (purpose === "RESULT_SIGNOFF" || purpose === "EXECUTION_FAILURE") {
+        const hint = purpose === "RESULT_SIGNOFF"
+          ? "Use the current acceptance contract. Host handles explicitly required approvals on settlement; otherwise continue the authorized delivery."
+          : "Inspect the failed execution channel and target state. Continue permitted work and report the unresolved stage.";
+        return { ...result({ status: "REJECTED", reasonCode: "goal_question_not_user_decision", hint }), isError: true, details: { replaySafeRejection: true } };
+      }
+      const question = prompt.question.trim();
       if (question.length === 0 || question.length > 1_000) {
         throw new DomainError("joi_clarification_question_invalid", "The clarification question is invalid.");
       }
-      await input.clarifications.requireClarification(input.inputId, "question_required", question, undefined, undefined,
-        { ...arguments_, question, toolCallId: `${input.turnId}:${_toolCallId}` });
+      const request = { ...prompt, question, toolCallId: `${input.turnId}:${_toolCallId}` };
+      if (purpose === "PROJECT_RULE_CONFLICT" && input.clarifications.askProjectRuleDecision) {
+        const sourceRevision = await input.clarifications.askProjectRuleDecision(input.inputId, request);
+        if (sourceRevision !== null) return {
+          ...result({ status: "DECISION_AVAILABLE", reasonCode: "goal_rule_decision_available", sourceRevision,
+            hint: "Read this user answer via goal_read_inputs. Honor the actual answer, including a denial, within its original scope." }),
+          isError: true, details: { replaySafeRejection: true },
+        };
+      } else {
+        await input.clarifications.requireClarification(input.inputId, "question_required", question, undefined, undefined,
+          { ...request, ...(purpose === "PROJECT_RULE_CONFLICT" ? { defaultOptionIds: [], defaultAnswer: "Keep the existing project rule in force." } : {}) });
+      }
       return result({ reasonCode: "question_required", status: "CLARIFICATION_REQUIRED" });
     },
     label: "Ask the user",
@@ -894,7 +921,9 @@ export function createJoiReasoningTools(input: {
           const coverage = error instanceof GoalSynthesisCoverageError ? error.issues : undefined;
           const hint = coverage === undefined
             ? "Synthesis was not committed. Use work_read_evidence to copy actual result and requirement IDs, then correct the private synthesis state. Advisory observations alone cannot warrant RESULT_CONTINUE; submit RESULT_SYNTHESIZED if verified coverage suffices, or identify the material gap."
-            : "Synthesis was not committed. Fix the listed links or read receipts using existing Work. If a required gap remains, submit RESULT_CONTINUE only for a concrete safe next step, or RESULT_BLOCKED when there is none. Describe the confirmed findings and the specific gaps in the visible answer.";
+            : coverage.missingDeliveryRequirementIds?.length
+              ? "Check existing Work for the requested target's delivery receipt. If missing, retain the draft and submit RESULT_CONTINUE to inspect the destination and finish the authorized delivery. Use RESULT_BLOCKED if access or a user decision prevents safe progress. Include the delivery gap in both the visible answer and unresolved."
+              : "Synthesis was not committed. Fix the listed links or read receipts using existing Work. If a required gap remains, submit RESULT_CONTINUE only for a concrete safe next step, or RESULT_BLOCKED when there is none. Describe the confirmed findings and the specific gaps in the visible answer.";
           return { ...result({ reasonCode: error.code, status: exhausted ? "FAILED" : "RETRY_REQUIRED", hint,
             ...(coverage === undefined ? {} : { coverage }) }, exhausted), isError: true, details: {
             reasonCode: error.code,
@@ -988,6 +1017,7 @@ export function createJoiReasoningTools(input: {
       graduateTitle: Type.String({ maxLength: 160, minLength: 1 }),
       graduateWorkId: Type.Optional(Type.String()),
     })),
+    requirementIds: Type.Optional(Type.Array(Type.String({ minLength: 1,maxLength: 120 }), { maxItems: 128, uniqueItems: true, description: "Current requirements affected by this note. Omit for an unknown scope." })),
     note: Type.Optional(Type.String({ maxLength: 480, minLength: 1 })),
   });
   const harnessNoteFogTool: AgentTool<typeof harnessFogParameters> = {
@@ -1000,7 +1030,7 @@ export function createJoiReasoningTools(input: {
         throw new DomainError("harness_fog_invalid", "Pass exactly one of note or graduate.");
       }
       if (arguments_.note !== undefined) {
-        return result(await harness.noteFog({ goalInputId: goalContext(), note: arguments_.note, turnId: input.turnId }));
+        return result(await harness.noteFog({ goalInputId: goalContext(), note: arguments_.note, ...(arguments_.requirementIds === undefined ? {} : { requirementIds: arguments_.requirementIds }), turnId: input.turnId }));
       }
       const graduate = arguments_.graduate;
       if (graduate === undefined) throw new DomainError("harness_fog_invalid", "Fog action is missing.");

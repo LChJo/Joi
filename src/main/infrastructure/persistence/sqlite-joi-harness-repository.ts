@@ -37,7 +37,7 @@ import type {
 } from "../../application/ports/joi-harness.js";
 import { composeReviewBody } from "../../application/joi/joi-harness-review-body.js";
 import { DomainError } from "../../domain/errors.js";
-import { harnessReviewInputId as reviewInputId, harnessReviewInputIdSql, REVIEW_UNSEEN_SQL } from "./sqlite-joi-harness-review-identity.js";
+import { retireSupersededReviews, harnessReviewInputId as reviewInputId, harnessReviewInputIdSql, REVIEW_UNSEEN_SQL } from "./sqlite-joi-harness-review-identity.js";
 import { quarantineHistoricalReview } from "./sqlite-joi-historical-review.js";
 import { visibleHarnessPathSql } from "./sqlite-joi-harness-paths.js";
 
@@ -170,13 +170,13 @@ export function queryHarnessGoalProjections(connection: DatabaseSync): HarnessGo
     SELECT m.goal_input_id, m.destination, m.status, m.revision, m.reviewed_revision,
            (SELECT COUNT(*) FROM joi_harness_decisions d
              WHERE d.goal_input_id = m.goal_input_id) AS decision_count,
-           (SELECT COUNT(*) FROM joi_harness_fog f
+           (SELECT COUNT(*) FROM joi_current_fog f
              WHERE f.goal_input_id = m.goal_input_id AND f.status = 'ACTIVE') AS fog_count,
            (SELECT COALESCE(MAX(p.layer), 0) FROM joi_harness_paths p
              WHERE p.goal_input_id = m.goal_input_id) AS current_layer,
            (SELECT COUNT(*) FROM joi_harness_paths p
              WHERE p.goal_input_id = m.goal_input_id AND p.status = 'OPEN' AND ${visibleHarnessPathSql("p")}) AS open_path_count,
-           (SELECT f.note FROM joi_harness_fog f
+           (SELECT f.note FROM joi_current_fog f
              WHERE f.goal_input_id = m.goal_input_id AND f.status = 'ACTIVE'
              ORDER BY f.created_at, f.fog_id LIMIT 1) AS top_fog_note
       FROM joi_harness_maps m
@@ -648,6 +648,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
              AND NOT ${CONTINUATION_PAUSED_SQL}
             ))`).get(digest.goalInputId, digest.resultRevision, digest.recoveryEpoch ?? null) as Row | undefined;
       if (gate === undefined) return null;
+      retireSupersededReviews(connection, digest.goalInputId, now);
       const resultRevision = numberValue(gate, "result_revision");
       const active = connection.prepare(`
         SELECT 1 FROM work_items
@@ -986,6 +987,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
       ) as Row | undefined;
       if (current === undefined) return null;
 
+      retireSupersededReviews(connection, goalInputId, now);
       if (candidate.action === "AUTO_CLEAR") {
         if (optionalText(current, "outcome_disposition") !== "COMPLETED") return null;
         if (!hasCurrentGoalSynthesisCoverage(connection,goalInputId)) {
@@ -1212,16 +1214,28 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
     });
   }
 
-  async noteFog(input: { goalInputId: string; note: string; turnId: string }): Promise<{ fogId: string }> {
+  async noteFog(input: { goalInputId: string; note: string; requirementIds?: string[]; turnId: string }): Promise<{ fogId: string }> {
     const note = requireText(input.note, FOG_NOTE_LIMIT, "harness_fog_invalid");
     return this.database.transaction((connection) => {
       const now = new Date().toISOString();
       this.#requireActiveMap(connection, input.goalInputId, now);
+      const ids = [...new Set(input.requirementIds ?? [])].sort();
+      const contract = ids.length ? loadGoalRequirements(connection, input.goalInputId) : null;
+      if (ids.length && (contract?.status !== "READY" || !ids.every(id => contract.requirements.some(item => item.id === id))
+        || connection.prepare(`SELECT 1 FROM joi_turns t JOIN joi_inbox_messages i ON i.input_id=t.input_id
+          WHERE t.turn_id=? AND COALESCE(i.goal_input_id,i.input_id)=? AND t.requirements_revision=?`)
+          .get(input.turnId, input.goalInputId, contract.revision) === undefined)) {
+        throw new DomainError("harness_fog_invalid", "Bind fog to current requirements in the owning turn.");
+      }
+      const scope = JSON.stringify(ids);
+      const prior = connection.prepare(`SELECT fog_id FROM joi_current_fog WHERE goal_input_id=? AND status='ACTIVE'
+        AND note=? AND requirement_ids_json=? AND scope_revision IS ? LIMIT 1`).get(input.goalInputId, note, scope, contract?.revision ?? null);
+      if (typeof prior?.fog_id === "string") return { fogId: prior.fog_id };
       const fogId = randomUUID();
       connection.prepare(`
         INSERT INTO joi_harness_fog
-          (fog_id, goal_input_id, note, status, created_at, updated_at)
-        VALUES (?, ?, ?, 'ACTIVE', ?, ?)`).run(fogId, input.goalInputId, note, now, now);
+          (fog_id, goal_input_id, note, status, created_at, updated_at, scope_revision, requirement_ids_json)
+        VALUES (?, ?, ?, 'ACTIVE', ?, ?, ?, ?)`).run(fogId, input.goalInputId, note, now, now, contract?.revision ?? null, scope);
       this.#bumpRevision(connection, input.goalInputId, now);
       return { fogId };
     });
@@ -1245,7 +1259,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
       }
       const workId = this.#validatedWorkId(connection, input.goalInputId, input.workId);
       const existing = connection.prepare(`
-        SELECT 1 FROM joi_harness_fog WHERE fog_id = ? AND goal_input_id = ? AND status = 'ACTIVE'`)
+        SELECT 1 FROM joi_current_fog WHERE fog_id = ? AND goal_input_id = ? AND status = 'ACTIVE'`)
         .get(input.fogId, input.goalInputId);
       if (existing === undefined) throw new DomainError("harness_fog_invalid", "Fog note is not active.");
       const pathId = randomUUID();
