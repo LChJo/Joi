@@ -4930,12 +4930,16 @@
     {
       "id": "fc05368f-87de-411a-b581-98c15b118bfd",
       "kind": "source-code",
-      "claim": "Exercises the original Electron renderer at desktop and narrow widths with both localized action sets.",
+      "claim": "Exercises the original Electron renderer at desktop and narrow widths with both localized action sets. Keyboard focus checks target the actionable title button through actual Tab navigation.",
       "location": {
         "path": "tests/e2e/home-c2.spec.ts"
       },
-      "hash": "0b80f2dfa9d3e64375aecc363667239f6eb27a4da51ba73407e2714247a4e1fb",
-      "observedAt": "2026-11-24T09:37:36.878Z"
+      "hash": "c808a80daef9956285a66574f7553817db39126852d8b62f7b71356b61ecc4c1",
+      "observedAt": "2026-12-05T07:00:05.278Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 245
+      }
     },
     {
       "id": "478846fc-0a09-475e-a2bb-5a0a90fe5b18",
