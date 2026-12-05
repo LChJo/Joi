@@ -44,3 +44,6 @@ Desktop.ini
 !.claude/skills/verify/
 .claude/skills/verify/*
 !.claude/skills/verify/SKILL.md
+
+# Codux local worktrees and package snapshots
+.codux/
