@@ -20,9 +20,19 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     await page.getByLabel("工程名称", { exact: true }).fill("Calendar");
     await page.getByLabel("职责范围", { exact: true }).fill("Synthetic schedule verification");
     await page.getByLabel("人格摘要", { exact: true }).fill("Disposable test fixture.");
+    const workbenchResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/workbenches");
     await page.getByRole("button", { name: "保存工作台", exact: true }).click();
+    const workbench = await workbenchResponse;
+    expect(workbench.status()).toBe(201);
+    const { workbenchId } = await workbench.json() as { workbenchId: string };
+    await expect.poll(() => page.evaluate(async id => {
+      const response = await fetch(`/api/v1/workbenches/${encodeURIComponent(id)}`);
+      if (!response.ok) return `HTTP ${String(response.status)}`;
+      return (await response.json() as { workspace?: { status: string } }).workspace?.status;
+    }, workbenchId), { timeout: 30_000 }).toBe("READY");
     await page.getByRole("button", { name: "定时任务", exact: true }).click();
     await page.getByRole("button", { name: "新建定时任务", exact: true }).click();
+    await page.locator('.automation-editor select[name="workbenchId"]').selectOption(workbenchId);
     await page.getByLabel("名称", { exact: true }).fill("Calendar fixture");
     await page.getByLabel("提示词", { exact: true }).fill("Check synthetic fixture facts.");
     await expect(page.locator(".automation-preview li")).toHaveCount(5);
@@ -40,7 +50,9 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     await page.locator(".automation-schedule").screenshot({ path: path.resolve("test-results/automation-calendar-weekly-times.png") });
     const createdResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/automations");
     await page.getByRole("button", { name: "保存", exact: true }).click();
-    expect((await createdResponse).status()).toBe(201);
+    const created = await createdResponse;
+    const creationCode = created.ok() ? undefined : (await created.json() as { code?: string }).code;
+    expect(created.status(), `Automations create error code: ${creationCode ?? "none"}`).toBe(201);
     const row = page.locator(".automation-row").filter({ hasText: "Calendar fixture" });
     await expect(row.locator(".automation-plan-summary")).toContainText("08:00");
     await expect(row.locator(".automation-plan-summary")).toContainText("14:00");
@@ -54,7 +66,9 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     await expect(page.getByLabel("时段结束", { exact: true })).toHaveValue("18:00");
     const updatedResponse = page.waitForResponse(response => response.request().method() === "PATCH" && new URL(response.url()).pathname.startsWith("/api/v1/automations/"));
     await page.getByRole("button", { name: "保存", exact: true }).click();
-    expect((await updatedResponse).status()).toBe(200);
+    const updated = await updatedResponse;
+    const updateCode = updated.ok() ? undefined : (await updated.json() as { code?: string }).code;
+    expect(updated.status(), `Automations update error code: ${updateCode ?? "none"}`).toBe(200);
 
     for (const locale of ["zh-CN", "en"] as const) {
       if (locale === "en") {
