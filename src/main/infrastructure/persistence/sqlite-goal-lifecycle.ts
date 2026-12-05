@@ -185,20 +185,20 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
         : unwitnessedDispatch ? {kind:"DISPATCH",reasonCode:"goal_dispatch_no_progress",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
           : noExecution && currentOutcome && goal.disposition==='BLOCKED' && n(work,'recoverable')===0
             ? {kind:"CONTINUATION",reasonCode:"goal_gaps_need_action",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')} : undefined;
-  const finishedReview = noExecution && currentOutcome && goal.disposition==='COMPLETED' && goal.map_status==='ACTIVE' && !reviewOwed
+  const reviewSettlementPending = noExecution && currentOutcome && goal.disposition==='COMPLETED' && goal.map_status==='ACTIVE' && !reviewOwed
     && db.prepare(`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=? AND status='OPEN')
       AND NOT EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=? AND NOT EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id))`).get(goalId,goalId)!==undefined
     && hasCurrentGoalSynthesisCoverage(db,goalId);
-  const canFinalize = noExecution && goal.interjection_watermark===null && (n(goal,'result_revision')===0 && n(work,'total')===0 || finishedReview);
+  // Active maps are settled exclusively by the harness review/acceptance transaction.
+  const canFinalize = noExecution && goal.interjection_watermark===null && n(goal,'result_revision')===0 && n(work,'total')===0;
   const queuedInterjections=typeof goal.interjection_watermark==='number'&&db.prepare(`SELECT 1 FROM joi_goal_intents x JOIN joi_inbox_messages i ON i.input_id=x.input_id WHERE x.goal_input_id=? AND x.epoch=?
     AND x.input_id GLOB 'joi_stability:interjections:*' AND i.status='PENDING' AND i.failed_at IS NULL AND i.canceled_at IS NULL LIMIT 1`).get(goalId,Number(goal.epoch))!==undefined;
-  return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,blockedNextStep,canSynthesize,canFinalize,continuationExhausted,continuationDecisionOwed,canRequestContinuation}), businessSignature,
+  return { goalInputId: goalId, epoch: n(goal,"epoch"), checkVersion: n(goal,"check_version"), factSignature:signature({factSignature,activeWithOwner,reviewOwed,blockedNextStep,canSynthesize,canFinalize,continuationExhausted,continuationDecisionOwed,canRequestContinuation,reviewSettlementPending}), businessSignature,
     budgets: { noProgress: n(goal,"no_progress_count"),inspectionFailures: n(goal,"check_failure_count") },
     businessChanged: isCurrentGoalBusinessSignature(goal.business_signature) && goal.business_signature !== businessSignature,
     healthyExecution, partnerHealthyExecution, legitimateBackoff, ...(facts.idleSince===undefined ? {} : { idleSince:facts.idleSince }),
     ...(typeof pending?.turn_retry_at==='string' && pending.turn_retry_at>now && !legitimateBackoff && !isTerminalTurnFailure(text(pending.turn_failure_reason_code)??'') ? {invalidRetryInputId:String(pending.input_id)} : {}),
-    hasKnownNextStep:continuationDecisionOwed,...(blockedNextStep===undefined ? {} : {blockedNextStep}),stateContradiction:unwitnessedDispatch,canSynthesize,canFinalize,canRequestContinuation,
-    mustFinalize:canFinalize && finishedReview,
+    hasKnownNextStep:continuationDecisionOwed || reviewSettlementPending,...(blockedNextStep===undefined ? {} : {blockedNextStep}),stateContradiction:unwitnessedDispatch,canSynthesize,canFinalize,canRequestContinuation,
     hasPendingInput: hasQueue,hasPendingInterjections:typeof goal.interjection_watermark==='number',hasQueuedInterjectionInspection:queuedInterjections, needsInspection: n(work,"active")>0 && (typeof goal.pending_inspection_signature==='string'
       || typeof goal.business_signature==='string' && goal.business_signature!==businessSignature
       || goal.business_signature===null && n(work,'failed')>0 && goal.inspected_business_signature!==businessSignature),

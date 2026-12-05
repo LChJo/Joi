@@ -1,4 +1,6 @@
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
+import { goalAcceptanceObligations } from "./sqlite-goal-acceptance.js";
+import { readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
 import { goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 import type { DatabaseSync } from "node:sqlite";
 import { harnessReviewInputIdSql } from "./sqlite-joi-harness-review-identity.js";
@@ -40,7 +42,7 @@ function mapClosedInboxRow(row: Row): JoiInboxRecord {
 export function closeHistoricalReviewInTransaction(connection: DatabaseSync, inputId: string): JoiInboxRecord | null {
   const now = new Date().toISOString();
   const gate = connection.prepare(`
-    SELECT m.goal_input_id, rs.revision
+    SELECT m.goal_input_id, rs.revision, r.input_id AS review_input_id
       FROM joi_harness_maps m
       JOIN joi_goal_result_sets rs ON rs.original_input_id = m.goal_input_id
       JOIN joi_current_goal_outcomes o ON o.input_id = m.goal_input_id AND o.result_revision = rs.revision
@@ -68,7 +70,9 @@ export function closeHistoricalReviewInTransaction(connection: DatabaseSync, inp
        AND (r.input_id IS NULL OR r.status IN ('PENDING', 'FAILED', 'CONSUMED', 'ROUTED', 'CLARIFICATION_REQUIRED'))
        AND NOT EXISTS (SELECT 1 FROM joi_turns t
                         WHERE t.input_id = r.input_id AND t.status IN ('PENDING', 'RUNNING', 'WAITING'))`).get(inputId) as Row | undefined;
-  if (gate === undefined || !hasCurrentGoalSynthesisCoverage(connection,inputId)) return null;
+  if (gate === undefined || !hasCurrentGoalSynthesisCoverage(connection,inputId)
+    || readGoalClosureFacts(connection, inputId, typeof gate.review_input_id === "string" ? { inputId: gate.review_input_id } : {}).pending
+    || !goalAcceptanceObligations(connection,inputId).satisfied) return null;
   connection.prepare(`UPDATE joi_harness_maps
     SET status = 'CLEARED', cleared_at = ?, revision = revision + 1, updated_at = ?
     WHERE goal_input_id = ? AND status = 'ACTIVE'`).run(now, now, inputId);

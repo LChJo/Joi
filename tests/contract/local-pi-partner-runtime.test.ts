@@ -596,7 +596,8 @@ describe("Pi partner engine runtime", () => {
     // `token=value`, not JSON's `"token":"value"`, so these sentinels stay greppable here.
     expect(traces).toHaveLength(1);
     expect(traces[0]?.command).toContain("/PRIVATE/a/b/live-secret.txt");
-    expect(traces[0]?.command).toContain("PRIVATE_TOOL_ARGUMENT");
+    expect(traces[0]?.command).not.toContain("PRIVATE_TOOL_ARGUMENT");
+    expect(traces[0]?.command).toContain('"token":"[redacted]"');
     expect(traces[0]?.result).toContain("PRIVATE_TOOL_RESULT");
     expect(traces[0]).toMatchObject({ isError: false, toolName: "read", truncated: false });
     // The opaque id is the one thing both surfaces share: it is a correlation key, not a payload.

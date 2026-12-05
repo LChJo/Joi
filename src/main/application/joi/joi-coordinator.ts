@@ -95,7 +95,7 @@ function stripDirectOutcomeMarker(text: string): string {
 }
 
 const EMPTY_COMPLETION_REPAIR_PROMPT = [
-  "[joi completion repair] Your preceding direct response did not contain a visible final answer.",
+  "[joi completion repair] The preceding execution did not contain a visible final answer.",
   "Continue the same persisted request without repeating side effects or lookup calls.",
   "Emit the concise final answer for the user now; if tools were used, keep the already committed outcome.",
 ].join(" ");
@@ -455,6 +455,7 @@ export class JoiCoordinator {
         + ". Their lasting requirements were already classified. Read assignedWork for the cited spans, inspect each owning Work and its result, and handle only unfinished one-time actions before ending this turn; do not reapply the lasting changes.";
     }
     let repair: ReasoningRepair | undefined;
+    let finalDelivery: { messageId: string } | undefined;
     let partnerReviewContext: string | undefined;
     if (isGoalSynthesis) prompt += `\n\n${SYNTHESIS_TEXT_DECISION_INSTRUCTIONS}`;
     if (input.resolvedAction !== undefined && contract !== undefined) {
@@ -500,11 +501,12 @@ export class JoiCoordinator {
         turnStrategyInstructions = strategy?.instructions ?? "";
       try {
         let attemptCompletionText = "";
+        finalDelivery = undefined;
         // Per-pass facts: a repair pass must be judged on its own output, not on the
         // cumulative history of earlier passes in the same Turn. Held in an object so the
         // compiler does not narrow them to their initial literals — the assignments that
         // can make them true happen in the stream callback below.
-        const pass = { committedOutcome: false, observedToolCalls: 0 };
+        const pass = { committedOutcome: false, observedToolCalls: 0, finalOutput: false };
         const finishedTurnIds = new Set<string>();
         await this.dependencies.runtime.startTurn({
             executionScope: "turn",
@@ -528,6 +530,11 @@ export class JoiCoordinator {
               if (event.type === "text_delta" && event.delta.length > 0) {
                 outputProgress.started = true;
                 attemptCompletionText += event.delta;
+              }
+              if (event.type === "final_output") {
+                pass.finalOutput = true;
+                attemptCompletionText = event.text;
+                finalDelivery = event.text.trim() === "" || event.messageId === undefined ? undefined : { messageId: event.messageId };
               }
               if (event.type === "tool_started") {
                 if (joiToolCapability(event.toolName).effect !== "OBSERVATION" || observedToolCalls.has(event.toolCallId)) observationState.only = false;
@@ -641,7 +648,7 @@ export class JoiCoordinator {
             }),
             turnId,
           });
-          if (normalizeCompletionSummary(attemptCompletionText) !== "") completionText = attemptCompletionText;
+          if (pass.finalOutput || normalizeCompletionSummary(attemptCompletionText) !== "") completionText = attemptCompletionText;
           if (signal?.aborted) throw new DomainError("joi_turn_aborted", "joi turn was canceled.");
           if((dispatchFailureReason===undefined||dispatchFailureReason==='goal_requirements_pending')&&await this.dependencies.store.deferInterjectionTurn?.(inputId,turnId))return;
           if (evidenceRead.inactive) throw new DomainError("goal_evidence_turn_inactive", "This turn can no longer read evidence.");
@@ -901,10 +908,12 @@ export class JoiCoordinator {
       persistingOutcome = true;
       const complete=this.dependencies.store.finalizeInput?.bind(this.dependencies.store) ?? this.dependencies.store.completeInput.bind(this.dependencies.store);
       const completion = await complete(inputId, turnId, isGoalSynthesis ? {
+        ...(finalDelivery === undefined ? {} : { finalDelivery }),
         ...(committedSynthesisState === undefined ? {} : { synthesisState: committedSynthesisState }),
         completionSummary,
         outcome: synthesisOutcome ?? "RESULT_BLOCKED",
       } : directOutcome === undefined ? undefined : {
+        ...(finalDelivery === undefined ? {} : { finalDelivery }),
         completionSummary,
         ...(committedTurnOutcome === directOutcome ? { committedByTool: true } : {}),
         outcome: directOutcome,

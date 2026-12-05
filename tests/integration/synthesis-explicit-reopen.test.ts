@@ -18,7 +18,7 @@ describe("AC-43/48 explicit synthesis reconsideration", () => {
   it.each([
     { outcome: "RESULT_BLOCKED", requirementsRevision: 0 }, { outcome: "RESULT_CONTINUE", requirementsRevision: 0 },
     { outcome: "RESULT_BLOCKED", requirementsRevision: 1 }, { outcome: "RESULT_CONTINUE", requirementsRevision: 1 },
-  ] as const)("reconsiders $outcome at q$requirementsRevision once per explicit retry without repeating Work", async ({ outcome, requirementsRevision }) => {
+  ] as const)("continues $outcome at q$requirementsRevision through its current retry contract without repeating Work", async ({ outcome, requirementsRevision }) => {
     const fixture = await createGoalEvidenceFixture([{}]);
     try {
       if (requirementsRevision > 0) fixture.database.transaction(db => {
@@ -31,6 +31,15 @@ describe("AC-43/48 explicit synthesis reconsideration", () => {
       const enqueue = () => fixture.database.transaction(db => enqueueGoalResultSynthesis(db, "goal", fixture.workbenchId, fixture.clock.now().toISOString()));
       expect(enqueue()).toBeNull();
       fixture.clock.advance(1000);
+      if (outcome === "RESULT_BLOCKED") {
+        expect(await fixture.inbox.retry("goal", {})).toMatchObject({ inputId: "goal", status: "PENDING" });
+        expect(await fixture.inbox.retry("goal", {})).toBeNull();
+        expect(enqueue()).toBeNull();
+        expect(fixture.database.transaction(db => db.prepare("SELECT synthetic_input_id FROM joi_goal_result_sets WHERE original_input_id='goal'").get()?.synthetic_input_id)).toBe(fixture.inputId);
+        expect(fixture.database.transaction(db => db.prepare("SELECT input_id FROM joi_inbox_messages WHERE status='PENDING'").all())).toEqual([{ input_id: "goal" }]);
+        expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM work_items").get())?.n).toBe(1);
+        return;
+      }
       expect(await fixture.inbox.retry("goal", {})).toMatchObject({ inputId: "goal", status: "CONSUMED" });
       const owner = fixture.database.transaction(db => db.prepare("SELECT synthetic_input_id FROM joi_goal_result_sets WHERE original_input_id='goal'").get()?.synthetic_input_id);
       expect(typeof owner).toBe("string");
@@ -57,7 +66,7 @@ describe("AC-43/48 explicit synthesis reconsideration", () => {
   it("distinguishes successive explicit retries when the clock remains at one millisecond", async () => {
     const fixture = await createGoalEvidenceFixture([{}]);
     try {
-      await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", { completionSummary: "FIRST_REVIEW", outcome: "RESULT_BLOCKED" });
+      await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", { completionSummary: "FIRST_REVIEW", outcome: "RESULT_CONTINUE" });
       const owners = [fixture.inputId];
       for (let index = 0; index < 2; index += 1) {
         expect(await fixture.inbox.retry("goal", {})).toMatchObject({ status: "CONSUMED" });
@@ -66,7 +75,7 @@ describe("AC-43/48 explicit synthesis reconsideration", () => {
         owners.push(owner);
         const turnId = `retry-turn-${String(index)}`;
         await fixture.inbox.createTurn({ inputId: owner, workbenchId: fixture.workbenchId, turnId, sessionId: "retry-session", createdAt: fixture.clock.now().toISOString() });
-        expect(await fixture.inbox.completeInput(owner, turnId, { completionSummary: `Review ${String(index)}`, outcome: "RESULT_BLOCKED" })).toMatchObject({ goalOutcomePersisted: true });
+        expect(await fixture.inbox.completeInput(owner, turnId, { completionSummary: `Review ${String(index)}`, outcome: "RESULT_CONTINUE" })).toMatchObject({ goalOutcomePersisted: true });
         expect(fixture.database.transaction(db => enqueueGoalResultSynthesis(db, "goal", fixture.workbenchId, fixture.clock.now().toISOString()))).toBeNull();
       }
       expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM work_items").get())?.n).toBe(1);

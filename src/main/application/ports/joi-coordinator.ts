@@ -64,6 +64,8 @@ export interface JoiPendingInput {
 export type JoiCompletionOutcome = "DIRECT_ANSWER" | "TEAM_READY" | GoalSynthesisOutcome;
 
 export interface JoiInputCompletion {
+  /** Private canonical message establishing the delivered output. */
+  finalDelivery?: { messageId: string };
   synthesisState?: GoalSynthesisDraft;
   completionSummary: string;
   outcome: JoiCompletionOutcome;

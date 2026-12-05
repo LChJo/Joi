@@ -1,5 +1,5 @@
 import { joiToolCapability, type JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
-import type { GoalRequirements, RequirementsUpdate } from "../../domain/work/goal-requirements.js";
+import { requiresDistinctAcceptance, type GoalRequirements, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { } from "@earendil-works/pi-ai";
@@ -26,6 +26,7 @@ const requirementUpdateDescription = [
   "Merge effective user requirements after reading every new input page. Keep unmentioned requirements. Replacement/retirement requires a new explicit user correction cited by sourceRevision and an exact quote (preferred) or UTF-16 start/end offsets.",
   "Mark explicitUserCorrection=true only for a clear user correction; checkpoint requirements from long sources page by page. Split durable rules from corrections limited to a named edition, draft or occurrence.",
   "Use lifetime=EXECUTION only when the cited input explicitly limits the requirement to the occurrence or recovery in which it was given; omit it for durable, future-directed or ambiguous scope.",
+  "For each new mandatory requirement classify acceptanceReview from that same trusted source: SYNTHESIS when Joi may assess the evidence, INDEPENDENT_REVIEW when a distinct reviewer is required, USER_APPROVAL when the user must approve. Leave ambiguous authority unspecified. Preserve existing review authority; changing it requires a new explicit user correction. Your own preference for more review is not a user requirement.",
   "For an older requirement accidentally stored as durable, expiredExecutionRepairs may remove it only if a newer scheduled occurrence exists and you have reread its entire exact original source span in this Turn (all pages it crosses) and confirmed the entire requirement was explicitly limited to the ended occurrence.",
   "Prior Turn read receipts are not sufficient. Set explicitOccurrenceScope=true; never repair based on age or a model's prior interpretation alone. Record objective, delivery requirements, all mandatory constraints and preferences; do not turn your own verification methods or quality thresholds into mandatory requirements.",
   "Classify each reply by meaning in the current goal. Handle one-off questions, status checks, resume nudges and individual task choices in this turn or its assigned Work; omit them from durable upserts and history.",
@@ -43,6 +44,7 @@ const requirementUpdateDescription = [
 export function withGoalRequirementsTools(tools: AgentTool[], input: {
   requirements?: GoalRequirementsRepository;
   goalInputId: string;
+  inputId?: string;
   workbenchId: string;
   turnId: string;
   interjectionInspection?: boolean;
@@ -66,6 +68,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
     upserts: Type.Array(Type.Object({ id: Type.String({ minLength: 1, maxLength: 120 }), text: Type.String({ minLength: 1 }),
       kind: Type.Union([Type.Literal("OBJECTIVE"), Type.Literal("DELIVERABLE"), Type.Literal("CONSTRAINT"), Type.Literal("PREFERENCE")]),
       mandatory: Type.Boolean(), scope: Type.Union([Type.Literal("GLOBAL"), Type.Literal("SCOPED")]),
+      acceptanceReview: Type.Optional(Type.Union([Type.Literal("SYNTHESIS"), Type.Literal("INDEPENDENT_REVIEW"), Type.Literal("USER_APPROVAL")])),
       lifetime: Type.Optional(Type.Literal("EXECUTION")), historyKind: Type.Optional(Type.Literal("LESSON")),
       goalImpact: Type.Optional(Type.Union([Type.Literal("FINAL_ACCEPTANCE"), Type.Literal("CONTINUING_RULE"), Type.Literal("CONTINUING_PREFERENCE")],
         { description: "Required for durable changes from user replies: what remains applicable after the named operation finishes?" })), source,
@@ -123,8 +126,11 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
       execute: async (id, args, signal, onUpdate) => {
         try {
           const revision = (args as { requirementsRevision?: number }).requirementsRevision;
-          if (versioned) await store.assertReady(input.goalInputId, revision);
+          const readyContract = versioned ? await store.assertReady(input.goalInputId, revision) : null;
           const argsRecord = args as { workId?: string; sourceWorkId?: string; reason?: string; outcome?: string };
+          if (tool.name === "turn_complete" && (argsRecord.outcome === "DIRECT_ANSWER" || argsRecord.outcome === "TEAM_READY")
+            && (input.inputId === input.goalInputId || input.inputId?.startsWith("joi_goal_resume:goal:") === true)
+            && requiresDistinctAcceptance(readyContract?.requirements ?? [])) throw new DomainError("goal_requirements_distinct_acceptance_required", "Use a Work-backed delivery followed by the required review or explicit approval.");
           const targetId = argsRecord.workId ?? argsRecord.sourceWorkId;
           if (targetId !== undefined && tool.name.startsWith("work_")) {
             const target = (await matchingWork({ workId: targetId }))[0];
@@ -163,6 +169,7 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
               ? "Read assignedWork for the cited reply. Reuse its Work and inspect its result or remaining targets before recovery. A completed batch is already handled."
               : error.code === "goal_requirements_repair_source_unread"
               ? "Reread the entire cited original source span using goal_read_inputs in this Turn, including every page it crosses. Then retry the repair, or leave the requirement unchanged if its expired scope is uncertain. Do not ask the user to supply internal fields."
+              : error.code === "goal_requirements_distinct_acceptance_required" ? "Do not complete directly. Arrange a Work-backed deliverable; the current acceptance authority requires independent review or explicit user approval."
               : "Read remaining trusted source pages, incrementally merge requirements, refresh outdated queued Work using work_list_goal/work_read_brief/work_update_brief, then retry with requirementsRevision copied exactly from contract.revision or goal_update_requirements' returned revision. Do not use sourceRevision or processedSourceRevision and do not infer an increment. Do not ask the user to supply internal fields." });
         }
       },

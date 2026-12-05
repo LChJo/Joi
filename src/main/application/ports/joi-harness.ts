@@ -133,6 +133,11 @@ export interface JoiHarnessScan {
 
 /** Deterministic write surface used by the traversal. Never reasons and never dispatches. */
 export interface JoiHarnessWriter {
+  settleCompletion?(input: { digest: HarnessReviewDigest; now: string }): Promise<{
+    action: "FINALIZED" | "REVIEW" | "WAIT";
+    candidate: "FINALIZE" | "REVIEW" | "WAIT";
+    reasonCode: string;
+  }>;
   clearTrivialMap(input: { goalInputId: string; now: string }): Promise<boolean>;
   createMap(input: { workbenchId: string; goalInputId: string; now: string }): Promise<boolean>;
   enqueueReview(input: { digest: HarnessReviewDigest; now: string }): Promise<string | null>;
@@ -156,6 +161,7 @@ export interface JoiHarnessStore {
     turnId: string;
   }): Promise<{ pathId: string; status: HarnessPathStatus }>;
   clearMap(input: { goalInputId: string; turnId: string }): Promise<boolean>;
+  readCompletionObligations?(goalId: string): Promise<{ evidenceComplete: boolean; independentPending: boolean; approvalPending: boolean; approvalQuestionActive: boolean }>;
   graduateFog(input: {
     fogId: string;
     goalInputId: string;

@@ -10,10 +10,13 @@ import type { GoalInspectionCapacityReader } from "../../application/ports/goal-
 import type { JoiActivityDto, WorkbenchProposalDto } from "../../../shared/joi.js";
 import { needsWorkbenchChoice, parseWorkbenchProposal } from "../../../shared/workbench-choice.js";
 import { DomainError } from "../../domain/errors.js";
-import { assertCurrentRequirements, hasOnlyInitialRequirementSource } from "../../domain/work/goal-requirements.js";
+import { assertCurrentRequirements, hasOnlyInitialRequirementSource, requiresDistinctAcceptance } from "../../domain/work/goal-requirements.js";
 import { assessGoalSynthesis, hasCurrentGoalSynthesisCoverage, buildGoalSynthesisState, readStoredSynthesisState } from "./sqlite-goal-synthesis-state.js";
 import { assertMaterialContinuationDraft, type GoalSynthesisDraft, type GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import { normalizeCompletionSummary } from "../../application/partners/agent-conversation-presentation.js";
+import { recordGoalDelivery } from "./sqlite-goal-completion.js";
+import { ensureGoalAcceptanceQuestion, goalAcceptanceObligations, isGoalAcceptanceQuestionId } from "./sqlite-goal-acceptance.js";
+import { readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
 import type { JoiInputCompletion } from "../../application/ports/joi-coordinator.js";
 import { normalizeJoiFailureReasonCode } from "../../application/joi/joi-input-failure.js";
 import { cascadeDependencyCancellation } from "./sqlite-work-dependency-cascade.js";
@@ -222,6 +225,14 @@ function projectActiveGoalQuestion(connection: DatabaseSync, question: UserQuest
     WHERE goal_input_id = ? AND input_id LIKE 'joi_goal_resume:goal:%' AND status = 'PENDING'`).run(now,goalId);
 }
 
+/** All successful review paths check the current acceptance obligations; a human approval becomes a real user gate. */
+export function admitGoalAcceptance(connection: DatabaseSync, goalId: string, now: string): boolean {
+  if (goalAcceptanceObligations(connection, goalId).satisfied) return true;
+  const question = ensureGoalAcceptanceQuestion(connection, goalId, now);
+  if (question !== undefined) projectActiveGoalQuestion(connection, question, now);
+  return false;
+}
+
 /**
  * How long a run may go without a heartbeat before its owner is presumed gone. The dispatch
  * actor beats every 30 seconds while a run is in flight, so this is ten missed beats: long
@@ -348,7 +359,8 @@ function clearCompletedReviewMap(connection: DatabaseSync, goalInputId: string, 
             AND o.disposition = 'COMPLETED'
             AND o.completed_at >= COALESCE(goal.reopened_at, goal.created_at)
        )`).get(goalInputId, turnId);
-  if (eligible === undefined || !hasCurrentGoalSynthesisCoverage(connection,goalInputId)) return false;
+  if (eligible === undefined || !hasCurrentGoalSynthesisCoverage(connection,goalInputId) || readGoalClosureFacts(connection, goalInputId, { turnId }).pending
+    || !admitGoalAcceptance(connection, goalInputId, now)) return false;
   return connection.prepare(`UPDATE joi_harness_maps SET status='CLEARED',cleared_at=?,revision=revision+1,updated_at=?
     WHERE goal_input_id=? AND status='ACTIVE'`).run(now,now,goalInputId).changes === 1;
 }
@@ -1381,6 +1393,11 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           enqueueGoalRequirementsReview(connection, requirements, now);
         }
       }
+      if ((completion?.outcome === "DIRECT_ANSWER" || completion?.outcome === "TEAM_READY")
+        && (checkpoint?.goal_input_id === inputId || inputId.startsWith("joi_goal_resume:goal:"))
+        && requiresDistinctAcceptance(requirements?.requirements ?? [])) {
+        throw new DomainError("goal_requirements_distinct_acceptance_required", "Use a Work-backed delivery and its required independent review or explicit human approval before completing this goal.");
+      }
       // A user retry reuses the goal id, so its prior result row remains present. A Turn that
       // finishes without adding Work must not inherit that old completion as its own outcome.
       // An explicit direct answer may close a follow-up about the existing evidence; an inferred
@@ -1524,6 +1541,8 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`).run(
           synthesis.goal_input_id, synthesis.result_revision, requirements?.revision ?? 0, disposition, summary, committedAt, JSON.stringify(synthesisState),
         );
+        recordGoalDelivery(connection, { goalId: synthesis.goal_input_id, turnId, resultRevision: synthesis.result_revision,
+          requirementsRevision: requirements?.revision ?? 0, completion, now });
         connection.prepare(`UPDATE joi_goal_result_sets SET synthesized_revision = ?, synthesized_requirements_revision = ?, updated_at = ?
           WHERE original_input_id = ? AND revision = ?`).run(
           synthesis.result_revision, requirements?.revision ?? null, now, synthesis.goal_input_id, synthesis.result_revision,
@@ -1894,7 +1913,27 @@ function applyAnsweredGoalQuestionInTransaction(connection: DatabaseSync, questi
   const row = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(goalId);
   if (row?.canceled_at !== null || row.dismissed_at !== null || row.failed_at !== null) return null;
   const queue = goalQuestions(connection, goalId);
-  const unapplied = queue.filter(item => item.status === "ANSWERED" && item.delivery === "PENDING" && item.answer !== undefined);
+  if (isGoalAcceptanceQuestionId(questionId)) {
+    const question = queue.find(item => item.questionId === questionId && item.status === "ANSWERED" && item.delivery === "PENDING" && item.answer !== undefined);
+    if (question === undefined) return mapRow(row);
+    // Approval is a decision about the existing delivery, not a new requirements source.
+    const current = goalAcceptanceObligations(connection, goalId);
+    connection.prepare(`UPDATE user_questions SET delivery='DELIVERED',payload_json=json_set(payload_json,'$.delivery','DELIVERED') WHERE question_id=? AND status='ANSWERED'`).run(questionId);
+    const opened = connection.prepare(`UPDATE joi_goal_execution_gates SET status='OPEN',resume_input_id=NULL,answered_at=?,updated_at=?
+      WHERE goal_input_id=? AND question_id=? AND question_version=? AND status='WAITING_INPUT'`).run(now, now, goalId, questionId, question.version);
+    if (opened.changes === 1) {
+      connection.prepare(`UPDATE joi_inbox_messages SET status='CONSUMED',clarification_reason_code=NULL,clarification_prompt=NULL,updated_at=?
+        WHERE input_id=? AND status='CLARIFICATION_REQUIRED' AND clarification_reason_code='question_required'`).run(now, goalId);
+      const approved = question.answer?.source === "USER" && question.answer.selectedOptionIds.length === 1 && question.answer.selectedOptionIds[0] === "approve";
+      if (current.approvalQuestionId === questionId && !approved) connection.prepare(`UPDATE joi_goal_liveness
+        SET paused_reason='goal_completion_approval_declined',next_check_at=NULL,updated_at=? WHERE goal_input_id=?`).run(now, goalId);
+      const next = activateQueuedGoalQuestion(connection, goalId, now);
+      if (next !== null) return next;
+    }
+    const updated = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id=?").get(goalId);
+    return updated === undefined ? null : mapRow(updated);
+  }
+  const unapplied = queue.filter(item => !isGoalAcceptanceQuestionId(item.questionId) && item.status === "ANSWERED" && item.delivery === "PENDING" && item.answer !== undefined);
   if (unapplied.length === 0) return mapRow(row);
   if (connection.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id = ? LIMIT 1").get(goalId) === undefined) {
     appendGoalRequirementSource(connection, goalId, String(row.body), "LEGACY");
@@ -1929,7 +1968,7 @@ function applyAnsweredGoalQuestionInTransaction(connection: DatabaseSync, questi
     return projected === undefined ? null : mapRow(projected);
   }
   if (queue.some(item => item.status === "QUEUED")) return null;
-  const last = queue.findLast(item => item.status === "ANSWERED" || item.status === "CANCELED");
+  const last = queue.findLast(item => !isGoalAcceptanceQuestionId(item.questionId) && (item.status === "ANSWERED" || item.status === "CANCELED"));
   if (last === undefined) throw new Error("goal_question_answer_missing");
   connection.prepare(`UPDATE joi_goal_execution_gates SET question_id = ?, question_version = ?, status = 'WAITING_INPUT', resume_input_id = NULL
     WHERE goal_input_id = ?`).run(last.questionId,last.version,goalId);

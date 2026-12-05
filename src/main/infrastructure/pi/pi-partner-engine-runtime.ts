@@ -69,7 +69,7 @@ const askUserParameters = Type.Object({
 const MUTATING_TOOLS = new Set(["bash", "edit", "write", ...PI_AGENT_BROWSER_TOOLS]);
 
 function createWorkHandoffTool(tracker: RunTracker): AgentTool {
-  return { name: "work_handoff",label: "Record Work handoff",description: "Optionally record private result metadata: conclusion, requirement/evidence/artifact identifiers, unresolved issues and conflicts. This does not finish the execution or claim acceptance. Deliver the user's answer normally.",
+  return { name: "work_handoff",label: "Record Work handoff",description: "Optionally record private result metadata: conclusion, requirement/evidence/artifact identifiers, unresolved issues and conflicts. For an expressly assigned independent review only, record reviewVerdict ACCEPTED or REJECTED for the exact assigned scope and evidence. This is a semantic review verdict, not host verifier acceptance. Deliver the user's answer normally.",
     parameters: Type.Unsafe<WorkHandoff>(WORK_HANDOFF_SCHEMA),execute: (_id,parameters) => {
       tracker.handoff = parseWorkHandoff(parameters);
       return Promise.resolve({ content: [{ type: "text",text: "Private result metadata recorded. Acceptance is evaluated separately." }],details: {} });

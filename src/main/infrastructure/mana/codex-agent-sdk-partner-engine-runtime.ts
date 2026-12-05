@@ -5,7 +5,7 @@ import { assertCodexWorkspaceProtocol } from "./codex-workspace-capabilities.js"
 import { nativeCheckpointAvailable } from "./native-checkpoint-store.js";
 import { preserveNativeRunFailure, publishNativeProgress, publishNativeToolTrace } from "./native-agent-output.js";
 import { NATIVE_COMPLETION_INSTRUCTION, NATIVE_COMPLETION_SCHEMA, parseNativeCompletion, type NativeCompletion } from "./native-completion-handoff.js";
-import { WORK_HANDOFF_SCHEMA } from "../../domain/work/work-handoff.js";
+import { STRICT_WORK_HANDOFF_SCHEMA } from "../../domain/work/work-handoff.js";
 
 import { DomainError } from "../../domain/errors.js";
 import { DEFAULT_CODEX_PERMISSIONS, type PartnerRevision } from "../../domain/partners/partner.js";
@@ -45,7 +45,7 @@ export interface CodexAgentSdkSurface { create(options: CodexOptions): CodexClie
 const CODEX_MUTATING_TOOLS = new Set(["apply_patch", "shell"]);
 const WRITE_PROTOCOL_SCHEMA = { type: "object", additionalProperties: false, required: ["disposition", "body", "handoff"], properties: {
   disposition: { type: "string", enum: ["COMPLETED", "WRITE_REQUIRED"] }, body: { type: "string" },
-  handoff: { anyOf: [WORK_HANDOFF_SCHEMA, { type: "null" }] },
+  handoff: { anyOf: [STRICT_WORK_HANDOFF_SCHEMA, { type: "null" }] },
 } };
 const WRITE_PROTOCOL_PROMPT = "Execute the analysis in read-only sandbox. Read-only shell commands inside the native read-only sandbox are permitted for inspection. Do not request writing for an inspection. Only if completing the assigned task objectively requires a workspace mutation, return {\"disposition\":\"WRITE_REQUIRED\",\"body\":\"\",\"handoff\":null} for the runtime's permission and lease checks. Otherwise return {\"disposition\":\"COMPLETED\",\"body\":\"your complete final answer\",\"handoff\":<private semantic handoff>}. Do not mark an unfinished task COMPLETED or include proposed edits or writing instructions in the final answer.";
 

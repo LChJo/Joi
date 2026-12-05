@@ -189,6 +189,30 @@ function validResultReadIds(connection: DatabaseSync, goalInputId: string, state
   return new Set(readRows.map(row => String(row.result_id)));
 }
 
+/** Automatic acceptance requires contiguous coverage of the current immutable stored body, not merely a read receipt. */
+export function hasCompleteGoalEvidenceReads(connection: DatabaseSync, input: {
+  goalInputId: string; resultRevision: number; requirementsRevision: number; resultIds: readonly string[];
+}): boolean {
+  const ids = [...new Set(input.resultIds)];
+  if (ids.length === 0) return false;
+  const bodies = connection.prepare(`SELECT r.result_id,LENGTH(b.body) AS body_length
+    FROM work_results r JOIN work_items w ON w.work_id=r.work_id JOIN work_result_bodies b ON b.body_ref=r.body_ref
+    WHERE w.input_id=? AND r.result_id IN (SELECT value FROM json_each(?))`).all(input.goalInputId, JSON.stringify(ids));
+  if (bodies.length !== ids.length) return false;
+  const ranges = connection.prepare(`SELECT e.result_id,e.start_offset,e.end_offset FROM joi_goal_evidence_reads e
+    JOIN work_results r ON r.result_id=e.result_id AND r.body_ref=e.source_ref
+    WHERE e.goal_input_id=? AND e.requirements_revision=? AND e.result_revision<=?
+      AND e.result_id IN (SELECT value FROM json_each(?)) ORDER BY e.result_id,e.start_offset,e.end_offset`)
+    .all(input.goalInputId, input.requirementsRevision, input.resultRevision, JSON.stringify(ids));
+  const covered = new Map<string, number>();
+  for (const range of ranges) {
+    const id = String(range.result_id), end = covered.get(id) ?? 0;
+    if (Number(range.start_offset) > end) continue;
+    covered.set(id, Math.max(end, Number(range.end_offset)));
+  }
+  return bodies.every(body => Number(body.body_length) > 0 && covered.get(String(body.result_id)) === Number(body.body_length));
+}
+
 function collectMandatoryCoverage(connection: DatabaseSync, contract: GoalRequirements, state: GoalSynthesisState,
   evidence: Map<string, ResultEvidence>) {
   const mandatory = contract.requirements.filter(requirement => requirement.mandatory).map(requirement => requirement.id);

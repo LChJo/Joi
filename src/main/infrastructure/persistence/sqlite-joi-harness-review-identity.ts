@@ -17,3 +17,8 @@ export function harnessReviewInputIdSql(goalExpression: string, resultRevisionEx
     || COALESCE((SELECT ':q' || revision FROM joi_goal_requirements WHERE goal_input_id = ${goalExpression}), '')
     || COALESCE((SELECT ':resume:' || review_recovery_epoch FROM joi_harness_maps WHERE goal_input_id = ${goalExpression}), '')`;
 }
+
+/** Shared scan and settlement predicate, with m = map and rs = result set. */
+export const REVIEW_UNSEEN_SQL = `(rs.revision > m.reviewed_revision OR (m.review_recovery_epoch IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM joi_inbox_messages epoch_review
+    WHERE epoch_review.input_id = ${harnessReviewInputIdSql("m.goal_input_id", "rs.revision")})))`;

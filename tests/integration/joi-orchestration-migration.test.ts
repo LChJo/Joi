@@ -35,6 +35,33 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("adds completion receipts without declaring legacy delivery or changing settled goals", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-closure-upgrade-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const previousMigrations = path.join(root, "previous");
+    try {
+      await copyMigrationsThrough(previousMigrations, 137);
+      const previous = await openRuntimeDatabase({ databasePath, migrationsDirectory: previousMigrations });
+      try {
+        previous.transaction(db => {
+          db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,created_at,updated_at)
+            VALUES ('legacy-goal','legacy-goal','Synthetic legacy goal','CONSUMED','2026-12-01','2026-12-01')`).run();
+          db.prepare(`INSERT INTO joi_goal_outcomes(input_id,result_revision,disposition,completion_summary,completed_at,updated_at)
+            VALUES ('legacy-goal',1,'COMPLETED','Synthetic saved result','2026-12-01','2026-12-01')`).run();
+        });
+      } finally { previous.close(); }
+      const upgraded = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve("resources/migrations") });
+      try {
+        expect(upgraded.inspect().schemaVersion).toBe(await expectedSchemaVersion());
+        expect(upgraded.transaction(db => ({
+          deliveries: db.prepare("SELECT COUNT(*) AS count FROM joi_goal_delivery_receipts").get()?.count,
+          decisions: db.prepare("SELECT COUNT(*) AS count FROM joi_goal_completion_decisions").get()?.count,
+          outcome: db.prepare("SELECT disposition FROM joi_goal_outcomes WHERE input_id='legacy-goal'").get()?.disposition,
+          input: db.prepare("SELECT status FROM joi_inbox_messages WHERE input_id='legacy-goal'").get()?.status,
+        }))).toEqual({ deliveries: 0, decisions: 0, outcome: "COMPLETED", input: "CONSUMED" });
+      } finally { upgraded.close(); }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
   it("upgrades aggregated goal titles using original input and restores only cited AI history", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-reply-upgrade-"));
     const databasePath = path.join(root, "runtime.sqlite");
@@ -415,7 +442,7 @@ describe("JOI-01 non-destructive migration", () => {
             "113_goal_route_depth.sql","114_workbench_result_history.sql", "115_antigravity_subscription_model_source.sql",
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
             "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql","132_joi_leader_directions.sql","133_leader_execution_receipts.sql","134_goal_reply_history.sql",
-            "135_work_planned_layer.sql","136_goal_reply_work.sql",
+            "135_work_planned_layer.sql","136_goal_reply_work.sql","137_goal_interjections.sql","138_goal_completion_receipts.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

@@ -185,9 +185,10 @@ describe("semantic incremental synthesis state", () => {
     const outcome = reasonCode === "goal_synthesis_coverage_incomplete" ? "RESULT_CONTINUE" : "RESULT_SYNTHESIZED";
     const summary = outcome === "RESULT_CONTINUE"
       ? "The existing report is useful. Verify the missing appendix next." : "The verified report is ready.";
+    const dispositionTools: string[][] = [];
     const finish: FauxResponseFactory = context => {
-      expect(getCurrentTools(context.messages).map(tool => tool.name)).toEqual(["turn_complete"]);
-      return fauxAssistantMessage([fauxText(summary), fauxToolCall("turn_complete", { outcome })], { stopReason: "toolUse" });
+      dispositionTools.push(getCurrentTools(context.messages).map(tool => tool.name));
+      return fauxAssistantMessage([fauxText(summary), fauxToolCall("turn_complete", { outcome, finalOutput: summary })], { stopReason: "toolUse" });
     };
     faux.setResponses([
       context => {
@@ -200,10 +201,10 @@ describe("semantic incremental synthesis state", () => {
     let rejected = 0;
     const sessionStore = new SqlitePiReasoningSessionStore(fixture.database);
     const tools: ConstructorParameters<typeof PiReasoningRuntime>[0]["tools"] = [
-        { name: "turn_complete", label: "Complete", description: "Complete", parameters: Type.Object({ outcome: Type.String() }),
+        { name: "turn_complete", label: "Complete", description: "Complete", parameters: Type.Object({ outcome: Type.String(), finalOutput: Type.Optional(Type.String()) }),
           execute: (_id, args) => {
-            const { outcome: decision } = args as { outcome: string };
-            if (rejected === 2) return Promise.resolve({ content: [{ type: "text" as const, text: JSON.stringify({ outcome: decision }) }],
+            const { outcome: decision, finalOutput } = args as { outcome: string; finalOutput?: string };
+            if (rejected === 2) return Promise.resolve({ content: [{ type: "text" as const, text: JSON.stringify({ outcome: decision, finalOutput }) }],
               details: {}, terminate: true });
             const exhausted = ++rejected === 2;
             return Promise.resolve({ content: [{ type: "text" as const, text: JSON.stringify({ reasonCode, status: exhausted ? "FAILED" : "RETRY_REQUIRED" }) }],
@@ -242,6 +243,7 @@ describe("semantic incremental synthesis state", () => {
           completeInput: (id, turnId, completion) => fixture.inbox.completeInput(id, turnId, completion),
           requireClarification: (id, reason) => fixture.inbox.requireClarification(id, reason) } });
       await coordinator.handle(fixture.inputId);
+      expect(dispositionTools).toEqual([["turn_complete", "context_read_history"]]);
       expect(rejected).toBe(2);
       expect(faux.getPendingResponseCount()).toBe(0);
       expect(backup.getPendingResponseCount()).toBe(0);
@@ -276,13 +278,13 @@ describe("semantic incremental synthesis state", () => {
     const response = () => {
       modelCalls++;
       return fauxAssistantMessage([fauxText("The deliverable preserves the unresolved conflict."),
-        fauxToolCall("turn_complete", { outcome: "RESULT_CONTINUE" })], { stopReason: "toolUse" });
+        fauxToolCall("turn_complete", { outcome: "RESULT_CONTINUE", finalOutput: "The deliverable preserves the unresolved conflict." })], { stopReason: "toolUse" });
     };
     faux.setResponses([response, response]);
     const runtime = new PiReasoningRuntime({ model: faux.getModel(), models, thinkingLevel: "off",
       sessionStore: new SqlitePiReasoningSessionStore(fixture.database),
-      tools: () => [{ name: "turn_complete", label: "Complete", description: "Complete", parameters: Type.Object({ outcome: Type.String() }),
-        execute: () => Promise.resolve({ content: [{ type: "text" as const, text: JSON.stringify({ outcome: "RESULT_CONTINUE", status: "COMMITTED" }) }],
+      tools: () => [{ name: "turn_complete", label: "Complete", description: "Complete", parameters: Type.Object({ outcome: Type.String(), finalOutput: Type.String() }),
+        execute: (_id, args) => Promise.resolve({ content: [{ type: "text" as const, text: JSON.stringify({ outcome: "RESULT_CONTINUE", status: "COMMITTED", finalOutput: (args as { finalOutput: string }).finalOutput }) }],
           details: { synthesisState: correction && modelCalls === 1
             ? { ...state, claims: [{ statement: "PRIVATE_REJECTED_CLAIM", requirementIds: [], resultIds: ["invented-result"] }] } : state }, terminate: true }) }] });
     try {

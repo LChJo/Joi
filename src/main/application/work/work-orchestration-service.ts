@@ -23,6 +23,7 @@ import type {
 } from "../ports/work-orchestration.js";
 
 interface WorkRequest {
+  independentReview?: true;
   replyActionSources?: RequirementSource[];
   evidenceResultIds?: string[];
   executionNeeds?: WorkExecutionNeed[];
@@ -142,6 +143,12 @@ export class WorkOrchestrationService {
       }
       requireWorkInstructions(request.instructions);
       readExecutionNeeds(request.executionNeeds);
+      if (request.independentReview === true && (request.accessMode !== "READ" || request.instanceId !== undefined
+        || request.sessionPolicy === "RESIDENT" || request.allRequirements === true || (request.executionNeeds?.length ?? 0) !== 0
+        || (request.evidenceResultIds?.length ?? 0) === 0 || (request.requirementIds?.length ?? 0) === 0
+        || request.requirementIds?.some(id => !contract?.requirements.some(item => item.id === id && item.mandatory && item.acceptanceReview === "INDEPENDENT_REVIEW")) !== false)) {
+        throw new DomainError("goal_independent_review_assignment_invalid", "Assign a fresh read-only independent review to explicit independent-review requirements and stored evidence.");
+      }
       if (request.evidenceResultIds !== undefined) {
         if (this.dependencies.evidence === undefined) throw new DomainError("work_evidence_unavailable", "Evidence validation is unavailable.");
         await this.dependencies.evidence.assertReferences({ goalInputId: input.inputId, workbenchId: input.workbenchId, resultIds: request.evidenceResultIds });
@@ -187,17 +194,19 @@ export class WorkOrchestrationService {
       const request = input.work[index];
       if (request === undefined) throw new Error("work_request_missing");
       const plannedLayer = request.layer ?? lowestPlannedLayer;
+      const instructions = request.independentReview === true ? requireWorkInstructions(`${requireWorkInstructions(request.instructions)}\n\nIndependent review assignment: assess the exact pinned evidence and requirement IDs without modifying the subject. Report an explicit ACCEPTED or REJECTED reviewVerdict in the private handoff, preserve unresolved issues and conflicts, and cite the actual reviewed result IDs.`) : request.instructions;
       return {
         ...(plannedLayer === undefined ? {} : { plannedLayer }),
         ...(request.replyActionSources === undefined ? {} : { replyActionSources: request.replyActionSources }),
         acceptanceChecks: (request.acceptanceChecks ?? []).map((check) => ({ ...check })),
         ...(request.executionNeeds === undefined ? {} : { executionNeeds: readExecutionNeeds(request.executionNeeds) ?? [] }),
+        ...(request.independentReview === true ? { independentReview: true as const } : {}),
         briefVersion: contract == null ? 2 as const : 3 as const,
         ...(contract == null ? {} : {
           requirementsRevision: contract.revision, requirementIds: request.requirementIds ?? [], allRequirements: request.allRequirements ?? false,
         }),
         ...((request.evidenceResultIds ?? input.recovery?.evidenceResultIds) === undefined ? {} : { evidenceResultIds: [...new Set(request.evidenceResultIds ?? input.recovery?.evidenceResultIds ?? [])] }),
-        ...(request.instructions === undefined ? {} : { instructions: request.instructions }),
+        ...(instructions === undefined ? {} : { instructions }),
         workId: item.workId,
       };
     });

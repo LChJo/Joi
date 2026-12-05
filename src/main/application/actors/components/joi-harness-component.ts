@@ -132,6 +132,14 @@ export class JoiHarnessComponent implements ActorComponent {
 
   async #enqueueReviews(ctx: ActorTickContext): Promise<void> {
     for (const digest of await this.dependencies.scan.listReviewDigests()) {
+      const decision = await this.dependencies.writer.settleCompletion?.({ digest, now: ctx.now.toISOString() });
+      if (decision !== undefined) {
+        emitRuntimeDiagnostic(ctx.diagnostics, "joi.goal.completion_decided", {
+          goalInputId: digest.goalInputId, resultRevision: digest.resultRevision,
+          action: decision.action, candidate: decision.candidate, reasonCode: decision.reasonCode,
+        });
+        if (decision.action !== "REVIEW") continue;
+      }
       const inputId = await this.dependencies.writer.enqueueReview({ digest, now: ctx.now.toISOString() });
       if (inputId !== null) {
         emitRuntimeDiagnostic(ctx.diagnostics, "joi.harness.review_enqueued", {

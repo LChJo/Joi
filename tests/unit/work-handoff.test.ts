@@ -35,4 +35,10 @@ describe("private semantic Work handoff", () => {
     expect(parseWorkHandoff({ ...handoff, unresolved: "none" })).toEqual({ status: "INVALID" });
     expect(parseWorkHandoff(handoff)).toEqual({ status: "PROVIDED", handoff });
   });
+
+  it("retains an explicit semantic review verdict without treating it as verifier acceptance", () => {
+    const review = { ...handoff, unresolved: [], conflicts: [], reviewVerdict: "ACCEPTED" };
+    expect(parseWorkHandoff(review)).toEqual({ status: "PROVIDED", handoff: review });
+    expect(parseWorkHandoff({ ...review, reviewVerdict: "PASSED" })).toEqual({ status: "INVALID" });
+  });
 });

@@ -130,7 +130,7 @@ export function createJoiReasoningTools(input: {
   diagnostics?: RuntimeDiagnostics;
   /** Original goal input id; harness tools and goal-binding fall back to inputId when absent. */
   goalInputId?: string | undefined;
-  harness?: Pick<JoiHarnessStore, "chartPath" | "clearMap" | "graduateFog" | "nameDestination" | "noteFog" | "recordDecision">;
+  harness?: Pick<JoiHarnessStore, "chartPath" | "clearMap" | "graduateFog" | "nameDestination" | "noteFog" | "recordDecision" | "readCompletionObligations">;
   inputId: string;
   instances: Pick<PartnerInstanceManager, "dispose" | "ensure" | "list">;
   memory: Pick<PartnerWorkMemoryService, "digest">;
@@ -279,6 +279,7 @@ export function createJoiReasoningTools(input: {
       replyActionSources: Type.Optional(Type.Array(Type.Object({ sourceRevision: Type.Integer({ minimum: 2 }), start: Type.Integer({ minimum: 0 }), end: Type.Integer({ minimum: 1 }) },
         { description: "Bind a delegated one-off operation to its exact user reply span (UTF-16). Only this Work owns the batch. Include targets, authorization limits, per-target read-back and recovery in instructions." }), { minItems: 1, maxItems: 16 })),
       evidenceResultIds: Type.Optional(Type.Array(Type.String(), { uniqueItems: true, description: "Explicit stored result ids from this goal; these precede automatically selected dependency evidence." })),
+      independentReview: Type.Optional(Type.Literal(true, { description: "Only for an expressly required independent review. Use a different partner from all evidence producers, fresh ephemeral READ Work, exact requirementIds and evidenceResultIds; ask for the typed reviewVerdict in the handoff." })),
       requirementIds: Type.Optional(Type.Array(Type.String())),
       allRequirements: Type.Optional(Type.Boolean()),
       executionNeeds: Type.Array(Type.Union([Type.Literal("SHELL"), Type.Literal("FILE_WRITE")]), { uniqueItems: true, maxItems: 2, description: "Local execution needs: SHELL for CLI/commands; FILE_WRITE for creating or editing files including temporary scripts. [] for built-in reads or a text answer. Pi/Claude SHELL and every FILE_WRITE require WRITE accessMode. All new local WRITE Work acquires WRITE admission before execution. Respect explicit user read-only restrictions." }),
@@ -316,6 +317,7 @@ export function createJoiReasoningTools(input: {
             ...(item.replyActionSources === undefined ? {} : { replyActionSources: item.replyActionSources }),
             ...(item.evidenceResultIds === undefined ? {} : { evidenceResultIds: item.evidenceResultIds }),
             ...(item.requirementIds === undefined ? {} : { requirementIds: item.requirementIds }),
+            ...(item.independentReview === true ? { independentReview: true as const } : {}),
             ...(item.allRequirements === undefined ? {} : { allRequirements: item.allRequirements }),
             acceptanceChecks: item.acceptanceChecks,
             accessMode: item.accessMode,
@@ -840,6 +842,8 @@ export function createJoiReasoningTools(input: {
     parameters: userAskParameters,
   };
   const turnCompleteParameters = Type.Object({
+    finalOutput: Type.Optional(Type.String({ minLength: 1, maxLength: 64_000, pattern: "\\S",
+      description: "Complete user-facing final delivery. Use this to commit the actual confirmed answer or registered artifact handoff; progress prose is not a final result." })),
     synthesisState: Type.Optional(Type.Unsafe<GoalSynthesisDraft>(GOAL_SYNTHESIS_STATE_SCHEMA)),
     outcome: Type.Union([
       Type.Literal("DIRECT_ANSWER"),
@@ -851,7 +855,7 @@ export function createJoiReasoningTools(input: {
     ]),
   });
   const turnCompleteTool: AgentTool<typeof turnCompleteParameters> = {
-    description: "Commit a tool-using Turn. DIRECT_ANSWER is for a direct question or a completed bounded leader check; TEAM_READY is only for a completed team-building request; RESULT_SYNTHESIZED means persisted results contain enough verified evidence to answer the original goal; RESULT_CONTINUE means evidence is incomplete but the next safe evidence layer is concrete and needs no user decision, credential or broader permission; RESULT_BLOCKED means a critical evidence gap remains and no safe automatic next step exists; MAP_CLEARED is only when the goal's destination is reached and no way remains (never while open paths exist). This tool never executes work.",
+    description: "Commit a tool-using Turn. Include finalOutput with the complete confirmed user delivery to finish without an additional model message; otherwise emit a final assistant answer after validation. Progress prose is not delivery. DIRECT_ANSWER is for a direct question or a completed bounded leader check; TEAM_READY is only for a completed team-building request; RESULT_SYNTHESIZED means persisted results contain enough verified evidence to answer the original goal; RESULT_CONTINUE means evidence is incomplete but the next safe evidence layer is concrete and needs no user decision, credential or broader permission; RESULT_BLOCKED means a critical evidence gap remains and no safe automatic next step exists; MAP_CLEARED is only when the goal's destination is reached and no way remains (never while open paths exist). This tool never executes work.",
     execute: async (_toolCallId, arguments_) => {
       const synthesisState = arguments_.synthesisState === undefined ? undefined : parseGoalSynthesisDraft(arguments_.synthesisState);
       if (arguments_.synthesisState !== undefined && (synthesisState === undefined || !input.inputId.startsWith("joi_result_input:goal:"))) {
@@ -870,9 +874,13 @@ export function createJoiReasoningTools(input: {
         }
         const cleared = await harness.clearMap({ goalInputId: input.goalInputId, turnId: input.turnId });
         if (!cleared) {
+          const obligations = await harness.readCompletionObligations?.(input.goalInputId);
+          if (obligations?.approvalQuestionActive === true) return result({ status: "WAITING", reasonCode: "goal_completion_approval_pending" }, true);
+          if (obligations?.evidenceComplete === false) throw new DomainError("goal_completion_evidence_incomplete", "Read every necessary evidence page and resolve material gaps before closing; do not repeat completed Work.");
+          if (obligations?.independentPending === true) throw new DomainError("goal_completion_independent_review_pending", "Dispatch a separate read-only independentReview Work to a distinct partner with exact requirementIds and evidenceResultIds. A self-reported or rejected review does not suffice.");
           throw new DomainError("harness_clear_preconditions_unmet", "The goal map cannot be cleared until its review and execution facts are complete.");
         }
-        return result({ cleared, outcome: arguments_.outcome, status: "COMMITTED" });
+        return result({ cleared, outcome: arguments_.outcome, status: "COMMITTED", ...(arguments_.finalOutput === undefined ? {} : { finalOutput: arguments_.finalOutput }) }, arguments_.finalOutput !== undefined);
       }
       if (input.inputId.startsWith("joi_result_input:goal:")) {
         if (!isGoalSynthesisOutcome(arguments_.outcome)) throw new DomainError("goal_synthesis_outcome_not_allowed", "Submit a result disposition in a goal synthesis Turn.");
@@ -895,7 +903,8 @@ export function createJoiReasoningTools(input: {
           } };
         }
       }
-      return { ...result({ outcome: arguments_.outcome, status: input.inputId.startsWith("joi_result_input:goal:") ? "VALIDATED" : "COMMITTED" }), details: synthesisState === undefined ? {} : { synthesisState } };
+      return { ...result({ outcome: arguments_.outcome, status: input.inputId.startsWith("joi_result_input:goal:") ? "VALIDATED" : "COMMITTED",
+        ...(arguments_.finalOutput === undefined ? {} : { finalOutput: arguments_.finalOutput }) }, arguments_.finalOutput !== undefined), details: synthesisState === undefined ? {} : { synthesisState } };
     },
     label: "Complete this Turn",
     name: "turn_complete" satisfies JoiInternalToolName,
@@ -1165,7 +1174,7 @@ export function createJoiReasoningTools(input: {
   ];
   const configured=withGoalRequirementsTools(tools, {
     ...(input.requirements === undefined ? {} : { requirements: input.requirements }),
-    goalInputId: goalContext(), workbenchId: input.workbenchId, turnId: input.turnId,
+    goalInputId: goalContext(), inputId: input.inputId, workbenchId: input.workbenchId, turnId: input.turnId,
     interjectionInspection:input.inputId.startsWith('joi_stability:interjections:'),
     work: {
       ...(input.work.listGoalPage === undefined ? {} : { listGoalPage: input.work.listGoalPage.bind(input.work) }),

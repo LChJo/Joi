@@ -1,10 +1,10 @@
-import { parseWorkHandoff, WORK_HANDOFF_INSTRUCTION, WORK_HANDOFF_SCHEMA, type WorkHandoff, type WorkHandoffStatus } from "../../domain/work/work-handoff.js";
+import { parseWorkHandoff, WORK_HANDOFF_INSTRUCTION, STRICT_WORK_HANDOFF_SCHEMA, type WorkHandoff, type WorkHandoffStatus } from "../../domain/work/work-handoff.js";
 
 export const NATIVE_COMPLETION_TOOL_NAME = "StructuredOutput";
 
 export const NATIVE_COMPLETION_SCHEMA = {
   type: "object", additionalProperties: false, required: ["body", "handoff"],
-  properties: { body: { type: "string", minLength: 1 }, handoff: WORK_HANDOFF_SCHEMA },
+  properties: { body: { type: "string", minLength: 1 }, handoff: STRICT_WORK_HANDOFF_SCHEMA },
 } as const;
 
 export const NATIVE_COMPLETION_INSTRUCTION = `${WORK_HANDOFF_INSTRUCTION} Return one JSON object with body (the complete user deliverable) and handoff (the private semantic metadata). Keep the complete deliverable in body; handoff is not a substitute for it.`;

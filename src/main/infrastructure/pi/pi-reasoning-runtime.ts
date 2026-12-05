@@ -48,6 +48,7 @@ interface SessionRuntime {
   dispatchAcceptanceFailures: number;
   rollbackPoint: { leafId: string | null; turnId: string } | undefined;
   cancelled: boolean;
+  completionTerminated: boolean;
   idle: Promise<void>;
 }
 /** Historical settings arithmetic; active sessions use the SDK's native token settings. */
@@ -157,6 +158,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
             ...(old?.archivedMessages ?? []), ...oldMessages, ...current];
         },readTurn)]
         .filter(tool => input.repair !== "synthesis-disposition" || joiToolAllowedInPhase(tool.name, "CORRECTION"))
+        .filter(tool => input.repair !== "empty-completion" || joiToolCapability(tool.name).effect === "OBSERVATION")
         .map((tool): AgentTool => {
           if (tool.name !== "goal_read_inputs") return tool;
           return { ...tool, execute: async (id, args, signal, onUpdate) => {
@@ -227,7 +229,9 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       if (completed?.type === "custom") {
         const data = completed.data as { events?: PrimaryReasoningEvent[] };
         if (!Array.isArray(data.events)) throw new DomainError("pi_result_invalid", "The persisted primary result is invalid.");
-        for (const event of [{ type: "turn_started" as const, turnId: input.turnId }, ...data.events, { type: "turn_finished" as const, turnId: input.turnId }]) {
+        const finalOutput: PrimaryReasoningEvent[] = data.events.some(event => event.type === "final_output") ? []
+          : [{ type: "final_output", text: "", turnId: input.turnId }];
+        for (const event of [{ type: "turn_started" as const, turnId: input.turnId }, ...data.events, ...finalOutput, { type: "turn_finished" as const, turnId: input.turnId }]) {
           try { input.onEvent?.(event); } catch { /* The immutable execution remains available for another projection retry. */ }
         }
         session.dispose();
@@ -235,7 +239,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       }
       const metadata: JoiReasoningSessionSnapshot = { workbenchId: input.workbenchId, modelRevisionId: input.modelRevisionId, sourceRevisionId: input.sourceRevisionId,
         sessionId: stateId, systemPrompt: input.systemPrompt, updatedAt: new Date().toISOString(), messages: [] };
-      runtime = { events: [], session, agent: session.agent, current: input, metadata, ...(native === undefined ? {} : { nativeReference: native.reference }), delivered: { tool: false }, validatedToolCalls: new Set(), dispatchAcceptanceCalls: new Set(), dispatchAcceptanceFailures: 0, cancelled: false,
+      runtime = { events: [], session, agent: session.agent, current: input, metadata, ...(native === undefined ? {} : { nativeReference: native.reference }), delivered: { tool: false }, validatedToolCalls: new Set(), dispatchAcceptanceCalls: new Set(), dispatchAcceptanceFailures: 0, cancelled: false, completionTerminated: false,
         rollbackPoint: previous?.rollbackPoint?.turnId === input.turnId ? previous.rollbackPoint : { leafId: session.sessionManager.getLeafId(), turnId: input.turnId }, idle: Promise.resolve() };
       this.#sessions.set(input.sessionId, runtime);
       this.#starting.delete(input.sessionId);
@@ -269,7 +273,8 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
             ...(input.images === undefined ? {} : { images: input.images.map(image => ({ ...image, type: "image" as const })) }) });
           await active.session.waitForIdle();
           if (settled === undefined) throw new DomainError("pi_session_unsettled", "Primary reasoning did not settle.");
-          const runMessages = active.session.sessionManager.getEntries().slice(runStart).flatMap(entry => entry.type === "message" ? [entry.message] : []);
+          const runEntries = active.session.sessionManager.getEntries().slice(runStart);
+          const runMessages = runEntries.flatMap(entry => entry.type === "message" ? [entry.message] : []);
           const calls = runMessages.flatMap(message => message.role === "assistant" ? message.content.filter(block => block.type === "toolCall") : []);
           const results = new Set(runMessages.flatMap(message => message.role === "toolResult" ? [message.toolCallId] : []));
           const dangling = calls.filter(call => !results.has(call.id)).length;
@@ -278,6 +283,22 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
           const last = runMessages.findLast(message => message.role === "assistant");
           if (last?.stopReason === "error") throw reasoningStreamFailure(last.errorMessage);
           if ((settled.aborted || last?.stopReason === "aborted") && !active.cancelled) throw reasoningStreamFailure("Primary reasoning was aborted.");
+          const finalEntry = runEntries.findLast(entry => entry.type === "message" && entry.message.role === "assistant");
+          const message = finalEntry?.type === "message" && finalEntry.message.role === "assistant" ? finalEntry.message : undefined;
+          const assistantText = !settled.aborted && dangling === 0 && message?.stopReason === "stop" && !message.content.some(block => block.type === "toolCall")
+            ? message.content.flatMap(block => block.type === "text" ? [block.text] : []).join("") : "";
+          const toolEntry = runEntries.findLast(entry => entry.type === "message" && entry.message.role === "toolResult");
+          const toolResult = toolEntry?.type === "message" && toolEntry.message.role === "toolResult"
+            && toolEntry.message.toolName === "turn_complete" && !toolEntry.message.isError ? { content: toolEntry.message.content } : undefined;
+          const protocolOutput = toolResult === undefined || safeTurnOutcome("turn_complete", toolResult) === undefined ? undefined : safeToolResultRecord(toolResult)?.finalOutput;
+          const useProtocol = assistantText.trim() === "" && (!settled.aborted || active.completionTerminated) && dangling === 0
+            && typeof protocolOutput === "string" && protocolOutput.trim() !== "";
+          const text = useProtocol ? protocolOutput : assistantText;
+          const deliveryEntry = useProtocol ? toolEntry : finalEntry;
+          const finalOutput: PrimaryReasoningEvent = { type: "final_output", text, turnId: input.turnId,
+            ...(deliveryEntry === undefined ? {} : { messageId: deliveryEntry.id }) };
+          active.events.push(finalOutput);
+          try { input.onEvent?.(finalOutput); } catch { /* The private execution retains final delivery for projection recovery. */ }
           active.session.sessionManager.appendCustomEntry("joi.primary_result", {
             turnId: input.turnId, repair: input.repair, sourceRevisionId: input.sourceRevisionId, modelRevisionId: input.modelRevisionId, events: active.events,
           });
@@ -334,6 +355,10 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
     // Track tool execution before the onEvent guard: a later provider failure must preserve
     // any committed tool transcript even when this Turn has no coordinator listener.
     if (event.type === "tool_execution_start") runtime.delivered.tool = true;
+    if (event.type === "tool_execution_end" && event.toolName === "turn_complete" && !event.isError
+      && (event.result as { isError?: unknown; terminate?: unknown } | undefined)?.isError !== true
+      && (event.result as { terminate?: unknown } | undefined)?.terminate === true
+      && safeTurnOutcome(event.toolName, event.result) !== undefined) runtime.completionTerminated = true;
     if (event.type === "tool_execution_end" && ((event.result as { terminate?: unknown } | undefined)?.terminate === true
       || event.toolName === "user_ask" && !event.isError
       || event.toolName === "work_dispatch" && event.isError && (safeToolResultReasonCode(event.result) !== undefined

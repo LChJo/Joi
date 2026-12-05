@@ -104,6 +104,13 @@ export interface RuntimeDiagnosticEventMap {
     inputId: string;
     resultRevision: number;
   };
+  "joi.goal.completion_decided": {
+    goalInputId: string;
+    resultRevision: number;
+    action: "FINALIZED" | "REVIEW" | "WAIT";
+    candidate: "FINALIZE" | "REVIEW" | "WAIT";
+    reasonCode: string;
+  };
   "joi.harness.work_recovery_enqueued": {
     attemptNo: number;
     goalInputId: string;

@@ -504,7 +504,7 @@ function seedHistoricalWorkResult(fixture: RuntimeFixture, options: {
     connection.prepare(`INSERT INTO dispatch_attempts
       (dispatch_attempt_id, dispatch_plan_id, work_id, partner_revision_id, registry_revision,
        action_id, status, created_at, updated_at)
-      SELECT ?, dispatch_plan_id, work_id, partner_revision_id, registry_revision, ?, ?, created_at, updated_at
+      SELECT ?, dispatch_plan_id, work_id, partner_revision_id, registry_revision, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ',created_at,'-1 second'), updated_at
         FROM dispatch_attempts WHERE dispatch_attempt_id = ?`)
       .run(attemptId, actionId, status, `attempt-${workId}`);
     connection.prepare(`INSERT INTO partner_runs
@@ -1062,6 +1062,7 @@ describe("SqliteJoiHarnessRepository", () => {
       seedGoal(fixture, { goalInputId: "goal-feedback", turn: true });
       await repository.createMap({ workbenchId: "workbench-goal-feedback", goalInputId: "goal-feedback", now: NOW });
       forceMapCleared(fixture, "goal-feedback");
+      fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal-feedback'").run());
       expect(await repository.listFeedbackTargets()).toEqual([{
         workbenchId: "workbench-goal-feedback",
         completionSummary: "",
@@ -1088,6 +1089,7 @@ describe("SqliteJoiHarnessRepository", () => {
       ).run("A".repeat(2_500)));
       await repository.createMap({ workbenchId: "workbench-goal-trim", goalInputId: "goal-trim", now: NOW });
       forceMapCleared(fixture, "goal-trim");
+      fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal-trim'").run());
       await repository.recordCompletionFeedback({
         workbenchId: "workbench-goal-trim", entry: "TAIL", goalInputId: "goal-trim", now: NOW,
       });
@@ -1103,6 +1105,7 @@ describe("SqliteJoiHarnessRepository", () => {
       await repository.createMap({ workbenchId: "workbench-goal-feedback-gaps", goalInputId: "goal-feedback-gaps", now: NOW });
       seedCompletedLayer(fixture, "goal-feedback-gaps", 1, "ACCEPTED_WITH_GAPS");
       forceMapCleared(fixture, "goal-feedback-gaps");
+      fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal-feedback-gaps'").run());
 
       expect(await repository.listFeedbackTargets()).toEqual([{
         acceptedWithGaps: true,
@@ -2667,6 +2670,11 @@ describe("SqliteJoiHarnessRepository", () => {
       fixture.database.transaction((connection) => connection.prepare(
         "UPDATE joi_goal_outcomes SET disposition = 'COMPLETED' WHERE input_id = 'goal-clear-gates'",
       ).run());
+      expect(await repository.clearMap({ goalInputId: "goal-clear-gates", turnId: "turn-review-clear-current" })).toBe(false);
+      fixture.database.transaction(connection => {
+        connection.prepare("UPDATE joi_turns SET status='COMPLETED' WHERE turn_id='turn-review-clear'").run();
+        connection.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(reviewInputId);
+      });
       expect(await repository.clearMap({ goalInputId: "goal-clear-gates", turnId: "turn-review-clear-current" })).toBe(true);
       expect(await repository.clearMap({ goalInputId: "goal-clear-gates", turnId: "turn-review-clear-current" })).toBe(false);
       const feed = await new SqliteJoiHomeFeedRepository(fixture.database).load(new Date(NOW));

@@ -191,9 +191,18 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
           if (brief.briefVersion !== 3) throw new DomainError("goal_requirements_stale", "Refresh the task contract.");
           renderGoalRequirements(contract, brief.requirementIds ?? [], brief.allRequirements ?? false);
         }
+        if (brief.independentReview === true && (item.accessMode !== "READ" || (brief.executionNeeds?.length ?? 0) !== 0
+          || brief.allRequirements === true || (brief.requirementIds?.length ?? 0) === 0 || (brief.evidenceResultIds?.length ?? 0) === 0
+          || brief.requirementIds?.some(id => !contract?.requirements.some(requirement => requirement.id === id && requirement.mandatory && requirement.acceptanceReview === "INDEPENDENT_REVIEW")) !== false
+          || attempt === undefined || attempt.outbox.payload.instanceId !== undefined || attempt.outbox.payload.sessionPolicy === "RESIDENT"
+          || connection.prepare(`SELECT 1 FROM work_results r JOIN partner_revisions rev ON rev.partner_revision_id=r.partner_revision_id
+            WHERE r.result_id IN (SELECT value FROM json_each(?)) AND rev.partner_id=?`).get(JSON.stringify(brief.evidenceResultIds), attempt.partnerId) !== undefined)) {
+          throw new DomainError("goal_independent_review_assignment_invalid", "An independent review needs a distinct partner, current explicit scope and fresh read-only Work.");
+        }
         insertWork.run(
         item.workId, item.workbenchId, plan.inputId, item.title, JSON.stringify({
           acceptanceChecks: brief.acceptanceChecks,
+          ...(brief.independentReview === true ? { independentReview: true } : {}),
           ...(brief.briefVersion === undefined ? {} : { briefVersion: brief.briefVersion }),
           ...(brief.evidenceResultIds === undefined ? {} : { evidenceResultIds: brief.evidenceResultIds }),
           ...(brief.instructions === undefined ? {} : { instructions: brief.instructions }),

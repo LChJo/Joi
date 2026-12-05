@@ -6,9 +6,9 @@ import { createPartnerRevision } from "../../src/main/domain/partners/partner.js
 import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime.js";
 
 describe("Pi semantic completion handoff", () => {
-  it("PI-SESSION-11 preserves optional structured metadata alongside the settled final answer", async () => {
+  it.each([undefined, "ACCEPTED", "REJECTED"] as const)("PI-SESSION-11 preserves optional structured metadata and review verdict %s alongside the settled final answer", async reviewVerdict => {
     const faux = fauxProvider({ provider: "optional-work-handoff" }), models = createModels();models.setProvider(faux.provider);
-    const handoff = { version: 1,conclusion: "PRIVATE_CONCLUSION",requirementIds: ["req-1"],evidenceResultIds: ["result-1"],artifactRefs: [],unresolved: ["PRIVATE_GAP"],conflicts: ["PRIVATE_CONFLICT"] };
+    const handoff = { version: 1,conclusion: "PRIVATE_CONCLUSION",requirementIds: ["req-1"],evidenceResultIds: ["result-1"],artifactRefs: [],unresolved: reviewVerdict === "ACCEPTED" ? [] : ["PRIVATE_GAP"],conflicts: reviewVerdict === "ACCEPTED" ? [] : ["PRIVATE_CONFLICT"], ...(reviewVerdict === undefined ? {} : { reviewVerdict }) };
     faux.setResponses([fauxAssistantMessage([fauxToolCall("work_handoff",handoff)],{ stopReason: "toolUse" }),fauxAssistantMessage([fauxText("Public delivery")])]);
     const runtime = new PiPartnerEngineRuntime({ contexts: { loadForExecution: async () => ({ promptSection: "",sanitized: {} }) },prompts: { read: async () => null },
       resolver: { resolve: async () => ({ model: faux.getModel(),models,thinkingLevel: "off" }) },sources: { selectInitial: async turnId => ({ turnId,modelId: "m",modelRevisionId: "mr",sourceId: "s",sourceRevisionId: "sr" }) },tools: { names: [],create: () => [] } });

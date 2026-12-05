@@ -158,15 +158,15 @@
     {
       "id": "aeb013b6-fda3-401d-88ca-e6464dcd5bba",
       "kind": "source-code",
-      "claim": "Persistence wiring builds SQLite adapters for conversations, user questions, workbenches, goals, instances, results and usage. Managed run preparation uses the authoritative userData-backed workbench root instead of a separate global run base.",
+      "claim": "Persistence wiring builds SQLite adapters for conversations, user questions, workbenches, goals, instances, results and usage. Managed run preparation uses the authoritative userData-backed workbench root instead of a separate global run base. JOI_GOAL_COMPLETION_MODE defaults to enforce in the installed test runtime; explicit shadow preserves review, review and unknown values retain model review.",
       "location": {
         "path": "src/main/composition/wire-persistence.ts"
       },
-      "hash": "a5c5fa22e438514975eda0d6fb30a4acaad31f461a085adfb1f76c36bb1006d7",
-      "observedAt": "2026-12-03T04:40:34.946Z",
+      "hash": "c5a25a95b5193130564bc69a30381733a2a48c1ec5d595ecedff2d0f9bacccbf",
+      "observedAt": "2026-12-05T06:07:17.789Z",
       "range": {
         "startLine": 1,
-        "endLine": 101
+        "endLine": 104
       }
     },
     {
@@ -998,29 +998,29 @@
     {
       "id": "60fe6b4d-06e2-46f5-8e7f-e680ff854cf9",
       "kind": "source-code",
-      "claim": "The primary reasoning port carries Turn isolation, scoped prior Turn identity lookup, and private session projections. The reasoning port distinguishes trusted ready coverage exhaustion and a bounded read-only disposition pass. Synthesis tool events carry a safe reason code separately from trusted correction and coverage exhaustion flags. Reasoning outcomes share the completion union and the explicit goal synthesis outcome type.",
+      "claim": "The primary reasoning port carries Turn isolation, scoped prior Turn identity lookup, and private session projections. The reasoning port distinguishes trusted ready coverage exhaustion and a bounded read-only disposition pass. Synthesis tool events carry a safe reason code separately from trusted correction and coverage exhaustion flags. Reasoning outcomes share the completion union and the explicit goal synthesis outcome type. Runtime protocol carries explicit final_output separately from streamed text increments.",
       "location": {
         "path": "src/main/application/ports/primary-reasoning-runtime.ts"
       },
-      "hash": "b40484e2444634271f20191549bbee859ea9083f62e6f6915b86523f4e99b9a3",
-      "observedAt": "2026-12-03T10:10:10.907Z",
+      "hash": "e809e0edeb39480299fb335ead612a92ead48a47f45d949ae490f8b148925117",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 102
+        "endLine": 105
       }
     },
     {
       "id": "16802d66-5c1a-4e9f-8db6-af5647932e94",
       "kind": "source-code",
-      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged. Goal checks record the safe reason code of a blocked next-step obligation.",
+      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged. Goal checks record the safe reason code of a blocked next-step obligation. Completion decisions expose only typed safe action, candidate, reason, goal identity and result revision.",
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "22dd7be4c64f7ab0ec792160fd46e8158f5e83156e8f55e4c858645b4d27079d",
-      "observedAt": "2026-12-04T08:28:14.068923Z",
+      "hash": "0e94d3e9b38c62f14c5c486d52329cd6472cd6ce8254f5627e4a139b803c982e",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 932
+        "endLine": 939
       }
     },
     {
@@ -1054,12 +1054,12 @@
     {
       "id": "c0fbdf81-21b8-46b1-9b34-73d31b228a96",
       "kind": "source-code",
-      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected. After a canonical tool turn, the live formal Work permits one SDK transient model continuation retry without replaying completed tools; terminal side-effect classification and Joi reassignment policy remain unchanged.",
+      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected. After a canonical tool turn, the live formal Work permits one SDK transient model continuation retry without replaying completed tools; terminal side-effect classification and Joi reassignment policy remain unchanged. Work handoff supports a typed optional independent review verdict.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "549ddd138c62facaf5adcd7d68f9e4522678955c6a60cc0440e888c83a1a2d28",
-      "observedAt": "2026-12-04T06:18:31.523Z",
+      "hash": "bf679edfaaae02a69588191163c33250a10db75110c90b8dbb1d915eba1ee222",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
         "endLine": 774
@@ -1068,15 +1068,15 @@
     {
       "id": "a0e8bc2b-c6f8-4a52-91aa-5b70f6be44a6",
       "kind": "source-code",
-      "claim": "Primary Pi isolates business Turns. Evidence Turns load legacy history through scoped explicit reads. The disposition pass exposes inspection and completion tools, and forwards safe validation reasons independently of trusted correction and coverage exhaustion. Persisted result markers bind source and model revisions so a safe fallback cannot replay the earlier route's receipt. Primary settlement checks the canonical attempts of the active Turn for unrecovered errors. Successful work_dispatch is sequential and terminates the SDK turn; later calls in its batch retain canonical skipped results. Interjection review receipt is a recognized review outcome tool. The explicit Pi registration allowlist includes the scoped goal_recheck_coverage tool; arbitrary unregistered tools remain rejected. Runtime registration, correction projection and sequential execution derive from the common catalog; scoped leader origin remains required and unused registration names are removed.",
+      "claim": "Primary Pi isolates business Turns. Evidence Turns load legacy history through scoped explicit reads. The disposition pass exposes inspection and completion tools, and forwards safe validation reasons independently of trusted correction and coverage exhaustion. Persisted result markers bind source and model revisions so a safe fallback cannot replay the earlier route's receipt. Primary settlement checks the canonical attempts of the active Turn for unrecovered errors. Successful work_dispatch is sequential and terminates the SDK turn; later calls in its batch retain canonical skipped results. Interjection review receipt is a recognized review outcome tool. The explicit Pi registration allowlist includes the scoped goal_recheck_coverage tool; arbitrary unregistered tools remain rejected. Runtime registration, correction projection and sequential execution derive from the common catalog; scoped leader origin remains required and unused registration names are removed. Pi publishes and replays a canonical final-output event, never tool preambles. Valid explicit completion output can settle intentional tool termination; dangling, failed and unconfirmed output cannot prove delivery. Empty-output repair offers only observations.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-reasoning-runtime.ts"
       },
-      "hash": "a50ad89b474aab33dddfc695af916b144a1637f8b5cf4da9cb75a9a7d391a2a5",
-      "observedAt": "2026-12-04T12:06:23.979Z",
+      "hash": "6e4b90b0d8b00fba92ca338b591f964b6067c2fccdaeeb41dfcbb24714e1c1ac",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 429
+        "endLine": 453
       }
     },
     {
@@ -1096,15 +1096,15 @@
     {
       "id": "2f34eed3-5d77-426a-b98b-b96e7eb41ebc",
       "kind": "source-code",
-      "claim": "Synthetic regression evidence for the documented Pi session ownership and compatibility boundaries at this test seam; it does not establish live-provider, real-user-data or all-platform behavior. ASK-07 verifies that the real SDK rejects an invalid default option and the model can correct it. Actual synthetic provider request asserts Work batching and programmatic verification guidance. Faux-provider regressions cover HTTP 502 recovery after a shell result, preserved canonical tool context, incomplete failed calls not executed, one retry per live Work, retry exhaustion, later failure, auth rejection and unchanged ordinary conversation recovery.",
+      "claim": "Synthetic regression evidence for the documented Pi session ownership and compatibility boundaries at this test seam; it does not establish live-provider, real-user-data or all-platform behavior. ASK-07 verifies that the real SDK rejects an invalid default option and the model can correct it. Actual synthetic provider request asserts Work batching and programmatic verification guidance. Faux-provider regressions cover HTTP 502 recovery after a shell result, preserved canonical tool context, incomplete failed calls not executed, one retry per live Work, retry exhaustion, later failure, auth rejection and unchanged ordinary conversation recovery. Private trace regression requires redaction of synthetic token-like fields.",
       "location": {
         "path": "tests/contract/local-pi-partner-runtime.test.ts"
       },
-      "hash": "42450fcfd6ba2187d7dbc8c7676ae8dba175c78d681d4c647d6084425e3a15a9",
-      "observedAt": "2026-12-04T06:18:31.523Z",
+      "hash": "d89773f23cc27c1b35221b2e90fd84c86c7dae96c2a409ef2fa2953c365a1c81",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 1159
+        "endLine": 1160
       }
     },
     {
@@ -1292,12 +1292,12 @@
     {
       "id": "70712ab8-9239-417e-ae73-bc61ce09c371",
       "kind": "source-code",
-      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Ordinary ask_user result content is the actual answer only; structured details retain the source, and the tool does not establish personal signature or independent authorization. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected. Formal Work can retry one eligible failed model continuation after canonical tool results exist, preserving the same session and source without replaying the Work.",
+      "claim": "Partners preserve configured role policy, pass access and delivery rules separately, and supply workbench references independently. All partner entries retain SDK-owned execution, native history, non-blocking observations and settled result boundaries. Public sequential ask_user and RPC UI preserve SDK callbacks; defaults explicitly do not grant permission, while goal Work retains its structured pause/result handoff. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Ordinary ask_user result content is the actual answer only; structured details retain the source, and the tool does not establish personal signature or independent authorization. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected. Formal Work can retry one eligible failed model continuation after canonical tool results exist, preserving the same session and source without replaying the Work. Work handoff supports a typed optional independent review verdict.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "549ddd138c62facaf5adcd7d68f9e4522678955c6a60cc0440e888c83a1a2d28",
-      "observedAt": "2026-12-04T06:18:31.524Z",
+      "hash": "bf679edfaaae02a69588191163c33250a10db75110c90b8dbb1d915eba1ee222",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
         "endLine": 774
@@ -1348,15 +1348,15 @@
     {
       "id": "70cfe0d8-8277-4d50-a38e-99188dc3d467",
       "kind": "source-code",
-      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged. Goal checks record the safe reason code of a blocked next-step obligation.",
+      "claim": "Diagnostics expose numeric/timing and stable safe identities, including projection degradation; private paths and message bodies stay excluded. Turn failure diagnostics can identify outcome persistence and include a bounded SQLite error number. Actor tick windows preserve count, duration and slow count; inspection diagnostics distinguish committed check from actual businessChanged. Goal checks record the safe reason code of a blocked next-step obligation. Completion decisions expose only typed safe action, candidate, reason, goal identity and result revision.",
       "location": {
         "path": "src/main/application/ports/runtime-diagnostics.ts"
       },
-      "hash": "22dd7be4c64f7ab0ec792160fd46e8158f5e83156e8f55e4c858645b4d27079d",
-      "observedAt": "2026-12-04T08:28:14.068923Z",
+      "hash": "0e94d3e9b38c62f14c5c486d52329cd6472cd6ce8254f5627e4a139b803c982e",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 932
+        "endLine": 939
       }
     },
     {
@@ -1978,29 +1978,29 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results. The foreman is told that new managed Work subdirectories are under the shared workbench root. Team formation separates global capability templates from concrete project and Work context, and directs one generalization retry. The project leader dispatches dependency-ready work and uses scoped tools for direct checks. The leader sets the intended roadmap layer on each dispatched Work. Joi writes long Work briefs using scoped Markdown headings, lists and literal code. Model is instructed to use real structured tools only for actual execution and may use an explicit observation-only text outcome for eligible fresh input. Planning distinguishes authorized implementation from intentionally READ work and describes initial WRITE admission before SDK startup. Planning describes whole-SDK WRITE exclusivity, minimal read grants, bounded deliverables and affected verification, reuse of same-state checks, and existing isolation without moving user bindings.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results. The foreman is told that new managed Work subdirectories are under the shared workbench root. Team formation separates global capability templates from concrete project and Work context, and directs one generalization retry. The project leader dispatches dependency-ready work and uses scoped tools for direct checks. The leader sets the intended roadmap layer on each dispatched Work. Joi writes long Work briefs using scoped Markdown headings, lists and literal code. Model is instructed to use real structured tools only for actual execution and may use an explicit observation-only text outcome for eligible fresh input. Planning distinguishes authorized implementation from intentionally READ work and describes initial WRITE admission before SDK startup. Planning describes whole-SDK WRITE exclusivity, minimal read grants, bounded deliverables and affected verification, reuse of same-state checks, and existing isolation without moving user bindings. Explicit review and user acceptance use Work-backed evidence instead of direct answer settlement.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "2a6810cb784d08601482a5451c3ff638fba5f8673b92057fe194f9e88d5431f3",
-      "observedAt": "2026-12-04T15:39:15.296Z",
+      "hash": "976117f3df7e868c014729a85e0306973b45148c5e1af143968381df7b4c80da",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 77
+        "endLine": 78
       }
     },
     {
       "id": "d350b327-9a09-447e-9b5e-005388a94107",
       "kind": "source-code",
-      "claim": "Goal Work queries expose execution phases and resource-wait reasons. A committed Work brief can carry its planned roadmap layer. Cancellation can carry a protected interjection inspection owner.",
+      "claim": "Goal Work queries expose execution phases and resource-wait reasons. A committed Work brief can carry its planned roadmap layer. Cancellation can carry a protected interjection inspection owner. Work briefs may request an explicit scope-bound independent review.",
       "location": {
         "path": "src/main/application/ports/work-orchestration.ts"
       },
-      "hash": "9aba1bc79e2f6716560314670f98e925601f6f75edf752cbab4a41daa9f3b630",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "73649a80d993cb985df11066ec8453fe69e3f0c8ea42c02362401858ffb26df7",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 160
+        "endLine": 161
       }
     },
     {
@@ -2020,15 +2020,15 @@
     {
       "id": "5c497ce2-7941-4294-b79d-d9cb08f9adf1",
       "kind": "source-code",
-      "claim": "Full and paged goal Work queries expose executionPhase and waitReason without private checkpoints. Individual cancellation withdraws pending questions/actions for canceled Work and advances the goal gate in the same transaction. The plan transaction binds new Work to its original planning Turn. Resume binds the latest paused Work to its resolved question action. Equivalent brief update retains stable action identity without falsely marking recovery progress. Answered Work resumption checks the current goal owner and exact waiting attempt at commit. The original dispatch transaction writes the planned layer on each Work. An interjection owner may cancel only unstarted Work after its review decision, and a newer pending input fences the cancellation.",
+      "claim": "Full and paged goal Work queries expose executionPhase and waitReason without private checkpoints. Individual cancellation withdraws pending questions/actions for canceled Work and advances the goal gate in the same transaction. The plan transaction binds new Work to its original planning Turn. Resume binds the latest paused Work to its resolved question action. Equivalent brief update retains stable action identity without falsely marking recovery progress. Answered Work resumption checks the current goal owner and exact waiting attempt at commit. The original dispatch transaction writes the planned layer on each Work. An interjection owner may cancel only unstarted Work after its review decision, and a newer pending input fences the cancellation. Explicit independent review is admitted only as distinct fresh ephemeral READ Work with immutable pinned requirements and evidence scope.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-work-plan-repository.ts"
       },
-      "hash": "e69b78391da14e547de12bb1ba11ecd594cec9c131eefbdd1fef319de1e3e5a6",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "c25b6fcf71a9aef4052ae4ad4b3722c51e8dd7498714d0595ce97556ef30ed54",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 693
+        "endLine": 702
       }
     },
     {
@@ -2076,29 +2076,29 @@
     {
       "id": "0423a1b2-bacf-4268-aacc-a5b27b920a66",
       "kind": "source-code",
-      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner. Typed blocked-next-step reconciliation can use the scoped fresh-coverage judgment tool. The common catalog projects synthesis/coverage capabilities and factory declarations are checked against typed keys. Work dispatch, supplement schemas and access correction hints describe pre-SDK WRITE admission consistently.",
+      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner. Typed blocked-next-step reconciliation can use the scoped fresh-coverage judgment tool. The common catalog projects synthesis/coverage capabilities and factory declarations are checked against typed keys. Work dispatch, supplement schemas and access correction hints describe pre-SDK WRITE admission consistently. Validated nonblank finalOutput provides canonical protocol delivery and ends the SDK loop after success. Invalid synthesis state still fails preflight. Explicit acceptance obligations prevent direct completion bypass and distinguish waiting approval from missing evidence.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "6afc2c2d8fadb4449ddee392e6c84fb1d61f0bedd9ee96255557a84870bbde60",
-      "observedAt": "2026-12-04T15:39:15.296Z",
+      "hash": "dd7af0ef4df4e2dd2ad7d5b511534b94fa8f8cfd5b6ca0734bb2808c1badd5c3",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 1188
+        "endLine": 1197
       }
     },
     {
       "id": "e972cca1-c44b-4131-9605-12f6ecc99a06",
       "kind": "source-code",
-      "claim": "Scoped cancellation returns WAITING with automaticResume for a resource wait without an explicit cancellation intent. The requirements tool accepts source-confirmed expired occurrence repairs and projects the latest keyed Routine source boundary. Trusted Turn identifiers accompany source reads and updates; unread repair spans return a specific reread correction. Inspection tools deny active Work cancellation and return an explicit wait for another pending batch. The catalog identifies current-version/scoped guards. Unrelated stale Work no longer blocks current dispatch or reassign; actual final completion and current-version delivery stay fenced.",
+      "claim": "Scoped cancellation returns WAITING with automaticResume for a resource wait without an explicit cancellation intent. The requirements tool accepts source-confirmed expired occurrence repairs and projects the latest keyed Routine source boundary. Trusted Turn identifiers accompany source reads and updates; unread repair spans return a specific reread correction. Inspection tools deny active Work cancellation and return an explicit wait for another pending batch. The catalog identifies current-version/scoped guards. Unrelated stale Work no longer blocks current dispatch or reassign; actual final completion and current-version delivery stay fenced. New mandatory requirements may capture acceptance authority from the same trusted source; existing or ambiguous authority is not silently downgraded.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-requirements-tools.ts"
       },
-      "hash": "81eb865f0c3f6557f46447e31a3d8de5054366bac1f047ec8c10c63e65477caf",
-      "observedAt": "2026-12-04T12:06:23.982Z",
+      "hash": "3db936a4c443ae06ca3dd42cea635db4fab751c8084185873b5e5ee136b30229",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 172
+        "endLine": 178
       }
     },
     {
@@ -2384,15 +2384,15 @@
     {
       "id": "3fe19ae5-307a-42df-a06c-51a4f22df5f0",
       "kind": "source-code",
-      "claim": "Explicit roadmap tools or the presence of Work create a map. Review and feedback wait for current facts; idle cleanup clears only trivial maps. Explicit layers survive path synchronization. Unnumbered Work shares the inferred planning round and a newer round can advance over open paths. A new automatic continuation review consumes one durable allowance unit. An exhausted allowance or unchanged structured gap pauses continuation at the current result revision. The host scans due ordinary continuation actions, verifies current goal/result/gate facts and reuses the versioned clarification transaction exactly once before review. Review scans and atomic admission respect the existing goal pause gate.",
+      "claim": "Harness admission delegates automatic settlement transactionally without mode options. Candidate fairness, current ownership, shared execution facts and explicit acceptance fence normal and recovery closure. Persistence failures roll back for durable recovery.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-harness-repository.ts"
       },
-      "hash": "e1e01c58eb47d499d119fc045f0b7cbe272de974f35024b53d345b723fd6c55d",
-      "observedAt": "2026-12-04T08:28:14.068923Z",
+      "hash": "ca1994486b103553855f7ca375d5a0485152c9adaa0f2094d31c5b2485d6067c",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 1340
+        "endLine": 1357
       }
     },
     {
@@ -2426,15 +2426,15 @@
     {
       "id": "74291112-c1a7-4ac7-b9af-105899a135e8",
       "kind": "source-code",
-      "claim": "Disposable SQLite tests cover Work-backed maps, feedback-based history and compaction. Published conclusions are discoverable before background organization. Cursor and evidence reads enforce Workbench scope and reopening boundaries, and both published and legacy references support evidence pages. Exhausted blocked partial delivery requires a user decision; structured recovery receipts validated. Regression covers allowance/stall decisions, both user choices, preserved blocked user decision, actual recovery exhaustion, progress resetting from two to zero then next no-op one, duplicate reads, pending wait, timestamp-only rewrite and failed Turn with committed evidence. Due continuation regression covers exact 30-minute deadline, reconstructed repository, idempotency, previously reviewed revision, actual no-progress preservation, manual acceptance, cancel and exhausted recovery. Real dispatch and goal detail exercise mixed layers over an open branch, stable replay and automatic follow-up grouping. Exhausted blocked partial delivery retains a versioned user choice instead of automatic partial acceptance.",
+      "claim": "Completed-feedback fixtures consume the root input; pending root planning remains incompatible with completion feedback.",
       "location": {
         "path": "tests/integration/sqlite-joi-harness-repository.test.ts"
       },
-      "hash": "afeb87c56e49b791cd8d0981fe4af16b4a5cabb640d98c00b751226ec962864e",
-      "observedAt": "2026-12-04T15:55:26.246Z",
+      "hash": "ea5c82f5c680948430d78735eaca870464101d4b914ae911ee9b15cf77f69e8b",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 2839
+        "endLine": 2847
       }
     },
     {
@@ -2678,15 +2678,15 @@
     {
       "id": "972b280a-98e7-48be-b81e-9086e58d83a3",
       "kind": "source-code",
-      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error. An exhausted partner template correction settles with its safe reason instead of a missing-outcome repair. Obsolete partner-answer reviews are consumed before selecting a model. Recovery requests reread classified reply sources and handle only unfinished one-time actions without reapplying lasting changes. A committed interjection review is a valid outcome; obsolete owners can hand off safely when a newer batch is pending. The durably queued fresh coverage judgment is a recognized and replay-safe outcome tool. Coordinator uses the catalog for effect and outcome classification. Fresh ordinary direct text may settle without tool proof; an explicit observation-only direct marker needs successful matching receipts and a finished nonempty answer, never an action or a derived obligation. Invalid markers cannot become answers.",
+      "claim": "A first-source direct reply can finish without requesting Work prerequisites. Recovery, synthesis, and structured execution retain their existing requirements and tool-proof gates. Matched resume inputs may explicitly publish a direct reply to the original goal. The coordinator defers superseded synthesis before model work and can include a scoped answer receipt in the first review context. Text-only synthesis fallback retains verified-empty termination semantics and requires current evidence. Structured and text-driven synthesis pass the continuation disposition into preflight. Both result submission and read-only recovery pass a single explicit synthesis outcome to validation. Synthesis repairs and text decisions distinguish concise incremental CONTINUE from full final deliverables. Once durable dispatch succeeds, a later skipped SDK dispatch cannot replace its successful outcome with an error. An exhausted partner template correction settles with its safe reason instead of a missing-outcome repair. Obsolete partner-answer reviews are consumed before selecting a model. Recovery requests reread classified reply sources and handle only unfinished one-time actions without reapplying lasting changes. A committed interjection review is a valid outcome; obsolete owners can hand off safely when a newer batch is pending. The durably queued fresh coverage judgment is a recognized and replay-safe outcome tool. Coordinator uses the catalog for effect and outcome classification. Fresh ordinary direct text may settle without tool proof; an explicit observation-only direct marker needs successful matching receipts and a finished nonempty answer, never an action or a derived obligation. Invalid markers cannot become answers. Explicit final_output replaces aggregate progress as the completion candidate, including empty output. A bounded observation-only repair preserves committed outcomes. Canonical message identity accompanies durable completion. Direct completion cannot bypass explicit independent or human acceptance.",
       "location": {
         "path": "src/main/application/joi/joi-coordinator.ts"
       },
-      "hash": "27ef1367bb39dad2e91fe6f3be46798d26588894bfe0cd6e411d3236f0b0cce4",
-      "observedAt": "2026-12-04T12:07:01.181Z",
+      "hash": "4ad5b0f3261dd3e4ebd2d23c35beabe529979c3ea9cad542a492ebf30cd0098a",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 1039
+        "endLine": 1047
       }
     },
     {
@@ -2706,29 +2706,29 @@
     {
       "id": "bb2f305f-a3a8-48f8-8374-aa0117dcad93",
       "kind": "source-code",
-      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections. Home goal clarification projects the ordinary persisted action deadline; exhausted recovery and user pause hide it. Routine-created goals use their independent saved display title; ordinary goals retain their body-derived title. Original goal text and numbered requirement history are projected without heuristic legacy delimiter splitting. Goal cards project interjection count and eligibility only from active goal/workbench state.",
+      "claim": "Home feed exposes current coverage refresh queue and failure even while a prior same-version conclusion remains. Stale requirements, live execution, cleared maps and user gates constrain the projection. Home reads lazily import legacy goal questions and expose every pending card plus the latest 24 receipts through sanitized DTOs, including unassigned actions. Current resume completions are scoped to the original goal and workbench; a continuation epoch hides the superseded answer. Home activity reads actual runnable input and unsettled owner facts, excludes internal roots and terminal or user-waiting goal projections. Home goal clarification projects the ordinary persisted action deadline; exhausted recovery and user pause hide it. Routine-created goals use their independent saved display title; ordinary goals retain their body-derived title. Original goal text and numbered requirement history are projected without heuristic legacy delimiter splitting. Goal cards project interjection count and eligibility only from active goal/workbench state. Pending acceptance exposes the current result preview without projecting a terminal goal.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.ts"
       },
-      "hash": "71e000da526d5e9ef6c7c5cdc44ec6af5f5c1ad2e34a385e209dfa7c76c24964",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "bd8a0c869ee64016f3070c9c74254c10ac622b670b4473bb7c0c6c54a1a5ffc8",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 603
+        "endLine": 605
       }
     },
     {
       "id": "15cb1f9c-3615-409d-aafe-698cb987748b",
       "kind": "source-code",
-      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction. Settlement of a versioned answer review queues one reconciliation when a delivered answer still needs a disposition. Pending reply source revisions are selected for the goal across recovery inputs, ordered by source revision. Acceptance transaction records trusted source and idempotency, claim freezes review batch, and obsolete completion hands off without counting a failed Partner. An exhausted blocked-next-step model Turn pauses only the current still-ownerless goal, preserving actual Work and user gates. Explicit blocked continuation enters a new planning epoch with prior evidence and Work recovery ordinals preserved. Versioned blocked user decisions can continue planning or explicitly accept current gaps; stale and duplicate decisions remain rejected.",
+      "claim": "Inbox and Coordinator persistence includes single-goal main ownership, epoch fencing, typed completion postconditions and restartable private finalization without reasoning replay. An explicit same-evidence reassessment advances the independent active map review epoch atomically with its new outcome, without resetting continuation budget. Continue a falsely paused live goal in its original epoch and preserve pending dispatches. User continuation resets only the effective recovery count; effective recovery receipt settles the input, while transient failure can retry the same input. Automatic continuation grants two reviews without resetting actual recovery count; reviewed same-revision continuations receive a fresh stable review identity. Continuation preflight and commit reject solely optional and out-of-acceptance concerns using the current contract. Outcome-typed preflight and final settlement reject empty structured continuation while retaining draft-less compatibility. Default goal answers use the same non-authorization context label in the body and requirement source; recovery messages retain the actual structured answer receipt. New synthesis commits advance the goal business timestamp in the same transaction. Settlement of a versioned answer review queues one reconciliation when a delivered answer still needs a disposition. Pending reply source revisions are selected for the goal across recovery inputs, ordered by source revision. Acceptance transaction records trusted source and idempotency, claim freezes review batch, and obsolete completion hands off without counting a failed Partner. An exhausted blocked-next-step model Turn pauses only the current still-ownerless goal, preserving actual Work and user gates. Explicit blocked continuation enters a new planning epoch with prior evidence and Work recovery ordinals preserved. Versioned blocked user decisions can continue planning or explicitly accept current gaps; stale and duplicate decisions remain rejected. Synthesis outcome persistence records an available canonical delivery reference in the same outcome transaction; replay keeps stable completion ownership. Host creates stable scoped acceptance questions; actual delivered USER approval is distinct from default/timeout and does not replay Work or create a new requirement source.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-joi-inbox-repository.ts"
       },
-      "hash": "dbf6a9cd7c409c2aa3bc92e581ac04622baa9f4fc676c552614584e1652ddb4b",
-      "observedAt": "2026-12-04T15:55:26.247Z",
+      "hash": "fe5d6dd4b919b101563455bca8d2a049197b278f25c76da4e47852f6b73ad0f8",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 2191
+        "endLine": 2230
       }
     },
     {
@@ -2748,15 +2748,15 @@
     {
       "id": "42b8045e-50f5-4144-9960-3de0e9b2c402",
       "kind": "source-code",
-      "claim": "Synthetic Pi and SQLite tests exercise restricted recovery tools and persistence of continuation or validated completion after trusted synthesis rejection. Two synthetic Pi sources sharing durable SQLite prove that the backup actually executes. The real Wayfinder traversal enqueues one review and a verified final review clears the map without redispatch. Backup coverage uses the native Pi session store in a disposable directory. Repeated gaps pause after failed evidence and remain reviewable with new verified evidence or changed gaps. The real coordinator fixture passes the actual result disposition through validation. A new completed but unread result cannot reset a repeated gap; a genuinely read relevant result can.",
+      "claim": "Synthetic terminating completion tools supply explicit finalOutput. Correction-phase observations retain context_read_history alongside turn_complete without exposing mutation tools.",
       "location": {
         "path": "tests/integration/semantic-synthesis-state.test.ts"
       },
-      "hash": "ffd4d96d0b3db465742b721e81677624264864e07ab3c5a622d6b2ee50477e9c",
-      "observedAt": "2026-12-03T06:26:58.185Z",
+      "hash": "878faf71f540c1674040e3103e345a0227c5c7e9ba98b4dc0769d1bfc43ff0c3",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 395
+        "endLine": 397
       }
     },
     {
@@ -3283,12 +3283,12 @@
       "location": {
         "path": "resources/migrations/README.md"
       },
-      "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations. Migration 127 stores current-Turn private source-read receipts and immutable scope-repair audit references. Migration 129 recovers combined Routine name and prompt titles, preferring frozen execution prompts, without replacing execution bodies. Migration 130 narrows the unique active slot to RUNNING and records steering parent references.",
-      "hash": "ec091e400eb14acb9deb2c2726f95f17fdb5380ceeba58fe539103059712b06e",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "claim": "Documents indexed Workbench result discovery and preservation of immutable published results in migration 114, alongside the existing recovery, historical memory and map migrations. Migration 127 stores current-Turn private source-read receipts and immutable scope-repair audit references. Migration 129 recovers combined Routine name and prompt titles, preferring frozen execution prompts, without replacing execution bodies. Migration 130 narrows the unique active slot to RUNNING and records steering parent references. Migration 138 documents private canonical delivery and transactional completion decisions without inferred legacy receipts.",
+      "hash": "476fe03a533ed5ddf0dc0bca685aaa3ea761f70349741b9f53cbf6bd130ae8d4",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 142
+        "endLine": 146
       }
     },
     {
@@ -3409,9 +3409,9 @@
       "location": {
         "path": "tests/contract/pi-partner-handoff.test.ts"
       },
-      "claim": "Synthetic regression evidence for the documented Pi session ownership and compatibility boundaries at this test seam; it does not establish live-provider, real-user-data or all-platform behavior.",
-      "hash": "99d7b881b4169875b706d050bf4abbf78762ea5ef619a8a69c130662822f7b04",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "claim": "Synthetic regression evidence for the documented Pi session ownership and compatibility boundaries at this test seam; it does not establish live-provider, real-user-data or all-platform behavior. Regression validates accepted and rejected structured verdict transport.",
+      "hash": "b2e8c09e1e1df18f10a7772a075753f53668d44b4df9fec795ed5ad01bdce0f8",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
         "endLine": 54
@@ -3675,12 +3675,12 @@
       "location": {
         "path": "tests/integration/joi-orchestration-migration.test.ts"
       },
-      "claim": "Disposable SQLite migrations recover published results that predate historical memory without replaying work, and preserve preference ordering, queued writer order, draft Ask recovery, Routine sequencing and goal map history. Upgrade and restart preserve one-shot notifications, real user intent and unsettled Turn records while retiring invalid internal queues. Schema 125 upgrades false pause, preserves user pause and existing Work, restores retired current synthesis. Upgrade includes migration 127 and retains previous snapshots with foreign key integrity. Migration 129 is included in the ordered legacy upgrade sequence. Legacy upgrade includes migration 130 without replaying queued or historical work. Migration 134 preserves ambiguous legacy and literal delimiter text when no independent original is available. Incomplete reply-source coverage remains intact; exact reconstruction includes neutral default answers. Migration 135 preserves mapped history and leaves a legacy Work without a declared layer.",
-      "hash": "504bc89ad8a98d6ac8be1a3aa7cb144a241c197f819dd6029c0bbc5119097303",
-      "observedAt": "2026-12-04T02:40:24.766Z",
+      "claim": "Upgrade from schema 137 creates empty delivery/decision stores without manufacturing legacy proof or changing saved goal disposition. Draft Ask upgrade assertions include current migration resources.",
+      "hash": "908439cc9959d78108cfb03fd3971ab8d2c5902a4e1b7af053a9173bcc839ddf",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 1393
+        "endLine": 1420
       }
     },
     {
@@ -3980,15 +3980,15 @@
     {
       "id": "bea80827-175f-4aaa-b665-1bfb96a0caa1",
       "kind": "document",
-      "claim": "REV-01 through REV-08 define roadmap evidence. Sections 8 and 9 record implementation stages, coverage and recovery behavior, evidence units and remaining work. REV-04 and REV-05 include complete Work scope forwarding and material continuation relevance. REV-05 rejects explicitly empty gap states while preserving draft-less compatibility. Prior coverage is revalidated from metadata and durable receipt identities without reading result bodies. Intermediate CONTINUE is incremental; final synthesis is complete. The repeated-gap comparison requires a valid scoped read receipt for new evidence.",
+      "claim": "Documents canonical final delivery, bounded read-only output repair, full evidence reads and automatic conditional settlement. Explicit independent review and user approval retain scoped receipts; ordinary eligible delivery adds no routine review or user action.",
       "location": {
         "path": "docs/joi-review-evidence-spec.md"
       },
-      "hash": "01e2e68fbf52687f8fcd4e0a75ebee0684336c24bac39f29730828f45c04578e",
-      "observedAt": "2026-12-01T00:55:07.071Z",
+      "hash": "f138c802a39eaae357b9d9dc106b31d3896180b2bd0fee997159247abe03cd40",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 117
+        "endLine": 125
       }
     },
     {
@@ -4050,15 +4050,15 @@
     {
       "id": "46193bc6-5f95-4df0-9533-52b4cdcd1751",
       "kind": "source-code",
-      "claim": "Mandatory coverage is derived from current verified claims and scoped read receipts. Blocking conflicts retain affected requirement IDs and require matching verified resolution evidence. Accepted authoritative results support individually unchanged historical requirements through their frozen scope and source. Bounded coverage diagnostics identify missing or unresolved requirements, conflicts and unusable citations. Continuation progress uses the same result eligibility facts and ignores failed citations. Advisory observations are not blocking gaps but all mandatory evidence and conflict gates remain. The convergence comparison uses the current contract to ignore solely optional findings. Prior coverage reuses the same mandatory coverage calculation and current authoritative metadata, with bounded remaining requirement identities and counts. Repeated-gap convergence requires newly cited results to have valid scoped read receipts as well as eligible and relevant metadata.",
+      "claim": "Mandatory coverage is derived from current verified claims and scoped read receipts. Blocking conflicts retain affected requirement IDs and require matching verified resolution evidence. Accepted authoritative results support individually unchanged historical requirements through their frozen scope and source. Bounded coverage diagnostics identify missing or unresolved requirements, conflicts and unusable citations. Continuation progress uses the same result eligibility facts and ignores failed citations. Advisory observations are not blocking gaps but all mandatory evidence and conflict gates remain. The convergence comparison uses the current contract to ignore solely optional findings. Prior coverage reuses the same mandatory coverage calculation and current authoritative metadata, with bounded remaining requirement identities and counts. Repeated-gap convergence requires newly cited results to have valid scoped read receipts as well as eligible and relevant metadata. Explicit acceptance can verify the complete contiguous union of current scoped evidence read intervals.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-synthesis-state.ts"
       },
-      "hash": "12bc7d957b01d5ed02f50245cc6cc1fab0a7867e09a6e40a050c827824d701c9",
-      "observedAt": "2026-12-03T06:26:58.205Z",
+      "hash": "db1a983d80d36a943e4dcef2e1b95e2464bed2ec01aa4c895b06f21d26b55006",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 302
+        "endLine": 326
       }
     },
     {
@@ -4906,15 +4906,15 @@
     {
       "id": "c5a5ee2f-03f5-4756-b947-6a9aeab8a344",
       "kind": "document",
-      "claim": "Continuation budgets, repeated proof gaps, versioned user input and partial acceptance align on one goal. Fresh scheduled budgets, stable scope comparison, advisory observations and occurrence settlement. Optional-only and out-of-acceptance observations neither authorize another structured continuation nor reset a repeated required gap. Explicit synthesis outcomes share the same empty/advisory guard at both boundaries. Intermediate CONTINUE decisions are concise and use prior-state and delta navigation; final coverage and repeated-gap checks remain authoritative. The repeated-gap comparison rejects unread result records as new evidence.",
+      "claim": "Documents current evidence-based convergence, durable scoped reads and canonical delivery. Production automatic settlement has no rollout switch; only actual outstanding obligations and explicit user/independent acceptance require additional steps.",
       "location": {
         "path": "docs/adr/0017-goal-result-continuation.md"
       },
-      "hash": "e3fea5689e92885a47a96e34b7261758186ae11675f85ebc564d76b6368709dd",
-      "observedAt": "2026-12-01T00:55:07.071Z",
+      "hash": "406a5828ed49dc97b9d777310ce3fe923f854b76095ebc9a3fd20ffa8eca89a9",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 19
+        "endLine": 25
       }
     },
     {
@@ -5030,15 +5030,15 @@
     {
       "id": "dc085bc0-a7ea-4065-963d-8a3cb11bcb89",
       "kind": "source-code",
-      "claim": "Effective requirement identity includes optional explicitly execution-scoped lifetime. Only an exact source-confirmed prior occurrence repair can remove a misclassified old rule; delayed execution-scoped extraction cannot reactivate previous occurrences. Expired entries are excluded before active deduplication and correction, preventing same-text or stable-ID delayed extraction from losing current durable requirements.",
+      "claim": "Effective requirement identity includes optional explicitly execution-scoped lifetime. Only an exact source-confirmed prior occurrence repair can remove a misclassified old rule; delayed execution-scoped extraction cannot reactivate previous occurrences. Expired entries are excluded before active deduplication and correction, preventing same-text or stable-ID delayed extraction from losing current durable requirements. Requirement identity and rendering include source-bound acceptanceReview. Changing acceptance authority uses existing new-source and explicit-user-correction rules; absent authority remains unknown.",
       "location": {
         "path": "src/main/domain/work/goal-requirements.ts"
       },
-      "hash": "e2968e41d2cfb4f7f3eeeb7d5869c8d2e95e9755161767ba79ac6e433931974a",
-      "observedAt": "2026-12-04T02:40:24.766Z",
+      "hash": "5ca8fc706fe27d13498203f146e1e45f440c61620b3ab1a26cb00aaea9852c49",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 153
+        "endLine": 160
       }
     },
     {
@@ -5254,12 +5254,12 @@
     {
       "id": "61e62406-0b2a-402d-9468-d50d9cef09a8",
       "kind": "source-code",
-      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners. Checks real pending execution, queue owners, review and result availability before creating recovery. Versioned business watermark excludes mere timestamps and transient Work queue transitions; terminal Work identity, actual result/requirements, evidence coverage, and confirmed review/decision changes remain. Pending synthesis contributes an owner only when current and able to precede outstanding answer reconciliation. Pending source watermark participates in check CAS and prevents premature finalization. Review obligations are not waiting witnesses. Current stopped synthesis and ownerless unadmitted review or continuation are explicit blocker facts; genuinely admissible continuation gates preserve their policy. Each queued resource must have its own progress witness; pending dispatch identity and an unrelated healthy sibling do not prove readiness. Unwitnessed dispatch is a typed DISPATCH reconciliation obligation with the existing ineffective-recovery pause budget. Current blocked gaps with no legacy Work recovery create a bounded reconciliation obligation instead of immediate finalization. Three actual ineffective attempts can request a versioned user decision; old recovery allocation alone never closes a goal.",
+      "claim": "Metadata-only safe goal facts and shared lifecycle projection with current controller and legitimate backoff checks. One scoped observation supplies both lifecycle projection and control checks. Only controller snapshots compute evidence coverage and resource health; irrelevant failure chains are skipped and old intent epochs do not masquerade as pending owners. Checks real pending execution, queue owners, review and result availability before creating recovery. Versioned business watermark excludes mere timestamps and transient Work queue transitions; terminal Work identity, actual result/requirements, evidence coverage, and confirmed review/decision changes remain. Pending synthesis contributes an owner only when current and able to precede outstanding answer reconciliation. Pending source watermark participates in check CAS and prevents premature finalization. Review obligations are not waiting witnesses. Current stopped synthesis and ownerless unadmitted review or continuation are explicit blocker facts; genuinely admissible continuation gates preserve their policy. Each queued resource must have its own progress witness; pending dispatch identity and an unrelated healthy sibling do not prove readiness. Unwitnessed dispatch is a typed DISPATCH reconciliation obligation with the existing ineffective-recovery pause budget. Current blocked gaps with no legacy Work recovery create a bounded reconciliation obligation instead of immediate finalization. Three actual ineffective attempts can request a versioned user decision; old recovery allocation alone never closes a goal. Active maps own their closure step without an impossible competing finalization obligation.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-lifecycle.ts"
       },
-      "hash": "abe62a8bc56792153e35ca978589be842be2ccbf66e58e04b3ce13baa8cdccbc",
-      "observedAt": "2026-12-04T15:55:26.248Z",
+      "hash": "47233637b94db0e797df6cb61a478ce21fbb08f7e7cb838c6b1e48b1fe4103d4",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
         "endLine": 223
@@ -5562,15 +5562,15 @@
     {
       "id": "0f390eba-79e7-44ea-8352-cd2e5a75e9ce",
       "kind": "source-code",
-      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable. Synthesis reads the saved goal body without inferring historical reply boundaries. Result synthesis waits for pending interjection review. Fresh coverage judgments retain the coverage identity class with a distinct bounded epoch suffix; automatic review failure marks only the current consumed synthesis. Scoped synthesis tool availability cannot establish global execution failure; concrete supplemental evidence belongs to continuation rather than BLOCKED merely due to missing shell or an exhausted old Work ordinal.",
+      "claim": "Synthesis guidance treats verified empty checks as successful conditional deliverables without requiring extra Work; interrupted or partial checks are not empty-result proof. Synthesis instructions preserve still-material deferred gaps in structured evidence and the visible gap document. Synthesis distinguishes reviewer-imposed acceptance thresholds from actual user requirements and keeps advisory notes private. Synthesis navigation includes revalidated previous mandatory coverage and prioritizes delta pages; intermediate output is concise and final outcomes retain complete deliverable. Synthesis reads the saved goal body without inferring historical reply boundaries. Result synthesis waits for pending interjection review. Fresh coverage judgments retain the coverage identity class with a distinct bounded epoch suffix; automatic review failure marks only the current consumed synthesis. Scoped synthesis tool availability cannot establish global execution failure; concrete supplemental evidence belongs to continuation rather than BLOCKED merely due to missing shell or an exhausted old Work ordinal. Synthesis instructions preserve explicit acceptance and request full evidence reads.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
-      "hash": "31924228206d49955cdab240922fa5b6e47e39e04be61f088a1078947f3f48fe",
-      "observedAt": "2026-12-04T15:55:26.248Z",
+      "hash": "9bd81742e7a7897b08f0e09516e0272988c6211c93cba73adf8b2d0fe0448866",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 154
+        "endLine": 155
       }
     },
     {
@@ -5632,15 +5632,15 @@
     {
       "id": "4546a480-b8be-41e9-a25e-e6084fa03529",
       "kind": "source-code",
-      "claim": "Finalizes only verified completed coverage with closed paths, or a genuinely exhausted empty goal without deliverables. BLOCKED never automatically becomes ACCEPTED_WITH_GAPS, regardless of historical partial delivery. Current owners, pending interjections and user gates retain authority.",
+      "claim": "Finalizes only verified completed coverage with closed paths, or a genuinely exhausted empty goal without deliverables. BLOCKED never automatically becomes ACCEPTED_WITH_GAPS, regardless of historical partial delivery. Current owners, pending interjections and user gates retain authority. Idle-goal finalization cannot discharge an active map review obligation. Existing user acceptance and recovery safety remain in force. Finalizers share pending-execution facts and retain explicit acceptance gates.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-finalization.ts"
       },
-      "hash": "17469f49d4bb8c168aa6fc368f86a69c639ff71b14f295efa43a4ef190f3a428",
-      "observedAt": "2026-12-04T15:55:26.248Z",
+      "hash": "76101ac0f8dd9fb1169b4f7a21a971534ccfe70566935a23669a483a0f0501ab",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 43
+        "endLine": 46
       }
     },
     {
@@ -5730,29 +5730,29 @@
     {
       "id": "0a3454c3-3e7d-4d4b-8e5f-aa36a0f90a06",
       "kind": "source-code",
-      "claim": "Traversal applies due continuation decisions without a connected client before ordinary review enqueue.",
+      "claim": "Traversal applies due continuation decisions without a connected client before ordinary review enqueue. Before ordinary model review, traversal delegates deterministic completion assessment and waits or settles when required. It emits only safe decision metadata.",
       "location": {
         "path": "src/main/application/actors/components/joi-harness-component.ts"
       },
-      "hash": "e157f6e4128f3a72b92b1d72c61fef8c9a1d6b5a0297f6ee5ce051dbc7d2e7a3",
-      "observedAt": "2026-11-28T17:04:11.749Z",
+      "hash": "778f963fcca1e26799896dd931fbe8207fbee32fd683ee0342f700f58ae432ab",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 250
+        "endLine": 258
       }
     },
     {
       "id": "327c1d6b-e343-49ed-b986-4ac110def674",
       "kind": "source-code",
-      "claim": "Review instructions defer nonblocking material gaps to durable gap records and prefer recommended safe action.",
+      "claim": "Review instructions defer nonblocking material gaps to durable gap records and prefer recommended safe action. Review instructions identify explicit authority, complete reads and distinct reviewer scope.",
       "location": {
         "path": "src/main/application/joi/joi-harness-review-body.ts"
       },
-      "hash": "93d4ea2385ee5b8c360a01f65e8c49e66b9985cbdd8d7f7a56c0b003efe3e07d",
-      "observedAt": "2026-12-03T04:40:36.488Z",
+      "hash": "86c7420200d513d8af4b7e7da2604c8ad1edcf6fa6159dd10cfef1ae2034a71a",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 13
+        "endLine": 14
       }
     },
     {
@@ -5884,15 +5884,15 @@
     {
       "id": "4b471e68-3032-4949-88b9-ff2d727368ab",
       "kind": "source-code",
-      "claim": "Private synthesis context includes optional revalidated previous mandatory coverage counts and bounded remaining requirement identifiers, separate from completion. The store can settle an obsolete partner-answer review before reasoning. Coordinator storage supports safe deferred interjection handoff.",
+      "claim": "Private synthesis context includes optional revalidated previous mandatory coverage counts and bounded remaining requirement identifiers, separate from completion. The store can settle an obsolete partner-answer review before reasoning. Coordinator storage supports safe deferred interjection handoff. Completion may carry a private canonical final-delivery message reference.",
       "location": {
         "path": "src/main/application/ports/joi-coordinator.ts"
       },
-      "hash": "d2f198d44e9e843e0835ff50fe0eed0915a0437a5fbaf0d74ad7c9414fd366bb",
-      "observedAt": "2026-12-04T05:55:01.853813Z",
+      "hash": "49c851ffe0034ddeef97174a9e716b88846a37b9bc99a1b4ddc220f1cd8e2b11",
+      "observedAt": "2026-12-05T06:15:00.040Z",
       "range": {
         "startLine": 1,
-        "endLine": 133
+        "endLine": 135
       }
     },
     {
@@ -6644,12 +6644,16 @@
     {
       "id": "6c1e2530-7d4f-4af6-aea4-3ebd7450af37",
       "kind": "source-code",
-      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary. Fresh authorized WRITE uses configured workspace-write and original task; true continuations resume their checkpoint. READ instructions enable native sandbox-enforced read commands without authorizing writes.",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary. Fresh authorized WRITE uses configured workspace-write and original task; true continuations resume their checkpoint. READ instructions enable native sandbox-enforced read commands without authorizing writes. Native structured handoff schema carries a nullable review verdict.",
       "location": {
         "path": "src/main/infrastructure/mana/codex-agent-sdk-partner-engine-runtime.ts"
       },
-      "hash": "147d80d58b214a2c60be8f7a07316fad494b389a096e2ce024c6f53c748e542d",
-      "observedAt": "2026-12-04T12:46:42.771Z"
+      "hash": "9ba3102082ce9bb7f3da05f44b28b3e28304325e11ace598da06edd9528fccb7",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 405
+      }
     },
     {
       "id": "be78cb13-97a9-4c5d-9662-534d7992d558",
@@ -6903,6 +6907,314 @@
       "range": {
         "startLine": 1,
         "endLine": 99
+      }
+    },
+    {
+      "id": "9354cdbc-ccbc-4fe4-a056-09a042ce6582",
+      "kind": "document",
+      "claim": "Documents production automatic settlement without temporary switches, final delivery, scoped authority, full reads, shared closure facts, fairness and actual desktop regressions. Prior comparisons remain historical evidence.",
+      "location": {
+        "path": "docs/goal-completion-scheduling-spec.md"
+      },
+      "hash": "d4ac18269d3e8e65f0ea750ddd8bbfa5c34cfb439330536c7af56ab4eaac450a",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 193
+      }
+    },
+    {
+      "id": "4296dc10-e75e-4d29-9e9d-507abd5f7627",
+      "kind": "source-code",
+      "claim": "Creates private turn-bound delivery receipts and versioned completion decisions. Existing goals, outcomes, allowances and historical receipts are unchanged. A durable completion scan watermark rotates waiting candidates without advancing map revision or business progress.",
+      "location": {
+        "path": "resources/migrations/138_goal_completion_receipts.sql"
+      },
+      "hash": "17f534ec780977da9b54b6b9904fe079b11a6e656f8c34be825d01ab5176477b",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 32
+      }
+    },
+    {
+      "id": "3df1d661-1723-4d75-87cc-cd65a9a7c03c",
+      "kind": "source-code",
+      "claim": "Pure completion policy orders current ownership and waits before contract authority, final delivery, semantic/read coverage, remaining map judgment and supported evidence. Automatic closure supports only current verified authoritative read-only artifact-free result assessments.",
+      "location": {
+        "path": "src/main/domain/work/goal-completion-policy.ts"
+      },
+      "hash": "f0bb383a1cd290370470323bedfc5a855a50a5946eb5db71c34915c7603822f1",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 47
+      }
+    },
+    {
+      "id": "b98f5c9f-16ec-4ca6-a005-6308bb28ef36",
+      "kind": "source-code",
+      "claim": "Persists canonical current-epoch versioned delivery. Policy version 3 applies completion directly without modes; full body coverage, review ownership, all current-run effects and shared closure facts fence settlement. Legacy mode storage is fixed metadata. Every current candidate rotates without business progress.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-completion.ts"
+      },
+      "hash": "5374e3dec7793f528860034a32b4ed3db1fd8c55552c8ffb70de21ee6d1435da",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 123
+      }
+    },
+    {
+      "id": "282ef053-62cc-4809-aa39-ef64fc7bba3e",
+      "kind": "source-code",
+      "claim": "Traversal can request a deterministic completion settlement before arranging model review.",
+      "location": {
+        "path": "src/main/application/ports/joi-harness.ts"
+      },
+      "hash": "efda91d5e80c0e0bc059cd76f4ce982fdb59c6adbd165b834265bb7e251947b4",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 183
+      }
+    },
+    {
+      "id": "0ffa73af-3470-443a-a4df-49c0d3dbf2e3",
+      "kind": "source-code",
+      "claim": "Real Pi and coordinator regressions cover preamble isolation, empty final repair, read-only repair tools, bounded failure, canonical replay and explicit tool delivery including successful SDK termination.",
+      "location": {
+        "path": "tests/contract/pi-final-delivery.test.ts"
+      },
+      "hash": "eb9203b0b263989e9e474a5935eb6c0d377bc6c87bc4fe6e02640cd0f38c3956",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 112
+      }
+    },
+    {
+      "id": "0e60637f-1820-4646-ba8d-9cf00e3bf7b0",
+      "kind": "source-code",
+      "claim": "Pure decision table rejects missing proof, waits, unknown authority, independent/user review and unsupported evidence; source corrections fence authority changes.",
+      "location": {
+        "path": "tests/unit/goal-completion-policy.test.ts"
+      },
+      "hash": "7f0d307722c6c6fcb523ab8338619268ab289393f310f87341b91914ac8efa84",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 35
+      }
+    },
+    {
+      "id": "e0d44ea7-5bbf-45c2-bce8-17f5addf0605",
+      "kind": "source-code",
+      "claim": "Disposable SQLite and actual Pi/coordinator verify automatic default settlement, waits, durable failure rollback, stale candidates, restart, occurrences and lifecycle without mode options.",
+      "location": {
+        "path": "tests/integration/goal-completion-scheduling.test.ts"
+      },
+      "hash": "64452cf93f944478908056af5026fc16ceaed5f23db97e0141fe8f97b922dc5c",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 306
+      }
+    },
+    {
+      "id": "60f83f7d-1621-43bd-b33b-409fa4831858",
+      "kind": "source-code",
+      "claim": "Blocked retries reopen one planning owner without repeating Work; CONTINUE retains versioned synthesis identities and monotonic same-clock retry fencing.",
+      "location": {
+        "path": "tests/integration/synthesis-explicit-reopen.test.ts"
+      },
+      "hash": "bbf31bbccb9a826df545d65b81f557b9a1c1fad0b3689020d30f0d1b058a04e5",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 84
+      }
+    },
+    {
+      "id": "ab93b0ad-fe52-4d4e-8094-c1ec83c2e762",
+      "kind": "source-code",
+      "claim": "Stale BLOCKED and CONTINUE decisions cannot supersede the current planning or synthesis owner, including artificially refreshed outcome timestamps.",
+      "location": {
+        "path": "tests/integration/synthesis-reopen-harness.test.ts"
+      },
+      "hash": "614d083ad35fd1570b5fd06a2d931d86ab22a633668dad3481b093e056799591",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 49
+      }
+    },
+    {
+      "id": "d4d01822-37b4-4012-8653-686658554967",
+      "kind": "source-code",
+      "claim": "Three real Electron entry cases use isolated userData, loopback synthetic provider and goal API. Actual completion and repair preserve delivery; explicit approval requires real UI submission; automatic settlement avoids a redundant review and preserves one Work.",
+      "location": {
+        "path": "tests/e2e/goal-final-delivery.spec.ts"
+      },
+      "hash": "fc2e5d389cb524c061f8f0f853eea48bf59289af2cf61ef386f1b54adf97b2c8",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 264
+      }
+    },
+    {
+      "id": "c24c318a-5328-4a0c-93b4-15e458e7d0a8",
+      "kind": "source-code",
+      "claim": "Twenty-one passing readiness regressions exercise current acceptance receipts, rejected or stale authority, full stored body coverage, gated continuation scan fairness, shared closure facts and direct-answer bypass prevention.",
+      "location": {
+        "path": "tests/verification/goal-completion-readiness.test.ts"
+      },
+      "hash": "126a2c7f7d0cfb80c81a24081375f9482340d815f17c81ce6ea8575e66aa4fa6",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 239
+      }
+    },
+    {
+      "id": "1df545cc-b556-44ac-86d1-31f38d9d19bb",
+      "kind": "source-code",
+      "claim": "Separate config can run the ordinary CI readiness tests independently without skips or expected failures.",
+      "location": {
+        "path": "vitest.goal-completion-readiness.config.ts"
+      },
+      "hash": "ab43a7ac7534d03c3b8cdea0a33443047d0e534fd2da99aa9f0c56b08d252847",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 13
+      }
+    },
+    {
+      "id": "afe4e1e6-fae2-4f00-8cd5-601768208b3f",
+      "kind": "source-code",
+      "claim": "Shared disposable SQLite fixture exercises the production automatic settlement path and actual Harness tick without mode options.",
+      "location": {
+        "path": "tests/support/goal-completion-fixture.ts"
+      },
+      "hash": "02f0870a5228330f215da5e29a768d29efc93de1f3ee74337b1236948e1600ca",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 44
+      }
+    },
+    {
+      "id": "a772ce6e-9754-4c8e-878e-dcd35a6030c1",
+      "kind": "source-code",
+      "claim": "Explicit acceptance computes current mandatory verified evidence and full reads; independent receipt binds distinct marked read Work, scope and structured verdict; approval uses versioned scoped host question and actual delivered USER answer.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-acceptance.ts"
+      },
+      "hash": "b41553f9dc15e27de93ae632eeb71968cc910a9be9a0ac636bd8418185fe8d38",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 125
+      }
+    },
+    {
+      "id": "516fa0f9-bc18-4b9c-b89d-13d654fb2d7f",
+      "kind": "source-code",
+      "claim": "Shared current execution closure facts cover pending inputs, routes, unabsorbed results, unknown runs, stopping and pending settlement. Historical waits are excluded only under current authoritative terminal ownership.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-goal-closure-facts.ts"
+      },
+      "hash": "c54fdc845ffa36b8743c91192292e8ca00ec15d82d59b7ff7589c9f74671d26d",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 45
+      }
+    },
+    {
+      "id": "0107a278-15cc-4a9d-841f-b3098f10e70d",
+      "kind": "source-code",
+      "claim": "Typed optional ACCEPTED/REJECTED review verdict is preserved in structured Work handoff; strict native schema uses nullable field.",
+      "location": {
+        "path": "src/main/domain/work/work-handoff.ts"
+      },
+      "hash": "0791603f2324f3b47ce1c54ba83da8a54851296f0371b6e7846209e9956c879c",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 57
+      }
+    },
+    {
+      "id": "90851c9f-ea4c-414e-a81c-d1600b0b62b5",
+      "kind": "source-code",
+      "claim": "Independent review dispatch requires a distinct readonly ephemeral worker intent, explicit review authority and pinned scope; review instructions constrain structured verdict.",
+      "location": {
+        "path": "src/main/application/work/work-orchestration-service.ts"
+      },
+      "hash": "1590920418aa548d8e3f70bc4e406371dc2d0de377ca8970400dcc705d07e52f",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 620
+      }
+    },
+    {
+      "id": "9d52bb3f-a09e-4045-b064-a67b35bb4d20",
+      "kind": "source-code",
+      "claim": "Native handoff parsing preserves typed optional review verdict and existing compatibility.",
+      "location": {
+        "path": "src/main/infrastructure/mana/native-completion-handoff.ts"
+      },
+      "hash": "54041a7c1bc20416c18c48f8137fd0398950f8675aa5250c60da86e6176c81c7",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 62
+      }
+    },
+    {
+      "id": "d52ab1b7-19e6-4095-8625-fafeda13e62b",
+      "kind": "source-code",
+      "claim": "Implicit review settlement checks shared execution facts and current explicit acceptance obligations.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-joi-harness-review-closure.ts"
+      },
+      "hash": "a07256a6ee2990634e19bb40a746d1340a946ecdc7d709a2ca64c8c2daebf304",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 86
+      }
+    },
+    {
+      "id": "0805ecfe-2f1a-4ab3-bb20-246e9da6a041",
+      "kind": "source-code",
+      "claim": "Shared unseen-current-review predicate fences stale settlement candidate against review admission.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/sqlite-joi-harness-review-identity.ts"
+      },
+      "hash": "a9ac8c69d605510003bea4967beaa5acc33440f25a2091629b05cff36f17d3ff",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 24
+      }
+    },
+    {
+      "id": "4f620eba-2af1-4840-8380-6099df9aace1",
+      "kind": "source-code",
+      "claim": "Structured verdict regression covers accepted, rejected and compatibility with ordinary handoff.",
+      "location": {
+        "path": "tests/unit/work-handoff.test.ts"
+      },
+      "hash": "7d7f3f0da1f74f14120b452030175efe2167ffa6ce5207721792f48f2925bc1c",
+      "observedAt": "2026-12-05T06:15:00.040Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 44
       }
     }
   ]

@@ -13,10 +13,10 @@ describe("AC-43/48/53 synthesis retry owns its evidence epoch", () => {
       const recovery = (await harness.listWorkRecoverySeeds())[0];
       if (disposition === "CONTINUE") expect(continuation).toBeDefined(); else expect(recovery).toBeDefined();
       fixture.clock.advance(1000);
-      expect(await fixture.inbox.retry("goal", {})).toMatchObject({ status: "CONSUMED" });
+      expect(await fixture.inbox.retry("goal", {})).toMatchObject({ status: disposition === "BLOCKED" ? "PENDING" : "CONSUMED" });
       expect(await harness.listContinuationDecisionSeeds()).toEqual([]);
       expect(await harness.listWorkRecoverySeeds()).toEqual([]);
-      // Even an outcome timestamp refreshed by recovery cannot displace an unfinished synthesis.
+      // Outcome timestamps do not displace the current planning or synthesis owner.
       fixture.database.transaction(db => db.prepare("UPDATE joi_goal_outcomes SET completed_at=(SELECT reopened_at FROM joi_inbox_messages WHERE input_id='goal') WHERE input_id='goal'").run());
       expect(await harness.listContinuationDecisionSeeds()).toEqual([]);
       expect(await harness.listWorkRecoverySeeds()).toEqual([]);

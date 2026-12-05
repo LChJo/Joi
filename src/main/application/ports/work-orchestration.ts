@@ -37,6 +37,7 @@ export type WorkAcceptanceCheck =
   | { kind: "FILE_EXISTS"; relativePath: string };
 
 export interface WorkBrief {
+  independentReview?: true;
   replyActionSources?: RequirementSource[];
   plannedLayer?: number;
   executionNeeds?: WorkExecutionNeed[];

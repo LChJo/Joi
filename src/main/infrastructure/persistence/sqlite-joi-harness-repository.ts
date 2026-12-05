@@ -1,5 +1,8 @@
-import { clarifyJoiInputInTransaction } from "./sqlite-joi-inbox-repository.js";
+import { admitGoalAcceptance, clarifyJoiInputInTransaction } from "./sqlite-joi-inbox-repository.js";
+import { goalAcceptanceObligations } from "./sqlite-goal-acceptance.js";
+import { readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
+import { settleGoalCompletion } from "./sqlite-goal-completion.js";
 import { AUTO_CONTINUATION_GATE_SQL, CONTINUATION_PAUSED_SQL, CONTINUATION_DECISION_FROM_SQL, CONTINUATION_DECISION_READY_SQL, dueContinuationCutoff, raiseGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
@@ -34,7 +37,7 @@ import type {
 } from "../../application/ports/joi-harness.js";
 import { composeReviewBody } from "../../application/joi/joi-harness-review-body.js";
 import { DomainError } from "../../domain/errors.js";
-import { harnessReviewInputId as reviewInputId, harnessReviewInputIdSql } from "./sqlite-joi-harness-review-identity.js";
+import { harnessReviewInputId as reviewInputId, harnessReviewInputIdSql, REVIEW_UNSEEN_SQL } from "./sqlite-joi-harness-review-identity.js";
 import { quarantineHistoricalReview } from "./sqlite-joi-historical-review.js";
 import { visibleHarnessPathSql } from "./sqlite-joi-harness-paths.js";
 
@@ -68,11 +71,10 @@ const TRIVIAL_GOAL_IDLE_SQL = `NOT EXISTS (
  */
 const REVIEW_GATE_OPEN_SQL = `NOT EXISTS (SELECT 1 FROM joi_goal_execution_gates gate
                             WHERE gate.goal_input_id = m.goal_input_id AND gate.status <> 'OPEN')`;
-const REVIEW_UNSEEN_SQL = `(rs.revision > m.reviewed_revision OR (m.review_recovery_epoch IS NOT NULL
-  AND NOT EXISTS (SELECT 1 FROM joi_inbox_messages epoch_review
-    WHERE epoch_review.input_id = ${harnessReviewInputIdSql("m.goal_input_id", "rs.revision")})))`;
 // Outcome-driven actions wait for the current synthesis owner, including a parked clarification.
-const SYNTHESIS_IDLE_SQL = `EXISTS(SELECT 1 FROM joi_inbox_messages goal WHERE goal.input_id=m.goal_input_id AND ${joiUserGoalRootSql("goal")}) AND NOT EXISTS (
+const SYNTHESIS_IDLE_SQL = `EXISTS(SELECT 1 FROM joi_inbox_messages goal WHERE goal.input_id=m.goal_input_id
+  AND goal.status<>'PENDING' AND (goal.status<>'ROUTED' OR NOT EXISTS(SELECT 1 FROM joi_turns root_turn
+    WHERE root_turn.input_id=goal.input_id AND root_turn.status IN ('PENDING','RUNNING','WAITING'))) AND ${joiUserGoalRootSql("goal")}) AND NOT EXISTS (
                 SELECT 1 FROM joi_inbox_messages synthesis
                  WHERE synthesis.goal_input_id = m.goal_input_id
                    AND synthesis.input_id LIKE 'joi_result_input:%'
@@ -223,6 +225,10 @@ export function queryHarnessGoalProjections(connection: DatabaseSync): HarnessGo
 export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWriter, JoiHarnessStore {
   constructor(private readonly database: TransactionalDatabase) {}
 
+  async settleCompletion(input: { digest: HarnessReviewDigest; now: string }) {
+    return this.database.transaction(db => settleGoalCompletion(db, input.digest, input.now));
+  }
+
   async listGoalsWithoutMap(): Promise<HarnessGoalSeed[]> {
     return (this.database.transaction((connection) => connection.prepare(`
       SELECT i.input_id, i.workbench_id
@@ -260,7 +266,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
            AND NOT EXISTS (SELECT 1 FROM work_items w
                             WHERE w.input_id = m.goal_input_id
                               AND w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED'))
-         ORDER BY m.updated_at, m.goal_input_id LIMIT 10`).all() as Row[];
+         ORDER BY COALESCE(m.completion_checked_at,''), m.updated_at, m.goal_input_id LIMIT 10`).all() as Row[];
       return candidates.map((row) => reviewDigest(row));
     });
   }
@@ -455,7 +461,8 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
         const activeWork = numberValue(row, "active_work_count");
         const openPaths = numberValue(row, "open_path_count");
         const missingPaths = numberValue(row, "missing_path_count");
-        const factsComplete = activeWork === 0 && openPaths === 0 && missingPaths === 0;
+        const obligations = goalAcceptanceObligations(connection, textValue(row, "goal_input_id"));
+        const factsComplete = activeWork === 0 && openPaths === 0 && missingPaths === 0 && obligations.evidenceComplete && !obligations.independentPending;
         const outcomeCompleted = optionalText(row, "outcome_disposition") === "COMPLETED";
         const action = factsComplete && outcomeCompleted
           ? "AUTO_CLEAR" as const
@@ -999,6 +1006,7 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
                                 AND NOT EXISTS (SELECT 1 FROM joi_harness_paths p WHERE p.work_id = w.work_id))
              AND ${REVIEW_RESULTS_ABSORBED_SQL}`).get(goalInputId);
         if (safe === undefined) return null;
+        if (readGoalClosureFacts(connection, goalInputId, { inputId: reviewId }).pending || !admitGoalAcceptance(connection, goalInputId, now)) return null;
         const cleared = connection.prepare(`UPDATE joi_harness_maps
           SET status = 'CLEARED', cleared_at = COALESCE(cleared_at, ?), revision = revision + 1, updated_at = ?
           WHERE goal_input_id = ? AND status = 'ACTIVE'`).run(now, now, goalInputId);
@@ -1294,8 +1302,17 @@ export class SqliteJoiHarnessRepository implements JoiHarnessScan, JoiHarnessWri
         .get(input.goalInputId, input.turnId);
       if (eligible === undefined || !hasCurrentGoalSynthesisCoverage(connection,input.goalInputId)) return false;
       const now = new Date().toISOString();
+      if (readGoalClosureFacts(connection, input.goalInputId, { turnId: input.turnId }).pending || !admitGoalAcceptance(connection, input.goalInputId, now)) return false;
       return connection.prepare(`UPDATE joi_harness_maps SET status='CLEARED',cleared_at=?,revision=revision+1,updated_at=?
         WHERE goal_input_id=? AND status='ACTIVE'`).run(now,now,input.goalInputId).changes === 1;
+    });
+  }
+
+  async readCompletionObligations(goalId: string) {
+    return this.database.transaction(db => {
+      const facts = goalAcceptanceObligations(db, goalId);
+      const approvalQuestionActive = facts.approvalQuestionId !== undefined && db.prepare("SELECT 1 FROM user_questions WHERE question_id=? AND scope_kind='GOAL' AND scope_id=? AND status='ACTIVE'").get(facts.approvalQuestionId, goalId) !== undefined;
+      return { evidenceComplete: facts.evidenceComplete, independentPending: facts.independentPending, approvalPending: facts.approvalPending, approvalQuestionActive };
     });
   }
 

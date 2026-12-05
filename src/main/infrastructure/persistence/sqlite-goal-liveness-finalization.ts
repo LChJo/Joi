@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
+import { goalAcceptanceObligations } from "./sqlite-goal-acceptance.js";
+import { readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
 import { GOAL_NO_PROGRESS_LIMIT } from "../../domain/work/goal-lifecycle.js";
 
 /** A remaining gap requires explicit user acceptance; historical deliverables do not close it. */
@@ -32,9 +34,10 @@ export function finalizeGoalWithAvailableEvidence(db: DatabaseSync, goalId: stri
     return true;
   }
   if(outcome.disposition==='COMPLETED') {
-    if(!hasCurrentGoalSynthesisCoverage(db,goalId) || db.prepare(`SELECT 1 WHERE EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=? AND status='OPEN')
+    // An active map retains its review obligation until the review or completion policy settles it.
+    if(db.prepare("SELECT 1 FROM joi_harness_maps WHERE goal_input_id=? AND status='ACTIVE'").get(goalId)!==undefined) return false;
+    if(!hasCurrentGoalSynthesisCoverage(db,goalId) || readGoalClosureFacts(db,goalId).pending || !goalAcceptanceObligations(db,goalId).satisfied || db.prepare(`SELECT 1 WHERE EXISTS(SELECT 1 FROM joi_harness_paths WHERE goal_input_id=? AND status='OPEN')
       OR EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=? AND NOT EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.work_id=w.work_id))`).get(goalId,goalId)!==undefined) return false;
-    db.prepare("UPDATE joi_harness_maps SET status='CLEARED',cleared_at=?,revision=revision+1,updated_at=? WHERE goal_input_id=? AND status='ACTIVE'").run(now,now,goalId);
     db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED',updated_at=? WHERE input_id=? AND status='ROUTED'").run(now,goalId);
     db.prepare("UPDATE joi_goal_liveness SET paused_reason=NULL,next_check_at=NULL WHERE goal_input_id=?").run(goalId);
     return true;

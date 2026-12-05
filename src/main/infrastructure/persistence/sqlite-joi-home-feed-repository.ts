@@ -446,10 +446,11 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         const failureCount = synthesisFailure ? row.synthesis_failure_count ?? row.synthesis_turn_failure_count : row.failure_count;
         const failureReasonCode = normalizeJoiFailureReasonCode(failureCode
           ?? (historicalFailure ? "joi_task_turn_failed" : undefined));
-        const artifacts = typeof row.workbench_id === "string" && (finalOutcome || (number(row, "result_revision") === 0 && text(row, "inbox_status") === "CONSUMED"))
+        const questions = projectedGoalQuestions(connection, goalId);
+        const awaitingApproval = number(row, "outcome_current") === 1 && questions.some(question => question.status === "ACTIVE" && isGoalAcceptanceQuestionId(question.questionId));
+        const artifacts = typeof row.workbench_id === "string" && (finalOutcome || awaitingApproval || (number(row, "result_revision") === 0 && text(row, "inbox_status") === "CONSUMED"))
           ? this.#artifactPreviews.read(connection, goalId, row.workbench_id)
           : {};
-        const questions = projectedGoalQuestions(connection, goalId);
         const executionHistory = goalExecutionHistory(connection, goalId, 24);
         const history = goalRequirementHistory(connection, goalId, 24);
         const base: JoiGoalCardBaseDto = {
@@ -489,7 +490,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
             },
           } : {}),
           ...(harnessProjection === undefined ? {} : { harness: toHarnessDto(harnessProjection) }),
-          ...(finalOutcome && typeof row.completion_summary === "string"
+          ...((finalOutcome || awaitingApproval) && typeof row.completion_summary === "string"
             ? { completionSummary: stripPathRedactions(row.completion_summary) }
             : number(row, "result_revision") === 0 && number(row, "turn_completion_current") === 1 && text(row, "inbox_status") === "CONSUMED" && typeof row.turn_completion_summary === "string"
               ? { completionSummary: stripPathRedactions(row.turn_completion_summary) }
@@ -601,3 +602,4 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
     });
   }
 }
+import { isGoalAcceptanceQuestionId } from "./sqlite-goal-acceptance.js";

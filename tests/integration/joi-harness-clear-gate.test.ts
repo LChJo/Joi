@@ -26,8 +26,11 @@ describe("AC-44/48/66 harness clear behind a user gate", () => {
           await fixture.inbox.requireClarification(reviewInputId, "question_required", "Synthetic review question.");
           if (gateStatus !== "WAITING_INPUT") fixture.database.transaction(db => {
             db.prepare("UPDATE joi_goal_execution_gates SET status=? WHERE goal_input_id='goal'").run(gateStatus);
-            if (gateStatus === "OPEN") db.prepare(`UPDATE joi_inbox_messages SET status='CONSUMED',
-              clarification_reason_code=NULL, clarification_prompt=NULL WHERE input_id='goal'`).run();
+            if (gateStatus === "OPEN") {
+              db.prepare(`UPDATE joi_inbox_messages SET status='CONSUMED',clarification_reason_code=NULL, clarification_prompt=NULL WHERE input_id='goal'`).run();
+              // An open gate cannot coexist with an unresolved user question.
+              db.prepare(`UPDATE user_questions SET status='CANCELED',delivery='DELIVERED',payload_json=json_set(payload_json,'$.status','CANCELED','$.delivery','DELIVERED') WHERE scope_kind='GOAL' AND scope_id='goal'`).run();
+            }
           });
         }
         fixture.database.transaction(db => db.prepare("UPDATE joi_turns SET status=? WHERE turn_id='review-turn'").run(turnStatus));

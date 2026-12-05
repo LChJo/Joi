@@ -10,6 +10,7 @@ export interface ReasoningActivity { kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE
 export type PrimaryReasoningEvent =
   | { type: "turn_started"; turnId: string }
   | { type: "text_delta"; delta: string; turnId: string }
+  | { type: "final_output"; text: string; messageId?: string; turnId: string }
   | { type: "thinking_delta"; delta: string; turnId: string }
   | { type: "tool_started"; toolCallId: string; toolName: string; turnId: string }
   | { type: "tool_finished"; isError: boolean; outcome?: JoiReasoningOutcome; synthesisState?: GoalSynthesisDraft; synthesisCorrectionExhausted?: true; synthesisCoverageExhausted?: true; reasonCode?: string; replaySafeRejection?: true; toolCallId: string; toolName: string; turnId: string }
