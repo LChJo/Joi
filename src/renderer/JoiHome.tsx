@@ -1059,7 +1059,7 @@ function ClarificationActions({ api, partners, workbenchId, workbenches, inputId
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useNotice();
-  const isQuestion = reasonCode === "question_required";
+  const isQuestion = reasonCode === "question_required" || reasonCode === "goal_handoff_result_required";
   const [supplementScope, setSupplementScope] = useState<string>();
   const currentSupplementScope = `${inputId}:${questionId ?? "legacy"}:${String(questionVersion ?? 1)}`;
   const showOptionalRequirements = supplementScope === currentSupplementScope;
@@ -1109,7 +1109,9 @@ function ClarificationActions({ api, partners, workbenchId, workbenches, inputId
   };
   return <div className="joi-clarify">
     <p className="joi-clarify-label">{needsHistoricalReview ? t("home.historicalReviewPaused") : needsGoalContinuation ? t("home.continueImprovingTheResult") : t("home.joiNeedsYourConfirmation")}</p>
-    <p className="joi-clarify-reason">{clarificationText(reasonCode, prompt, assignedWorkbench?.name)}</p>
+    {reasonCode === "goal_handoff_result_required" && prompt !== undefined
+      ? <div className="joi-clarify-reason joi-md"><Markdown>{prompt}</Markdown></div>
+      : <p className="joi-clarify-reason">{clarificationText(reasonCode, prompt, assignedWorkbench?.name)}</p>}
     {needsGoalContinuation ? <section aria-label={t("home.currentResultAndRemainingWork")} className="joi-continuation-context">
       <strong>{t("home.currentResultAndRemainingWork")}</strong>
       {continuationSummary?.trim() ? <div aria-label={t("home.currentResultNotes")} className="joi-continuation-body joi-md" role="region" tabIndex={0}><Markdown>{continuationSummary}</Markdown></div> : <p className="joi-clarify-hint">{t("home.noResultNotesAreAvailableYetToIdentifySpecific")}</p>}

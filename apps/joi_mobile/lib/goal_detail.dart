@@ -335,19 +335,25 @@ class _GoalActionsState extends State<GoalActions> {
                 ),
                 const SizedBox(height: 8),
               ],
-              Text(
-                continuation
-                    ? tr(
-                        sourceMessageKeys[goal.prompt] ==
-                                Msg.homeContinuationStalledHint
-                            ? Msg.homeContinuationStalledHint
-                            : Msg.homeTheResultStillNeedsAdditionsOrVerificationThisRound,
-                      )
-                    : historical
-                    ? tr(Msg.homeHistoricalReviewRecoveryHint)
-                    : goal.prompt ?? tr(Msg.homeJoiNeedsYourConfirmation),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
+              if (reason == 'goal_handoff_result_required')
+                SelectableText(
+                  goal.prompt ?? tr(Msg.homeJoiNeedsYourConfirmation),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                )
+              else
+                Text(
+                  continuation
+                      ? tr(
+                          sourceMessageKeys[goal.prompt] ==
+                                  Msg.homeContinuationStalledHint
+                              ? Msg.homeContinuationStalledHint
+                              : Msg.homeTheResultStillNeedsAdditionsOrVerificationThisRound,
+                        )
+                      : historical
+                      ? tr(Msg.homeHistoricalReviewRecoveryHint)
+                      : goal.prompt ?? tr(Msg.homeJoiNeedsYourConfirmation),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
             ],
             if (continuation) ...[
               const SizedBox(height: 12),

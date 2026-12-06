@@ -759,6 +759,60 @@ void main() {
     expect(controller.sentMessages, isEmpty);
   });
 
+  testWidgets('GHD-06 manual handoff remains selectable and versioned', (
+    tester,
+  ) async {
+    final controller = FakeRemoteController(
+      const RemoteViewState(
+        connection: RemoteConnectionState.connected,
+        supportsHome: true,
+      ),
+    );
+    const instructions = 'Run prepared script.\nReport the actual result.';
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GoalActions(
+            controller: controller,
+            goal: const RemoteGoalCard(
+              goalId: 'handoff',
+              title: 'Manual switch',
+              status: 'NEEDS_ATTENTION',
+              prompt: instructions,
+              reasonCode: 'goal_handoff_result_required',
+              questionId: 'handoff-question',
+              questionVersion: 2,
+              activeWork: 0,
+              completedWork: 1,
+              totalWork: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is SelectableText && w.data == instructions,
+      ),
+      findsOneWidget,
+    );
+    expect(controller.actions, isEmpty);
+    await tester.enterText(find.byType(TextField), 'Executed; verify result');
+    await tester.pump();
+    await tester.tap(find.text('回答并继续'));
+    await tester.pump();
+    expect(controller.actions.single, containsPair('action', 'clarify'));
+    expect(
+      controller.actions.single,
+      containsPair('questionId', 'handoff-question'),
+    );
+    expect(controller.actions.single, containsPair('questionVersion', 2));
+    expect(
+      controller.actions.single,
+      containsPair('text', 'Executed; verify result'),
+    );
+  });
+
   Future<void> pumpWorkbenchCard(
     WidgetTester tester,
     FakeRemoteController controller, {

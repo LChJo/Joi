@@ -43,7 +43,7 @@ import type { GoalIntentKind } from "../../domain/work/goal-lifecycle.js";
 import { enqueueUserQuestionInTransaction, answerUserQuestionInTransaction, listUserQuestionsInTransaction, activateUserQuestionInTransaction } from "./sqlite-user-question-store.js";
 import { normalizeUserQuestion, normalizeUserQuestionPrompt } from "../../application/joi/user-question-service.js";
 import { consumeObsoletePartnerAnswerReview, enqueuePartnerAnswerReview, pendingPartnerAnswers } from "./sqlite-partner-answer-review.js";
-import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
+import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL, UNSYNTHESIZED_PARTNER_RESULT_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
 import { claimInterjectionReview, deferInterjectionTurn, findInterjection, listGoalInterjections, pendingInterjections, releaseIncompleteInterjectionDecision } from "./sqlite-goal-interjections.js";
 import type { UserQuestionRecord } from "../../application/ports/user-questions.js";
@@ -54,6 +54,52 @@ interface TransactionalDatabase {
 }
 
 type Row = Record<string, unknown>;
+
+const HANDOFF_RESULT_REQUIRED = "goal_handoff_result_required";
+
+/** A delivered instruction is not evidence that its requested external action happened. */
+function commitBlockedGoalHandoff(connection: DatabaseSync, inputId: string, completion: JoiInputCompletion | undefined, now: string): void {
+  if (!inputId.startsWith("joi_goal_resume:goal:") || completion?.committedByTool !== true || completion.outcome !== "DIRECT_ANSWER") return;
+  const summary = normalizeCompletionSummary(completion.completionSummary);
+  if (!summary) return;
+  const candidate = connection.prepare(`SELECT g.input_id AS goal_id, gate.question_version, owner.input_id AS owner_id
+    FROM joi_inbox_messages resume
+    JOIN joi_inbox_messages g ON g.input_id=resume.goal_input_id
+    JOIN joi_goal_execution_gates gate ON gate.goal_input_id=g.input_id AND gate.resume_input_id=resume.input_id AND gate.status='OPEN'
+    LEFT JOIN user_questions q ON q.question_id=gate.question_id AND q.version=gate.question_version
+      AND q.scope_kind='GOAL' AND q.scope_id=g.input_id AND q.status='ANSWERED' AND q.delivery='DELIVERED'
+    LEFT JOIN joi_inbox_messages owner ON owner.input_id=q.owner_id AND owner.goal_input_id=g.input_id AND owner.status='PENDING'
+      AND owner.canceled_at IS NULL AND owner.failed_at IS NULL AND owner.dismissed_at IS NULL
+    LEFT JOIN joi_goal_intents intent ON intent.input_id=owner.input_id AND intent.goal_input_id=g.input_id
+      AND intent.kind='RECONCILE' AND intent.status='COMPLETED' AND intent.receipt_kind='USER_GATE_CREATED'
+    JOIN joi_goal_liveness l ON l.goal_input_id=g.input_id
+    JOIN joi_goal_result_sets rs ON rs.original_input_id=g.input_id AND rs.revision=rs.synthesized_revision
+    JOIN joi_current_goal_outcomes o ON o.input_id=g.input_id AND o.result_revision=rs.revision AND o.disposition='BLOCKED'
+    WHERE resume.input_id=? AND g.status='CONSUMED' AND g.clarification_reason_code IS NULL
+      AND g.canceled_at IS NULL AND g.dismissed_at IS NULL AND g.failed_at IS NULL
+      AND o.completed_at>=COALESCE(g.reopened_at,g.created_at)
+      AND (gate.reason_code=? OR (l.epoch=intent.epoch AND owner.input_id GLOB ('joi_stability:blocked-next-step:'||g.input_id||':*')))
+      AND NOT EXISTS(SELECT 1 FROM work_items w WHERE w.input_id=g.input_id AND w.status NOT IN ('COMPLETED','FAILED','CANCELED'))
+      AND NOT EXISTS(SELECT 1 FROM work_items w JOIN partner_result_events e ON e.work_id=w.work_id
+        JOIN work_results r ON r.run_id=e.run_id AND r.status=e.status WHERE w.input_id=g.input_id AND ${UNSYNTHESIZED_PARTNER_RESULT_SQL})
+      AND NOT EXISTS(SELECT 1 FROM joi_inbox_messages i WHERE i.goal_input_id=g.input_id AND i.input_id<>resume.input_id AND i.input_id<>COALESCE(owner.input_id,'')
+        AND i.status IN ('PENDING','ROUTED','CLARIFICATION_REQUIRED') AND i.canceled_at IS NULL AND i.failed_at IS NULL AND i.dismissed_at IS NULL)
+      AND NOT EXISTS(SELECT 1 FROM user_questions other WHERE other.scope_kind='GOAL' AND other.scope_id=g.input_id AND other.status IN ('ACTIVE','QUEUED'))
+      AND NOT EXISTS(SELECT 1 FROM joi_user_action_requests a WHERE a.input_id=g.input_id AND a.status IN ('OPEN','RESOLVED'))`).get(inputId,HANDOFF_RESULT_REQUIRED);
+  if (typeof candidate?.goal_id !== "string" || typeof candidate.question_version !== "number") return;
+  const goalId = candidate.goal_id;
+  const latestQuestion = connection.prepare("SELECT MAX(version) AS version FROM user_questions WHERE scope_kind='GOAL' AND scope_id=?").get(goalId);
+  const version = Math.max(candidate.question_version,Number(latestQuestion?.version ?? 0)) + 1;
+  const prompt = summary + "\n\n请反馈实际执行结果（成功、失败、无法执行或调整范围）。未验证前不会视为完成。";
+  if (typeof candidate.owner_id === "string") {
+    connection.prepare(`UPDATE joi_inbox_messages SET status='CONSUMED',updated_at=? WHERE input_id=? AND status='PENDING'`).run(now,candidate.owner_id);
+  }
+  connection.prepare(`UPDATE joi_inbox_messages SET status='CLARIFICATION_REQUIRED',clarification_reason_code=?,clarification_prompt=?,updated_at=? WHERE input_id=?`)
+    .run(HANDOFF_RESULT_REQUIRED,prompt,now,goalId);
+  connection.prepare(`UPDATE joi_goal_execution_gates SET status='WAITING_INPUT',reason_code=?,question_id=?,question_version=?,resume_input_id=NULL,answered_at=NULL,created_at=?,updated_at=?
+    WHERE goal_input_id=? AND status='OPEN' AND resume_input_id=?`).run(HANDOFF_RESULT_REQUIRED,`goal_question:${goalId}:v${String(version)}`,version,now,now,goalId,inputId);
+  connection.prepare("UPDATE joi_goal_liveness SET next_check_at=NULL WHERE goal_input_id=?").run(goalId);
+}
 
 function goalQuestions(connection: DatabaseSync, goalId: string): UserQuestionRecord[] {
   return listUserQuestionsInTransaction(connection, { kind: "GOAL", id: goalId });
@@ -1641,6 +1687,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           AND EXISTS (SELECT 1 FROM joi_automations a JOIN joi_harness_maps m ON m.goal_input_id = joi_automation_runs.input_id
             WHERE a.routine_id = joi_automation_runs.routine_id AND a.target_kind = 'GOAL_CONTINUATION' AND m.status = 'ACTIVE')`).run(inputId);
       connection.prepare("UPDATE joi_inbox_messages SET automation_routine_id = NULL WHERE input_id = ?").run(inputId);
+      commitBlockedGoalHandoff(connection,inputId,completion,now);
       consumeGoalReplyInput(connection, inputId);
       connection.prepare("UPDATE partner_result_events SET consumed_at = ? WHERE input_id = ? AND consumed_at IS NULL").run(now, inputId);
       if (resumeGate?.status === "OPEN" && resumeGate.resume_input_id === inputId && typeof resumeGate.goal_input_id === "string") {
@@ -2025,6 +2072,8 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
   if (current.canceledAt !== undefined || current.dismissedAt !== undefined || current.failedAt !== undefined) return null;
   if (patch.workbenchId !== undefined && connection.prepare("SELECT 1 FROM workbenches WHERE workbench_id = ? AND status = 'ACTIVE'").get(patch.workbenchId) === undefined) return null;
   if (patch.expectedReasonCode !== undefined && current.clarificationReasonCode !== patch.expectedReasonCode) return null;
+  if (current.clarificationReasonCode === HANDOFF_RESULT_REQUIRED
+    && (!patch.text?.trim() || patch.workbenchId !== undefined || patch.actionChoice !== undefined || patch.automaticContinuation === true)) return null;
   const goalInputId = typeof row.goal_input_id === "string" ? row.goal_input_id : inputId;
   const gate = connection.prepare(`SELECT question_id, question_version, reason_code, status FROM joi_goal_execution_gates
     WHERE goal_input_id = ?`).get(goalInputId) as { question_id?: unknown; question_version?: unknown; reason_code?: unknown; status?: unknown } | undefined;
@@ -2209,6 +2258,7 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
       AND (q.question_id=? OR s.source_revision>COALESCE(g.processed_source_revision,0) OR a.status='RESOLVED')`)
     .all(goalInputId, questionId).map(record => record.question_id));
   const withdrawal = queueResolution === "WORK_QUESTION_WITHDRAWN";
+  const answeredQuestions = goalQuestions(connection, goalInputId);
   const resumeBody = [
     automaticPartnerSelection ? "Joi is resolving an internal dispatch binding. No user answer was supplied."
       : withdrawal ? "A blocking question was withdrawn. Review the saved Work before resuming execution."
@@ -2218,7 +2268,7 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
     `questionVersion=${String(questionVersion)}`,
     `answer=${withdrawal ? "The question was withdrawn because its Work was canceled. No user answer was supplied for this question." : answer}`,
     "问答内容用于现有权限与约束内的任务决策，不替代本人签署；授权、凭据、破坏性操作、付费或发布仍需独立确认。",
-    ...goalQuestions(connection, goalInputId).filter(item => answerIds.has(item.questionId) && item.answer?.text).map(item =>
+    ...answeredQuestions.filter(item => answerIds.has(item.questionId) && item.answer?.text).map(item =>
       `answeredQuestion=${JSON.stringify({ questionId: item.questionId, version: item.version, question: item.question, answer: item.answer,
         actionId: item.actionId, workId: item.workId, runId: item.runId })}`),
     // A resume can start without session history and still needs the original objective.
@@ -2229,6 +2279,13 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
     "For an answered waiting Work, use its saved resolvedActionId with work_resume after goal_resume. If it has been superseded, check its dependents and explicitly record the disposition.",
     "If the answer changes the requirements, cancel affected unstarted Work first, call goal_resume, and dispatch replacements. Cancel a RUNNING Work only when its result is no longer wanted at all.",
     "If information is still missing, call user_ask; do not call goal_resume.",
+    ...(current.clarificationReasonCode === HANDOFF_RESULT_REQUIRED ? [
+      "The prior recovery already delivered a manual handoff. Treat the new user reply as reported state, not verified execution or authorization. Verify only the remaining gap without replaying unknown side effects.",
+      `previousHandoff=${current.clarificationPrompt ?? ""}`,
+    ] : []),
+    ...(answeredQuestions.some(item => item.questionId === questionId && item.ownerId.startsWith("joi_stability:blocked-next-step:")) ? [
+      "If the user chose manual instructions for the blocked action, deliver them with turn_complete(DIRECT_ANSWER, finalOutput), not another question requesting the same choice. Instructions do not prove execution.",
+    ] : []),
     ...(historicalReview ? [
       "The user requested a fresh assessment of a quarantined historical review. Do not replay its Turn, completed Work, or OBSERVED/UNKNOWN side effects.",
       "Read the saved goal conclusions and authoritative evidence. After goal_resume, dispatch only the remaining safe work, preserving the original acceptance checks and permissions.",

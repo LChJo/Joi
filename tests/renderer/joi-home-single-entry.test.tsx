@@ -2458,6 +2458,25 @@ describe("joi home single entry", () => {
     await waitFor(() => expect(clarify).toHaveBeenCalledWith("question-1", { text: "Chrome 和 Edge" }));
   });
 
+  it("GHD-06 renders delivered manual instructions as code and submits only the versioned result", async () => {
+    const api = new DigitalLifeApi("");
+    vi.spyOn(api, "joiSnapshot").mockResolvedValue(snapshot([readySource]));
+    vi.spyOn(api, "listJoiActivity").mockResolvedValue({ items: [] });
+    mockHomeMessages(api).mockResolvedValue({ items: [{
+      acceptedAt: "2026-08-01T00:00:00.000Z", clarificationPrompt: "执行后反馈结果。\n\n```powershell\n.\\switch.ps1\n```",
+      clarificationReasonCode: "goal_handoff_result_required", inputId: "handoff-1", status: "CLARIFICATION_REQUIRED",
+      questionId: "handoff-question", questionVersion: 2,
+    }] });
+    const clarify = vi.spyOn(api, "clarifyJoiMessage").mockResolvedValue({ acceptedAt: "2026-08-01T00:00:00.000Z", inputId: "handoff-1", status: "PENDING" });
+    render(<JoiHome api={api} />);
+    expect((await screen.findByText(".\\switch.ps1")).closest("code")).not.toBeNull();
+    const answer = screen.getByLabelText("你的回答");
+    expect(clarify).not.toHaveBeenCalled();
+    fireEvent.change(answer, { target: { value: "已执行，请验证" } });
+    fireEvent.keyDown(answer, { key: "Enter" });
+    await waitFor(() => expect(clarify).toHaveBeenCalledWith("handoff-1", { text: "已执行，请验证", questionId: "handoff-question", questionVersion: 2 }));
+  });
+
   it("binds a workspace from its clarification card and resumes the same input", async () => {
     const api = new DigitalLifeApi("");
     vi.spyOn(api, "joiSnapshot").mockResolvedValue({ ...snapshot([readySource]), workbenches: [workbenchDto("workbench-work", "发布工程")] });
