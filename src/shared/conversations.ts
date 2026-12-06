@@ -5,7 +5,12 @@ export const CONVERSATION_TITLE_MAX_LENGTH = 80;
 
 export const CONVERSATION_PI_EXTENSIONS = ["agent-browser","cc-safety-net"] as const;
 export type ConversationPiExtension = typeof CONVERSATION_PI_EXTENSIONS[number];
+/** Workspace write confinement is removed; CC Safety Net is the default guard for new conversations. */
+export const DEFAULT_CONVERSATION_PI_EXTENSIONS: readonly ConversationPiExtension[] = ["cc-safety-net"];
 export function currentConversationPiExtensions(value: unknown): ConversationPiExtension[] {
+  // No saved selection means a new (or legacy) conversation: the safety net defaults on.
+  // An explicit saved array — including [] — is the user's own choice and is restored verbatim.
+  if (value === undefined) return [...DEFAULT_CONVERSATION_PI_EXTENSIONS];
   return CONVERSATION_PI_EXTENSIONS.filter(id => Array.isArray(value) && value.includes(id));
 }
 export function isConversationPiExtensions(value: unknown): value is ConversationPiExtension[] {

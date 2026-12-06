@@ -30,6 +30,7 @@ import { beginUsage, normalizeClaudeModelUsage, type SafeUsageSession, unknownUs
 import { boundBackgroundSections, DEFAULT_BACKGROUND_BUDGET_CHARS } from "../pi/pi-model-budget.js";
 import { NativeConversationJournal } from "../pi/native-conversation-journal.js";
 import { conversationPrompt } from "../pi/conversation-session.js";
+import { createPiSafetyNetGuard } from "../pi/pi-safety-net.js";
 
 export const CLAUDE_CODE_TOOL_OPTIONS = ["Bash", "Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch", "NotebookEdit"] as const;
 const CLAUDE_WORKSPACE_TOOLS = new Set(["Bash", "Read", "Edit", "Write", "Glob", "Grep", "NotebookEdit"]);
@@ -132,6 +133,9 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     if (execution === null) throw new DomainError("workbench_context_snapshot_not_found", "Workbench context snapshot is missing.");
     const tools = this.#effectiveTools(revision, execution.workspacePath !== undefined).filter(tool => request.workspaceExecution?.accessCeiling !== "READ" || !CLAUDE_MUTATING_TOOLS.has(tool));
     const writeGate = new LocalWriteGate(request.workspaceExecution);
+    // Workspace write confinement is removed; CC Safety Net is the default write guard, adapted
+    // into the PreToolUse hook because the Claude CLI runs its own tool loop in a separate process.
+    const safety = execution.workspacePath === undefined ? undefined : await createPiSafetyNetGuard(execution.workspacePath);
     const gated = request.workspaceExecution !== undefined;
     const continuingWrite = isWorkspaceWriteContinuation(request.workspaceExecution);
     if (continuingWrite && resume === undefined) throw new DomainError("workspace_checkpoint_missing", "The native session checkpoint is unavailable.");
@@ -145,7 +149,7 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     const journal = new NativeConversationJournal("claude-code",request,context);
     const thinking = new ConversationThinking(context.onThinking,request.actionId);
     const history = resume === undefined ? journal.history() : "";
-    const systemPrompt = await this.#systemPrompt(revision, { ...request,requiredContext: [request.requiredContext,history].filter(Boolean).join("\n\n") }, workbenchSection, context, tools, execution.workspacePath);
+    const systemPrompt = await this.#systemPrompt(revision, { ...request,requiredContext: [request.requiredContext,history].filter(Boolean).join("\n\n") }, workbenchSection, context, tools, execution.workspacePath, safety !== undefined);
     const projector = new NativeAgentEventProjector();
     const emit = async (event: NativeAgentEvent): Promise<void> => {
       if (!gated && event.type === "tool_activity" && event.state === "started" && CLAUDE_MUTATING_TOOLS.has(event.toolName)) tracker.sideEffectState = "OBSERVED";
@@ -197,6 +201,11 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
       const blocked = forbidden ? { block: true, reason: "workspace_write_forbidden" } : tools.includes(hookInput.tool_name) ? writeGate.beforeTool(hookInput.tool_name) : { block: true, reason: "partner_tool_not_allowed" };
       if (blocked !== undefined) return { continue: !writeGate.suspended && !writeGate.denied, suppressOutput: true,
         hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: blocked.reason } };
+      if (safety !== undefined) {
+        const verdict = safety({ id: hookInput.tool_use_id, type: "toolCall", name: hookInput.tool_name, arguments: hookInput.tool_input as Parameters<typeof safety>[0]["arguments"] });
+        if (verdict !== undefined) return { continue: true, suppressOutput: true,
+          hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: verdict.reason } };
+      }
       if (CLAUDE_MUTATING_TOOLS.has(hookInput.tool_name)) tracker.sideEffectState = "OBSERVED";
       return { continue: true };
     };
@@ -204,7 +213,7 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
       query = (await this.#sdk()).query({
         prompt: continuingWrite ? WORKSPACE_WRITE_CONTINUATION : conversationPrompt(request),
         options: this.#options({
-          ...(gated ? { preToolUse } : {}),
+          ...(gated || safety !== undefined ? { preToolUse } : {}),
           controller,
           allowedTools: tools,
           ...(execution.workspacePath === undefined ? {} : { cwd: execution.workspacePath }),
@@ -385,7 +394,7 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
     };
   }
 
-  async #systemPrompt(revision: PartnerRevision, request: PartnerRunRequest, workbenchSection: string, context: { knowledgeSection: string; skillSection: string }, tools: readonly string[], workspacePath: string | undefined): Promise<string> {
+  async #systemPrompt(revision: PartnerRevision, request: PartnerRunRequest, workbenchSection: string, context: { knowledgeSection: string; skillSection: string }, tools: readonly string[], workspacePath: string | undefined, safetyActive = false): Promise<string> {
     let configured = "You are a local Claude Code partner. Complete the assigned work in the selected workspace.";
     if (revision.promptRef !== undefined) { const stored = await this.dependencies.prompts.read(revision.promptRef); if (stored === null) throw new DomainError("partner_prompt_not_found", "Partner prompt is missing."); configured = stored; }
     const disabled = CLAUDE_CODE_TOOL_OPTIONS.filter((tool) => !tools.includes(tool));
@@ -397,6 +406,8 @@ export class ClaudeAgentSdkPartnerEngineRuntime implements PartnerEngineRuntime 
       `Disabled tools: ${disabled.length === 0 ? "none" : disabled.join(", ")}.`,
       workspaceReadScopeLine(),
       workspaceRootBoundaryLine(workspacePath),
+      ...(workspacePath === undefined || !tools.some((tool) => CLAUDE_MUTATING_TOOLS.has(tool)) ? [] : ["File writes are not confined to the workspace: Edit, Write and Bash reach any path the host filesystem permits. Place acceptance-checked deliverables inside the workspace root; a write elsewhere is allowed when the task names it."]),
+      ...(safetyActive ? ["CC Safety Net is active. Its destructive-command and secret-file decisions are authoritative: revise a blocked operation or report the blocker instead of retrying, wrapping or routing around it."] : []),
       "Never call, pretend to call, or promise work that depends on a disabled or unavailable tool.",
       partnerCommentDisciplineLine,
       NATIVE_COMPLETION_INSTRUCTION,

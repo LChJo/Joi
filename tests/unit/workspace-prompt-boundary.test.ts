@@ -17,13 +17,13 @@ describe("workspace root prompt boundary", () => {
 describe("workspace read scope line", () => {
   // The write-boundary prompt once buried "reading outside is allowed" among four prohibitions,
   // and partners concluded outside paths were off limits entirely (ADR 0024 追记). The line must
-  // stay affirmative: a permission stated first, with only writes marked as governed.
-  it("states outside reads as a permission and scopes every restriction to writes", () => {
+  // stay affirmative and engine-neutral: each engine prompt states its own write policy.
+  it("states outside reads as a permission without implying a read restriction", () => {
     const line = workspaceReadScopeLine();
     expect(line).toContain("Reads are never confined");
     expect(line).toContain("inside or outside the workspace");
     expect(line).toContain("reading requires no permission");
-    expect(line).toContain("Only file writes are governed");
     expect(line).not.toMatch(/do not|never read|refused|cannot read/i);
+    expect(line).not.toContain("workspace boundary");
   });
 });

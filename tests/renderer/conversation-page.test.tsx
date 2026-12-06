@@ -115,9 +115,10 @@ it("CHAT-02/03 starts from a blank composer, selects independently, and locks th
   const subagents = screen.getByRole("switch",{ name: "子代理" });
   expect(subagents).toBeChecked();
   fireEvent.click(subagents);expect(subagents).not.toBeChecked();
-  for (const name of ["Agent Browser","CC Safety Net"]) expect(screen.getByRole("switch",{ name })).not.toBeChecked();
+  expect(screen.getByRole("switch",{ name: "Agent Browser" })).not.toBeChecked();
+  // CC Safety Net defaults on: workspace writes are open and the guard is the default safety layer.
+  expect(screen.getByRole("switch",{ name: "CC Safety Net" })).toBeChecked();
   fireEvent.click(screen.getByRole("switch",{ name: "Agent Browser" }));
-  fireEvent.click(screen.getByRole("switch",{ name: "CC Safety Net" }));
   expect(extensions).toHaveTextContent("扩展 · 2");
   fireEvent.keyDown(document,{ key: "Escape" });
   expect(screen.queryByRole("dialog",{ name: "扩展" })).not.toBeInTheDocument();

@@ -14,6 +14,9 @@ it("restores goal decisions and ready work, executes a scoped leader check once,
   onTestFinished(() => f.close());
   const root = await mkdtemp(path.join(os.tmpdir(), "joi-leader-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
+  // The leader's default CC Safety Net guard must read an isolated policy, not the host's.
+  vi.stubEnv("CC_SAFETY_NET_HOME", path.join(root, "safety"));
+  onTestFinished(() => { vi.unstubAllEnvs(); });
   const { workbenchId } = await f.workbenchRegistry.create({
     name: "Test",
     personaSummary: "Test leader",
@@ -113,9 +116,17 @@ it("restores goal decisions and ready work, executes a scoped leader check once,
   await write.execute("call1", { path: "probe.txt", content: "verified" });
   expect(await readFile(path.join(root, "probe.txt"), "utf8")).toBe("verified");
   await expect(write.execute("call1", { path: "probe.txt", content: "replayed" })).rejects.toThrow();
-  await expect(
-    write.execute("outside", { path: path.join(root, "..", "escape.txt"), content: "forbidden" }),
-  ).rejects.toThrow();
+  // Workspace write confinement is removed: an outward path now writes under the safety net.
+  const escapePath = path.join(root, "..", "joi-leader-escape.txt");
+  await write.execute("outside", { path: escapePath, content: "allowed" });
+  expect(await readFile(escapePath, "utf8")).toBe("allowed");
+  await rm(escapePath, { force: true });
+  // A write that fails inside the claimed operation still settles as FAILED_OR_UNKNOWN.
+  await expect(write.execute("eisdir", { path: root, content: "x" })).rejects.toThrow();
+  // The leader's default CC Safety Net guard blocks a destructive shell command before execution.
+  const bash = tools.find((t) => t.name === "bash");
+  assert(bash);
+  await expect(bash.execute("destructive", { command: "git reset --hard" })).rejects.toMatchObject({ code: "joi_tool_safety_blocked" });
   expect(await readFile(path.join(root, "probe.txt"), "utf8")).toBe("verified");
   f.database.transaction(db => {
     db.prepare("INSERT INTO joi_goal_requirements VALUES (?,?,1,0)").run(goal, workbenchId);

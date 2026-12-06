@@ -34,6 +34,9 @@ function revision(engine: "claude-code" | "codex") {
 }
 
 describe("official native Agent SDK adapters", () => {
+  // The claude hook now evaluates CC Safety Net; isolate its policy from the host configuration.
+  beforeEach(() => { vi.stubEnv("CC_SAFETY_NET_HOME", "missing-test-safety-home"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
   it.each((["codex","claude-code"] as const).flatMap(engine => (["complete","interrupt","no-start"] as const).map(scenario => ({ engine,scenario }))))("CHAT-29 projects safe $engine thinking during $scenario",async ({ engine,scenario }) => {
     const thoughts: ConversationThinkingDto[] = [],events: unknown[] = [];
     const sdkCodex: CodexAgentSdkSurface = { create: () => {
@@ -178,6 +181,26 @@ describe("official native Agent SDK adapters", () => {
       request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "READ_RUNNING" } } });
     expect(decision).toMatchObject({ continue: false, hookSpecificOutput: { permissionDecision: "deny" } });
     expect(result).toMatchObject({ status: "SUSPENDED", output: { body: "", artifacts: [] }, externalSessionRef: "native-agent:v1:claude:write-session" });
+  });
+  it("AC-WR-08 Claude hook admits an ordinary Bash command and denies a destructive one through CC Safety Net", async () => {
+    const decisions: unknown[] = [];
+    let systemPrompt = "";
+    const sdk: ClaudeAgentSdkSurface = { query: input => (async function* () {
+      systemPrompt = typeof input.options?.systemPrompt === "string" ? input.options.systemPrompt : "";
+      yield { type: "system", subtype: "init", session_id: "safety-session" } as SDKMessage;
+      const hook = input.options?.hooks?.PreToolUse?.[0]?.hooks[0];
+      decisions.push(await hook?.({ hook_event_name: "PreToolUse", tool_use_id: "safe", tool_name: "Bash", tool_input: { command: "git status" }, session_id: "safety-session", transcript_path: "private", cwd: "temporary" }, "tool", { signal: new AbortController().signal }));
+      decisions.push(await hook?.({ hook_event_name: "PreToolUse", tool_use_id: "destructive", tool_name: "Bash", tool_input: { command: "git reset --hard" }, session_id: "safety-session", transcript_path: "private", cwd: "temporary" }, "tool", { signal: new AbortController().signal }));
+      yield { type: "result", subtype: "success", is_error: false, result: "done", session_id: "safety-session" } as SDKMessage;
+    })() };
+    const runtime = new ClaudeAgentSdkPartnerEngineRuntime({ contexts: execution, prompts, resolveExecutable: resolvedClaude, sdk });
+    await runtime.runResidentTurn({ instanceId: "safety-instance", knowledgeSection: "", skillSection: "", skillEnvironmentKeys: [], restoredMessages: null,
+      revision: createPartnerRevision({ ...revision("claude-code"), tools: ["Read", "Bash"] }),
+      request: { ...request, workspaceExecution: { accessCeiling: "WRITE", generation: 1, phase: "WRITE_RUNNING" } } });
+    expect(systemPrompt).toContain("CC Safety Net is active");
+    expect(systemPrompt).toContain("File writes are not confined to the workspace");
+    expect(decisions[0]).toMatchObject({ continue: true });
+    expect(decisions[1]).toMatchObject({ continue: true, hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: expect.stringContaining("CC Safety Net") } });
   });
   it("AC-WR-04 Codex uses read-only and retains a structured write request privately", async () => {
     let options: ThreadOptions | undefined;

@@ -17,7 +17,10 @@ export async function createPiSafetyNetGuard(cwd: string) {
     try {
       const environment = core.c(),level = environment.env.get("CC_SAFETY_NET_LEVEL");
       if (level?.trim() && !["standard","strict","paranoid"].includes(level.trim().toLowerCase())) return blocked;
-      const commandTool = toolCall.name === "bash";
+      // Native engines spell the shell tool differently (claude-code: "Bash"); the guard's own
+      // name normalization removes separators and case, so match command tools the same way.
+      const normalized = toolCall.name.replace(/[-_\s]/g,"").toLowerCase();
+      const commandTool = ["bash","powershell","shell"].includes(normalized);
       if (commandTool && (typeof toolCall.arguments.command !== "string" || !toolCall.arguments.command.trim())) return blocked;
       const invocation = { toolName: toolCall.name,input: toolCall.arguments,
         route: commandTool ? { kind: "command",shell: "posix" } : { kind: core.S(toolCall.name) },

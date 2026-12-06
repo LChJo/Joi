@@ -3,7 +3,7 @@
 ## 0. JOI-01 新信任边界
 
 - Pi provider secret 只进入 Electron `safeStorage` 支持的 CredentialStore；SQLite 只保存 credential reference/version。renderer、HTTP/SSE、日志、诊断、备份、会话正文和安装包不得包含密钥。
-- 唯一全局 joi 只获得工作台、Partner、Work、Memory、Schedule 与 User 工具；不注册任意 read/bash/edit/write/grep/find/ls。
+- 唯一全局 joi 获得工作台、Partner、Work、Memory、Schedule 与 User 工具，以及经 scoped host factory 创建的 leader 文件/shell 工具（read/bash/edit/write/grep/find/ls/git_read 等）；leader 工具仍受 READY workspace 绑定、当前 requirements 与独占 WRITE 租约门禁。文件写不再限制在 workspace 内，默认由 CC Safety Net 裁决破坏性命令与敏感文件（见 §6.1）。
 - 通用模型源仅允许公网 HTTPS，以及明确的 localhost/127.0.0.1 本机服务；拒绝其他 private/LAN、link-local、metadata、URL 内嵌凭据和跨 origin redirect。
 - URL 创建、DNS 解析、redirect 和实际连接阶段都重新校验目标，防止 DNS rebinding 与 SSRF；HTTP 仅对明确本机目标开放。
 - 自动模型 fallback 只处理 timeout、连接失败、429 与 5xx；鉴权、余额、配置和安全/内容拒绝不得通过换源绕过。
@@ -142,6 +142,14 @@ breaker 与每 Life 预算分别计数、分别展示。数据库不可用时 Ru
 - auth-required 始终由用户解决；Hub 不把 Token、管理员口令或系统凭据交给 Agent。
 - 不增加通用“每个动作都确认”的审批层；Agent 自身 permission 与 auth-required 是执行权限事实源。
 - 全局紧急停止优先于调度，且必须能从托盘和桌面窗口触发。
+
+### 6.1 Workspace 写边界（2026-12-06 用户决策）
+
+- pi-core 引擎（Joi leader、pi 搭档、普通会话）的文件写与 shell **不再限制在 workspace 内**；workspace root 仍是 cwd 与验收检查根，不是写边界。用户请求中明确点名的外部动作即视为已获批准，可直接执行，不再要求用户代劳或改绑目录。
+- 安全兜底为 **CC Safety Net（cc-safety-net 2.7.11）默认启用**：pi Work 派发无扩展开关、默认挂载；Joi leader 文件/shell 工具逐调用裁决；claude-code 引擎经 PreToolUse hook 适配同一守卫；普通会话新建时默认选中，已保存的显式选择（含关闭）按用户原样恢复。守卫拦截破坏性命令（rm -rf 各变体、git reset --hard、Remove-Item -Recurse -Force 等）与敏感文件（.ssh、.env、.npmrc、各 CLI 凭据），fail closed，支持 allow_paths/overrides 配置。它不是沙箱：不约束进程、文件系统权限或网络外发。
+- **codex 引擎保留 OS 沙箱**（read-only / workspace-write 两档）：守卫无法 hook 其独立 CLI 进程，沙箱是其等效安全层；不暴露 danger-full-access。
+- 不变量保持：凭据/环境变量默认拒绝隔离（§4）、验收检查不得引用 workspace 外文件、READ 天花板、未知工具 DENY、WRITE 租约互斥与排队、BOUND workspace 用户所有权（Joi 不得改绑）。
+- 已接受的风险：非破坏性的错误外部写（如覆盖其他项目文件）不再被 workspace 边界拦截，依赖模型裁量、守卫的敏感文件保护与主机文件系统权限；CC Safety Net 关闭的会话同样暴露此风险。
 
 ## 7. 数据与文件
 

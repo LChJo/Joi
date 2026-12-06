@@ -1,11 +1,13 @@
 import { joiToolAllowedInPhase } from "../../domain/work/joi-tool-policy.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { ToolCall } from "@earendil-works/pi-ai";
 import { DomainError } from "../../domain/errors.js";
 import path from "node:path";
 import { tmpdir } from "node:os";
 import { rm } from "node:fs/promises";
 import { PI_AGENT_BROWSER_TOOLS } from "../../domain/partners/pi-extension-tools.js";
 import { createAgentBrowserTools } from "./pi-agent-browser.js";
+import { createPiSafetyNetGuard } from "./pi-safety-net.js";
 import { Type } from "typebox";
 import type { LeaderScope, SqliteJoiLeaderStore } from "../persistence/sqlite-joi-leader-store.js";
 import { BuiltinPiCodingToolFactory, PI_CODING_TOOL_NAMES } from "./pi-coding-tool-factory.js";
@@ -13,6 +15,22 @@ import { BuiltinPiCodingToolFactory, PI_CODING_TOOL_NAMES } from "./pi-coding-to
 const scopedTools = new WeakSet<AgentTool>();
 export function isScopedLeaderTool(tool: AgentTool) {
   return scopedTools.has(tool);
+}
+
+/**
+ * Workspace write confinement is removed; CC Safety Net is the leader's default write guard.
+ * One guard per workspace root, created lazily because the pinned core loads asynchronously.
+ * A failed creation evicts itself so the next call retries instead of poisoning the root.
+ */
+const leaderGuards = new Map<string, Promise<(toolCall: ToolCall) => { block: true; reason: string } | undefined>>();
+function leaderGuard(root: string) {
+  let guard = leaderGuards.get(root);
+  if (guard === undefined) {
+    guard = createPiSafetyNetGuard(root);
+    leaderGuards.set(root, guard);
+    guard.catch(() => { leaderGuards.delete(root); });
+  }
+  return guard;
 }
 
 export function createJoiLeaderTools(
@@ -43,9 +61,14 @@ export function createJoiLeaderTools(
       executionMode: "sequential",
       execute: (id, args, signal, update) => {
         const workspace = access === "NONE" ? undefined : store.workspace(scope.workbenchId);
-        return store.execute(scope, id, tool.name, args, access, workspace, signal, (active) => {
+        return store.execute(scope, id, tool.name, args, access, workspace, signal, async (active) => {
           if (access === "NONE") return tool.execute(id, args, active, update);
           if (!workspace) throw new DomainError("workspace_unavailable", "Bind a workspace for file operations.");
+          if (fileTools.has(tool.name)) {
+            const guard = await leaderGuard(workspace.root);
+            const blocked = guard({ id, type: "toolCall", name: tool.name, arguments: args as ToolCall["arguments"] });
+            if (blocked !== undefined) throw new DomainError("joi_tool_safety_blocked", blocked.reason);
+          }
           const key = JSON.stringify([workspace.root, tool.name]);
           let bound = workspaceTools.get(key);
           if (!bound) {

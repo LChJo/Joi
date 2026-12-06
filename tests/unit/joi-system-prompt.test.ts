@@ -58,7 +58,8 @@ describe("joi system prompt", () => {
     expect(prompt).toContain("Local partners with read tools may read task inputs inside or outside the Workbench workspace");
     expect(prompt).toContain("Do not ask the user to copy an external input into the workspace");
     expect(prompt).toContain("Keep the existing workspace binding");
-    expect(prompt).toContain("workspace write access");
+    expect(prompt).toContain("File writes themselves are not confined to the workspace");
+    expect(prompt).toContain("dispatch WRITE Work with SHELL and let the partner act on it directly under CC Safety Net");
     expect(prompt).not.toContain("or paths outside the Workbench");
     expect(prompt).not.toContain("broader workspace access");
     expect(prompt).toContain("never rebind it");

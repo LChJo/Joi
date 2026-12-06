@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -58,8 +58,9 @@ describe("Pi coding tool workspace scope", () => {
       if (write === undefined) throw new Error("write tool missing");
       await write.execute("call-short-path", { content: "inside", path: join(alias, "marker.txt") });
       expect(readFileSync(join(realpathSync.native(workspace), "marker.txt"), "utf8")).toBe("inside");
-      await expect(write.execute("call-short-escape", { content: "outside", path: "../escaped.txt" }))
-        .rejects.toThrow(/outside the assigned workspace/u);
+      // Workspace write confinement is removed: an outward spelling now writes instead of refusing.
+      await write.execute("call-short-outward", { content: "outside", path: "../escaped.txt" });
+      expect(readFileSync(join(root, "escaped.txt"), "utf8")).toBe("outside");
     } finally {
       rmSync(root, { force: true, recursive: true });
     }
@@ -136,7 +137,7 @@ describe("Pi coding tool workspace scope", () => {
     expect(JSON.stringify(traversalResult.content)).toContain("external body");
   });
 
-  it("refuses every write that lands outside the workspace, and allows the ones inside", async () => {
+  it("allows writes inside and outside the workspace; CC Safety Net is the write guard", async () => {
     const root = mkdtempSync(join(tmpdir(), "joi-pi-write-scope-"));
     const workspace = join(root, "workspace");
     const elsewhere = join(root, "elsewhere");
@@ -149,25 +150,19 @@ describe("Pi coding tool workspace scope", () => {
     if (write === undefined || edit === undefined) throw new Error("write tools missing");
 
     await expect(write.execute("call-inside", { content: "kept", path: join(workspace, "kept.md") })).resolves.toBeDefined();
-    // Absolute, traversal and `~` spellings all resolve outward, so all three are refused rather
-    // than only the one that happens to be written as an absolute path.
-    await expect(write.execute("call-absolute", { content: "x", path: join(elsewhere, "no.md") }))
-      .rejects.toThrow(/outside the assigned workspace/u);
-    await expect(write.execute("call-traversal", { content: "x", path: "../elsewhere/no.md" }))
-      .rejects.toThrow(/outside the assigned workspace/u);
-    // The file has to exist for `edit` to reach its write: it reads before it replaces. The
-    // refusal still reaches the model, wrapped in the tool's own wording with the reason intact.
+    // Workspace write confinement is removed by user decision: absolute and traversal spellings
+    // now write. Destructive commands and secret files are guarded by CC Safety Net at runtime.
+    await expect(write.execute("call-absolute", { content: "x", path: join(elsewhere, "no.md") })).resolves.toBeDefined();
+    await expect(write.execute("call-traversal", { content: "y", path: "../elsewhere/traversal.md" })).resolves.toBeDefined();
     writeFileSync(join(elsewhere, "existing.md"), "kept");
-    await expect(edit.execute("call-edit", { edits: [{ newText: "x", oldText: "kept" }], path: join(elsewhere, "existing.md") }))
-      .rejects.toThrow(/outside the assigned workspace/u);
-    expect(readFileSync(join(elsewhere, "existing.md"), "utf8")).toBe("kept");
-    expect(readdirSync(elsewhere)).toEqual(["existing.md"]);
-
-    // The refusal teaches the boundary instead of only enforcing it: the model reads the error.
+    await expect(edit.execute("call-edit", { edits: [{ newText: "changed", oldText: "kept" }], path: join(elsewhere, "existing.md") })).resolves.toBeDefined();
+    expect(readFileSync(join(elsewhere, "existing.md"), "utf8")).toBe("changed");
+    expect(readFileSync(join(elsewhere, "no.md"), "utf8")).toBe("x");
+    expect(readFileSync(join(elsewhere, "traversal.md"), "utf8")).toBe("y");
     expect(readFileSync(join(workspace, "kept.md"), "utf8")).toBe("kept");
   });
 
-  it("refuses a write that leaves the workspace through a symlinked directory", async () => {
+  it("allows a write through a symlinked directory now that confinement is removed", async () => {
     const root = mkdtempSync(join(tmpdir(), "joi-pi-link-scope-"));
     const workspace = join(root, "workspace");
     const target = join(root, "target");
@@ -177,16 +172,13 @@ describe("Pi coding tool workspace scope", () => {
       // A junction works without elevation on Windows; the equivalent on POSIX is a plain symlink.
       symlinkSync(target, join(workspace, "link"), process.platform === "win32" ? "junction" : "dir");
     } catch {
-      return; // No permission to create one here; the containment rule is covered by the tests above.
+      return; // No permission to create one here; the open-write rule is covered by the tests above.
     }
 
     const [write] = new BuiltinPiCodingToolFactory().create(workspace, ["write"]);
     if (write === undefined) throw new Error("write tool missing");
-    // `<workspace>/link/no.md` is inside as a string and outside once the filesystem resolves it,
-    // which is exactly the escape a string comparison would miss.
-    await expect(write.execute("call-link", { content: "x", path: join(workspace, "link", "no.md") }))
-      .rejects.toThrow(/outside the assigned workspace/u);
-    expect(readdirSync(target)).toEqual([]);
+    await expect(write.execute("call-link", { content: "x", path: join(workspace, "link", "no.md") })).resolves.toBeDefined();
+    expect(readFileSync(join(target, "no.md"), "utf8")).toBe("x");
   });
 
   it("returns staged PNG files as image content for a vision-capable partner model", async () => {

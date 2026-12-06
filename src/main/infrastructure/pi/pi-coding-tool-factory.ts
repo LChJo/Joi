@@ -16,7 +16,6 @@ import {
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { realpathSync, statSync } from "node:fs";
-import { guardedEditOperations, guardedWriteOperations } from "./pi-filesystem-boundary.js";
 import { PI_WEB_ACCESS_TOOL_NAMES, PiWebAccessToolFactory } from "./pi-web-access-tools.js";
 import { PI_FINANCIAL_RESEARCH_TOOL_NAMES, PiFinancialResearchToolFactory } from "./pi-financial-research-tools.js";
 import { createGitReadTool } from "./pi-git-read-tool.js";
@@ -80,14 +79,12 @@ function withPromptMetadata(tool: AgentTool, definition: Pick<ToolDefinition, "p
 }
 
 /**
- * The two tools that write are given operations that refuse a path outside the workspace; the rest
- * read, and reads are not confined (see pi-filesystem-boundary.ts for why enforcement sits here
- * rather than in argument inspection).
- *
- * `bash` is deliberately not on this list, and cannot be: a shell command's writes are whatever it
- * chooses to run, and no argument inspection decides that. It is the honest limit of this
- * boundary — a partner with `bash` can still write outside the workspace — and the prompt says so
- * rather than implying a containment the runtime does not have.
+ * Workspace write confinement was removed by user decision (2026-12-06): file writes and shell
+ * commands reach any path the host filesystem permits. The safety layer is CC Safety Net, enabled
+ * by default at every runtime that uses these tools (Joi leader, pi Work, conversations) and
+ * adapted into the claude-code PreToolUse hook; it blocks destructive commands and secret-file
+ * access. Codex keeps its OS sandbox because the guard cannot hook its separate CLI process.
+ * The workspace root remains the cwd and the acceptance-check root, not a write boundary.
  */
 export class BuiltinPiCodingToolFactory implements PiCodingToolFactory {
   readonly names: readonly string[] = PI_PARTNER_TOOL_NAMES;
@@ -125,8 +122,8 @@ export class BuiltinPiCodingToolFactory implements PiCodingToolFactory {
         };
         return { ...tool, execute } as PiCodingTool;
       }
-      if (name === "write") return withPromptMetadata(createWriteTool(canonical, { operations: guardedWriteOperations(canonical) }) as AgentTool, createWriteToolDefinition(canonical));
-      if (name === "edit") return withPromptMetadata(createEditTool(canonical, { operations: guardedEditOperations(canonical) }) as AgentTool, createEditToolDefinition(canonical));
+      if (name === "write") return withPromptMetadata(createWriteTool(canonical) as AgentTool, createWriteToolDefinition(canonical));
+      if (name === "edit") return withPromptMetadata(createEditTool(canonical) as AgentTool, createEditToolDefinition(canonical));
       if ((PI_WEB_ACCESS_TOOL_NAMES as readonly string[]).includes(name)) {
         const [tool] = this.webAccess.create([name]);
         if (tool === undefined) throw new Error("partner_tool_not_allowed");

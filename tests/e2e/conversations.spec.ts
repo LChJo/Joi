@@ -65,9 +65,10 @@ test("normal conversation layout, independent selectors, inherited context and G
     await page.getByRole("button",{ name: "扩展",exact: true }).click();
     await expect(page.getByRole("switch",{ name: "子代理",exact: true })).toBeChecked();
     await expect(page.getByRole("switch",{ name: "OpenWiki",exact: true })).toHaveCount(0);
-    for (const name of ["Agent Browser","CC Safety Net"]) await expect(page.getByRole("switch",{ name,exact: true })).not.toBeChecked();
+    await expect(page.getByRole("switch",{ name: "Agent Browser",exact: true })).not.toBeChecked();
+    // CC Safety Net defaults on: workspace writes are open and the guard is the default safety layer.
+    await expect(page.getByRole("switch",{ name: "CC Safety Net",exact: true })).toBeChecked();
     await page.getByRole("switch",{ name: "Agent Browser",exact: true }).check();
-    await page.getByRole("switch",{ name: "CC Safety Net",exact: true }).check();
     await expectExtensionSwitches(page);
     await page.screenshot({ path: "test-results/conversation-extensions.png" });
     await page.keyboard.press("Escape");await expect(page.getByRole("button",{ name: "扩展",exact: true })).toBeFocused();

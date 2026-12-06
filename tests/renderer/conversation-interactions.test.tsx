@@ -500,6 +500,8 @@ it("CHAT-30 restores independent extension switches from history and keeps them 
   get.mockImplementation(id => {
     const item = conversation(id),turn = item.turns[0];
     if (id === "first" && turn !== undefined) turn.config = { ...turn.config,subagentsEnabled: false,piExtensions: ["cc-safety-net"] };
+    // An explicit saved empty selection stays off; only an absent selection defaults the guard on.
+    if (id === "second" && turn !== undefined) turn.config = { ...turn.config,piExtensions: [] };
     return Promise.resolve(item);
   });
   render(<ConversationPage api={api} onSettings={vi.fn()} />);await ready();

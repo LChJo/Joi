@@ -42,7 +42,7 @@ async function setup(tools?: string[],toolPolicyMode?: "ALL" | "CUSTOM") {
   const request: PartnerRunRequest = { actionId: "turn",workbenchId: "wb",workId: "turn",contextSnapshotId: "snapshot",taskProjection: "Help",conversationId: "chat",subagentsEnabled: false };
   const run = (overrides: Partial<PartnerRunRequest> = {},sessionState?: PartnerSessionState) => runtime.runResidentTurn({ instanceId: "extensions",knowledgeSection: "",skillSection: "",skillEnvironmentKeys: [],revision,restoredMessages: null,request: { ...request,...overrides },...(sessionState === undefined ? {} : { sessionState }) });
   const close = async () => { runtime.evictFromMemory("extensions");vi.unstubAllEnvs();await rm(directory,{ recursive: true,force: true }); };
-  return { directory,faux,runtime,executed,run,close };
+  return { directory,faux,runtime,executed,revision,run,close };
 }
 
 it("CHAT-41 removes the wiki catalog and ignores retired selections restored from history",async () => {
@@ -134,6 +134,21 @@ it("CHAT-35 closes the local browser even when parent child settlement fails",as
 it("CHAT-32 requires a bound workspace for Safety Net",async () => {
   await expect(createConversationPiExtensions({ selected: ["cc-safety-net"],allowedTools: ["read"] })).rejects.toMatchObject({ code: "pi_extension_workspace_required" });
 });
+
+it("CHAT-32 Work runs enable CC Safety Net by default without an extension selection",async () => {
+  const f = await setup();
+  f.faux.setResponses([
+    context => { expect(JSON.stringify(context.messages).includes("CC Safety Net is active")).toBe(true);return fauxAssistantMessage([fauxToolCall("bash",{ command: "git reset --hard" })]); },
+    fauxAssistantMessage([fauxText("Blocked operation reported")]),
+  ]);
+  try {
+    const result = await f.runtime.runResidentTurn({ instanceId: "extensions",knowledgeSection: "",skillSection: "",skillEnvironmentKeys: [],revision: f.revision,restoredMessages: null,
+      request: { actionId: "work-default",workbenchId: "wb",workId: "work-default",contextSnapshotId: "snapshot",taskProjection: "Help",subagentsEnabled: false } });
+    expect(f.executed).toEqual([]);
+    const results = (result.messages ?? []).filter(message => (message as { role: string }).role === "toolResult");
+    expect(JSON.stringify(results)).toContain("CC Safety Net");
+  } finally { await f.close(); }
+},30_000);
 
 it("CHAT-42 honors explicit browser selection under ALL and exposes no other browser operations",async () => {
   const f = await setup(["browser_snapshot"],"ALL");let names: string[] = [];

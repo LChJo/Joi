@@ -27,10 +27,11 @@ describe("partner tool access guidance", () => {
     await expect(tool?.execute("fenced",{})).rejects.toMatchObject({ code: "joi_turn_fenced" });
     expect(calls).toEqual(["guard"]);
   });
-  it("allows external reads while limiting workspace writes", () => {
+  it("allows external reads and open writes under the default safety guard", () => {
     const tool = makeTools().tools.find(candidate => candidate.name === "partner_set_tools");
     expect(tool?.description).toContain("read task inputs inside or outside the Workbench workspace");
-    expect(tool?.description).toContain("workspace write access");
+    expect(tool?.description).toContain("file writes are not confined to the workspace");
+    expect(tool?.description).toContain("CC Safety Net guards destructive commands and secret files");
     expect(tool?.description).not.toContain("or paths outside the Workbench");
   });
 });

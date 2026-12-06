@@ -11,7 +11,7 @@ import { DeleteConversationDialog, RenameConversationDialog } from "./Conversati
 import { submitComposerOnEnter } from "./composer-keyboard";
 import { useConversationLists } from "./useConversationLists";
 import { applyHistoryOrder, useConversationHistoryOrder } from "./useConversationHistoryOrder";
-import { CONVERSATION_PI_EXTENSIONS,currentConversationPiExtensions,visibleConversationTurns,type ConversationDto,type ConversationInheritanceDto,type ConversationPiExtension,type ConversationSummaryDto,type ConversationTurnStatus,type SendConversationInput } from "../shared/conversations";
+import { CONVERSATION_PI_EXTENSIONS,DEFAULT_CONVERSATION_PI_EXTENSIONS,currentConversationPiExtensions,visibleConversationTurns,type ConversationDto,type ConversationInheritanceDto,type ConversationPiExtension,type ConversationSummaryDto,type ConversationTurnStatus,type SendConversationInput } from "../shared/conversations";
 import type { JoiAttachmentDto, ModelSourceDto, PartnerDto } from "../shared/joi";
 import "./conversations.css";
 
@@ -100,7 +100,7 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
   const [conversation,setConversation] = useState<ConversationDto | null>(null);
   const [draft,setDraft] = useState<Draft>(() => {
     const saved = drafts.get(api)?.get("active");
-    return saved ?? { id: randomUuid(),workbenchId: "",text: "",partnerId: "joi-chat",networkId: "",skills: [],attachments: [] };
+    return saved ?? { id: randomUuid(),workbenchId: "",text: "",partnerId: "joi-chat",networkId: "",skills: [],attachments: [],piExtensions: [...DEFAULT_CONVERSATION_PI_EXTENSIONS] };
   });
   const [picker,setPicker] = useState<Picker>(null);
   const [restoring,setRestoring] = useState(draft.started === true);
@@ -429,7 +429,7 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
     if (!canSend) return;
     setSubmitting(true);setNotice(null);setPicker(null);
     pendingRequest.current ??= { conversationId: draft.id,workbenchId,text: draft.text,partnerId: draft.partnerId,networkId: native ? "native" : draft.networkId,
-      subagentsEnabled: draft.subagentsEnabled ?? true,piExtensions: native ? [] : draft.piExtensions ?? [],skills: draft.skills,attachmentIds: draft.attachments.map(a => a.attachmentId),requestId: randomUuid() };
+      subagentsEnabled: draft.subagentsEnabled ?? true,piExtensions: native ? [] : draft.piExtensions ?? [...DEFAULT_CONVERSATION_PI_EXTENSIONS],skills: draft.skills,attachmentIds: draft.attachments.map(a => a.attachmentId),requestId: randomUuid() };
     const revision = updateRevision.current;
     try { const next = await api.sendConversation(pendingRequest.current);if (activeId.current === next.conversationId) {
       const concurrentUpdate = revision !== updateRevision.current;updateRevision.current++;

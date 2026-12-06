@@ -340,15 +340,15 @@
     {
       "id": "e5ed42e2-c606-4dd6-8d01-a16986fe9ba0",
       "kind": "source-code",
-      "claim": "Conversation UI retains selectors, title editing, history pages and drafts. Scoped progress reads back off and cancel; reads and accepted SSE snapshots clear only their connection notice. Selection epochs and stream revisions reject stale success and failure callbacks. Safe execution failures remain distinct. LAN browsers reuse shared conversation controls without mounting desktop workspace/Git. Entering a narrow viewport closes history; phone history selection and new drafts close the drawer. Optional Settings and attachment transport capabilities keep unavailable controls out of the paired fallback. Enter and the send button share availability checks. Running turns display active feedback, and completed turn footers show the status and reply copy action. The selected transcript restores independently of configuration and history lists. Skills are read when opened, and send availability waits for applicable configuration. A completed reply can open a separate conversation with its initial configuration and an empty composer. Failed fork requests reuse the same identity. Sidebar groups and rows use local ordering while the composer still uses the workbench catalog. Question cards retain history and separate waitingForUser from execution status; arrival anchors the active card heading. Scoped answers refresh the relevant conversation, and explicit interrupted recovery uses the application endpoint. Answer receipts apply independently of refresh, and a shared SSE and polling revision rejects stale post-answer snapshots. Linked recovery completion updates the historical source card. Running conversations accept queued supplements with independent Send and Stop; delivered steering receipts identify their parent, and concurrent SSE updates survive a stale send response. Clipboard file and item data reuse the composer attachment upload path; plain text and unsupported transport preserve native paste, and successful upload invalidates a stale send identity. Loaded inline markers suppress duplicate receipt rows while queue-only and legacy turns remain visible.",
+      "claim": "Conversation UI retains selectors, title editing, history pages and drafts. Scoped progress reads back off and cancel; reads and accepted SSE snapshots clear only their connection notice. Selection epochs and stream revisions reject stale success and failure callbacks. Safe execution failures remain distinct. LAN browsers reuse shared conversation controls without mounting desktop workspace/Git. Entering a narrow viewport closes history; phone history selection and new drafts close the drawer. Optional Settings and attachment transport capabilities keep unavailable controls out of the paired fallback. Enter and the send button share availability checks. Running turns display active feedback, and completed turn footers show the status and reply copy action. The selected transcript restores independently of configuration and history lists. Skills are read when opened, and send availability waits for applicable configuration. A completed reply can open a separate conversation with its initial configuration and an empty composer. Failed fork requests reuse the same identity. Sidebar groups and rows use local ordering while the composer still uses the workbench catalog. Question cards retain history and separate waitingForUser from execution status; arrival anchors the active card heading. Scoped answers refresh the relevant conversation, and explicit interrupted recovery uses the application endpoint. Answer receipts apply independently of refresh, and a shared SSE and polling revision rejects stale post-answer snapshots. Linked recovery completion updates the historical source card. Running conversations accept queued supplements with independent Send and Stop; delivered steering receipts identify their parent, and concurrent SSE updates survive a stale send response. Clipboard file and item data reuse the composer attachment upload path; plain text and unsupported transport preserve native paste, and successful upload invalidates a stale send identity. Loaded inline markers suppress duplicate receipt rows while queue-only and legacy turns remain visible. New drafts default the CC Safety Net switch on; explicit saved selections restore verbatim.",
       "location": {
         "path": "src/renderer/ConversationPage.tsx"
       },
-      "hash": "51cf60163233279093dd7291c7e2da461dcd7028771b629a23096ac1bfe5db24",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "ed905be04a0fce69d23b927d0ff99e49f36c924eed542d99a8e1b75a4da3c436",
+      "observedAt": "2026-12-06T06:27:43.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 569
+        "endLine": 570
       }
     },
     {
@@ -438,15 +438,15 @@
     {
       "id": "24499f6b-3dfd-4a50-836f-0a7b169c1ee2",
       "kind": "source-code",
-      "claim": "Shared conversation DTOs expose safe committed turn updates, scoped history, timing and explicitly public provider summaries. An empty fork exposes only its initial configuration, with the private seed kept server-side. Turns optionally carry sanitized questions and waitingForUser without changing terminal state enums. A conversation update can carry the related original turn whose recovery receipts changed. Reported workspace artifacts can carry a relative path and unsupported text previews include a reason. An optional steeringParentTurnId correlates a supplemental receipt with the active execution without widening the turn status enum. The shared visibility helper suppresses a receipt only when its delivery entry is loaded in the current history.",
+      "claim": "Shared conversation DTOs expose safe committed turn updates, scoped history, timing and explicitly public provider summaries. An empty fork exposes only its initial configuration, with the private seed kept server-side. Turns optionally carry sanitized questions and waitingForUser without changing terminal state enums. A conversation update can carry the related original turn whose recovery receipts changed. Reported workspace artifacts can carry a relative path and unsupported text previews include a reason. An optional steeringParentTurnId correlates a supplemental receipt with the active execution without widening the turn status enum. The shared visibility helper suppresses a receipt only when its delivery entry is loaded in the current history. New conversations default CC Safety Net on; an explicit saved array, including empty, is the user choice and restores verbatim.",
       "location": {
         "path": "src/shared/conversations.ts"
       },
-      "hash": "2d30d5a402673ce78b1e5174138f69cd5934d79a3820d8a53bf7aa6bc691db27",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "4429fd3eebd2773714bea6983023a32c7f92590ec3a65910cf14396341ac8560",
+      "observedAt": "2026-12-06T06:27:43.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 137
+        "endLine": 143
       }
     },
     {
@@ -722,11 +722,11 @@
       "location": {
         "path": "docs/conversation-context-validation.md"
       },
-      "hash": "04522e11181978d744ca0bd0c9f4c7a4864b6e2c5cd9e71ce061dd121314cc0d",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "8717ba6ff10e13b53f844e020530d3952e580fad765b6fa7d84fbb6fafe38167",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 192
+        "endLine": 193
       }
     },
     {
@@ -816,15 +816,15 @@
     {
       "id": "217abdfa-12d5-417d-8e0b-7e55f72917f6",
       "kind": "source-code",
-      "claim": "The pinned Safety Net evaluator checks commands and file tools before execution, omits raw CLI evidence/audit output, and fails closed.",
+      "claim": "The pinned Safety Net evaluator checks commands and file tools before execution, omits raw CLI evidence/audit output, and fails closed. Command-tool detection normalizes native engine spellings such as Bash.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-safety-net.ts"
       },
-      "hash": "a70aa925d27d30b4b9af8672a5b906b9e0e0be20c247922db0119f11d547d3de",
-      "observedAt": "2026-11-12T03:52:07.331Z",
+      "hash": "127c45e0739accc4cefa4d335fa04622391158737ad66b4193b61297f1bf2e60",
+      "observedAt": "2026-12-06T06:27:43.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 28
+        "endLine": 32
       }
     },
     {
@@ -844,15 +844,15 @@
     {
       "id": "2554deb1-dde9-4858-bb55-e867f1d4d116",
       "kind": "source-code",
-      "claim": "Retained synthetic regressions verify this boundary under official Pi ownership. Historical host algorithms are tested only as retained utility evidence; current execution does not invoke them. Live providers and real user data remain unverified.",
+      "claim": "Retained synthetic regressions verify this boundary under official Pi ownership. Historical host algorithms are tested only as retained utility evidence; current execution does not invoke them. Live providers and real user data remain unverified. Work runs now enable CC Safety Net by default and a synthetic regression verifies the default guard blocks a destructive command without an extension selection.",
       "location": {
         "path": "tests/contract/conversation-pi-extensions.test.ts"
       },
-      "hash": "706269f622db4e3d077974ffd2ae6ce93204b16b2e05ce2af9e67a98138f2337",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "c984813bcc07a39e597ad41aa069fa518f1ac923e431aaca061c1ffeefd2a624",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 146
+        "endLine": 162
       }
     },
     {
@@ -1096,15 +1096,15 @@
     {
       "id": "c0fbdf81-21b8-46b1-9b34-73d31b228a96",
       "kind": "source-code",
-      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected. After a canonical tool turn, the live formal Work permits one SDK transient model continuation retry without replaying completed tools; terminal side-effect classification and Joi reassignment policy remain unchanged. Work handoff supports a typed optional independent review verdict.",
+      "claim": "Partner entries share official execution, native history and settled result markers. Observation is non-blocking, initial tools respect admission, optional private handoff never terminates, and task-scoped history cannot bypass current Work evidence readers. Child identities are separate. Conversation ask_user uses a public sequential extension to await a scoped durable answer and return actual answer text to the original call with provenance in structured details, not in answer text. Matching successful canonical tool results acknowledge delivery; basic UI answers wait for a durable work-result marker. Goal Work instead returns structured pause details. Shutdown skips cancellation but marks undelivered owner questions INTERRUPTED after canonical acknowledgements drain; user stop still revokes pending cards. The autonomous ask tool validates recommendations before returning a terminating pause. A replacement Pi instance reads a matching question checkpoint from the same Work and partner. Unrecovered local overflow is classified as a safe capacity failure. Scoped autonomous Work guidance favors batched discovery, edits and deterministic project verification without weakening tool or access policy. The running conversation connects the Pi steering adapter, reconciles canonical messages at SDK boundaries, and drains the connection before settlement. Delivery markers and ordered native events form an authoritative settled or partial transcript, including durable result recovery; live steering observations are protected. After a canonical tool turn, the live formal Work permits one SDK transient model continuation retry without replaying completed tools; terminal side-effect classification and Joi reassignment policy remain unchanged. Work handoff supports a typed optional independent review verdict. Autonomous Work enables CC Safety Net by default when a workspace exists; workspace write confinement is removed and the prompt states open writes under the guard.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "f597c7146f8509d96577ab7e24b60e81a540e28edf8a82609d5a0f6eaf23d704",
-      "observedAt": "2026-12-05T08:14:28.634Z",
+      "hash": "8f74581d29e1ccb0fd4018d9ff1f571afe66191038eea723b9139a60e12b8d8d",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 781
+        "endLine": 785
       }
     },
     {
@@ -1142,11 +1142,11 @@
       "location": {
         "path": "tests/contract/local-pi-partner-runtime.test.ts"
       },
-      "hash": "d89773f23cc27c1b35221b2e90fd84c86c7dae96c2a409ef2fa2953c365a1c81",
-      "observedAt": "2026-12-05T06:15:00.040Z",
+      "hash": "fb805b7f4c6cdde6f87d2f152b47b9da1746b12b5885c46eb4e1ff4ce4bd79ee",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 1160
+        "endLine": 1174
       }
     },
     {
@@ -1156,8 +1156,8 @@
       "location": {
         "path": "tests/contract/pi-runtime-contract.test.ts"
       },
-      "hash": "44e9a149bc64164d0099ce6464431db998a78b8a180be5d1330e9862ad664ddf",
-      "observedAt": "2026-12-05T14:00:12.856Z",
+      "hash": "e77e9a6d04f1f80b94cd94a9f7e78c132cf64dfd8c54f5929d467db08792cb84",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
         "endLine": 1106
@@ -1212,11 +1212,11 @@
       "location": {
         "path": "docs/adr/0034-background-summary-policy.md"
       },
-      "hash": "b32c869fbf73edb16f54245478b10ccacb1776ac04122c7016f27c1db6735419",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "8ea68be574f85ead445a45e73348f9ee349d2baef905eaf2c673e35b4d9f280f",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 15
+        "endLine": 16
       }
     },
     {
@@ -1226,11 +1226,11 @@
       "location": {
         "path": "docs/pi-summary-optimization-plan.md"
       },
-      "hash": "10518da907f51a24743715323adcab05ea015609e6a4de3ac01e62eb550d50b4",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "b815c3d0eb7f70df64b8392e5e956ee6b133f0509c629eef1c27de5dac89d113",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 151
+        "endLine": 152
       }
     },
     {
@@ -1338,11 +1338,11 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-partner-engine-runtime.ts"
       },
-      "hash": "f597c7146f8509d96577ab7e24b60e81a540e28edf8a82609d5a0f6eaf23d704",
-      "observedAt": "2026-12-05T08:14:28.634Z",
+      "hash": "8f74581d29e1ccb0fd4018d9ff1f571afe66191038eea723b9139a60e12b8d8d",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 781
+        "endLine": 785
       }
     },
     {
@@ -1408,11 +1408,11 @@
       "location": {
         "path": "docs/pi-summary-optimization-plan.md"
       },
-      "hash": "10518da907f51a24743715323adcab05ea015609e6a4de3ac01e62eb550d50b4",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "b815c3d0eb7f70df64b8392e5e956ee6b133f0509c629eef1c27de5dac89d113",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 151
+        "endLine": 152
       }
     },
     {
@@ -1548,11 +1548,11 @@
       "location": {
         "path": "tests/renderer/conversation-interactions.test.tsx"
       },
-      "hash": "9d64f6682330dce3b943120c9595d04d9557e969b72580d89d1e5ed18cd9e328",
-      "observedAt": "2026-12-01T04:38:49.171Z",
+      "hash": "f6503b6a709092ca92e44b9ff4651c2c6e1f38ceb567a9ef5057bd4bf100443a",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 543
+        "endLine": 546
       }
     },
     {
@@ -1590,11 +1590,11 @@
       "location": {
         "path": "docs/pi-conversation-reliability-plan.md"
       },
-      "hash": "3eb11b80d10b90a04442959ccba8f9fc03f8be4eaa6b01bfc6afe9535a1f75fb",
-      "observedAt": "2026-11-17T13:11:52.949300Z",
+      "hash": "412219defbf69c800ac79b7c4e6df94b794b6bb04840620d6ee530b86e158b23",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 173
+        "endLine": 174
       }
     },
     {
@@ -2020,15 +2020,15 @@
     {
       "id": "d163a01d-2706-4679-8bea-de546e1ead3a",
       "kind": "source-code",
-      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results. The foreman is told that new managed Work subdirectories are under the shared workbench root. Team formation separates global capability templates from concrete project and Work context, and directs one generalization retry. The project leader dispatches dependency-ready work and uses scoped tools for direct checks. The leader sets the intended roadmap layer on each dispatched Work. Joi writes long Work briefs using scoped Markdown headings, lists and literal code. Model is instructed to use real structured tools only for actual execution and may use an explicit observation-only text outcome for eligible fresh input. Planning distinguishes authorized implementation from intentionally READ work and describes initial WRITE admission before SDK startup. Planning describes whole-SDK WRITE exclusivity, minimal read grants, bounded deliverables and affected verification, reuse of same-state checks, and existing isolation without moving user bindings. Explicit review and user acceptance use Work-backed evidence instead of direct answer settlement.",
+      "claim": "The foreman answers greetings, identity questions, and context-bound queries directly. It creates a roadmap when needed, preserves resource waits, and declares producer-to-review dependencies explicitly. Explicitly occurrence-scoped requirements expire on a new scheduled claim; durable or ambiguous requirements stay active. The synthesis outcome contract distinguishes verified zero new items from unavailable evidence or incomplete scope. Continuation policy prefers recommended feasible approaches, continues independent work and records deferred material gaps for final user handoff without relaxing evidence or permissions. Review briefs distinguish user acceptance from internal quality targets and separate recurring rules from ended occurrence corrections. Expired historical scope repair requires every cited source page to be reread in the current Turn. The recovery prompt treats ordinary manual and timeout default choices equivalently without treating question receipts as personal signatures or independent authorization. Multi-ticket or module plans use independent verification chains with actual dependencies; routine model preferences respect explicit pins. CONTINUE produces incremental progress; final dispositions deliver full confirmed results. The foreman is told that new managed Work subdirectories are under the shared workbench root. Team formation separates global capability templates from concrete project and Work context, and directs one generalization retry. The project leader dispatches dependency-ready work and uses scoped tools for direct checks. The leader sets the intended roadmap layer on each dispatched Work. Joi writes long Work briefs using scoped Markdown headings, lists and literal code. Model is instructed to use real structured tools only for actual execution and may use an explicit observation-only text outcome for eligible fresh input. Planning distinguishes authorized implementation from intentionally READ work and describes initial WRITE admission before SDK startup. Planning describes whole-SDK WRITE exclusivity, minimal read grants, bounded deliverables and affected verification, reuse of same-state checks, and existing isolation without moving user bindings. Explicit review and user acceptance use Work-backed evidence instead of direct answer settlement. A user request naming an external action and target is its own approval; file writes are not confined to the workspace and CC Safety Net decisions are authoritative.",
       "location": {
         "path": "src/main/application/joi/joi-system-prompt.ts"
       },
-      "hash": "976117f3df7e868c014729a85e0306973b45148c5e1af143968381df7b4c80da",
-      "observedAt": "2026-12-05T06:15:00.040Z",
+      "hash": "051140969ce0d87d097a35ec9d23c3e9faceee760b69f7d2bd3a0fac03d02ead",
+      "observedAt": "2026-12-06T06:27:43.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 78
+        "endLine": 80
       }
     },
     {
@@ -2094,39 +2094,39 @@
       "location": {
         "path": "src/main/infrastructure/pi/pi-git-read-tool.ts"
       },
-      "hash": "16a495bf6600cf769a61cce5f4e7553428d1fe294adf70f61ecebc1d8dfac3d3",
-      "observedAt": "2026-11-14T13:23:08.221Z",
+      "hash": "585ef9d9470bcdad5e811abc203cd90d695e8c018c86241cc711b596a930170b",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 45
+        "endLine": 50
       }
     },
     {
       "id": "4491a2e3-577b-4501-8471-6f2d31fb48ce",
       "kind": "source-code",
-      "claim": "The tool catalog preserves official tool promptSnippet and promptGuidelines through AgentTool conversion while keeping existing execution functions, write boundaries, Git reader and filtered Shell environment.",
+      "claim": "The tool catalog preserves official tool promptSnippet and promptGuidelines through AgentTool conversion while keeping existing execution functions, Git reader and filtered Shell environment; workspace write confinement is removed by user decision and CC Safety Net is the runtime write guard.",
       "location": {
         "path": "src/main/infrastructure/pi/pi-coding-tool-factory.ts"
       },
-      "hash": "32cd225647d35d7d96a488d1c953ec3fdcb3f41788a3d71dab3651c58a92c7ff",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "hash": "8fcb71d95c6b63c80aa1496eae351a37585f6ce62eb9e2f65d1a71b02fc55554",
+      "observedAt": "2026-12-06T06:27:43.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 145
+        "endLine": 143
       }
     },
     {
       "id": "0423a1b2-bacf-4268-aacc-a5b27b920a66",
       "kind": "source-code",
-      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner. Typed blocked-next-step reconciliation can use the scoped fresh-coverage judgment tool. The common catalog projects synthesis/coverage capabilities and factory declarations are checked against typed keys. Work dispatch, supplement schemas and access correction hints describe pre-SDK WRITE admission consistently. Validated nonblank finalOutput provides canonical protocol delivery and ends the SDK loop after success. Invalid synthesis state still fails preflight. Explicit acceptance obligations prevent direct completion bypass and distinguish waiting approval from missing evidence. Calendar create/update schemas accept exact daily times or daily windows, and calendar-aware tool updates declare scheduleVersion 2. This review preserves the existing unrelated tool claims and only asserts the calendar addition. Generic recovery retains its actual phase tools; coverage recheck requires a coverage-specific intent rather than generic blocked-next-step.",
+      "claim": "Primary Joi navigates the goal-scoped roadmap and receipt-backed evidence. Result reads separate unavailable, inactive and stale ownership. Coverage refresh uses only evidence, requirement and completion tools. Primary user_ask passes structured options/defaults and a stable turn/tool-call binding to the existing goal clarification port; goal_resume still requires the versioned recovery gate. Synthesis validation returns bounded coverage issues to the model without publishing private claims or changing the retry budget. Roadmap context exposes the current layer and its open status. Path creation and fog graduation accept positive safe-integer layers. Dispatch preserves explicit requirementIds and allRequirements per Work; structured continuation preflight forwards its disposition. Structured continuation cannot declare no material gap; the explicit result disposition is passed into preflight. The question tool describes timeout defaults as ordinary choices and excludes independent confirmation and signatures. Durable successful dispatch returns the terminating receipt; precommit correction remains nonterminal. Managed binding description identifies the shared root and independent Work subdirectories and keeps bound-directory protections. The partner_create schema describes durable expertise, and the sequential creation tool checks proposed template fields against known context labels before registry writes with one correction. Work dispatch accepts and forwards a positive safe whole-number layer per Work. Scoped inspections expose the persisted batch review tool; cancellation carries the inspection owner. Typed blocked-next-step reconciliation can use the scoped fresh-coverage judgment tool. The common catalog projects synthesis/coverage capabilities and factory declarations are checked against typed keys. Work dispatch, supplement schemas and access correction hints describe pre-SDK WRITE admission consistently. Validated nonblank finalOutput provides canonical protocol delivery and ends the SDK loop after success. Invalid synthesis state still fails preflight. Explicit acceptance obligations prevent direct completion bypass and distinguish waiting approval from missing evidence. Calendar create/update schemas accept exact daily times or daily windows, and calendar-aware tool updates declare scheduleVersion 2. This review preserves the existing unrelated tool claims and only asserts the calendar addition. Generic recovery retains its actual phase tools; coverage recheck requires a coverage-specific intent rather than generic blocked-next-step. partner_set_tools describes open workspace writes guarded by CC Safety Net with acceptance checks still inside the workspace.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-reasoning-tools.ts"
       },
-      "hash": "3c17015efa318f7ba4f86a964006d37e955f173cfb99502527e425d5a3822e8a",
-      "observedAt": "2026-12-05T14:50:09.102Z",
+      "hash": "e7aceef895a9994013b67103f90aaef2b502324455dd5c741e825036f42cfca5",
+      "observedAt": "2026-12-06T06:27:43.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 1229
+        "endLine": 1230
       }
     },
     {
@@ -2164,11 +2164,11 @@
       "location": {
         "path": "tests/unit/joi-reasoning-tools.test.ts"
       },
-      "hash": "047fbd0f6cef4b519ecde6c0a415a2770637bf75d5dc4e14851f94279615c5ef",
-      "observedAt": "2026-12-05T14:50:09.103Z",
+      "hash": "1dcaed35bb6b109ea253b0968dd97c154662b4dfb4b6640116e8c30a08085963",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 1314
+        "endLine": 1316
       }
     },
     {
@@ -2990,11 +2990,11 @@
         "path": "tests/unit/joi-system-prompt.test.ts"
       },
       "claim": "Prompt regressions cover direct responses, explicit producer dependencies, execution prerequisites, attachment handling and tool capability verification. Prompt regression distinguishes named-occurrence corrections from enduring rules and internal quality targets from blocking user requirements. Checks module-local verification, routine model choice and concise intermediate progress policy. Prompt acceptance verifies the shared managed-root rule. Regression checks explicit separation of global partner templates and concrete Work briefs. The prompt directs Joi to send structured Work layers. Checks Markdown guidance for long assignments. CAP-04/05 verify demand-driven structured-tool requirements and marker instruction scoped to eligible fresh ordinary input. Regression rejects stale read-first planning guidance.",
-      "hash": "c7476a13978757bb17e8e6c655f735f3d1491da6337a8dfbb94a2fa7d782bed1",
-      "observedAt": "2026-12-04T15:39:15.296Z",
+      "hash": "d9f0584e7910ff44562a90914c19f546a6e841717f519ed3073d6cb0bde9eaa3",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 185
+        "endLine": 187
       }
     },
     {
@@ -3046,11 +3046,11 @@
       "location": {
         "path": "docs/pi-session-ownership-spec.md"
       },
-      "hash": "7ccb2692a7448d76ef04d5d34f051ba66410c6022f37163b4a233dbd0ea9e9a0",
-      "observedAt": "2026-11-19T02:28:56.934Z",
+      "hash": "3e748f1826cf4b58c0b09634afaa611fbc446c86ed30d1e3df0edfc535844cd3",
+      "observedAt": "2026-12-06T06:33:49.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 231
+        "endLine": 232
       }
     },
     {
@@ -3549,12 +3549,12 @@
       "location": {
         "path": "tests/unit/pi-coding-tool-factory.test.ts"
       },
-      "claim": "Seven tool cases compare retained prompt metadata with locked official definitions; existing execution, workspace write boundaries, external reads and filtered Shell environment remain covered.",
-      "hash": "60e99a80805dcff667dec34174686ed62549b566c49754e0e34539340887b152",
-      "observedAt": "2026-11-27T06:35:29.417Z",
+      "claim": "Seven tool cases compare retained prompt metadata with locked official definitions; existing execution, open workspace writes (confinement removed), external reads and filtered Shell environment remain covered.",
+      "hash": "fa1306e00f46f027d41cdc097a1f2817607d41451c7a6c741627354d0097e93f",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 211
+        "endLine": 204
       }
     },
     {
@@ -6116,11 +6116,11 @@
       "location": {
         "path": "tests/renderer/conversation-page.test.tsx"
       },
-      "hash": "6829ff18b7871c050d42cca7380dd78b0a9fcfc253c79620edf1319ac8b0823b",
-      "observedAt": "2026-12-01T06:46:57.087Z",
+      "hash": "9bcf6787d0bad44de6067d7f8e8ae35a4e18aa2a1ea9403b6c7b6321c4b2a5c2",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 166
+        "endLine": 168
       }
     },
     {
@@ -6322,15 +6322,15 @@
     {
       "id": "5b9b04b4-178d-4629-9fa7-dbc1a6584551",
       "kind": "source-code",
-      "claim": "Each leader tool session owns its page cache and browser, and admits file operations against the goal workspace. Restricted inspection uses the common capability projection, including deterministic research audit without shell, browser or external queries.",
+      "claim": "Each leader tool session owns its page cache and browser, and admits file operations against the goal workspace. Restricted inspection uses the common capability projection, including deterministic research audit without shell, browser or external queries. File and shell calls are evaluated by a per-workspace default CC Safety Net guard before execution; a failed guard creation evicts itself for retry.",
       "location": {
         "path": "src/main/infrastructure/pi/joi-leader-tools.ts"
       },
-      "hash": "234759e9d213c21de63ecac557f61b99cc518ec21f71dda6a308ae5ee4de2275",
-      "observedAt": "2026-12-04T12:06:23.986Z",
+      "hash": "3d17f13531fe595b76cd1b47d3cba85b5b585e5f9ef2fc258c0b948966e619f9",
+      "observedAt": "2026-12-06T06:27:43.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 87
+        "endLine": 110
       }
     },
     {
@@ -6618,11 +6618,11 @@
       "location": {
         "path": "tests/integration/joi-leader.test.ts"
       },
-      "hash": "aeb537adcb291c6652786d11966765f68ad4c613b957fe07d1231f1b219e7b91",
-      "observedAt": "2026-12-04T10:31:30.735556Z",
+      "hash": "4932a2c6efad47358e4ea6f08bad8f0f1371d85659c31138725b1d968d72452a",
+      "observedAt": "2026-12-06T06:30:22.000Z",
       "range": {
         "startLine": 1,
-        "endLine": 255
+        "endLine": 267
       }
     },
     {
@@ -6704,12 +6704,16 @@
     {
       "id": "be78cb13-97a9-4c5d-9662-534d7992d558",
       "kind": "source-code",
-      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary. Fresh authorized WRITE submits the original task with configured tools and active hooks; existing continuations require their checkpoints.",
+      "claim": "Implements the native SDK observability or artifact visibility contract at its existing boundary. Fresh authorized WRITE submits the original task with configured tools and active hooks; existing continuations require their checkpoints. The PreToolUse hook evaluates the same CC Safety Net guard for native tool names and denies blocked calls with the guard reason.",
       "location": {
         "path": "src/main/infrastructure/mana/claude-agent-sdk-partner-engine-runtime.ts"
       },
-      "hash": "aed2f3a6f6811da7fcbabd0c9a8dd63c3750c25b1860ff8f1f5a57b5c08d6873",
-      "observedAt": "2026-12-04T12:46:42.771Z"
+      "hash": "bedb449a22d48eda2c61f32b5d423e8df1b68574891f454ec43f944b64f5e789",
+      "observedAt": "2026-12-06T06:27:43.000Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 459
+      }
     },
     {
       "id": "05f43a61-826c-4349-885b-68449ad42c81",
@@ -6778,8 +6782,12 @@
       "location": {
         "path": "tests/contract/native-agent-sdk-contract.test.ts"
       },
-      "hash": "e3bce2a37d0393f147cf9cb15aefa43c5cb4e1972780033cee3ae100143cf4fd",
-      "observedAt": "2026-12-04T12:46:42.771Z"
+      "hash": "7e87b0ed445997af3f2ab77295aa2ab80cb344b90b23a4befd6ecf6396b987bf",
+      "observedAt": "2026-12-06T06:30:22.000Z",
+      "range": {
+        "startLine": 1,
+        "endLine": 494
+      }
     },
     {
       "id": "26d063cd-e39b-4806-8d4c-a7cfb0572d19",
@@ -7612,6 +7620,34 @@
         "endLine": 122
       },
       "observedAt": "2026-12-06T04:53:07.217Z"
+    },
+    {
+      "id": "39df2723-2914-48c9-87b8-ce44781110fb",
+      "kind": "document",
+      "claim": "Security policy section 6.1 records the 2026-12-06 user decision: pi-engine writes are unconfined with CC Safety Net enabled by default across Work, leader tools, the claude hook and new conversations; codex keeps its OS sandbox; credential isolation, acceptance-check scope, READ ceilings, lease exclusivity and BOUND ownership remain invariants; non-destructive erroneous external writes are an accepted risk.",
+      "location": {
+        "path": "docs/06-security-and-operations.md"
+      },
+      "hash": "af4408657811274b91c30fcedb8e3eef8be673e8e9e6ccf7a1c6eef6a0041daf",
+      "range": {
+        "startLine": 1,
+        "endLine": 281
+      },
+      "observedAt": "2026-12-06T06:27:43.000Z"
+    },
+    {
+      "id": "c8b7a91e-bae2-478d-8adc-a72c858c5bc6",
+      "kind": "source-code",
+      "claim": "The workspace prompt boundary names the authoritative acceptance-check root and states outside reads as an engine-neutral permission; each engine prompt carries its own write policy.",
+      "location": {
+        "path": "src/main/infrastructure/workspace/workspace-prompt-boundary.ts"
+      },
+      "hash": "7c8170db9a4f4f55ba08d17f38d75e19909d571bb9c72b37bc3f7a2cab45ae85",
+      "range": {
+        "startLine": 1,
+        "endLine": 23
+      },
+      "observedAt": "2026-12-06T06:27:43.000Z"
     }
   ]
 }

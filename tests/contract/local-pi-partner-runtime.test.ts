@@ -29,6 +29,17 @@ import { BuiltinPiCodingToolFactory } from "../../src/main/infrastructure/pi/pi-
 const contexts = { loadForExecution: async () => ({ promptSection: "Workbench context", sanitized: {}, workspacePath: "workspace_ref_1" }) };
 const wait = async (milliseconds: number): Promise<void> => await new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+// Work runs enable CC Safety Net by default; isolate its policy from the host configuration.
+let safetyHome: string;
+beforeEach(() => {
+  safetyHome = mkdtempSync(join(tmpdir(), "joi-pi-runtime-safety-"));
+  vi.stubEnv("CC_SAFETY_NET_HOME", safetyHome);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(safetyHome, { recursive: true, force: true });
+});
+
 /**
  * The prompt a request actually carries. pi 0.83 and later fold `systemPrompt` into a leading system
  * message and hand providers a transcript that has no such field, so reading it directly no longer
@@ -159,7 +170,8 @@ describe("local Pi coding partner runtime", () => {
       expect(prompts[0]).toContain("Use read to examine files instead of cat or sed.");
       expect(prompts[0]).toContain("inside or outside the workspace");
       expect(prompts[0]).toContain("reading requires no permission");
-      expect(prompts[0]).toContain("Only file writes are governed");
+      if (writable) expect(prompts[0]).toContain("File writes are not confined to the workspace");
+      else expect(prompts[0]).not.toContain("File writes are not confined");
       if (!writable && mode !== "legacy") expect(prompts[0]).toContain("File and shell writes are not available");
     } finally {
       runtime.evictFromMemory("instance");
@@ -1112,7 +1124,7 @@ describe("Pi partner engine runtime", () => {
     await expect(runtime.health()).resolves.toEqual({ available: true });
   });
 
-  it("leads a writing partner's workspace paragraph with the read permission, then scopes the confinement to writes", async () => {
+  it("leads a writing partner's workspace paragraph with the read permission, then states open writes under the safety net", async () => {
     const faux = fauxProvider({ provider: "local-partner-write-access" });
     let firstSystemPrompt = "";
     faux.setResponses([
@@ -1148,13 +1160,13 @@ describe("Pi partner engine runtime", () => {
       { knowledgeSection: "", skillEnvironmentKeys: [], skillSection: "" },
     )).resolves.toMatchObject({ status: "COMPLETED" });
 
-    // Reads lead as a permission; every restriction is write-scoped (ADR 0024 追记). A partner
-    // that once read this paragraph concluded "按约束未去区外寻找" — so the read allowance must
-    // not arrive as an exception inside a wall of prohibitions.
+    // Reads lead as a permission (ADR 0024 追记); writes are now open under CC Safety Net. A partner
+    // that once read the confinement paragraph concluded "按约束未去区外寻找" — so the read allowance
+    // must not arrive as an exception inside a wall of prohibitions.
     expect(firstSystemPrompt).toContain("Reads are never confined");
-    expect(firstSystemPrompt).toContain("The confinement is writes only");
-    expect(firstSystemPrompt).toContain("does not cover shell commands");
-    expect(firstSystemPrompt.indexOf("Reads are never confined")).toBeLessThan(firstSystemPrompt.indexOf("The confinement is writes only"));
+    expect(firstSystemPrompt).toContain("File writes are not confined to the workspace");
+    expect(firstSystemPrompt).toContain("CC Safety Net is active");
+    expect(firstSystemPrompt.indexOf("Reads are never confined")).toBeLessThan(firstSystemPrompt.indexOf("File writes are not confined"));
     expect(firstSystemPrompt).not.toContain("only place your file tools will write");
   });
 });
