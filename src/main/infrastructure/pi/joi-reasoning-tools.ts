@@ -149,6 +149,7 @@ export function createJoiReasoningTools(input: {
   let acceptanceCorrectionOffered = false;
   let evidenceCorrectionOffered = false;
   let replyBindingCorrectionOffered = false;
+  let independentReviewCorrectionOffered = false;
   let synthesisCorrections = 0;
   const accessCorrections = new Set<string>();
   const accessFailure = (name: string, error: unknown): ReturnType<typeof result> | undefined => {
@@ -357,6 +358,15 @@ export function createJoiReasoningTools(input: {
           if (replyBindingCorrectionOffered) return rejected(result({ status: "FAILED", reasonCode }, true));
           replyBindingCorrectionOffered = true;
           return rejected(result({ status: "RETRY_REQUIRED", reasonCode, hint: "No Work was committed. Read assignedWork for the reply; bind every unassigned span from delegatedActions to its owning Work. Use the existing Work for an assigned span and inspect its current state before any retry." }));
+        }
+        if (reasonCode === "goal_independent_review_assignment_invalid" && submission.started) {
+          return rejected(result({ status: "FAILED", reasonCode,
+            hint: "Do not replay this submission. Inspect authoritative dispatch and evidence facts. The independent review requires explicit mandatory review requirements, stored evidence and a distinct fresh read-only reviewer; preserve the acceptance constraint and report the actual blocker." }, true));
+        }
+        if (reasonCode === "goal_independent_review_assignment_invalid" && !submission.started && !independentReviewCorrectionOffered) {
+          independentReviewCorrectionOffered = true;
+          return rejected(result({ status: "RETRY_REQUIRED", reasonCode,
+            hint: "No Work was committed. Verify the explicit mandatory independent-review requirements and stored evidence references; use a distinct partner from every evidence producer, fresh ephemeral READ Work, no instanceId or executionNeeds, and exact requirementIds and evidenceResultIds rather than allRequirements. Preserve the independent review requirement; do not relabel the review to bypass admission. If no valid assignment exists, report the actual blocker." }));
         }
         if (reasonCode === "work_evidence_reference_invalid" && !submission.started && !evidenceCorrectionOffered) {
           evidenceCorrectionOffered = true;

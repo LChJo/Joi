@@ -16,6 +16,14 @@ const harness: JoiGoalMapDetailDto = { revision: 1, currentLayer: 15, mapStatus:
 
 beforeEach(() => configureLocale({ preference: "zh-CN", systemLanguages: ["zh-CN"] }));
 
+it("shows the safe independent review failure reason", () => {
+  const base=progress.recentTurns[0]; if(base===undefined) throw new Error("Missing fixture turn");
+  const recent={...base,status:"FAILED" as const,failureReasonCode:"goal_independent_review_assignment_invalid" as const};
+  render(<GoalMap harness={{...harness,progress:{...progress,recentTurns:[recent]}}} />);
+  fireEvent.click(screen.getByRole("button",{name:"查看 JOI 工作进展"}));
+  expect(screen.getByText("独立评审派发条件不满足")).toBeVisible();
+});
+
 it("expands attributable turn work summaries and loads older turns independently", async () => {
   const base=progress.recentTurns[0]; if(base===undefined) throw new Error("Missing fixture turn");
   const recent={...base,summary:{plannedWork:2,dispatchAttempts:1,evidenceReads:3,decisions:1,directions:0,fogDispositions:0,

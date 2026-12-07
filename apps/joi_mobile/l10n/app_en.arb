@@ -7695,6 +7695,16 @@
     "description": "Goal-scoped JOI execution progress",
     "placeholders": {}
   },
+  "homeJoiProgressIndependentReviewInvalid": "Independent review assignment requirements not met",
+  "@homeJoiProgressIndependentReviewInvalid": {
+    "description": "Goal-scoped JOI turn failure reason",
+    "placeholders": {}
+  },
+  "homeJoiProgressReplyUnassigned": "Outstanding reply actions are not assigned",
+  "@homeJoiProgressReplyUnassigned": {
+    "description": "Goal-scoped JOI turn failure reason",
+    "placeholders": {}
+  },
   "homeJoiProgressTurnAborted": "Turn aborted",
   "@homeJoiProgressTurnAborted": {
     "description": "Goal-scoped JOI execution progress",

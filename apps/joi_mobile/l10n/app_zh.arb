@@ -1398,6 +1398,8 @@
   "homeJoiProgressQuiet": "已有 {duration} 未收到新的进展。",
   "homeJoiProgressTurnCompleted": "回合已结束",
   "homeJoiProgressTurnFailed": "回合中断",
+  "homeJoiProgressIndependentReviewInvalid": "独立评审派发条件不满足",
+  "homeJoiProgressReplyUnassigned": "待分配的回复行动未绑定",
   "homeJoiProgressTurnAborted": "回合已终止",
   "homeJoiProgressTurnWaiting": "回合等待中",
   "homeJoiProgressSeconds": "{value} 秒",

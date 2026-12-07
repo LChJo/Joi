@@ -170,6 +170,8 @@ function ProgressTurn({ turn, now, time }: { turn: JoiGoalTurnProgressDto; now: 
   return <li className={`joi-progress-turn ${turn.status.toLowerCase()}`}>
     <div className="joi-progress-turn-heading"><strong>{t(STAGE_KEYS[turn.stage])}</strong><span>{t(TURN_KEYS[turn.status])}</span></div>
     <small><time dateTime={turn.startedAt}>{time(turn.startedAt)}</time><span>{duration(turn.startedAt, active ? now : Date.parse(turn.updatedAt))}</span></small>
+    {turn.status === "FAILED" && turn.failureReasonCode === "goal_independent_review_assignment_invalid" ? <p className="joi-progress-turn-failure">{t("home.joiProgressIndependentReviewInvalid")}</p> : null}
+    {turn.status === "FAILED" && turn.failureReasonCode === "goal_requirements_reply_unassigned" ? <p className="joi-progress-turn-failure">{t("home.joiProgressReplyUnassigned")}</p> : null}
     <button type="button" className="joi-progress-summary-toggle" aria-expanded={expanded} aria-controls={id} onClick={()=>setExpanded(value=>!value)}>
       <CaretDownIcon aria-hidden size={14}/>{t(expanded?"home.joiProgressHideTurnSummary":"home.joiProgressViewTurnSummary")}
     </button>

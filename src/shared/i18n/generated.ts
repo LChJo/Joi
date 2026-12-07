@@ -1411,6 +1411,8 @@ export interface MessageParameters {
   "home.joiProgressQuiet": { "duration": string };
   "home.joiProgressTurnCompleted": undefined;
   "home.joiProgressTurnFailed": undefined;
+  "home.joiProgressIndependentReviewInvalid": undefined;
+  "home.joiProgressReplyUnassigned": undefined;
   "home.joiProgressTurnAborted": undefined;
   "home.joiProgressTurnWaiting": undefined;
   "home.joiProgressSeconds": { "value": string };
@@ -3588,6 +3590,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.joiProgressQuiet": "No new progress for {duration}.",
     "home.joiProgressTurnCompleted": "Turn ended",
     "home.joiProgressTurnFailed": "Turn failed",
+    "home.joiProgressIndependentReviewInvalid": "Independent review assignment requirements not met",
+    "home.joiProgressReplyUnassigned": "Outstanding reply actions are not assigned",
     "home.joiProgressTurnAborted": "Turn aborted",
     "home.joiProgressTurnWaiting": "Turn waiting",
     "home.joiProgressSeconds": "{value}s",
@@ -5763,6 +5767,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.joiProgressQuiet": "已有 {duration} 未收到新的进展。",
     "home.joiProgressTurnCompleted": "回合已结束",
     "home.joiProgressTurnFailed": "回合中断",
+    "home.joiProgressIndependentReviewInvalid": "独立评审派发条件不满足",
+    "home.joiProgressReplyUnassigned": "待分配的回复行动未绑定",
     "home.joiProgressTurnAborted": "回合已终止",
     "home.joiProgressTurnWaiting": "回合等待中",
     "home.joiProgressSeconds": "{value} 秒",
@@ -9031,6 +9037,10 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "回合已结束": "home.joiProgressTurnCompleted",
   "Turn failed": "home.joiProgressTurnFailed",
   "回合中断": "home.joiProgressTurnFailed",
+  "Independent review assignment requirements not met": "home.joiProgressIndependentReviewInvalid",
+  "独立评审派发条件不满足": "home.joiProgressIndependentReviewInvalid",
+  "Outstanding reply actions are not assigned": "home.joiProgressReplyUnassigned",
+  "待分配的回复行动未绑定": "home.joiProgressReplyUnassigned",
   "Turn aborted": "home.joiProgressTurnAborted",
   "回合已终止": "home.joiProgressTurnAborted",
   "Turn waiting": "home.joiProgressTurnWaiting",

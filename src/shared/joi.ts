@@ -527,6 +527,7 @@ export interface JoiGoalTurnProgressDto {
   status: "PENDING" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "ABORTED";
   startedAt: string;
   updatedAt: string;
+  failureReasonCode?: "goal_independent_review_assignment_invalid" | "goal_requirements_reply_unassigned";
   summary?: JoiGoalTurnWorkSummaryDto;
 }
 

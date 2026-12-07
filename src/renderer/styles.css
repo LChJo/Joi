@@ -293,6 +293,7 @@ html:has(.joi-drawer-backdrop) { min-width: 0; }
 .joi-progress-turn strong { font-weight: 500; }
 .joi-progress-turn-heading > span { color: var(--muted); font-size: .73rem; }
 .joi-progress-turn small { color: var(--muted); font-size: .7rem; font-variant-numeric: tabular-nums; }
+.joi-progress-turn-failure { color: var(--muted); font-size: .75rem; line-height: 1.5; margin: 5px 0 0; overflow-wrap: anywhere; }
 .joi-progress-summary-toggle { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; padding: 3px 0; border: 0; background: transparent; color: var(--forest); font-size: .75rem; font-weight: 600; cursor: pointer; }
 .joi-progress-summary-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
 .joi-progress-turn-summary { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); overflow-wrap: anywhere; }

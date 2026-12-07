@@ -27,7 +27,7 @@ const TURN_SCOPE = `FROM joi_inbox_messages source JOIN joi_turns t ON t.input_i
     AND source.workbench_id IS (SELECT workbench_id FROM joi_inbox_messages WHERE input_id=?)
     AND t.workbench_id IS source.workbench_id`;
 
-const TURN_COLUMNS = "t.turn_id,t.input_id,t.status,t.created_at,t.updated_at,intent.kind AS intent_kind";
+const TURN_COLUMNS = "t.turn_id,t.input_id,t.status,t.created_at,t.updated_at,t.public_failure_reason_code,intent.kind AS intent_kind";
 const outcomeSet = new Set(["DIRECT_ANSWER","TEAM_READY","RESULT_SYNTHESIZED","RESULT_CONTINUE","RESULT_BLOCKED"]);
 
 function projectTurns(db: DatabaseSync, goalId: string, rows: Row[]): JoiGoalTurnProgressDto[] {
@@ -69,7 +69,9 @@ function projectTurns(db: DatabaseSync, goalId: string, rows: Row[]): JoiGoalTur
     const outcome = typeof row?.outcome === "string" && outcomeSet.has(row.outcome) && turn.status === "COMPLETED"
       ? row.outcome as NonNullable<JoiGoalTurnWorkSummaryDto["outcome"]> : undefined;
     return { turnId, stage: stage(String(turn.input_id),turn.intent_kind), status: turn.status as JoiGoalTurnProgressDto["status"],
-      startedAt: String(turn.created_at),updatedAt: String(turn.updated_at), summary: {
+      startedAt: String(turn.created_at),updatedAt: String(turn.updated_at),
+      ...(turn.status === "FAILED" && (turn.public_failure_reason_code === "goal_independent_review_assignment_invalid" || turn.public_failure_reason_code === "goal_requirements_reply_unassigned")
+        ? { failureReasonCode:turn.public_failure_reason_code } : {}), summary: {
         plannedWork:Number(row?.planned ?? 0),dispatchAttempts:Number(row?.dispatched ?? 0),evidenceReads:Number(row?.reads ?? 0),
         decisions:Number(row?.decisions ?? 0),directions:Number(row?.directions ?? 0),fogDispositions:Number(row?.fog ?? 0),
         workTitles:titles.all(turnId,goalId,goalId).map(item=>display(item.title)),decisionSummaries:decisions.all(turnId,goalId).map(item=>display(item.summary)),

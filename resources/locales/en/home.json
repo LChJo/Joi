@@ -2584,6 +2584,16 @@
     "description": "Goal-scoped JOI execution progress",
     "sourceText": "回合中断"
   },
+  "joiProgressIndependentReviewInvalid": {
+    "message": "Independent review assignment requirements not met",
+    "description": "Goal-scoped JOI turn failure reason",
+    "sourceText": "独立评审派发条件不满足"
+  },
+  "joiProgressReplyUnassigned": {
+    "message": "Outstanding reply actions are not assigned",
+    "description": "Goal-scoped JOI turn failure reason",
+    "sourceText": "待分配的回复行动未绑定"
+  },
   "joiProgressTurnAborted": {
     "message": "Turn aborted",
     "description": "Goal-scoped JOI execution progress",

@@ -932,6 +932,19 @@ describe("joi reasoning tools", () => {
     expect(harness.clarificationCalls).toEqual([]);
   });
 
+  it("reports bounded independent review admission corrections without weakening the gate", async () => {
+    const reasonCode = "goal_independent_review_assignment_invalid";
+    const harness = makeTools({ planError: new DomainError(reasonCode, "private detail") });
+    const args = { work: [{ accessMode: "WRITE", key: "review", partnerId: "partner_1", title: "Review", independentReview: true }] };
+    const correction = await harness.call("work_dispatch", args) as { hint?: unknown };
+    expect(correction).toMatchObject({ reasonCode, status: "RETRY_REQUIRED" });
+    expect(correction.hint).toContain("independent-review requirements");
+    expect(correction.hint).toContain("distinct partner");
+    expect(correction.hint).not.toContain("private detail");
+    await expect(harness.call("work_dispatch", args)).resolves.toEqual({ reasonCode, status: "FAILED" });
+    expect(harness.clarificationCalls).toEqual([]);
+  });
+
   it("validates an explicitly blocked goal synthesis declaration", async () => {
     const harness = makeTools({ goalInputId: "goal-1", inputId: "joi_result_input:goal:goal-1" });
 
@@ -987,10 +1000,11 @@ describe("joi reasoning tools", () => {
     expect(harness.clarificationCalls).toEqual([]);
   });
 
-  it("reports partner failure after commit begins without offering replay", async () => {
-    const harness = makeTools({ commitError: new DomainError("partner_not_available", "private detail") });
-    await expect(harness.call("work_dispatch", { work: [{ accessMode: "READ", key: "w", partnerId: "p", title: "Read" }] }))
-      .resolves.toMatchObject({ status: "FAILED", reasonCode: "partner_not_available" });
+  it.each(["partner_not_available", "goal_independent_review_assignment_invalid"])("reports %s after commit begins without offering replay", async reasonCode => {
+    const harness = makeTools({ commitError: new DomainError(reasonCode, "private detail") });
+    const response=await harness.call("work_dispatch", { work: [{ accessMode: "READ", key: "w", partnerId: "p", title: "Read" }] });
+    expect(response).toMatchObject({ status: "FAILED", reasonCode });
+    if(reasonCode==="goal_independent_review_assignment_invalid")expect(response).toHaveProperty("hint",expect.stringContaining("Do not replay"));
     expect(harness.clarificationCalls).toEqual([]);
   });
 

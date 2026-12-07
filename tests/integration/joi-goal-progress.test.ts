@@ -1,3 +1,4 @@
+import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
 
@@ -27,6 +28,25 @@ async function setup() {
 }
 
 describe("JOI's goal-scoped progress (AC-44/48/53/67)", () => {
+  it("keeps the exact safe reason on the failed turn, not a later retry", async () => {
+    const { fixture, addTurn, repository } = await setup();
+    try {
+      const inbox=new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      const inputId="joi_recovery:goal:goal:r1";
+      addTurn(inputId,"goal","RUNNING",1);
+      await inbox.failTurn(inputId,`turn-${inputId}-1`,{reasonCode:"goal_independent_review_assignment_invalid"});
+      addTurn(inputId,"goal","RUNNING",2);
+      await inbox.failTurn(inputId,`turn-${inputId}-2`,{reasonCode:"goal_requirements_reply_unassigned"});
+      addTurn(inputId,"goal","RUNNING",3);
+      await inbox.failTurn(inputId,`turn-${inputId}-3`,{reasonCode:"private-token-123"});
+      const turns=(await repository.listGoalTurns("goal",{}))?.items ?? [];
+      expect(turns.find(t=>t.turnId===`turn-${inputId}-1`)).toMatchObject({status:"FAILED",failureReasonCode:"goal_independent_review_assignment_invalid"});
+      expect(turns.find(t=>t.turnId===`turn-${inputId}-2`)).toMatchObject({status:"FAILED",failureReasonCode:"goal_requirements_reply_unassigned"});
+      expect(turns.find(t=>t.turnId===`turn-${inputId}-3`)).not.toHaveProperty("failureReasonCode");
+      expect(JSON.stringify(turns)).not.toContain("private-token-123");
+    } finally { await fixture.close(); }
+  });
+
   it("projects each turn's attributable work and decision facts without exposing private completion data", async () => {
     const { fixture, addTurn, repository } = await setup();
     try {

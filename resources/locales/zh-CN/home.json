@@ -575,6 +575,8 @@
   "joiProgressQuiet": "已有 {duration} 未收到新的进展。",
   "joiProgressTurnCompleted": "回合已结束",
   "joiProgressTurnFailed": "回合中断",
+  "joiProgressIndependentReviewInvalid": "独立评审派发条件不满足",
+  "joiProgressReplyUnassigned": "待分配的回复行动未绑定",
   "joiProgressTurnAborted": "回合已终止",
   "joiProgressTurnWaiting": "回合等待中",
   "joiProgressSeconds": "{value} 秒",

@@ -371,7 +371,7 @@ it("REV-05 reuses a durable read for clearance and rejects a subsequently invali
   } finally { await fixture.close(); }
 });
 
-it.each(["runtime","runtime-invalid-tool","recheck","exhaust","recheck-exhausted","park","missing-review"] as const)("ACT-STAB-15 hands an ownerless exhausted coverage review to Joi instead of waiting (%s)", async mode => {
+it.each(["runtime","runtime-invalid-tool","recheck","exhaust","recheck-exhausted","park","missing-review","rejected-review","rejected-review-unknown-effects"] as const)("ACT-STAB-15 hands an ownerless exhausted coverage review to Joi instead of waiting (%s)", async mode => {
   const fixture = await createGoalEvidenceFixture([{}]);
   try {
     const now = fixture.clock.now().toISOString(), { workbenchId } = fixture;
@@ -483,6 +483,23 @@ it.each(["runtime","runtime-invalid-tool","recheck","exhaust","recheck-exhausted
       return;
     }
     await fixture.inbox.createTurn({inputId:recovery.inputId,turnId:"reconcile",workbenchId,createdAt:fixture.clock.now().toISOString(),sessionId:"reconcile",requirementsRevision:1});
+    if (mode==="rejected-review" || mode==="rejected-review-unknown-effects") {
+      for (let attempt=1;attempt<=3;attempt++) {
+        const input=attempt===1?recovery:(await reader.listPendingInputs())[0];assert(input);
+        const turnId=attempt===1?"reconcile":"rejected-review-"+String(attempt);
+        if(attempt!==1)await fixture.inbox.createTurn({inputId:input.inputId,turnId,workbenchId,createdAt:fixture.clock.now().toISOString(),sessionId:turnId,requirementsRevision:1});
+        if(mode==="rejected-review-unknown-effects")fixture.database.transaction(db=>db.prepare("UPDATE joi_turns SET side_effect_started=1 WHERE turn_id=?").run(turnId));
+        await fixture.inbox.failTurn(input.inputId,turnId,{reasonCode:"goal_independent_review_assignment_invalid",replaySafe:mode==="rejected-review"});
+        await fixture.inbox.failTurn(input.inputId,turnId,{reasonCode:"goal_independent_review_assignment_invalid",replaySafe:mode==="rejected-review"});
+        expect(await liveness.load("goal",fixture.clock.now().toISOString())).toMatchObject({noProgressCount:attempt});
+        expect((await fixture.inbox.loadInput(input.inputId))?.status).toBe("CONSUMED");
+        fixture.clock.advance(180_000);await tick(true);
+      }
+      expect(await liveness.load("goal",fixture.clock.now().toISOString())).toMatchObject({policyClass:"PAUSED",reasonCode:"goal_recovery_exhausted",noProgressCount:3});
+      expect(await reader.listPendingInputs()).toEqual([]);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM dispatch_attempts").get()?.n)).toBe(1);
+      return;
+    }
     if (mode==="park") {
       await fixture.inbox.failTurn(recovery.inputId,"reconcile",{reasonCode:"source_configuration"});
       await fixture.inbox.park(recovery.inputId,{reasonCode:"source_configuration",failureCount:1});

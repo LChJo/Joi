@@ -1783,7 +1783,9 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     const turn = connection.prepare("SELECT status FROM joi_turns WHERE turn_id=? AND input_id=?").get(turnId,inputId);
     if (turn === undefined || !["PENDING","RUNNING","WAITING"].includes(String(turn.status))) return false;
     let recoverySettled=false;
-    if (!interruptedAtBoot && (failure?.reasonCode==='joi_turn_outcome_uncommitted' || failure?.reasonCode==='joi_intent_postcondition_missing')
+    if (!interruptedAtBoot && (failure?.reasonCode==='joi_turn_outcome_uncommitted' || failure?.reasonCode==='joi_intent_postcondition_missing'
+      || (failure?.reasonCode==='goal_independent_review_assignment_invalid'
+        && connection.prepare('SELECT 1 FROM joi_goal_interjection_reviews WHERE turn_id=?').get(turnId)===undefined))
       && connection.prepare('SELECT 1 FROM joi_goal_interjection_reviews WHERE turn_id=? AND reviewed_at IS NULL').get(turnId)===undefined) {
       const currentRecovery=connection.prepare(`SELECT 1 FROM joi_goal_intents intent JOIN joi_goal_liveness l ON l.goal_input_id=intent.goal_input_id
         WHERE intent.input_id=? AND intent.status='RUNNING' AND intent.receipt_kind IS NULL AND intent.epoch=l.epoch
@@ -1792,6 +1794,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         assertRecoveryPostcondition(connection,inputId,turnId,now,this.capacity);
         recoverySettled=connection.prepare("SELECT 1 FROM joi_goal_intents WHERE input_id=? AND receipt_kind IS NOT NULL").get(inputId)!==undefined;
       }
+    }
+    const publicReason = failure?.reasonCode;
+    if (publicReason === "goal_independent_review_assignment_invalid" || publicReason === "goal_requirements_reply_unassigned") {
+      connection.prepare("UPDATE joi_turns SET public_failure_reason_code=? WHERE turn_id=? AND input_id=?").run(publicReason,turnId,inputId);
     }
     const reviewFailure = inputId.startsWith("joi_harness_review:goal:") && failure?.reviewReplaySafe !== undefined;
     if (reviewFailure || failure?.replaySafe !== undefined) {
