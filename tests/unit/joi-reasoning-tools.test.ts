@@ -940,6 +940,8 @@ describe("joi reasoning tools", () => {
     expect(correction).toMatchObject({ reasonCode, status: "RETRY_REQUIRED" });
     expect(correction.hint).toContain("independent-review requirements");
     expect(correction.hint).toContain("distinct partner");
+    expect(correction.hint).toContain("If no explicit independent-review requirement applies");
+    expect(correction.hint).toContain("ordinary READ evidence check");
     expect(correction.hint).not.toContain("private detail");
     await expect(harness.call("work_dispatch", args)).resolves.toEqual({ reasonCode, status: "FAILED" });
     expect(harness.clarificationCalls).toEqual([]);

@@ -9,6 +9,14 @@ const base = {
 };
 
 describe("joi system prompt", () => {
+  it("makes goal convergence a leading instruction rather than a new execution gate", () => {
+    const prompt = buildJoiSystemPrompt(base);
+    expect(prompt.indexOf("Current goal first")).toBeGreaterThan(0);
+    expect(prompt.indexOf("Current goal first")).toBeLessThan(prompt.indexOf("Start a goal map"));
+    expect(prompt).toContain("narrow the existing contract instead of appending another constraint");
+    expect(prompt).toContain("approval to execute is not approval of the final result");
+    expect(prompt).toContain("no new material evidence");
+  });
   it("plans bounded shared-workspace writes and preserves read-only inspection without changing a bound directory", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt).toContain("A WRITE Work holds its workspace lease for the whole SDK execution");

@@ -27,6 +27,8 @@ export interface UserQuestionDto {
   createdAt: string;
   activatedAt?: string;
   expiresAt?: string;
+  /** Host-owned final acceptance waits for a real answer without a timeout default. */
+  explicitApproval?: true;
   answer?: UserQuestionAnswer;
   delivery: "PENDING" | "DELIVERED" | "INTERRUPTED";
 }

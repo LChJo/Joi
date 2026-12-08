@@ -366,7 +366,7 @@ export function createJoiReasoningTools(input: {
         if (reasonCode === "goal_independent_review_assignment_invalid" && !submission.started && !independentReviewCorrectionOffered) {
           independentReviewCorrectionOffered = true;
           return rejected(result({ status: "RETRY_REQUIRED", reasonCode,
-            hint: "No Work was committed. Verify the explicit mandatory independent-review requirements and stored evidence references; use a distinct partner from every evidence producer, fresh ephemeral READ Work, no instanceId or executionNeeds, and exact requirementIds and evidenceResultIds rather than allRequirements. Preserve the independent review requirement; do not relabel the review to bypass admission. If no valid assignment exists, report the actual blocker." }));
+            hint: "No Work was committed. Check the current contract for mandatory independent-review requirements. If no explicit independent-review requirement applies, do not invent one: close with sufficient existing evidence, or assign only a necessary ordinary READ evidence check without independentReview. If the contract does require independent review, preserve it and use a distinct partner from every evidence producer, fresh ephemeral READ Work, no instanceId or executionNeeds, and exact requirementIds and evidenceResultIds rather than allRequirements. Do not relabel a required review to bypass admission. If no valid required assignment exists, report the actual blocker." }));
         }
         if (reasonCode === "work_evidence_reference_invalid" && !submission.started && !evidenceCorrectionOffered) {
           evidenceCorrectionOffered = true;

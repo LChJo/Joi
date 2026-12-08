@@ -99,6 +99,7 @@ class RemoteUserQuestion {
           .toList(growable: false),
       multiSelect = json['multiSelect'] == true,
       allowCustom = json['allowCustom'] == true,
+      explicitApproval = json['explicitApproval'] == true,
       defaultAnswer = json['defaultAnswer'] as String? ?? '',
       defaultOptionIds = (json['defaultOptionIds'] as List? ?? const [])
           .whereType<String>()
@@ -117,7 +118,7 @@ class RemoteUserQuestion {
       delivery,
       defaultAnswer;
   final int version;
-  final bool multiSelect, allowCustom;
+  final bool multiSelect, allowCustom, explicitApproval;
   final List<Map<String, dynamic>> options;
   final List<String> defaultOptionIds;
   final DateTime? expiresAt;

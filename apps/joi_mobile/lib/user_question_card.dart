@@ -63,7 +63,7 @@ class _QuestionCardState extends State<_QuestionCard> {
   bool get _locked =>
       !q.active ||
       !widget.supported ||
-      q.expiresAt == null ||
+      (q.expiresAt == null && !q.explicitApproval) ||
       _expired ||
       _busy ||
       _submitted;
@@ -481,21 +481,35 @@ class _QuestionCardState extends State<_QuestionCard> {
                         style: metaStyle,
                       ),
                     ),
-                  Text(tr(Msg.chatQuestionTimeoutPolicy), style: metaStyle),
+                  Text(
+                    tr(
+                      q.explicitApproval
+                          ? Msg.chatQuestionExplicitApprovalPolicy
+                          : Msg.chatQuestionTimeoutPolicy,
+                    ),
+                    style: metaStyle,
+                  ),
                 ],
               ),
-              SelectableText.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '${tr(Msg.chatQuestionDefaultLabel)} · ',
-                      style: metaStyle,
-                    ),
-                    TextSpan(text: q.defaultAnswer),
-                  ],
+              if (!q.explicitApproval)
+                SelectableText.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${tr(Msg.chatQuestionDefaultLabel)} · ',
+                        style: metaStyle,
+                      ),
+                      TextSpan(text: q.defaultAnswer),
+                    ],
+                  ),
                 ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  if (!q.explicitApproval) recommendedAction,
+                  answerAction,
+                ],
               ),
-              Wrap(spacing: 8, children: [recommendedAction, answerAction]),
             ] else ...[
               if (q.expiresAt != null) ...[
                 Semantics(
@@ -515,13 +529,17 @@ class _QuestionCardState extends State<_QuestionCard> {
                 ),
               ],
               Text(
-                tr(Msg.chatQuestionTimeoutPolicy),
+                tr(
+                  q.explicitApproval
+                      ? Msg.chatQuestionExplicitApprovalPolicy
+                      : Msg.chatQuestionTimeoutPolicy,
+                ),
                 style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
               ),
               const SizedBox(height: 8),
-              _default(colors),
+              if (!q.explicitApproval) _default(colors),
               const SizedBox(height: 12),
-              recommendedAction,
+              if (!q.explicitApproval) recommendedAction,
               const SizedBox(height: 8),
               answerAction,
             ],
@@ -531,7 +549,7 @@ class _QuestionCardState extends State<_QuestionCard> {
               _notice(tr(Msg.chatQuestionSubmitted))
             else if (_expired)
               _notice(tr(Msg.chatQuestionExpired))
-            else if (q.expiresAt == null)
+            else if (q.expiresAt == null && !q.explicitApproval)
               _notice(tr(Msg.chatQuestionTimingPending)),
             if (_failed) _notice(tr(Msg.chatQuestionSubmitFailed)),
           ],
@@ -602,7 +620,11 @@ bool isPendingQuestion(RemoteUserQuestion question) =>
     question.status == 'ACTIVE' || question.status == 'QUEUED';
 
 class GoalRequirementHistory extends StatelessWidget {
-  const GoalRequirementHistory({super.key, required this.entries, this.title = Msg.chatGoalRequirementHistory});
+  const GoalRequirementHistory({
+    super.key,
+    required this.entries,
+    this.title = Msg.chatGoalRequirementHistory,
+  });
 
   final Msg title;
 
@@ -619,7 +641,10 @@ class GoalRequirementHistory extends StatelessWidget {
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final entry in entries)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: SelectableText(entry)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: SelectableText(entry),
+          ),
       ],
     );
   }

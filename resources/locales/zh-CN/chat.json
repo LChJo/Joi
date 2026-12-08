@@ -26,6 +26,7 @@
   "questionInterruptedHint": "交付已中断。此问题已关闭，不会自动重发回答。",
   "questionDefaultLabel": "默认回答",
   "questionTimeoutPolicy": "30 分钟内未回答，将采用下方默认回答。",
+  "questionExplicitApprovalPolicy": "最终验收将等待你的明确决定，不会超时或采用默认回答。",
   "questionCountdown": "剩余时间：{remaining}",
   "questionDeadline": "请在 {time} 前回答",
   "questionExpired": "回答时间已到，正在等待默认回答的确认。",

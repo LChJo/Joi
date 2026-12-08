@@ -16,4 +16,12 @@ describe("composeReviewBody", () => {
     expect(body).toContain("recommended safe approach");
     expect(body).toContain("durable goal gap document");
   });
+
+  it("prioritizes current delivery and never treats advisory fog as an independent acceptance gate", () => {
+    const body = composeReviewBody({ goalInputId: "goal-1", resultRevision: 116 });
+    expect(body).toContain("current effective contract");
+    expect(body).toContain("ordinary evidence review is not INDEPENDENT_REVIEW");
+    expect(body).toContain("do not create another Work solely to clear advisory fog");
+    expect(body).toContain("never replay UNKNOWN effects");
+  });
 });

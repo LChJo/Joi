@@ -8,7 +8,7 @@ import { hasCompleteGoalEvidenceReads, readStoredSynthesisState } from "./sqlite
 import { enqueueUserQuestionInTransaction } from "./sqlite-user-question-store.js";
 
 const APPROVAL_PREFIX = "goal_acceptance:";
-export const isGoalAcceptanceQuestionId = (id: unknown): id is string => typeof id === "string" && /^goal_acceptance:[a-f0-9]{64}(?::[1-9][0-9]*)?$/u.test(id);
+export { isGoalAcceptanceQuestionId } from "./sqlite-user-question-store.js";
 const digest = (input: unknown) => createHash("sha256").update(JSON.stringify(input)).digest("hex");
 const sameSet = (left: readonly string[], right: readonly string[]) => new Set(left).size === new Set(right).size && left.every(id => right.includes(id));
 

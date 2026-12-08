@@ -46,15 +46,31 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
     WHERE p.goal_input_id=? AND p.layer=? AND p.status='OPEN' AND ${visibleHarnessPathSql("p")} LIMIT 1`)
     .get(goalInputId,currentLayer) !== undefined;
 
+  const paths = db.prepare("SELECT COUNT(*) AS n,COUNT(*) FILTER (WHERE status='OPEN') AS open FROM joi_harness_paths WHERE goal_input_id=?").get(goalInputId);
+  const fog = db.prepare("SELECT COUNT(*) AS n,COUNT(*) FILTER (WHERE status='ACTIVE') AS active FROM joi_current_fog WHERE goal_input_id=?").get(goalInputId);
   const counts = {
-    paths: db.prepare("SELECT COUNT(*) AS n FROM joi_harness_paths WHERE goal_input_id=?").get(goalInputId)?.n as number,
+    paths: Number(paths?.n ?? 0),
     decisions: db.prepare("SELECT COUNT(*) AS n FROM joi_harness_decisions WHERE goal_input_id=?").get(goalInputId)?.n as number,
-    fog: db.prepare("SELECT COUNT(*) AS n FROM joi_current_fog WHERE goal_input_id=?").get(goalInputId)?.n as number,
+    fog: Number(fog?.n ?? 0),
     unmapped: db.prepare(`SELECT COUNT(*) AS n FROM work_items w WHERE w.input_id=? AND w.workbench_id=? AND ${unmapped}`).get(goalInputId,workbenchId)?.n as number,
     requirements: Number(db.prepare(`SELECT json_array_length(requirements_json) AS n FROM joi_goal_requirement_snapshots
       WHERE goal_input_id=? AND revision=?`).get(goalInputId,goal.requirementsRevision ?? 0)?.n ?? 0),
   };
   const version = { mapRevision: goal.mapRevision as number | null,resultRevision: goal.resultRevision as number,requirementsRevision: goal.requirementsRevision as number };
+  const acceptance = db.prepare(`SELECT
+    COUNT(*) FILTER (WHERE item.value->>'$.mandatory'=1) AS mandatory,
+    COUNT(*) FILTER (WHERE item.value->>'$.mandatory'=1 AND item.value->>'$.acceptanceReview'='USER_APPROVAL') AS human,
+    COUNT(*) FILTER (WHERE item.value->>'$.mandatory'=1 AND item.value->>'$.acceptanceReview'='INDEPENDENT_REVIEW') AS independent
+    FROM joi_goal_requirement_snapshots q JOIN json_each(q.requirements_json) item
+    WHERE q.goal_input_id=? AND q.revision=?`).get(goalInputId,version.requirementsRevision);
+  const focus = {
+    mandatoryRequirements: Number(acceptance?.mandatory ?? 0),
+    optionalRequirements: counts.requirements - Number(acceptance?.mandatory ?? 0),
+    humanApprovalRequirements: Number(acceptance?.human ?? 0),
+    independentReviewRequirements: Number(acceptance?.independent ?? 0),
+    openPaths: Number(paths?.open ?? 0),
+    activeFog: Number(fog?.active ?? 0),
+  };
   const params: SQLInputValue[] = [goalInputId];
   let select: string;
   let from: string;
@@ -65,7 +81,7 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
       from = "FROM joi_harness_paths p LEFT JOIN work_items w ON w.work_id=p.work_id AND w.input_id=p.goal_input_id AND w.workbench_id=? WHERE p.goal_input_id=?";
       params.unshift(workbenchId);
       if (layer !== undefined) { from += " AND p.layer=?"; params.push(layer); }
-      order = "p.layer DESC,p.created_at DESC,p.path_id";
+      order = "CASE WHEN p.status='OPEN' THEN 0 ELSE 1 END,p.layer DESC,p.created_at DESC,p.path_id";
       break;
     case "decisions":
       select = "decision_id AS decisionId,kind,substr(summary,1,240) AS summary,substr(detail,1,480) AS detail";
@@ -75,7 +91,7 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
     case "fog":
       select = "fog_id AS fogId,status,requirement_ids_json AS requirementScope,substr(note,1,480) AS note,graduated_path_id AS pathId";
       from = "FROM joi_current_fog WHERE goal_input_id=?";
-      order = "created_at DESC,fog_id";
+      order = "CASE WHEN status='ACTIVE' THEN 0 ELSE 1 END,created_at DESC,fog_id";
       break;
     case "unmapped":
       select = "w.work_id AS workId,substr(w.title,1,240) AS title,w.status";
@@ -131,11 +147,13 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
     case "requirements":
       select = `json_extract(item.value,'$.id') AS requirementId,json_extract(item.value,'$.kind') AS kind,
         json_extract(item.value,'$.mandatory') AS mandatory,substr(json_extract(item.value,'$.text'),1,400) AS preview,
+        json_extract(item.value,'$.scope') AS scope,COALESCE(json_extract(item.value,'$.lifetime'),'GOAL') AS lifetime,
+        COALESCE(json_extract(item.value,'$.acceptanceReview'),'UNKNOWN') AS acceptanceReview,
         json_extract(item.value,'$.deliveryTarget') AS deliveryTarget,json_extract(item.value,'$.source') AS source`;
       from = `FROM joi_goal_requirement_snapshots q JOIN json_each(q.requirements_json) item
         WHERE q.goal_input_id=? AND q.revision=?`;
       params.push(version.requirementsRevision);
-      order = "mandatory DESC,item.key";
+      order = "mandatory DESC,CASE kind WHEN 'OBJECTIVE' THEN 0 WHEN 'DELIVERABLE' THEN 1 ELSE 2 END,item.key";
       break;
     case "reads":
       select = "DISTINCT e.result_id AS resultId,e.start_offset AS start,e.end_offset AS end";
@@ -150,13 +168,13 @@ export function readGoalRoadmap(db: DatabaseSync, input: GoalRoadmapQuery): Goal
   const total = (section === "paths" && layer === undefined) || section === "decisions" || section === "fog" || section === "unmapped"
     ? counts[section] : db.prepare(countSql).get(...params)?.n as number;
   const scope = JSON.stringify([goalInputId,workbenchId,section,layer ?? null,workId ?? null,runId ?? null,resultId ?? null]);
-  const snapshot = JSON.stringify([version,goal.pathOrderRevision,currentLayerHasOpenPaths,goal.sourceRevision,goal.reviewEpoch,goal.owner,goal.completionKey,goal.workspaceRef,goal.workspaceStatus,counts,total]);
+  const snapshot = JSON.stringify([version,goal.pathOrderRevision,currentLayerHasOpenPaths,goal.sourceRevision,goal.reviewEpoch,goal.owner,goal.completionKey,goal.workspaceRef,goal.workspaceStatus,counts,focus,total]);
   const offset = readOffset(input.cursor,scope,snapshot);
   const rows = db.prepare(`SELECT ${select} ${from} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...params,PAGE_SIZE,offset);
   const entries = section === "artifacts" ? rows.map(({ resultId: id,artifactIndex,...row }) =>
     ({ ...row,artifactRef: workResultArtifactId(id as string,artifactIndex as number) })) : rows;
   const nextOffset = offset + entries.length;
-  return { counts,currentLayer,currentLayerHasOpenPaths,entries,total,version,
+  return { counts,focus,currentLayer,currentLayerHasOpenPaths,entries,total,version,
     ...(typeof goal.destination === "string" ? { destination: goal.destination } : {}),
     ...(typeof goal.outcomeResult === "number" ? { outcomeId: `r${String(goal.outcomeResult)}:q${String(goal.outcomeRequirements ?? 0)}:current` } : {}),
     ...(typeof goal.disposition === "string" ? { disposition: goal.disposition } : {}),

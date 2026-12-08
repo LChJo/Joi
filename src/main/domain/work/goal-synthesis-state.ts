@@ -7,8 +7,12 @@ export function isGoalSynthesisOutcome(outcome: unknown): outcome is GoalSynthes
   return outcome === "RESULT_SYNTHESIZED" || outcome === "RESULT_CONTINUE" || outcome === "RESULT_BLOCKED";
 }
 
-export interface GoalSynthesisClaim { fogId?: string; statement: string; requirementIds: string[]; resultIds: string[] }
-export interface GoalSynthesisGap { fogId?: string; description: string; requirementIds: string[]; resultIds: string[]; advisory?: true }
+export interface GoalSynthesisClaim { fogId?: string; fogIds?: string[]; statement: string; requirementIds: string[]; resultIds: string[] }
+export interface GoalSynthesisGap { fogId?: string; fogIds?: string[]; description: string; requirementIds: string[]; resultIds: string[]; advisory?: true }
+/** One evidence assessment may resolve several related questions without duplicating the claim. */
+export function synthesisFogIds(item: Pick<GoalSynthesisClaim, "fogId" | "fogIds">): readonly string[] {
+  return item.fogIds ?? (item.fogId === undefined ? [] : [item.fogId]);
+}
 export interface GoalSynthesisConflict {
   description: string;
   resultIds: string[];
@@ -113,14 +117,15 @@ export class GoalSynthesisCoverageError extends DomainError {
 
 const references = { type: "array", maxItems: 128, items: { type: "string", minLength: 1, maxLength: 256 } } as const;
 const fogId = { type: "string", minLength: 1, maxLength: 256 } as const;
+const fogIds = { type: "array", minItems: 1, maxItems: 128, uniqueItems: true, items: fogId } as const;
 const description = { type: "string", minLength: 1, maxLength: 2000 } as const;
 export const GOAL_SYNTHESIS_STATE_SCHEMA = { type: "object", additionalProperties: false,
   required: ["version", "claims", "unresolved", "conflicts"], properties: {
     version: { type: "integer", enum: [1] },
     claims: { type: "array", maxItems: 128, items: { type: "object", additionalProperties: false,
-      required: ["statement", "requirementIds", "resultIds"], properties: { fogId, statement: description, requirementIds: references, resultIds: references } } },
+      required: ["statement", "requirementIds", "resultIds"], properties: { fogId, fogIds, statement: description, requirementIds: references, resultIds: references } } },
     unresolved: { type: "array", maxItems: 64, items: { type: "object", additionalProperties: false,
-      required: ["description", "requirementIds", "resultIds"], properties: { fogId, description, requirementIds: references, resultIds: references, advisory: { type: "boolean", const: true } } } },
+      required: ["description", "requirementIds", "resultIds"], properties: { fogId, fogIds, description: description, requirementIds: references, resultIds: references, advisory: { type: "boolean", const: true } } } },
     conflicts: { type: "array", maxItems: 64, items: { type: "object", additionalProperties: false,
       required: ["description", "resultIds"], properties: {
         description, resultIds: references, requirementIds: references,
@@ -135,8 +140,10 @@ function refs(value: unknown): value is string[] {
 }
 function row(value: unknown, text: string, withRequirements: boolean): boolean {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const { fogId: linkedFog, ...item } = value as Record<string, unknown>;
+  const { fogId: linkedFog, fogIds: linkedFogs, ...item } = value as Record<string, unknown>;
   if (linkedFog !== undefined && (!withRequirements || typeof linkedFog !== "string" || !linkedFog.trim() || linkedFog.length > 256)) return false;
+  if (linkedFogs !== undefined && (!withRequirements || linkedFog !== undefined || !refs(linkedFogs)
+    || linkedFogs.length === 0 || new Set(linkedFogs).size !== linkedFogs.length)) return false;
   const keys = withRequirements ? [text, "requirementIds", "resultIds"] : [text, "resultIds"];
   return Object.keys(item).length === keys.length && Object.keys(item).every(key => keys.includes(key))
     && typeof item[text] === "string" && item[text].trim() !== "" && item[text].length <= 2000

@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { DomainError } from "../../domain/errors.js";
 import { parseWorkHandoff } from "../../domain/work/work-handoff.js";
 import { sameGoalRequirement, type GoalRequirement, type GoalRequirements } from "../../domain/work/goal-requirements.js";
-import { GoalSynthesisCoverageError, hasNewMandatoryDelivery, hasRepeatedSynthesisGaps, parseGoalSynthesisDraft, type GoalSynthesisCoverageIssues, type GoalSynthesisDraft, type GoalSynthesisState } from "../../domain/work/goal-synthesis-state.js";
+import { GoalSynthesisCoverageError, hasNewMandatoryDelivery, hasRepeatedSynthesisGaps, parseGoalSynthesisDraft, synthesisFogIds, type GoalSynthesisCoverageIssues, type GoalSynthesisDraft, type GoalSynthesisState } from "../../domain/work/goal-synthesis-state.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
 
 export function readStoredSynthesisState(value: unknown): GoalSynthesisState | undefined {
@@ -38,7 +38,7 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
   const fallback: GoalSynthesisDraft = previous === undefined ? { version: 1, claims: [], unresolved: [], conflicts: [] } : {
     version: 1,
     claims: previous.claims.map(({ statement, resultIds, requirementIds }) => ({ statement, resultIds, requirementIds: requirementIds.filter(id => knownRequirements.has(id)) })),
-    unresolved: previous.unresolved.flatMap(({ fogId: _fogId, ...gap }) => {
+    unresolved: previous.unresolved.flatMap(({ fogId: _fogId, fogIds: _fogIds, ...gap }) => {
       const requirementIds = gap.requirementIds.filter(id => knownRequirements.has(id));
       return gap.requirementIds.length === 0 || requirementIds.length > 0 ? [{ ...gap, requirementIds }] : [];
     }),
@@ -64,21 +64,26 @@ export function assessGoalSynthesis(connection: DatabaseSync, input: GoalSynthes
   };
   const seenFog = new Set<string>();
   for (const item of [...draft.claims, ...draft.unresolved]) {
-    if (item.fogId === undefined) continue;
+    const fogIds = synthesisFogIds(item);
+    if (fogIds.length === 0) continue;
     const advisory = "description" in item;
     const hasScope = item.requirementIds.length > 0 && item.requirementIds.every(id =>
       item.resultIds.some(resultId => evidence.get(resultId)?.requirementIds.has(id)));
-    const fog = connection.prepare(`SELECT requirement_ids_json FROM joi_harness_fog
-      WHERE goal_input_id=? AND fog_id=? AND status='ACTIVE'`).get(input.goalInputId, item.fogId);
-    const bound = resultRequirementIds(fog?.requirement_ids_json);
-    if (bound === undefined || bound.some(id => knownRequirements.has(id) && !item.requirementIds.includes(id))
-      || (bound.length > 0 && !bound.some(id => item.requirementIds.includes(id)))
-      || seenFog.has(item.fogId) || !hasScope || !item.resultIds.every(id => evidence.get(id)?.eligible)
+    if (!hasScope || !item.resultIds.every(id => evidence.get(id)?.eligible)
       || (advisory && (item.advisory !== true || item.requirementIds.some(id => contract?.requirements.some(r => r.id === id && r.mandatory))))
       || !hasCompleteGoalEvidenceReads(connection, { ...input, resultIds: item.resultIds })) {
       throw new DomainError("goal_synthesis_reference_invalid", "Link each active fog once to fully read, verified evidence for its requirement scope. Advisory fog requires optional scope.");
     }
-    seenFog.add(item.fogId);
+    const readFog = connection.prepare(`SELECT requirement_ids_json FROM joi_harness_fog
+      WHERE goal_input_id=? AND fog_id=? AND status='ACTIVE'`);
+    for (const fogId of fogIds) {
+      const bound = resultRequirementIds(readFog.get(input.goalInputId, fogId)?.requirement_ids_json);
+      if (bound === undefined || bound.some(id => knownRequirements.has(id) && !item.requirementIds.includes(id))
+        || (bound.length > 0 && !bound.some(id => item.requirementIds.includes(id))) || seenFog.has(fogId)) {
+        throw new DomainError("goal_synthesis_reference_invalid", "Link each active fog once to fully read, verified evidence for its requirement scope.");
+      }
+      seenFog.add(fogId);
+    }
   }
   if (input.requireCoverage === true) assertGoalSynthesisCoverage(connection, contract, state, evidence);
   const convergenceReadIds = previousContinuation === undefined && input.progressAfterRevision === undefined ? new Set<string>()
@@ -360,8 +365,8 @@ export function hasCurrentGoalSynthesisCoverage(connection: DatabaseSync, goalIn
   }
   if (stored === undefined || stored.resultRevision !== outcome?.result_revision || stored.requirementsRevision !== contract.revision) return false;
   const draft: GoalSynthesisDraft = {
-    version: 1,claims: stored.claims.map(({ verification: _verification, fogId: _fogId, ...claim }) => claim),
-    unresolved: stored.unresolved.map(({ fogId: _fogId, ...gap }) => gap),conflicts: stored.conflicts,
+    version: 1,claims: stored.claims.map(({ verification: _verification, fogId: _fogId, fogIds: _fogIds, ...claim }) => claim),
+    unresolved: stored.unresolved.map(({ fogId: _fogId, fogIds: _fogIds, ...gap }) => gap),conflicts: stored.conflicts,
   };
   try {
     buildGoalSynthesisState(connection,{ goalInputId,workbenchId: contract.workbenchId,

@@ -13,7 +13,7 @@ import { needsWorkbenchChoice, parseWorkbenchProposal } from "../../../shared/wo
 import { DomainError } from "../../domain/errors.js";
 import { assertCurrentRequirements, hasOnlyInitialRequirementSource, requiresWorkBackedAcceptance } from "../../domain/work/goal-requirements.js";
 import { assessGoalSynthesis, hasCurrentGoalSynthesisCoverage, buildGoalSynthesisState, readStoredSynthesisState } from "./sqlite-goal-synthesis-state.js";
-import { assertMaterialContinuationDraft, type GoalSynthesisDraft, type GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
+import { assertMaterialContinuationDraft, synthesisFogIds, type GoalSynthesisDraft, type GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import { normalizeCompletionSummary } from "../../application/partners/agent-conversation-presentation.js";
 import { recordGoalDelivery } from "./sqlite-goal-completion.js";
 import { ensureGoalAcceptanceQuestion, goalAcceptanceObligations, isGoalAcceptanceQuestionId } from "./sqlite-goal-acceptance.js";
@@ -1619,8 +1619,8 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           synthesis.goal_input_id, synthesis.result_revision, requirements?.revision ?? 0, disposition, summary, committedAt, JSON.stringify(synthesisState),
         );
         for (const item of [...synthesisState.claims, ...synthesisState.unresolved]) {
-          if (item.fogId !== undefined) connection.prepare(`INSERT INTO joi_fog_dispositions (fog_id,turn_id,disposition)
-            VALUES (?,?,?) ON CONFLICT DO NOTHING`).run(item.fogId, turnId, "statement" in item ? "RESOLVED" : "ADVISORY");
+          for (const fogId of synthesisFogIds(item)) connection.prepare(`INSERT INTO joi_fog_dispositions (fog_id,turn_id,disposition)
+            VALUES (?,?,?) ON CONFLICT DO NOTHING`).run(fogId, turnId, "statement" in item ? "RESOLVED" : "ADVISORY");
         }
         recordGoalDelivery(connection, { goalId: synthesis.goal_input_id, turnId, resultRevision: synthesis.result_revision,
           requirementsRevision: requirements?.revision ?? 0, completion, now });

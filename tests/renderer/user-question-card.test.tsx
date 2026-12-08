@@ -91,6 +91,20 @@ it("renders an inline, expanded active question with native choices, source, and
   expect(useDefault()).toBeEnabled();
 });
 
+it("keeps a host-owned explicit approval answerable without a countdown", async () => {
+  const onAnswer = vi.fn<(input: AnswerUserQuestionInput) => Promise<unknown>>().mockResolvedValue(undefined);
+  const approval = question({ explicitApproval: true, scope: { kind: "GOAL", id: "goal" }, kind: "CONFIRM",
+    allowCustom: false, options: [{ id: "approve", label: "批准" }, { id: "hold", label: "暂不批准", recommended: true }],
+    defaultOptionIds: ["hold"], defaultAnswer: "暂不批准" });
+  delete approval.expiresAt;
+  render(<UserQuestionCard question={approval} onAnswer={onAnswer} />);
+  expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("radio", { name: "批准" }));
+  expect(submit()).toBeEnabled();
+  await settle(() => { fireEvent.click(submit()); });
+  expect(onAnswer).toHaveBeenCalledWith({ version: 1, selectedOptionIds: ["approve"] });
+});
+
 it("submits only the chosen radio and the expected question version", async () => {
   const onAnswer = vi.fn<(input: AnswerUserQuestionInput) => Promise<unknown>>().mockResolvedValue(undefined);
   render(<UserQuestionCard question={question({ version: 4, allowCustom: false })} onAnswer={onAnswer} />);

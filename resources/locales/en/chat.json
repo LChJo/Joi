@@ -26,6 +26,7 @@
   "questionInterruptedHint": "Delivery was interrupted. This question is closed; its answer will not be resent automatically.",
   "questionDefaultLabel": "Default answer",
   "questionTimeoutPolicy": "After 30 minutes without an answer, the default below will be used.",
+  "questionExplicitApprovalPolicy": "This final approval waits for your explicit decision. It will not expire or use a default answer.",
   "questionCountdown": { "message": "Time remaining: {remaining}", "placeholders": { "remaining": "string" } },
   "questionDeadline": { "message": "Answer by {time}", "placeholders": { "time": "string" } },
   "questionExpired": "The answer window has ended. Waiting for confirmation of the default answer.",

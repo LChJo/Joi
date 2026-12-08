@@ -20,6 +20,15 @@ export interface GoalRoadmapQuery extends GoalEvidenceScope {
 }
 export interface GoalRoadmapPage {
   counts: Record<"paths" | "decisions" | "fog" | "unmapped" | "requirements", number>;
+  /** Navigation facts, not additional acceptance conditions. */
+  focus?: {
+    mandatoryRequirements: number;
+    optionalRequirements: number;
+    humanApprovalRequirements: number;
+    independentReviewRequirements: number;
+    openPaths: number;
+    activeFog: number;
+  };
   currentLayer: number;
   currentLayerHasOpenPaths: boolean;
   entries: Record<string, unknown>[];

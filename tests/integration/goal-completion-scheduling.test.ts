@@ -16,11 +16,13 @@ import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persisten
 import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component.js";
 
 describe("CLOSE-03–11 obligation-driven completion scheduling", () => {
-  it("CLOSE-17: a stopped historical UNKNOWN run is reviewable, not an owner that vetoes review", async () => {
+  it("CLOSE-17: a stopped historical UNKNOWN run and accumulated fog need at most the current valid review", async () => {
     const fixture=await setup("SYNTHESIS",true,true,[{},{}]);
     try {
       fixture.database.transaction(db=>{
         db.exec("UPDATE partner_runs SET status='UNKNOWN' WHERE run_id='run-2'; UPDATE dispatch_attempts SET status='UNKNOWN' WHERE dispatch_attempt_id='attempt-2'; UPDATE work_items SET status='FAILED',access_mode='WRITE' WHERE work_id='work-2'; UPDATE work_results SET status='UNKNOWN' WHERE result_id='result-2'; UPDATE partner_result_events SET status='UNKNOWN' WHERE run_id='run-2';");
+        const addFog = db.prepare("INSERT INTO joi_harness_fog(fog_id,goal_input_id,note,status,created_at,updated_at) VALUES (?,'goal','Historical exploratory question','ACTIVE',?,?)");
+        for (let i = 0; i < 28; i++) addFog.run(`historical-fog-${String(i)}`, fixture.now, fixture.now);
       });
       await tick(fixture);
       expect(facts(fixture).reviews).toBe(1);
@@ -32,6 +34,11 @@ describe("CLOSE-03–11 obligation-driven completion scheduling", () => {
       expect(await fixture.harness.clearMap({goalInputId:"goal",turnId:"historical-review"})).toBe(true);
       expect(fixture.database.transaction(db=>db.prepare("SELECT status FROM partner_runs WHERE run_id='run-2'").get()?.status)).toBe("UNKNOWN");
       expect(facts(fixture).work).toBe(2);
+      expect(fixture.database.transaction(db=>db.prepare("SELECT COUNT(*) AS n FROM joi_harness_fog WHERE goal_input_id='goal'").get()?.n)).toBe(28);
+      await fixture.inbox.completeInput(review,"historical-review");
+      await tick(fixture);
+      expect(facts(fixture).map?.status).toBe("CLEARED");
+      expect(facts(fixture).reviews).toBe(1);
     } finally { await fixture.close(); }
   });
   it("CLOSE-13: continuing a previously exhausted UNKNOWN history resumes the same goal without model reconciliation",async()=>{

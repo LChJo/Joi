@@ -33,7 +33,7 @@ describe("Experimental completion scheduling: enforce-mode release readiness", (
     } finally { await fixture.close(); }
   });
 
-  it.each(["approve", "default", "timeout", "hold-resume", "stale"] as const)("uses only explicit approval bound to the current delivery (%s)", async choice => {
+  it.each(["approve", "default", "late-approve", "legacy-late-approve", "hold-resume", "stale"] as const)("uses only explicit approval bound to the current delivery (%s)", async choice => {
     const fixture = await setup("USER_APPROVAL");
     const questions = new UserQuestionService({ store: new SqliteUserQuestionStore(fixture.database), clock: fixture.clock,
       onAnswered: async question => { await fixture.inbox.applyAnsweredGoalQuestion(question.questionId); } });
@@ -46,13 +46,24 @@ describe("Experimental completion scheduling: enforce-mode release readiness", (
       expect(question.defaultOptionIds).not.toContain("approve");
       await fixture.inbox.completeInput(inputId, "review-turn");
       if (choice === "stale") fixture.database.transaction(db => db.prepare("UPDATE joi_goal_outcomes SET completion_summary='Changed synthetic conclusion' WHERE input_id='goal'").run());
-      if (choice === "timeout") {
-        assert(question.expiresAt !== undefined);
-        fixture.clock.advance(Date.parse(question.expiresAt) - fixture.clock.now().getTime() + 1);
-        await questions.expire();
+      if (choice === "late-approve" || choice === "legacy-late-approve") {
+        if (choice === "legacy-late-approve") fixture.database.transaction(db =>
+          db.prepare("UPDATE user_questions SET expires_at=? WHERE question_id=?").run(
+            new Date(fixture.clock.now().getTime() + 30 * 60_000).toISOString(), question.questionId));
+        expect(question.explicitApproval).toBe(true);
+        expect(question.expiresAt).toBeUndefined();
+        fixture.clock.advance(2 * 60 * 60_000);
+        expect(await questions.expire()).toEqual([]);
+        expect(await questions.list({ kind: "GOAL", id: "goal" })).toEqual([
+          expect.objectContaining({ questionId: question.questionId, status: "ACTIVE", explicitApproval: true }),
+        ]);
+        await tick(fixture);
+        expect(facts(fixture).work).toBe(1);
+        expect(facts(fixture).map?.status).toBe("ACTIVE");
+        await questions.answer({ kind: "GOAL", id: "goal" }, question.questionId, { version: question.version, selectedOptionIds: ["approve"] });
       } else await questions.answer({ kind: "GOAL", id: "goal" }, question.questionId, choice === "default"
         ? { version: question.version, useDefault: true } : { version: question.version, selectedOptionIds: [choice === "hold-resume" ? "hold" : "approve"] });
-      if (choice === "default" || choice === "timeout" || choice === "hold-resume") {
+      if (choice === "default" || choice === "hold-resume") {
         await tick(fixture);
         expect(facts(fixture).map?.status).toBe("ACTIVE");
         if (choice === "hold-resume") {
@@ -66,9 +77,9 @@ describe("Experimental completion scheduling: enforce-mode release readiness", (
         }
       } else {
         await fixture.inbox.createTurn({ inputId, workbenchId: fixture.workbenchId, sessionId: "review-session-2", turnId: "review-turn-2", createdAt: fixture.now, requirementsRevision: 1 });
-        expect(await fixture.harness.clearMap({ goalInputId: "goal", turnId: "review-turn-2" })).toBe(choice === "approve");
+        expect(await fixture.harness.clearMap({ goalInputId: "goal", turnId: "review-turn-2" })).toBe(choice !== "stale");
       }
-      expect(facts(fixture).map?.status).toBe(choice === "approve" ? "CLEARED" : "ACTIVE");
+      expect(facts(fixture).map?.status).toBe(["approve", "late-approve", "legacy-late-approve"].includes(choice) ? "CLEARED" : "ACTIVE");
     } finally { await fixture.close(); }
   });
 

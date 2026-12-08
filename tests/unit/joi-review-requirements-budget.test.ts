@@ -17,3 +17,24 @@ it("preserves mandatory requirements and trusted source checkpoints when evidenc
   expect(rendered).toContain("omittedRequirements=1");
   expect(rendered).toContain("keeping processedSourceRevision unchanged until that entire source is read");
 });
+
+it("keeps the current delivery objective visible ahead of accumulated constraints", () => {
+  const source = { sourceRevision: 2, start: 0, end: 12 };
+  const contract: GoalRequirements = {
+    goalInputId: "goal", workbenchId: "bench", revision: 2, status: "READY", sourceRevision: 2, processedSourceRevision: 2,
+    requirements: [
+      ...Array.from({ length: 24 }, (_, i) => ({ id: `constraint-${String(i)}`, kind: "CONSTRAINT" as const,
+        mandatory: true, scope: "GLOBAL" as const, text: "Constraint ".repeat(80), source })),
+      { id: "windows", kind: "OBJECTIVE", mandatory: true, scope: "GLOBAL", text: "Deliver Windows only", source },
+      { id: "verify", kind: "DELIVERABLE", mandatory: true, scope: "SCOPED", text: "Verified Windows installation", source },
+    ],
+  };
+  const focused = renderGoalRequirements(contract, undefined, true, 8000);
+  expect(focused).toContain("Deliver Windows only");
+  expect(focused).toContain("Verified Windows installation");
+  expect(focused.indexOf("Deliver Windows only")).toBeLessThan(focused.indexOf("constraint-0"));
+  expect(focused).toContain("omittedRequirements=");
+  const full = renderGoalRequirements(contract, undefined, true, 8000, true);
+  expect(full).toContain("constraint-23");
+  expect(full.indexOf("Deliver Windows only")).toBeLessThan(full.indexOf("constraint-0"));
+});

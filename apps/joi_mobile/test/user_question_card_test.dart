@@ -138,6 +138,36 @@ void main() {
     },
   );
 
+  testWidgets('final approval remains answerable without a deadline', (
+    tester,
+  ) async {
+    Map<String, Object?>? answer;
+    final json = questionJson()
+      ..remove('expiresAt')
+      ..['explicitApproval'] = true
+      ..['scope'] = {'kind': 'GOAL', 'id': 'goal'}
+      ..['kind'] = 'CONFIRM'
+      ..['allowCustom'] = false
+      ..['options'] = [
+        {'id': 'approve', 'label': 'Approve'},
+        {'id': 'hold', 'label': 'Hold', 'recommended': true},
+      ];
+    await show(tester, json, (input) async {
+      answer = input;
+    });
+    await tester.tap(find.text('Approve'));
+    await tester.pump();
+    final button = find.text('Submit and continue');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+    expect(answer, {
+      'version': 1,
+      'selectedOptionIds': ['approve'],
+    });
+    expect(find.textContaining('After 30 minutes'), findsNothing);
+  });
+
   testWidgets('multi-select sends selected ids with custom details', (
     tester,
   ) async {

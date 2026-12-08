@@ -2,6 +2,54 @@ import { WorkResultService } from "../../src/main/application/work/work-result-s
 import { SqliteGoalEvidenceRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-evidence-repository.js";
 import { createGoalEvidenceFixture } from "../support/goal-evidence-fixture.js";
 
+it("shows current delivery scope and explicit acceptance authority before historical details", async () => {
+  const fixture = await createGoalEvidenceFixture([{}]);
+  try {
+    const scope = { goalInputId: "goal", workbenchId: fixture.workbenchId };
+    const source = { sourceRevision: 1, start: 0, end: 4 };
+    fixture.database.transaction(db => {
+      db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal',?,1,0)").run(fixture.workbenchId);
+      db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',1,?)").run(JSON.stringify([
+        ...Array.from({ length: 12 }, (_, i) => ({ id: `constraint-${String(i)}`, kind: "CONSTRAINT", mandatory: true, scope: "GLOBAL", text: "Constraint", source })),
+        { id: "windows", kind: "OBJECTIVE", mandatory: true, scope: "SCOPED", text: "Windows only", source, acceptanceReview: "SYNTHESIS" },
+        { id: "delivery", kind: "DELIVERABLE", mandatory: true, scope: "SCOPED", text: "Delivery", source, acceptanceReview: "USER_APPROVAL" },
+        { id: "optional", kind: "PREFERENCE", mandatory: false, scope: "GLOBAL", text: "Optional", source },
+      ]));
+    });
+    const evidence = new SqliteGoalEvidenceRepository(fixture.database);
+    const page = await evidence.readRoadmap({ ...scope, section: "requirements" });
+    expect(page.entries[0]).toMatchObject({ requirementId: "windows", acceptanceReview: "SYNTHESIS", scope: "SCOPED" });
+    expect(page.entries[1]).toMatchObject({ requirementId: "delivery", acceptanceReview: "USER_APPROVAL", scope: "SCOPED" });
+    expect(page.focus).toMatchObject({ mandatoryRequirements: 14, optionalRequirements: 1, humanApprovalRequirements: 1, independentReviewRequirements: 0, openPaths: 0, activeFog: 0 });
+  } finally { await fixture.close(); }
+});
+
+it("finds old active routes before completed layers and retired fog", async () => {
+  const f = await createGoalEvidenceFixture([{}]);
+  try {
+    const now = f.clock.now().toISOString();
+    f.database.transaction(db => {
+      db.prepare("INSERT INTO joi_harness_maps (goal_input_id,workbench_id,status,revision,created_at,updated_at) VALUES ('goal',?,'ACTIVE',1,?,?)")
+        .run(f.workbenchId, now, now);
+      const path = db.prepare("INSERT INTO joi_harness_paths (path_id,goal_input_id,title,layer,status,created_at,updated_at) VALUES (?,'goal','path',?,?,?,?)");
+      const fog = db.prepare("INSERT INTO joi_harness_fog (fog_id,goal_input_id,note,status,created_at,updated_at) VALUES (?,'goal','fog',?,?,?)");
+      path.run("old-open", 1, "OPEN", now, now);
+      fog.run("old-active", "ACTIVE", now, now);
+      const later = new Date(Date.parse(now) + 60_000).toISOString();
+      for (let i = 2; i < 14; i++) {
+        path.run(`closed-${String(i)}`, i, "CLOSED", later, later);
+        fog.run(`graduated-${String(i)}`, "GRADUATED", later, later);
+      }
+    });
+    const reader = new SqliteGoalEvidenceRepository(f.database);
+    const scope = { goalInputId: "goal", workbenchId: f.workbenchId };
+    const paths = await reader.readRoadmap({ ...scope, section: "paths" });
+    expect(paths.focus).toMatchObject({ openPaths: 1, activeFog: 1 });
+    expect(paths.entries[0]).toMatchObject({ pathId: "old-open" });
+    expect((await reader.readRoadmap({ ...scope, section: "fog" })).entries[0]).toMatchObject({ fogId: "old-active" });
+  } finally { await f.close(); }
+});
+
 it("rejects a current conclusion cursor after a replacement at the same revisions", async () => {
   const fixture = await createGoalEvidenceFixture([{}]);
   try {
@@ -73,7 +121,7 @@ it("REV-02 follows roadmap paths, unmapped Work and Run evidence without crossin
   } finally { await fixture.close(); }
 });
 
-it("reports whether the latest layer is settled even when its open path is beyond the first tool page", async () => {
+it("prioritizes the latest layer's open path and invalidates the cursor when it settles", async () => {
   const fixture = await createGoalEvidenceFixture([{}]);
   try {
     const now = fixture.clock.now().toISOString();
@@ -89,7 +137,7 @@ it("reports whether the latest layer is settled even when its open path is beyon
     const scope = { goalInputId: "goal", workbenchId: fixture.workbenchId };
     const first = await evidence.readRoadmap(scope);
     expect(first).toMatchObject({ currentLayer: 96, currentLayerHasOpenPaths: true, total: 9 });
-    expect(first.entries.every(path => path.status === "CLOSED")).toBe(true);
+    expect(first.entries[0]).toMatchObject({ pathId: "open-last", status: "OPEN" });
     const cursor = first.nextCursor;
     if (cursor === undefined) throw new Error("Missing roadmap cursor");
     fixture.database.transaction(db => db.prepare("UPDATE joi_harness_paths SET status='CLOSED' WHERE path_id='open-last'").run());

@@ -140,16 +140,17 @@ export function renderGoalRequirements(contract: GoalRequirements, selectedIds?:
     ...(contract.nextUnreadSource === undefined ? [] : [`nextUnreadSource=${JSON.stringify(contract.nextUnreadSource)}`]),
   ];
   const guidance = contract.status === "DIRTY" ? ["Before dispatch, resume or a versioned completion tool: page through all unprocessed goal_read_inputs sources, merge goal_update_requirements, preserve every unmentioned requirement. Only an explicit user correction may replace or retire one, except a source-confirmed expired occurrence repair. Read pages sequentially; checkpoint newly extracted requirements from each page while keeping processedSourceRevision unchanged until that entire source is read. Acknowledge even inputs that do not change requirements."] : [];
-  const lines = requirements.map(item => ({ priority: item.mandatory ? item.kind === "CONSTRAINT" ? 0 : 1 : 2,
+  const lines = requirements.map(item => ({ priority: item.mandatory ? item.kind === "OBJECTIVE" ? 0 : item.kind === "DELIVERABLE" ? 1 : 2 : 3,
     text: JSON.stringify({ id: item.id, kind: item.kind, mandatory: item.mandatory, scope: item.scope, lifetime: item.lifetime ?? "GOAL", acceptanceReview: item.acceptanceReview ?? "UNKNOWN", deliveryTarget: item.deliveryTarget, text: item.text, ...(selectedIds === undefined ? {} : { source: item.source }) }) }));
+  lines.sort((a, b) => a.priority - b.priority);
   const rendered = [...header, ...lines.map(line => line.text), ...guidance].join("\n");
   if (maxCharacters === undefined || characterCount(rendered) <= maxCharacters) return rendered;
   const omission = (count: number) => `omittedRequirements=${String(count)}. Read work_read_evidence(mode=roadmap,section=requirements) to enumerate all requirements and goal_read_inputs for their complete source text.`;
   let remaining = maxCharacters - characterCount([...header, omission(lines.length), ...guidance].join("\n"));
   const included: string[] = [];
-  for (const line of lines.sort((a, b) => a.priority - b.priority)) {
+  for (const line of lines) {
     const size = characterCount(line.text) + 1;
-    if (size > remaining && !(preserveMandatory && line.priority < 2)) continue;
+    if (size > remaining && !(preserveMandatory && line.priority < 3)) continue;
     included.push(line.text);
     remaining -= size;
   }

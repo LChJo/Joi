@@ -68,6 +68,11 @@ it("GOV-02 admits scoped fog disposition only with current read evidence, and ex
       note: "Optional formatting improvement",
       turnId: "synthesis-turn",
     });
+    const related = await harness.noteFog({
+      goalInputId: "goal",
+      note: "Does the installed component exist at its expected target?",
+      turnId: "synthesis-turn",
+    });
     const req = {
       id: "component",
       kind: "DELIVERABLE",
@@ -125,9 +130,31 @@ it("GOV-02 admits scoped fog disposition only with current read evidence, and ex
         }),
       ).rejects.toMatchObject({ code: "goal_synthesis_reference_invalid" });
     }
-    await f.inbox.completeInput(f.inputId, "synthesis-turn", completion);
+    const grouped = {
+      ...completion,
+      synthesisState: {
+        ...completion.synthesisState,
+        claims: [{ statement: "Installation verified", requirementIds: ["component"], resultIds: ["result-1"], fogIds: [fogId, related.fogId] }],
+      },
+    };
+    const [groupedClaim] = grouped.synthesisState.claims;
+    if (!groupedClaim) throw new Error("Missing grouped fog claim");
+    await expect(f.inbox.completeInput(f.inputId, "synthesis-turn", {
+      ...grouped, synthesisState: { ...grouped.synthesisState,
+        claims: [{ ...groupedClaim, fogIds: [fogId, "unknown"] }] },
+    })).rejects.toMatchObject({ code: "goal_synthesis_reference_invalid" });
+    await expect(f.inbox.completeInput(f.inputId, "synthesis-turn", {
+      ...grouped, synthesisState: { ...grouped.synthesisState,
+        claims: [{ ...groupedClaim, fogIds: [fogId, fogId] }] },
+    })).rejects.toMatchObject({ code: "goal_synthesis_state_invalid" });
+    await expect(f.inbox.completeInput(f.inputId, "synthesis-turn", {
+      ...grouped, synthesisState: { ...grouped.synthesisState,
+        claims: [groupedClaim, { ...groupedClaim, fogIds: [related.fogId] }] },
+    })).rejects.toMatchObject({ code: "goal_synthesis_reference_invalid" });
+    await f.inbox.completeInput(f.inputId, "synthesis-turn", grouped);
     const routes = () => f.database.transaction((db) => readGoalClosureFacts(db, "goal").openRoutes);
     expect(routes()).toBe(false);
+    expect(f.database.transaction(db => db.prepare("SELECT status FROM joi_current_fog WHERE fog_id=?").get(related.fogId)?.status)).toBe("RESOLVED");
     expect(
       f.database.transaction(
         (db) => db.prepare("SELECT status FROM joi_current_fog WHERE fog_id=?").get(optional.fogId)?.status,

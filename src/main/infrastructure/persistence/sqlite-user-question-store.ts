@@ -6,14 +6,17 @@ import type { UserQuestionRecord, UserQuestionStore } from "../../application/po
 import { USER_QUESTION_TIMEOUT_MILLIS, type UserQuestionAnswer, type UserQuestionScope } from "../../../shared/user-questions.js";
 import { DomainError } from "../../domain/errors.js";
 
+export const isGoalAcceptanceQuestionId = (id: unknown): id is string => typeof id === "string" && /^goal_acceptance:[a-f0-9]{64}(?::[1-9][0-9]*)?$/u.test(id);
+
 function decode(row: Record<string, unknown> | undefined): UserQuestionRecord | null {
   if (row === undefined) return null;
   const record = JSON.parse(String(row.payload_json)) as UserQuestionRecord;
-  delete record.expiresAt;delete record.parentTurnId;
+  delete record.expiresAt;delete record.parentTurnId;delete record.explicitApproval;
+  const explicitApproval = row.scope_kind === "GOAL" && row.scope_id === row.owner_id && isGoalAcceptanceQuestionId(row.question_id);
   return { ...record,questionId: String(row.question_id),scope: { kind: row.scope_kind as UserQuestionScope["kind"],id: String(row.scope_id) },
     ownerId: String(row.owner_id),version: Number(row.version),status: row.status as UserQuestionRecord["status"],delivery: row.delivery as UserQuestionRecord["delivery"],
     ...(typeof row.parent_turn_id === "string" ? { parentTurnId: row.parent_turn_id } : {}),
-    ...(typeof row.expires_at === "string" ? { expiresAt: row.expires_at } : {}) };
+    ...(explicitApproval ? { explicitApproval: true } : typeof row.expires_at === "string" ? { expiresAt: row.expires_at } : {}) };
 }
 
 function bindConversationParent(db: DatabaseSync, question: UserQuestionRecord): UserQuestionRecord {
@@ -35,7 +38,8 @@ function save(db: DatabaseSync, record: UserQuestionRecord): void {
 export function activateUserQuestionInTransaction(db: DatabaseSync, scope: UserQuestionScope, now: string): void {
   if (db.prepare("SELECT 1 FROM user_questions WHERE scope_kind=? AND scope_id=? AND status='ACTIVE' AND delivery='PENDING'").get(scope.kind,scope.id) !== undefined) return;
   const next = decode(db.prepare("SELECT * FROM user_questions WHERE scope_kind=? AND scope_id=? AND status='QUEUED' AND delivery='PENDING' ORDER BY sequence LIMIT 1").get(scope.kind,scope.id));
-  if (next !== null) save(db,{ ...next,status: "ACTIVE",activatedAt: now,expiresAt: new Date(Date.parse(now)+USER_QUESTION_TIMEOUT_MILLIS).toISOString() });
+  if (next !== null) save(db,{ ...next,status: "ACTIVE",activatedAt: now,
+    ...(next.explicitApproval === true ? {} : { expiresAt: new Date(Date.parse(now)+USER_QUESTION_TIMEOUT_MILLIS).toISOString() }) });
 }
 
 export function enqueueUserQuestionInTransaction(db: DatabaseSync, question: UserQuestionRecord, now: string, shouldActivate = true): UserQuestionRecord {
@@ -56,10 +60,12 @@ export function listTurnUserQuestionsInTransaction(db: DatabaseSync, conversatio
     AND parent_turn_id IN (${turnIds.map(() => "?").join(",")}) ORDER BY sequence`).all(conversationId,...turnIds).map(row => required(row));
 }
 export function answerUserQuestionInTransaction(db: DatabaseSync, questionId: string, version: number, answer: UserQuestionAnswer, now: string): UserQuestionRecord | null {
-  const deadline = answer.source === "TIMEOUT_DEFAULT" ? "expires_at<=?" : "expires_at>?";
   const current = decode(db.prepare(`SELECT * FROM user_questions
-    WHERE question_id=? AND version=? AND status='ACTIVE' AND delivery='PENDING' AND ${deadline}`).get(questionId,version,now));
+    WHERE question_id=? AND version=? AND status='ACTIVE' AND delivery='PENDING'`).get(questionId,version));
   if (current === null) return null;
+  if (current.explicitApproval === true) {
+    if (answer.source === "TIMEOUT_DEFAULT") return null;
+  } else if (current.expiresAt === undefined || (answer.source === "TIMEOUT_DEFAULT" ? current.expiresAt > now : current.expiresAt <= now)) return null;
   const next: UserQuestionRecord = { ...current,status: "ANSWERED",answer };
   save(db,next); activateUserQuestionInTransaction(db,current.scope,now); return next;
 }
@@ -101,7 +107,12 @@ export class SqliteUserQuestionStore implements UserQuestionStore {
     return this.database.transaction(db => answerUserQuestionInTransaction(db,questionId,version,answer,now));
   }
   async due(now: string): Promise<UserQuestionRecord[]> {
-    return this.database.transaction(db => db.prepare("SELECT * FROM user_questions WHERE status='ACTIVE' AND delivery='PENDING' AND expires_at<=? ORDER BY sequence LIMIT 100").all(now).map(row => required(row)));
+    return this.database.transaction(db => {
+      const due = db.prepare("SELECT * FROM user_questions WHERE status='ACTIVE' AND delivery='PENDING' AND expires_at<=? ORDER BY sequence LIMIT 100").all(now).map(row => required(row));
+      // A legacy host approval's deadline can be removed without recording an answer.
+      for (const question of due) if (question.explicitApproval === true) save(db, question);
+      return due.filter(question => question.explicitApproval !== true);
+    });
   }
   async pendingGoalAnswers(): Promise<UserQuestionRecord[]> {
     return this.database.transaction(db => db.prepare("SELECT * FROM user_questions WHERE scope_kind='GOAL' AND status='ANSWERED' AND delivery='PENDING' ORDER BY sequence LIMIT 100").all().map(row => required(row)));

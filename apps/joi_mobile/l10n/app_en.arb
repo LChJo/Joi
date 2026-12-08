@@ -1422,6 +1422,11 @@
     "description": "chat.questionTimeoutPolicy",
     "placeholders": {}
   },
+  "chatQuestionExplicitApprovalPolicy": "This final approval waits for your explicit decision. It will not expire or use a default answer.",
+  "@chatQuestionExplicitApprovalPolicy": {
+    "description": "chat.questionExplicitApprovalPolicy",
+    "placeholders": {}
+  },
   "chatQuestionCountdown": "Time remaining: {remaining}",
   "@chatQuestionCountdown": {
     "description": "chat.questionCountdown",

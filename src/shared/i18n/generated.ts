@@ -281,6 +281,7 @@ export interface MessageParameters {
   "chat.questionInterruptedHint": undefined;
   "chat.questionDefaultLabel": undefined;
   "chat.questionTimeoutPolicy": undefined;
+  "chat.questionExplicitApprovalPolicy": undefined;
   "chat.questionCountdown": { "remaining": string };
   "chat.questionDeadline": { "time": string };
   "chat.questionExpired": undefined;
@@ -2460,6 +2461,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.questionInterruptedHint": "Delivery was interrupted. This question is closed; its answer will not be resent automatically.",
     "chat.questionDefaultLabel": "Default answer",
     "chat.questionTimeoutPolicy": "After 30 minutes without an answer, the default below will be used.",
+    "chat.questionExplicitApprovalPolicy": "This final approval waits for your explicit decision. It will not expire or use a default answer.",
     "chat.questionCountdown": "Time remaining: {remaining}",
     "chat.questionDeadline": "Answer by {time}",
     "chat.questionExpired": "The answer window has ended. Waiting for confirmation of the default answer.",
@@ -4637,6 +4639,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "chat.questionInterruptedHint": "交付已中断。此问题已关闭，不会自动重发回答。",
     "chat.questionDefaultLabel": "默认回答",
     "chat.questionTimeoutPolicy": "30 分钟内未回答，将采用下方默认回答。",
+    "chat.questionExplicitApprovalPolicy": "最终验收将等待你的明确决定，不会超时或采用默认回答。",
     "chat.questionCountdown": "剩余时间：{remaining}",
     "chat.questionDeadline": "请在 {time} 前回答",
     "chat.questionExpired": "回答时间已到，正在等待默认回答的确认。",
@@ -7050,6 +7053,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "默认回答": "chat.questionDefaultLabel",
   "After 30 minutes without an answer, the default below will be used.": "chat.questionTimeoutPolicy",
   "30 分钟内未回答，将采用下方默认回答。": "chat.questionTimeoutPolicy",
+  "This final approval waits for your explicit decision. It will not expire or use a default answer.": "chat.questionExplicitApprovalPolicy",
+  "最终验收将等待你的明确决定，不会超时或采用默认回答。": "chat.questionExplicitApprovalPolicy",
   "The answer window has ended. Waiting for confirmation of the default answer.": "chat.questionExpired",
   "回答时间已到，正在等待默认回答的确认。": "chat.questionExpired",
   "Waiting for the question deadline. Answering is not available yet.": "chat.questionTimingPending",

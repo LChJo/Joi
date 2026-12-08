@@ -54,8 +54,9 @@ function ActiveQuestion({ question, onAnswer, compact = false }: UserQuestionCar
   const composing = useRef(false);
   const deadline = Date.parse(question.expiresAt ?? "");
   const hasDeadline = Number.isFinite(deadline);
+  const explicitApproval = question.explicitApproval === true;
   const expired = hasDeadline && now >= deadline;
-  const locked = !hasDeadline || expired || submission === "pending" || submission === "submitted";
+  const locked = (!hasDeadline && !explicitApproval) || expired || submission === "pending" || submission === "submitted";
   const selectedOptionIds = question.options.filter(option => selected.includes(option.id)).map(option => option.id);
   const answerText = question.allowCustom ? text.trim() : "";
   const hasAnswer = (selectedOptionIds.length > 0 || answerText.length > 0) && answerText.length <= 8000;
@@ -145,15 +146,15 @@ function ActiveQuestion({ question, onAnswer, compact = false }: UserQuestionCar
         </span>
         <time dateTime={question.expiresAt}>{t("chat.questionDeadline", { time: formatTimestamp(question.expiresAt ?? "", locale) })}</time>
       </> : null}
-      <p className="user-question-hint">{t("chat.questionTimeoutPolicy")}</p>
+      <p className="user-question-hint">{t(explicitApproval ? "chat.questionExplicitApprovalPolicy" : "chat.questionTimeoutPolicy")}</p>
     </div>
-    <DefaultAnswer question={question} compact={compact} />
+    {explicitApproval ? null : <DefaultAnswer question={question} compact={compact} />}
     <div className="user-question-actions">
-      <button className="user-question-button user-question-button-default" type="button" disabled={defaultDisabled} onClick={() => { void send(true); }}>{t("chat.questionUseDefault")}</button>
+      {explicitApproval ? null : <button className="user-question-button user-question-button-default" type="button" disabled={defaultDisabled} onClick={() => { void send(true); }}>{t("chat.questionUseDefault")}</button>}
       <button className="user-question-button user-question-button-submit" type="submit" disabled={locked || !hasAnswer}>{t("chat.questionSubmit")}</button>
     </div>
     <div className="user-question-notice" role="status" aria-live="polite" aria-atomic="true">
-      {submission === "pending" ? t("chat.questionSubmitting") : submission === "submitted" ? t("chat.questionSubmitted") : expired ? t("chat.questionExpired") : !hasDeadline ? t("chat.questionTimingPending") : null}
+      {submission === "pending" ? t("chat.questionSubmitting") : submission === "submitted" ? t("chat.questionSubmitted") : expired ? t("chat.questionExpired") : !hasDeadline && !explicitApproval ? t("chat.questionTimingPending") : null}
     </div>
     {submission === "failed" ? <p className="user-question-error" role="alert">{t("chat.questionSubmitFailed")}</p> : null}
   </form>;
