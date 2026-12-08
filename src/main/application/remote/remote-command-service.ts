@@ -20,6 +20,7 @@ export interface RemoteHomeQueries {
   catalog(): Promise<unknown>;
   goal(goalId: string): Promise<unknown>;
   results?(goalId: string, cursor?: string): Promise<unknown>;
+  turns?(goalId: string, cursor?: string): Promise<unknown>;
   map?(goalId: string, cursor?: string): Promise<unknown>;
   artifacts?(goalId: string, cursor?: string): Promise<unknown>;
   result?(goalId: string, resultId: string): Promise<unknown>;
@@ -91,6 +92,7 @@ export class RemoteCommandService {
       }
       if (c.kind === "catalog.get" && queries !== undefined) return { ...base, result: this.#page(await queries.catalog(), scope) };
       if (c.kind === "goal.get" && queries !== undefined) return { ...base, result: this.#page(await queries.goal(c.goalId), scope) };
+      if (c.kind === "goal.turns" && queries?.turns !== undefined) return { ...base, result: this.#page(await queries.turns(c.goalId, c.cursor), scope) };
       if (c.kind === "goal.map" && queries?.map !== undefined) return { ...base, result: this.#page(await queries.map(c.goalId, c.cursor), scope) };
       if (c.kind === "goal.results" && queries?.results !== undefined) return { ...base, result: this.#page(await queries.results(c.goalId, c.cursor), scope) };
       if (c.kind === "goal.artifacts" && queries?.artifacts !== undefined) return { ...base, result: this.#page(await queries.artifacts(c.goalId, c.cursor), scope) };

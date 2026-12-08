@@ -25,7 +25,8 @@ import { assertExecutionAccess, localExecutionCapabilities, readExecutionNeeds, 
 import { readStoredPartnerRevision } from "./sqlite-partner-registry-repository.js";
 import type { WorkAccessMode } from "../../domain/work/work.js";
 import type { WorkItemDto } from "../../../shared/joi.js";
-import { cascadeDependencyCancellation } from "./sqlite-work-dependency-cascade.js";
+import { cascadeDependencyCancellation, findVerifiedDependencyRecovery, interruptedDependencySql, reconnectInterruptedDependencies } from "./sqlite-work-dependency-cascade.js";
+import { latestAttemptSql } from "./sqlite-work-attempt-sql.js";
 import { retireCanceledWorkQuestionsInTransaction } from "./sqlite-joi-inbox-repository.js";
 import { assertGoalRequirementsReady } from "./sqlite-goal-requirements-repository.js";
 import { DomainError } from "../../domain/errors.js";
@@ -40,12 +41,8 @@ interface TransactionalDatabase {
 }
 
 const workExecutionColumns = `
-  (SELECT e.phase FROM local_work_execution e WHERE e.dispatch_attempt_id = (
-    SELECT a.dispatch_attempt_id FROM dispatch_attempts a WHERE a.work_id = work_items.work_id
-      ORDER BY a.created_at DESC, a.dispatch_attempt_id DESC LIMIT 1)) AS execution_phase,
-  (SELECT e.wait_reason FROM local_work_execution e WHERE e.dispatch_attempt_id = (
-    SELECT a.dispatch_attempt_id FROM dispatch_attempts a WHERE a.work_id = work_items.work_id
-      ORDER BY a.created_at DESC, a.dispatch_attempt_id DESC LIMIT 1)) AS wait_reason`;
+  (SELECT e.phase FROM local_work_execution e WHERE e.dispatch_attempt_id = ${latestAttemptSql("work_items.work_id", "dispatch_attempt_id")}) AS execution_phase,
+  (SELECT e.wait_reason FROM local_work_execution e WHERE e.dispatch_attempt_id = ${latestAttemptSql("work_items.work_id", "dispatch_attempt_id")}) AS wait_reason`;
 
 function workExecution(row: { execution_phase: unknown; wait_reason: unknown }): Pick<GoalWorkListItem, "executionPhase" | "waitReason"> {
   return {
@@ -222,17 +219,25 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       for (const item of plan.items) insertAccess.run(item.workId, item.accessMode);
       const insertDependency = connection.prepare("INSERT INTO work_dependencies (work_id, depends_on_work_id) VALUES (?, ?)");
       for (const dependency of plan.dependencies) insertDependency.run(dependency.workId, dependency.dependsOnWorkId);
-      // A dependency declared against an already terminal-failed predecessor is canceled on
-      // arrival: the claim gate would keep it unclaimable forever otherwise.
+      // Interrupted predecessors remain subject to reconciliation; definite terminal failures cancel dependents.
       for (const dependency of plan.dependencies) {
-        const target = connection.prepare("SELECT status FROM work_items WHERE work_id = ?")
-          .get(dependency.dependsOnWorkId) as { status?: unknown } | undefined;
-        if (target?.status === "FAILED" || target?.status === "CANCELED") {
+        const target = connection.prepare(`SELECT status,${interruptedDependencySql("target.work_id")} AS interrupted FROM work_items target WHERE work_id = ?`)
+          .get(dependency.dependsOnWorkId) as { interrupted?: unknown; status?: unknown } | undefined;
+        if (target?.status === "CANCELED" || (target?.status === "FAILED" && target.interrupted !== 1)) {
           cascadeDependencyCancellation(connection, {
             cancelReason: target.status === "FAILED" ? "dependency_failed" : "dependency_canceled",
             now: plan.createdAt,
             workId: dependency.dependsOnWorkId,
           });
+          continue;
+        }
+        if (target?.status !== "FAILED") continue;
+        const recovery = findVerifiedDependencyRecovery(connection, dependency.dependsOnWorkId);
+        if (recovery !== undefined) reconnectInterruptedDependencies(connection, recovery.workId, recovery.actionId);
+        // A dependency the gate could never release is refused instead of committed as dead queue.
+        if (connection.prepare("SELECT 1 FROM work_dependencies WHERE work_id=? AND depends_on_work_id=?")
+          .get(dependency.workId, dependency.dependsOnWorkId) !== undefined) {
+          throw new DomainError("work_dependency_interrupted_unresolved", "The predecessor was interrupted with unresolved effects. Inspect its existing effects and supplement the remaining gap first; a verified supplement restores this dependency.");
         }
       }
       connection.prepare(`INSERT INTO dispatch_plans
@@ -622,8 +627,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
           const failure = connection.prepare(`SELECT f.reason_code, f.retryable, f.side_effect_state
             FROM dispatch_attempts a JOIN work_results r ON r.action_id=a.action_id AND r.work_id=a.work_id
             JOIN work_result_failure_facts f ON f.result_id=r.result_id
-            WHERE a.dispatch_attempt_id=(SELECT latest.dispatch_attempt_id FROM dispatch_attempts latest WHERE latest.work_id=?
-              ORDER BY latest.created_at DESC, latest.dispatch_attempt_id DESC LIMIT 1)
+            WHERE a.dispatch_attempt_id=${latestAttemptSql("?", "dispatch_attempt_id")}
               AND r.is_authoritative=1 AND r.is_late=0 AND r.status='FAILED' LIMIT 1`).get(plan.workId);
           if (!canReassignFailedPartnerRun(failure === undefined ? undefined : { reasonCode: failure.reason_code, retryable: failure.retryable === 1, sideEffectState: failure.side_effect_state })) {
             throw new DomainError("work_reassign_failure_unsafe", "The failed Work has no safe replay authorization. Verify existing results and supplement only the remaining gap.");

@@ -29,6 +29,35 @@ describe("remote home queries", () => {
     const page=JSON.parse((response.result as RemoteReadPage).chunk) as { goal: { lifecycle: unknown } };
     expect(page.goal.lifecycle).toEqual(lifecycle);
   });
+  it("returns only safe goal progress and model facts with the existing detail read", async () => {
+    const { dependencies } = fixture();
+    const leaderModel = { name: "Main", model: "model" };
+    const progress = { state: "WAITING_PARTNERS", recentTurns: [{ turnId: "turn", summary: { plannedWork: 2 } }] };
+    const loadGoalDetail = vi.fn().mockResolvedValue({ goalId: "g", leaderModel, harness: { progress }, replyHistory: [{ text: "private detail" }], canInterject: true });
+    const queries = new RemoteHomeQueryService({ ...dependencies, homeFeed: { ...dependencies.homeFeed, loadGoalDetail } });
+    const service = new RemoteCommandService({ queries, inbox: { accept: vi.fn() }, homeFeed: dependencies.homeFeed });
+    const response = await service.handle({ kind: "goal.get", requestId: "detail", goalId: "g" }, "phone");
+    const page = JSON.parse((response.result as RemoteReadPage).chunk) as { detail: unknown };
+    expect(page.detail).toEqual({ leaderModel, progress });
+    expect(JSON.stringify(page)).not.toContain("private detail");
+    expect(loadGoalDetail).toHaveBeenCalledWith("g", { view: "summary" });
+    await queries.goal("q");
+    expect(loadGoalDetail).toHaveBeenCalledTimes(1);
+  });
+  it("pages public turn history through the strictly bounded goal-only read command", async () => {
+    const { dependencies } = fixture();
+    const listGoalTurns = vi.fn().mockResolvedValue({ items: [{ turnId: "t", status: "COMPLETED" }], nextCursor: "next" });
+    const queries = new RemoteHomeQueryService({ ...dependencies, homeFeed: { ...dependencies.homeFeed, listGoalTurns } });
+    const service = new RemoteCommandService({ queries, inbox: { accept: vi.fn() }, homeFeed: dependencies.homeFeed });
+    const command = { kind: "goal.turns" as const, requestId: "turns", goalId: "g", cursor: "prior" };
+    expect(isRemoteCommand(command)).toBe(true);
+    expect(isRemoteCommand({ ...command, limit: 1000 })).toBe(false);
+    const response = await service.handle(command, "phone");
+    expect(JSON.parse((response.result as RemoteReadPage).chunk)).toEqual({ items: [{ turnId: "t", status: "COMPLETED" }], nextCursor: "next" });
+    expect(listGoalTurns).toHaveBeenCalledWith("g", { cursor: "prior", limit: 24 });
+    expect((await service.handle({ ...command, goalId: "missing" }, "phone")).error?.code).toBe("remote_goal_unavailable");
+    expect(listGoalTurns).toHaveBeenCalledTimes(1);
+  });
   it("reads the versioned goal map without exposing the enclosing detail projection", async () => {
     const { dependencies } = fixture();
     const harness = { detailRevision: 9, pathOrderRevision: 4, currentLayer: 33, paths: [{ pathId: "path", title: "token=secret" }] };

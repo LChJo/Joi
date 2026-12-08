@@ -171,7 +171,7 @@ Pi READY 来源只有最近五分钟内按 source/model/credential revision 完�
 
 Work 依赖必须在派发时门控并在前置失败后级联取消；策略拒绝不得留下永远无法认领的 `PLANNED` Work。工作区租约竞争是正常的调度排队：等待 Work 必须保留在 outbox、短周期自动复检，并在当前持有者释放租约后自动派发，不得计入通用准备失败上限或被终结为失败。活跃租约持续心跳，租约丢失时中止；本机运行由引擎死线和组件看门狗共同收敛。每个 Work 必须具有且消费机械验收项，已产生副作用的 Turn 不得被输入恢复重复派发。
 
-2026-11-17 AC-67 搭档执行顺序：Joi 可在同一次 `work_dispatch` 中安排改动与后续审查，通过 `dependencies: [{ dependsOnKey: "implement", workKey: "review" }]` 声明先后关系；两个端点均引用本次 Work 的准确 key。独立 Work 可并行，审查必须等待全部前置改动成功完成后才可认领，前置失败或取消沿用级联取消。数组顺序和正文中的“等待改动完成”不能替代依赖。工具完整传递依赖交由应用层校验，不静默丢弃无效边；未知 key、重复 key 或依赖环在提交前允许一次保留顺序约束的纠正，再失败则终止，不转为搭档选择或要求用户修复内部参数。已完成历史 Work 通过权威证据供新审查使用，不作为新计划的依赖 key。回归见 `joi-reasoning-tools.test.ts`、`joi-system-prompt.test.ts`、`work-orchestration-service.test.ts`、`work-dag-concurrency-policy.test.ts` 和 `sqlite-work-dependency-gate.test.ts`。
+2026-11-17 AC-67 搭档执行顺序：Joi 可在同一次 `work_dispatch` 中安排改动与后续审查，通过 `dependencies: [{ dependsOnKey: "implement", workKey: "review" }]` 声明先后关系；两个端点均引用本次 Work 的准确 key。独立 Work 可并行，审查必须等待全部前置改动成功完成后才可认领，前置失败或取消沿用级联取消；例外是恢复阶段且副作用未确定的中断前置：其未启动后继保留排队，由已验证补做（当前、非迟到、`COMPLETED` 且验证 `PASSED`）改挂依赖后放行，无已验证补做的新依赖在提交时被拒绝，补做额度耗尽时这些后继以 `dependency_interrupted_unrecoverable` 取消。数组顺序和正文中的“等待改动完成”不能替代依赖。工具完整传递依赖交由应用层校验，不静默丢弃无效边；未知 key、重复 key 或依赖环在提交前允许一次保留顺序约束的纠正，再失败则终止，不转为搭档选择或要求用户修复内部参数。已完成历史 Work 通过权威证据供新审查使用，不作为新计划的依赖 key。回归见 `joi-reasoning-tools.test.ts`、`joi-system-prompt.test.ts`、`work-orchestration-service.test.ts`、`work-dag-concurrency-policy.test.ts` 和 `sqlite-work-dependency-gate.test.ts`。
 
 ## 0. JOI-01 实施路线
 

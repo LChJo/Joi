@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DomainError } from "../../domain/errors.js";
+import { latestAttemptSql, replacementChainCte } from "./sqlite-work-attempt-sql.js";
 
 /** Expressions are repository-owned SQL references, never request values. */
 export function workRecoveryHighWaterSql(workId: string, goalId: string): string {
@@ -18,13 +19,8 @@ export function workRecoveryHighWaterSql(workId: string, goalId: string): string
 /** A verified supplemental chain closes its inherited source contract, not new goal requirements. */
 export function unresolvedWorkFailureSql(workId: string, goalId: string): string {
   return `(NOT EXISTS (SELECT 1 FROM partner_runs r JOIN joi_isolated_occurrence_runs isolated USING(run_id)
-    WHERE r.work_id=${workId} AND r.dispatch_attempt_id=(SELECT a.dispatch_attempt_id FROM dispatch_attempts a
-      WHERE a.work_id=${workId} ORDER BY a.created_at DESC,a.rowid DESC LIMIT 1))
-    AND NOT EXISTS (WITH RECURSIVE chain(work_id,depth) AS (
-    SELECT replacement_work_id,1 FROM work_recovery_attempts WHERE source_work_id=${workId}
-    UNION ALL SELECT a.replacement_work_id,c.depth+1 FROM chain c
-      JOIN work_recovery_attempts a ON a.source_work_id=c.work_id WHERE c.depth<8
-    ) SELECT 1 FROM chain c JOIN work_items replacement ON replacement.work_id=c.work_id
+    WHERE r.work_id=${workId} AND r.dispatch_attempt_id=${latestAttemptSql(workId, "dispatch_attempt_id")})
+    AND NOT EXISTS (${replacementChainCte(workId)} SELECT 1 FROM chain c JOIN work_items replacement ON replacement.work_id=c.work_id
       JOIN work_results r ON r.work_id=replacement.work_id AND r.is_authoritative=1 AND r.status='COMPLETED'
       JOIN work_result_verifications v ON v.result_id=r.result_id AND v.status='PASSED'
       WHERE replacement.input_id=${goalId} AND replacement.status='COMPLETED'))`;

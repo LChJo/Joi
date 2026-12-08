@@ -95,7 +95,7 @@ export function isRemoteCommand(value: unknown): value is RemoteCommand {
     && (item.bindInputId === undefined || item.bindInputId === item.inputId)
     && (item.questionVersion === undefined || typeof item.questionVersion === "number" && Number.isInteger(item.questionVersion) && item.questionVersion >= 1);
   if (item.kind === "read.next") return string("cursor", 240);
-  if (item.kind === "goal.map") return string("goalId") && string("cursor", 240, true)
+  if (item.kind === "goal.map" || item.kind === "goal.turns") return string("goalId") && string("cursor", 240, true)
     && Object.keys(item).every(key => ["kind", "requestId", "goalId", "cursor"].includes(key));
   if (item.kind === "goal.results" || item.kind === "goal.artifacts") return string("goalId") && string("cursor", 240, true);
   if (item.kind === "goal.result") return string("goalId") && string("resultId");
@@ -401,7 +401,7 @@ export class RemoteAccessHost implements RemoteAccessControl {
       await this.#touchDevice(value.deviceId);
     }
     await this.#send(session.connectionId, {
-      capabilities: ["home.v2", "workbench.create", "workbench.choice.v1", "goal.results.v1", "conversations.v1", "questions.v1", "goal.map.v1", "goal.lifecycle.v1", "conversation.fork.v1", "goal.continuation.instructions.v1"],
+      capabilities: ["home.v2", "workbench.create", "workbench.choice.v1", "goal.results.v1", "conversations.v1", "questions.v1", "goal.map.v1", "goal.turns.v1", "goal.lifecycle.v1", "conversation.fork.v1", "goal.continuation.instructions.v1"],
       hostNonce,
       kind: "handshake.ready",
       proof: remoteReadyProof(secret, context, hostNonce),

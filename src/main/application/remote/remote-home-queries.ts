@@ -7,7 +7,7 @@ import { DomainError } from "../../domain/errors.js";
 
 export class RemoteHomeQueryService implements RemoteHomeQueries {
   constructor(private readonly dependencies: {
-    homeFeed: Pick<JoiHomeFeedService, "load"> & Partial<Pick<JoiHomeFeedService, "listGoalResults" | "getGoalResult" | "listGoalArtifacts" | "loadGoalDetail">>;
+    homeFeed: Pick<JoiHomeFeedService, "load"> & Partial<Pick<JoiHomeFeedService, "listGoalResults" | "getGoalResult" | "listGoalArtifacts" | "loadGoalDetail" | "listGoalTurns">>;
     inputs: { readDisplayText(inputId: string): Promise<string | null> };
     agents: Pick<WorkbenchAgentService, "list" | "conversation">;
     workbenches: Pick<WorkbenchCatalog, "listSummaries">;
@@ -20,7 +20,7 @@ export class RemoteHomeQueryService implements RemoteHomeQueries {
       .map((p) => ({ partnerId: p.partnerId, displayName: p.displayName })) };
   }
 
-  async goal(goalId: string) {
+  async #resolveGoal(goalId: string) {
     const feed = await this.dependencies.homeFeed.load();
     const goal = feed.goals.find((g) => g.goalId === goalId);
     const action = feed.unassignedActions.find((a) => a.inputId === goalId);
@@ -30,14 +30,31 @@ export class RemoteHomeQueryService implements RemoteHomeQueries {
     return { ...(goal === undefined ? {} : { goal }), ...(action === undefined ? {} : { action }), text };
   }
 
+  async goal(goalId: string) {
+    const resolved = await this.#resolveGoal(goalId);
+    const detail = resolved.goal === undefined ? undefined
+      : await this.dependencies.homeFeed.loadGoalDetail?.(goalId, { view: "summary" });
+    if (detail == null) return resolved;
+    // Only public execution facts are sent; the enclosing detail contains desktop-only actions.
+    return { ...resolved, detail: { leaderModel: detail.leaderModel, progress: detail.harness?.progress } };
+  }
+
   async agents(goalId: string, cursor?: string) {
-    const { goal } = await this.goal(goalId);
+    const { goal } = await this.#resolveGoal(goalId);
     if (goal === undefined || goal.workbench.workbenchId === "") return { items: [] };
     return this.dependencies.agents.list({ goalId, workbenchId: goal.workbench.workbenchId, limit: 25, ...(cursor === undefined ? {} : { cursor }) });
   }
 
   async results(goalId: string, cursor?: string) {
     const page = await this.dependencies.homeFeed.listGoalResults?.(goalId, cursor === undefined ? {} : { cursor });
+    if (page == null) throw new DomainError("remote_goal_unavailable", "Goal is unavailable.");
+    return page;
+  }
+
+  async turns(goalId: string, cursor?: string) {
+    const { goal } = await this.#resolveGoal(goalId);
+    if (goal === undefined) throw new DomainError("remote_goal_unavailable", "Goal is unavailable.");
+    const page = await this.dependencies.homeFeed.listGoalTurns?.(goalId, { limit: 24, ...(cursor === undefined ? {} : { cursor }) });
     if (page == null) throw new DomainError("remote_goal_unavailable", "Goal is unavailable.");
     return page;
   }
@@ -77,7 +94,7 @@ export class RemoteHomeQueryService implements RemoteHomeQueries {
   }
 
   async conversation(goalId: string, agentId: string, cursor?: string) {
-    const { goal } = await this.goal(goalId);
+    const { goal } = await this.#resolveGoal(goalId);
     if (goal === undefined || goal.workbench.workbenchId === "") throw new DomainError("remote_goal_unavailable", "Goal is unavailable.");
     return this.dependencies.agents.conversation({ agentId, goalId, workbenchId: goal.workbench.workbenchId, limit: 20, ...(cursor === undefined ? {} : { cursor }) });
   }

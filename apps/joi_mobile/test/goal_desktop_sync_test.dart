@@ -8,6 +8,7 @@ import 'package:joi_mobile/remote_controller.dart';
 class GoalPeer extends PlaceholderRemoteController {
   bool changed = false;
   bool supportsMap = false;
+  bool supportsTurns = false;
   bool rejectMapCursor = false;
   final reads = <(String, String?)>[];
   final goal = <String, dynamic>{
@@ -23,6 +24,7 @@ class GoalPeer extends PlaceholderRemoteController {
     connection: RemoteConnectionState.connected,
     supportsHome: true,
     supportsGoalMap: supportsMap,
+    supportsGoalTurns: supportsTurns,
   );
 
   @override
@@ -38,7 +40,24 @@ class GoalPeer extends PlaceholderRemoteController {
       throw const RemoteActionFailure('remote_cursor_expired');
     }
     return switch (kind) {
-      'goal.get' => {'text': 'Task', 'goal': goal},
+      'goal.get' => {
+        'text': 'Task',
+        'goal': goal,
+        'detail': goal['detailFixture'],
+      },
+      'goal.turns' => {
+        'items': [
+          {
+            'turnId': cursor ?? 'latest-turn',
+            'stage': 'REVIEWING',
+            'status': 'COMPLETED',
+            'summary': {
+              'workTitles': [cursor == null ? 'Latest turn' : 'Older turn'],
+            },
+          },
+        ],
+        if (cursor == null) 'nextCursor': 'older-turn',
+      },
       'goal.agents' => {
         'items': [
           if (!changed || cursor == null)
@@ -108,6 +127,80 @@ class SupervisedAgentPeer extends GoalPeer {
 }
 
 void main() {
+  testWidgets('goal detail displays safe model and latest turn facts', (
+    tester,
+  ) async {
+    final peer = GoalPeer();
+    addTearDown(peer.dispose);
+    peer.goal['detailFixture'] = {
+      'leaderModel': {'name': 'Main source', 'model': 'Main model'},
+      'progress': {
+        'workspaceWaits': [
+          {
+            'reason': 'WORKSPACE_WRITE',
+            'waitingSince': '2026-12-08T00:00:00Z',
+            'queuePosition': 2,
+            'blockerCount': 1,
+            'blockers': [
+              {'title': 'Current writer', 'kind': 'QUARANTINE'},
+            ],
+          },
+        ],
+        'recentTurns': [
+          {
+            'turnId': 't',
+            'stage': 'PLANNING',
+            'status': 'COMPLETED',
+            'summary': {
+              'plannedWork': 2,
+              'workTitles': ['Planned successor'],
+            },
+          },
+        ],
+      },
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GoalDetailPage(
+          controller: peer,
+          initial: RemoteGoalCard.fromJson(peer.goal),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Main model'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(tr(Msg.homeJoiProgressPlanning)),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Current writer'), findsOneWidget);
+    await tester.tap(find.text(tr(Msg.homeJoiProgressPlanning)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Planned successor'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Planned successor'), findsOneWidget);
+    expect(find.text(tr(Msg.homeJoiProgressAllTurns)), findsNothing);
+    peer.supportsTurns = true;
+    await tester.tap(find.byTooltip(tr(Msg.mobileRefresh)));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(tr(Msg.homeJoiProgressAllTurns)),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text(tr(Msg.homeJoiProgressAllTurns)));
+    await tester.pumpAndSettle();
+    expect(peer.reads.last, ('goal.turns', null));
+    await tester.tap(find.text(tr(Msg.homeJoiProgressLoadMoreTurns)));
+    await tester.pumpAndSettle();
+    expect(peer.reads.last, ('goal.turns', 'older-turn'));
+    expect(find.text(tr(Msg.homeJoiProgressReviewing)), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
     'UNKNOWN partner with unsettled stop continues polling until supervision settles',
     (tester) async {

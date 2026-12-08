@@ -3,6 +3,7 @@ import 'result_reader.dart';
 import 'result_history.dart';
 import 'goal_artifacts.dart';
 import 'goal_route_map.dart';
+import 'goal_progress.dart';
 import 'i18n_messages.dart' show errorMessageKeys, sourceMessageKeys;
 import 'connection_diagnostics_view.dart';
 import 'composer_text_field.dart';
@@ -599,6 +600,7 @@ class _GoalDetailPageState extends State<GoalDetailPage>
   Object? _error;
   List<Map<String, dynamic>> _agents = [];
   Map<String, dynamic> _facts = {};
+  Map<String, dynamic>? _detail;
   String? _cursor;
   int _agentPages = 1;
   bool _loading = false;
@@ -647,6 +649,7 @@ class _GoalDetailPageState extends State<GoalDetailPage>
         if (!mounted || generation != _generation) return;
         setState(() {
           _text = detail['text'] as String?;
+          _detail = detail['detail'] as Map<String, dynamic>?;
           final value = detail['goal'] ?? detail['action'];
           if (value is Map<String, dynamic>) {
             _goal = RemoteGoalCard.fromJson(value);
@@ -715,6 +718,8 @@ class _GoalDetailPageState extends State<GoalDetailPage>
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           Text(goalStatusLabel(_goal)),
+          if (_detail?['leaderModel'] case final Map<String, dynamic> model)
+            LeaderModelFacts(model: model),
           GoalProgressLine(goal: _goal),
           if (goalRecoveryHint(_goal) case final String hint) Text(hint),
           if (_goal.lifecycle case final RemoteGoalLifecycle lifecycle) ...[
@@ -871,7 +876,10 @@ class _GoalDetailPageState extends State<GoalDetailPage>
             ),
           ],
           GoalRequirementHistory(entries: _goal.requirementHistory),
-          GoalRequirementHistory(title: Msg.chatGoalExecutionHistory, entries: _goal.executionHistory),
+          GoalRequirementHistory(
+            title: Msg.chatGoalExecutionHistory,
+            entries: _goal.executionHistory,
+          ),
           GoalActions(
             key: ValueKey(_goal.goalId),
             controller: widget.controller,
@@ -880,6 +888,12 @@ class _GoalDetailPageState extends State<GoalDetailPage>
               unawaited(_load());
             },
           ),
+          if (_detail?['progress'] case final Map<String, dynamic> progress)
+            GoalProgressFacts(
+              progress: progress,
+              controller: widget.controller,
+              goalId: _goal.goalId,
+            ),
           const Divider(height: 32),
           Text(
             tr(Msg.mobilePartnerWorkHistory),

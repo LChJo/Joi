@@ -1,6 +1,7 @@
 import {
   canReassignFailedPartnerRun,
   classifyPartnerRunFailure,
+  isInterruptedPartnerRunFailure,
   partnerRunArtifactsFromError,
   partnerRunFailureFromError,
   safePartnerRunFailureBody,
@@ -18,6 +19,23 @@ describe("partner run failure classification", () => {
   ])("admits replacement only for persisted safe failure facts (%j)",({ failure,expected }) => {
     expect(canReassignFailedPartnerRun(failure)).toBe(expected);
   });
+  it.each([
+    { failure: undefined, expected: false },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "pi_execution_interrupted", retryable: false, sideEffectState: "UNKNOWN" as const }, expected: true },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "pi_legacy_execution_interrupted", retryable: false, sideEffectState: "UNKNOWN" as const }, expected: true },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "workspace_execution_interrupted", retryable: false, sideEffectState: "UNKNOWN" as const }, expected: true },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "orphan_terminal_state_unknown", retryable: false, sideEffectState: "UNKNOWN" as const }, expected: true },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "unknown_error", retryable: false, sideEffectState: "UNKNOWN" as const }, expected: true },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "pi_execution_interrupted", retryable: false, sideEffectState: "OBSERVED" as const }, expected: true },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "workspace_execution_interrupted", retryable: false, sideEffectState: "NONE" as const }, expected: false },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "workspace_checkpoint_missing", retryable: false, sideEffectState: "NONE" as const }, expected: false },
+    { failure: { phase: "RECOVERY" as const, reasonCode: "work_canceled_before_recovery", retryable: false, sideEffectState: "NONE" as const }, expected: false },
+    { failure: { phase: "EXECUTION" as const, reasonCode: "pi_execution_interrupted", retryable: false, sideEffectState: "UNKNOWN" as const }, expected: false },
+    { failure: { phase: "MODEL" as const, reasonCode: "upstream_stream_interrupted", retryable: false, sideEffectState: "UNKNOWN" as const }, expected: false },
+  ])("treats only a recovery-phase failure with unresolved effects as an interruption (%j)", ({ failure, expected }) => {
+    expect(isInterruptedPartnerRunFailure(failure)).toBe(expected);
+  });
+
   it.each([
     [{ code: "ETIMEDOUT" }, "ETIMEDOUT"],
     [{ code: "ECONNRESET" }, "ECONNRESET"],

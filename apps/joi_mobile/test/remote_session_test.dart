@@ -47,6 +47,7 @@ class Peer implements NativeTransport {
   final sequences = <int>[];
   bool modern = true;
   bool history = true;
+  bool goalTurns = true;
   bool conversations = true;
   bool questions = true;
   bool continuationInstructions = false;
@@ -145,6 +146,7 @@ class Peer implements NativeTransport {
                 'workbench.create',
                 'workbench.choice.v1',
                 if (history) 'goal.results.v1',
+                if (goalTurns) 'goal.turns.v1',
                 if (conversations) 'conversations.v1',
                 if (questions) 'questions.v1',
                 if (continuationInstructions)
@@ -199,6 +201,14 @@ class Peer implements NativeTransport {
         'encoding': 'json',
         'chunk': text.substring(0, 10000),
         'nextCursor': 'next',
+      };
+    }
+    if (command['kind'] == 'goal.turns') {
+      result = {
+        'items': [
+          {'turnId': 'turn'},
+        ],
+        'nextCursor': 'more-turns',
       };
     }
     if (command['kind'] == 'goal.results') {
@@ -485,10 +495,37 @@ void main() {
     },
   );
 
+  test('negotiated goal turn history forwards the goal and cursor', () async {
+    final peer = Peer();
+    final controller = NativeRemoteController(
+      credentials: MemoryCredentials(),
+      transport: peer,
+    );
+    try {
+      await controller.initialize();
+      await settleUntil(
+        () => controller.state.connection == RemoteConnectionState.connected,
+      );
+      expect(controller.state.supportsGoalTurns, isTrue);
+      final page = await controller.read(
+        'goal.turns',
+        goalId: 'goal',
+        cursor: 'previous',
+      );
+      expect(page['nextCursor'], 'more-turns');
+      expect(peer.commands.last, containsPair('goalId', 'goal'));
+      expect(peer.commands.last, containsPair('cursor', 'previous'));
+    } finally {
+      controller.dispose();
+      await peer.bus.close();
+    }
+  });
   test(
     'a host without history capability refuses unsupported reads locally',
     () async {
-      final peer = Peer()..history = false;
+      final peer = Peer()
+        ..history = false
+        ..goalTurns = false;
       final controller = NativeRemoteController(
         credentials: MemoryCredentials(),
         transport: peer,
@@ -500,9 +537,14 @@ void main() {
         );
         expect(controller.state.supportsHome, isTrue);
         expect(controller.state.supportsResultHistory, isFalse);
-        for (final kind in ['goal.results', 'goal.result']) {
+        expect(controller.state.supportsGoalTurns, isFalse);
+        for (final kind in ['goal.results', 'goal.result', 'goal.turns']) {
           await expectLater(
-            controller.read(kind, goalId: 'goal', resultId: 'result'),
+            controller.read(
+              kind,
+              goalId: 'goal',
+              resultId: kind == 'goal.result' ? 'result' : null,
+            ),
             throwsA(
               isA<StateError>().having(
                 (error) => error.message,
@@ -514,8 +556,11 @@ void main() {
         }
         expect(
           peer.commands.where(
-            (command) =>
-                ['goal.results', 'goal.result'].contains(command['kind']),
+            (command) => [
+              'goal.results',
+              'goal.result',
+              'goal.turns',
+            ].contains(command['kind']),
           ),
           isEmpty,
         );

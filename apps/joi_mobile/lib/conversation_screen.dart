@@ -52,7 +52,7 @@ class _ConversationScreenState extends State<ConversationScreen>
       _workbench = '',
       _network = '',
       _partner = 'joi-chat';
-  Set<String> _selectedSkills = {}, _extensions = {};
+  Set<String> _selectedSkills = {}, _extensions = {'cc-safety-net'};
   bool _subagents = true,
       _loading = true,
       _sending = false,
@@ -266,7 +266,9 @@ class _ConversationScreenState extends State<ConversationScreen>
         _network = _text(config['networkId']);
         _selectedSkills = Set<String>.from(config['skills'] as List? ?? []);
         _subagents = config['subagentsEnabled'] != false;
-        _extensions = Set<String>.from(config['piExtensions'] as List? ?? []);
+        _extensions = Set<String>.from(
+          config['piExtensions'] as List? ?? ['cc-safety-net'],
+        );
       }
       _draft.clear();
       _pending = null;
@@ -323,6 +325,7 @@ class _ConversationScreenState extends State<ConversationScreen>
     setState(() {
       _id = _identity();
       _chat = null;
+      _extensions = {'cc-safety-net'};
       _draft.clear();
       _pending = null;
       _notice = null;

@@ -22,6 +22,16 @@ export function canReassignFailedPartnerRun(failure: { sideEffectState: unknown;
   return failure?.sideEffectState === "NONE" && (failure.retryable || failure.reasonCode === "invalid_model");
 }
 
+/**
+ * Recovery could not determine what the run did, so its outcome stays open: the run may have
+ * produced effects, and only inspection plus a supplemental Work can close the gap.
+ */
+export function isInterruptedPartnerRunFailure(
+  failure: { phase: PartnerRunFailurePhase; sideEffectState: PartnerRunSideEffectState } | undefined,
+): boolean {
+  return failure?.phase === "RECOVERY" && failure.sideEffectState !== "NONE";
+}
+
 interface PartnerRunFailureCarrier {
   partialArtifacts?: unknown;
   partnerRunFailure?: unknown;

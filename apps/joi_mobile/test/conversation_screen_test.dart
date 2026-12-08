@@ -270,6 +270,58 @@ class PartnerHistoryPeer extends PlaceholderRemoteController {
 }
 
 void main() {
+  testWidgets(
+    'saved explicit safety-net opt-out remains off when reopening a conversation',
+    (tester) async {
+      final peer = ChatPeer();
+      addTearDown(peer.dispose);
+      peer.chat = {
+        'conversationId': 'saved',
+        'workbenchId': 'wb',
+        'title': 'Saved choice',
+        'turns': [
+          {
+            'turnId': 'turn',
+            'text': 'Earlier',
+            'status': 'COMPLETED',
+            'config': {...peer.config, 'piExtensions': <String>[]},
+            'entries': <Object>[],
+          },
+        ],
+      };
+      await tester.pumpWidget(
+        MaterialApp(home: ConversationScreen(controller: peer)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Saved choice'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Follow up');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(peer.inputs.single['piExtensions'], isEmpty);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('new phone conversation sends default safety net', (
+    tester,
+  ) async {
+    final peer = ChatPeer();
+    addTearDown(peer.dispose);
+    await tester.pumpWidget(
+      MaterialApp(home: ConversationScreen(controller: peer)),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'New request');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(peer.inputs.single['piExtensions'], ['cc-safety-net']);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   traceBackedToolRegression();
   testWidgets('delivered steering appears once inside the parent timeline', (
     tester,

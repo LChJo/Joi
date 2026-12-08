@@ -12,6 +12,8 @@ import { harnessReviewInputIdSql } from "./sqlite-joi-harness-review-identity.js
 import { hasCurrentGoalSynthesisCoverage } from "./sqlite-goal-synthesis-state.js";
 import { CONTINUATION_SUPPLEMENT_GATE_REASON, hasGoalContinuationDecision } from "./sqlite-goal-continuation-decision.js";
 import { hasUnresolvedUnknownGoalRuns, readGoalClosureFacts } from "./sqlite-goal-closure-facts.js";
+import { interruptedDependencySql } from "./sqlite-work-dependency-cascade.js";
+import { latestAttemptSql } from "./sqlite-work-attempt-sql.js";
 
 type Row = Record<string, unknown>;
 const n = (row: Row, key: string): number => Number(row[key] ?? 0);
@@ -164,10 +166,15 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     AND w.status IN ('PLANNED','READY','RUNNING','WAITING') AND EXISTS (
       SELECT 1 FROM dispatch_attempts a LEFT JOIN outbox o ON o.outbox_id=a.outbox_id
       LEFT JOIN partner_runs r ON r.dispatch_attempt_id=a.dispatch_attempt_id
-      WHERE a.work_id=w.work_id AND a.dispatch_attempt_id=(SELECT latest.dispatch_attempt_id FROM dispatch_attempts latest
-        WHERE latest.work_id=w.work_id ORDER BY latest.created_at DESC,latest.rowid DESC LIMIT 1)
+      WHERE a.work_id=w.work_id AND a.dispatch_attempt_id=${latestAttemptSql("w.work_id", "dispatch_attempt_id")}
       AND (a.status IN ('PENDING','DISPATCHED','ACCEPTED','RUNNING') AND o.status IN ('PENDING','CLAIMED') OR r.status='RUNNING'))`).get(goalId)?.n ?? 0);
-  const unwitnessedDispatch = stopState === undefined && (unwitnessedResource || n(work,'active')>activeWithOwner);
+  // Progressing partner execution elsewhere in the goal owns the next action; a stranded dependency
+  // is only an obligation once no healthy execution can still advance this goal.
+  const interruptedDependencyBlocked = n(work,"active")>0 && !partnerHealthyExecution && db.prepare(`SELECT 1 FROM work_items queued
+    JOIN work_dependencies d ON d.work_id=queued.work_id JOIN work_items parent ON parent.work_id=d.depends_on_work_id
+    WHERE queued.input_id=? AND queued.status IN ('PLANNED','READY') AND parent.status='FAILED'
+      AND ${interruptedDependencySql("parent.work_id")} LIMIT 1`).get(goalId)!==undefined;
+  const unwitnessedDispatch = stopState === undefined && (unwitnessedResource || n(work,'active')>activeWithOwner || interruptedDependencyBlocked);
   const continuationExhausted = goal.disposition==='CONTINUE' && (n(goal,'continuation_used')>=n(goal,'continuation_allowance') || goal.continuation_stalled_revision===goal.result_revision);
   const continuationDecisionOwed = noExecution && currentOutcome && continuationExhausted && hasGoalContinuationDecision(db,goalId);
   const canRequestContinuation = noExecution && currentOutcome && ['CONTINUE','BLOCKED'].includes(String(goal.disposition)) && n(goal,'no_progress_count')>=GOAL_NO_PROGRESS_LIMIT
@@ -189,7 +196,7 @@ export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: st
     : reviewOwed ? {kind:"REVIEW",reasonCode:"goal_review_not_admitted",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
       : noExecution && currentOutcome && continuationExhausted && !continuationDecisionOwed
         ? {kind:"CONTINUATION",reasonCode:"goal_continuation_not_admitted",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
-        : unwitnessedDispatch ? {kind:"DISPATCH",reasonCode:"goal_dispatch_no_progress",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
+        : unwitnessedDispatch ? {kind:"DISPATCH",reasonCode:interruptedDependencyBlocked?"goal_interrupted_dependency_unresolved":"goal_dispatch_no_progress",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')}
           : noExecution && currentOutcome && goal.disposition==='BLOCKED' && n(work,'recoverable')===0
             ? {kind:"CONTINUATION",reasonCode:"goal_gaps_need_action",resultRevision:n(goal,'result_revision'),requirementsRevision:n(goal,'requirements_revision')} : undefined;
   const reviewSettlementPending = noExecution && currentOutcome && goal.disposition==='COMPLETED' && goal.map_status==='ACTIVE' && !reviewOwed

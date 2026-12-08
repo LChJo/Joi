@@ -449,8 +449,12 @@ class RemoteGoalCard {
             .toSet(),
       ),
       questions: RemoteUserQuestion.list(json['questions']),
-      executionHistory: (json['executionHistory'] as List?)?.whereType<String>().toList() ?? const [],
-      requirementHistory: (json['requirementHistory'] as List?)?.whereType<String>().toList() ?? const [],
+      executionHistory:
+          (json['executionHistory'] as List?)?.whereType<String>().toList() ??
+          const [],
+      requirementHistory:
+          (json['requirementHistory'] as List?)?.whereType<String>().toList() ??
+          const [],
       lifecycle: lifecycle,
       recovery: switch (recovery) {
         {'phase': final String phase, 'attempts': final int attempts} => (
@@ -529,6 +533,7 @@ class RemoteViewState {
     this.supportsWorkbenchChoice = false,
     this.supportsResultHistory = false,
     this.supportsGoalMap = false,
+    this.supportsGoalTurns = false,
     this.supportsContinuationInstructions = false,
     this.workbenches = const [],
     this.partners = const [],
@@ -551,6 +556,7 @@ class RemoteViewState {
   final bool supportsWorkbenchChoice;
   final bool supportsResultHistory;
   final bool supportsGoalMap;
+  final bool supportsGoalTurns;
   final bool supportsContinuationInstructions;
   final List<RemoteChoice> workbenches;
   final List<RemoteChoice> partners;
@@ -569,6 +575,7 @@ class RemoteViewState {
     bool? supportsWorkbenchChoice,
     bool? supportsResultHistory,
     bool? supportsGoalMap,
+    bool? supportsGoalTurns,
     bool? supportsContinuationInstructions,
     List<RemoteChoice>? workbenches,
     List<RemoteChoice>? partners,
@@ -590,6 +597,7 @@ class RemoteViewState {
         supportsWorkbenchChoice ?? this.supportsWorkbenchChoice,
     supportsResultHistory: supportsResultHistory ?? this.supportsResultHistory,
     supportsGoalMap: supportsGoalMap ?? this.supportsGoalMap,
+    supportsGoalTurns: supportsGoalTurns ?? this.supportsGoalTurns,
     supportsContinuationInstructions:
         supportsContinuationInstructions ??
         this.supportsContinuationInstructions,

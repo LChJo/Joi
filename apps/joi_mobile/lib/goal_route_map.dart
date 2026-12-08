@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'i18n.dart';
+import 'goal_progress.dart';
 import 'message_body.dart';
 import 'remote_controller.dart';
 
@@ -132,12 +133,20 @@ class _GoalRouteMapPageState extends State<GoalRouteMapPage> {
                     ListTile(
                       key: ValueKey(path['pathId']),
                       title: Text(path['title'] as String? ?? ''),
-                      subtitle: Text(
-                        tr(switch (path['status']) {
-                          'CLOSED' => Msg.homeMapPathClosed,
-                          'OUT_OF_SCOPE' => Msg.homeMapPathOutOfScope,
-                          _ => Msg.homeMapPathOpen,
-                        }),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr(switch (path['status']) {
+                              'CLOSED' => Msg.homeMapPathClosed,
+                              'OUT_OF_SCOPE' => Msg.homeMapPathOutOfScope,
+                              _ => Msg.homeMapPathOpen,
+                            }),
+                          ),
+                          if (path['workspaceWait']
+                              case final Map<String, dynamic> wait)
+                            WorkspaceWaitFacts(wait: wait),
+                        ],
                       ),
                       trailing: switch (path['workStatus']) {
                         'PLANNED' => Text(tr(Msg.homeMapWorkPlanned)),
@@ -176,15 +185,13 @@ class _GoalRouteMapPageState extends State<GoalRouteMapPage> {
                     ListTile(
                       title: Text(item['note'] as String? ?? ''),
                       subtitle: Text(
-                        tr(
-                          switch (item['status']) {
-                            'GRADUATED' => Msg.homeRouteFogGraduated,
-                            'RESOLVED' => Msg.homeRouteFogResolved,
-                            'OUT_OF_SCOPE' => Msg.homeRouteFogOutOfScope,
-                            'ADVISORY' => Msg.homeRouteFogAdvisory,
-                            _ => Msg.homeRouteFogActive,
-                          },
-                        ),
+                        tr(switch (item['status']) {
+                          'GRADUATED' => Msg.homeRouteFogGraduated,
+                          'RESOLVED' => Msg.homeRouteFogResolved,
+                          'OUT_OF_SCOPE' => Msg.homeRouteFogOutOfScope,
+                          'ADVISORY' => Msg.homeRouteFogAdvisory,
+                          _ => Msg.homeRouteFogActive,
+                        }),
                       ),
                     ),
                 ],

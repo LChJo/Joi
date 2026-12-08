@@ -644,6 +644,9 @@ class NativeRemoteController extends ChangeNotifier
         !_state.supportsResultHistory) {
       throw StateError('remote_upgrade_required');
     }
+    if (kind == 'goal.turns' && !_state.supportsGoalTurns) {
+      throw StateError('remote_upgrade_required');
+    }
     if (kind == 'goal.map' && !_state.supportsGoalMap) {
       throw StateError('remote_upgrade_required');
     }
@@ -1096,6 +1099,7 @@ class NativeRemoteController extends ChangeNotifier
           supportsWorkbenchCreation: supported.contains('workbench.create'),
           supportsResultHistory: supported.contains('goal.results.v1'),
           supportsGoalMap: supported.contains('goal.map.v1'),
+          supportsGoalTurns: supported.contains('goal.turns.v1'),
           supportsContinuationInstructions: supported.contains(
             'goal.continuation.instructions.v1',
           ),

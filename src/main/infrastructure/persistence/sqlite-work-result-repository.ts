@@ -5,11 +5,11 @@ import type { DatabaseSync } from "node:sqlite";
 import type { SseEvent } from "../../application/ports/runtime-store.js";
 import type { RecordedWorkResult, WorkResultRepository, WorkVerificationProjection } from "../../application/ports/work-results.js";
 import type { WorkResult } from "../../domain/work/work-result.js";
-import { cascadeDependencyCancellation } from "./sqlite-work-dependency-cascade.js";
+import { cascadeDependencyCancellation, reconnectInterruptedDependencies } from "./sqlite-work-dependency-cascade.js";
 import { enqueueGoalQuestionInTransaction } from "./sqlite-joi-inbox-repository.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
 import { enqueueHistoricalMemory } from "./sqlite-historical-memory-store.js";
-import type { PartnerRunFailure } from "../../application/partners/partner-run-failure.js";
+import { isInterruptedPartnerRunFailure, type PartnerRunFailure } from "../../application/partners/partner-run-failure.js";
 
 interface TransactionalDatabase {
   transaction<T>(operation: (database: DatabaseSync) => T): T;
@@ -81,7 +81,7 @@ export class SqliteWorkResultRepository implements WorkResultRepository {
             connection.prepare(`UPDATE joi_goal_liveness SET last_business_progress_at=MAX(COALESCE(last_business_progress_at,?),?)
               WHERE goal_input_id=?`).run(result.createdAt,result.createdAt,current.input_id);
           }
-          if (nextStatus === "FAILED") {
+          if (nextStatus === "FAILED" && !isInterruptedPartnerRunFailure(failure)) {
             const cascaded = cascadeDependencyCancellation(connection, {
               cancelReason: "dependency_failed",
               now: result.createdAt,
@@ -89,6 +89,7 @@ export class SqliteWorkResultRepository implements WorkResultRepository {
             });
             if (cascaded.length > 0) cascadedWorkIds = cascaded;
           }
+          if (nextStatus === "COMPLETED" && result.verification.status === "PASSED") reconnectInterruptedDependencies(connection,result.workId,result.actionId);
         }
       }
       const active = connection.prepare(`SELECT work_id AS workId, title, status FROM work_items

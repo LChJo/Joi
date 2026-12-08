@@ -133,6 +133,13 @@ describe("agent dispatch crash recovery", () => {
           (run_id, dispatch_attempt_id, action_id, workbench_id, work_id, partner_revision_id, kind, external_run_id, status, created_at, updated_at, context_snapshot_id)
           SELECT 'partner_run:action_1', 'attempt_1', 'action_1', 'workbench_1', 'work_1', partner_revision_id, 'LOCAL_PI', 'local_pi:action_1', 'RUNNING', ?, ?, 'context_x'
           FROM partner_revisions WHERE partner_revision_id = (SELECT partner_revision_id FROM dispatch_attempts WHERE dispatch_attempt_id = 'attempt_1')`).run(NOW, NOW);
+        connection.prepare(`INSERT INTO work_items (work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+          VALUES ('successor','workbench_1','input_1','Next','{}','READ','PLANNED',?,?)`).run(NOW,NOW);
+        connection.prepare("INSERT INTO work_dependencies(work_id,depends_on_work_id) VALUES ('successor','work_1')").run();
+        connection.prepare(`INSERT INTO outbox (outbox_id,kind,payload_json,status,attempt_count,available_at,created_at)
+          VALUES ('successor_outbox','partner.dispatch','{}','PENDING',0,?,?)`).run(NOW,NOW);
+        connection.prepare(`INSERT INTO dispatch_attempts(dispatch_attempt_id,dispatch_plan_id,work_id,partner_revision_id,registry_revision,action_id,status,created_at,updated_at,outbox_id)
+          VALUES ('successor_attempt','plan_1','successor',?,1,'successor_action','PENDING',?,?,'successor_outbox')`).run(partner.partnerRevisionId,NOW,NOW);
       });
       await new SqlitePartnerDispatchClaims(database).recoverOnBoot();
       const spy = { calls: [] as unknown[] };
@@ -150,6 +157,12 @@ describe("agent dispatch crash recovery", () => {
       expect(database.transaction((connection) => connection.prepare(
         "SELECT status FROM partner_runs WHERE run_id = 'partner_run:action_1'",
       ).get())).toEqual({ status });
+      expect(database.transaction(connection => connection.prepare("SELECT status,cancel_reason FROM work_items WHERE work_id='successor'").get()))
+        .toEqual({ status: "PLANNED", cancel_reason: null });
+      expect(database.transaction(connection => connection.prepare("SELECT status FROM outbox WHERE outbox_id='successor_outbox'").get()))
+        .toEqual({ status: "PENDING" });
+      const claimable = await new SqlitePartnerDispatchClaims(database).listClaimable({ workbenchId: "workbench_1", partnerId: partner.partnerId, now: NOW });
+      expect(claimable.map(row => row.dispatchAttemptId)).toEqual(status === "COMPLETED" ? ["successor_attempt"] : []);
     } finally {
       database.close();
       await rm(root, { force: true, recursive: true });
