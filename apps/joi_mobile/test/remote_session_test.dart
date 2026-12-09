@@ -178,7 +178,11 @@ class Peer implements NativeTransport {
     if (command['kind'] == 'catalog.get') {
       result = {
         'workbenches': [
-          {'workbenchId': 'b', 'name': 'Research'},
+          {
+            'workbenchId': 'b',
+            'name': 'Research',
+            'bindingPath': '/team/project/repo',
+          },
         ],
         'partners': [],
       };
@@ -994,6 +998,10 @@ void main() {
         try {
           await controller.initialize();
           await settleUntil(() => controller.state.workbenches.isNotEmpty);
+          expect(
+            controller.state.workbenches.first.bindingPath,
+            '/team/project/repo',
+          );
           final action = controller.act(
             'goal',
             'clarify',

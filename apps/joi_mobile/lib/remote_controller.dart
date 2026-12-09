@@ -503,10 +503,16 @@ class RemoteGoalCard {
 }
 
 class RemoteChoice {
-  const RemoteChoice(this.id, this.name, [this.description = '']);
+  const RemoteChoice(
+    this.id,
+    this.name, [
+    this.description = '',
+    this.bindingPath = '',
+  ]);
   final String id;
   final String name;
   final String description;
+  final String bindingPath;
 }
 
 /// The outcome of creating a workbench from a clarification card.

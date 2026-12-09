@@ -93,6 +93,7 @@ describe("remote home queries", () => {
   it("returns only selectable catalog metadata and resolves goal scope before reading records", async () => {
     const { queries, dependencies } = fixture();
     expect(await queries.catalog()).toEqual({ workbenches: [{ workbenchId: "b", name: "Research" }], partners: [{ partnerId: "p", displayName: "Researcher" }] });
+    expect(dependencies.workbenches.listSummaries).toHaveBeenCalledWith({ includeBindingPath: true });
     expect(await queries.goal("q")).toMatchObject({ action: { inputId: "q" }, text: "whole user text" });
     expect(await queries.agents("q")).toEqual({ items: [] });
     await queries.agents("g", "cursor");
@@ -103,6 +104,14 @@ describe("remote home queries", () => {
     await expect(queries.conversation("q", "a")).rejects.toMatchObject({ code: "remote_goal_unavailable" });
     dependencies.inputs.readDisplayText.mockResolvedValue(null);
     await expect(queries.goal("g")).rejects.toMatchObject({ code: "remote_goal_unavailable" });
+  });
+
+  it("preserves an already abbreviated binding path in the paired catalog", async () => {
+    const { queries, dependencies } = fixture();
+    dependencies.workbenches.listSummaries.mockResolvedValue([{ workbenchId: "b", name: "Research", bindingPath: "/…/team/project/repo" }]);
+    const service = new RemoteCommandService({ queries, inbox: { accept: vi.fn() }, homeFeed: dependencies.homeFeed });
+    const response = await service.handle({ kind: "catalog.get", requestId: "catalog" }, "phone");
+    expect(JSON.parse((response.result as RemoteReadPage).chunk)).toMatchObject({ workbenches: [{ bindingPath: "/…/team/project/repo" }] });
   });
 
   it("routes all supported reads and mutations, sanitizes reads and expires pages", async () => {

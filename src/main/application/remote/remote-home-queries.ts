@@ -15,7 +15,7 @@ export class RemoteHomeQueryService implements RemoteHomeQueries {
   }) {}
 
   async catalog() {
-    const [workbenches, partners] = await Promise.all([this.dependencies.workbenches.listSummaries(), this.dependencies.partners.list()]);
+    const [workbenches, partners] = await Promise.all([this.dependencies.workbenches.listSummaries({ includeBindingPath: true }), this.dependencies.partners.list()]);
     return { workbenches, partners: partners.filter((p) => p.status === "ACTIVE" && p.configuration === undefined)
       .map((p) => ({ partnerId: p.partnerId, displayName: p.displayName })) };
   }

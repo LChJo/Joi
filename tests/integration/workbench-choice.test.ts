@@ -1,3 +1,4 @@
+import { SqliteWorkbenchWorkspaceRepository } from "../../src/main/infrastructure/persistence/sqlite-workbench-workspace-repository.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
@@ -7,6 +8,22 @@ import { startRuntimeListeners } from "../../src/main/interfaces/http/runtime-li
 const proposal = { name: "joi 工程维护工坊", projectLabel: "joi", scopeSummary: "代码与工程文档维护。" };
 
 describe("durable workbench choice", () => {
+  it("includes only abbreviated bound paths in the opt-in remote catalog", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const bound = await fixture.workbenchRegistry.create({ name: "Bound", personaSummary: "persona", projectLabel: "project", scopeSummary: "scope" });
+      const managed = await fixture.workbenchRegistry.create({ name: "Managed", personaSummary: "persona", projectLabel: "project", scopeSummary: "scope" });
+      const workspace = new SqliteWorkbenchWorkspaceRepository(fixture.database);
+      await workspace.bindExisting({ workbenchId: bound.workbenchId, displayName: "repo", rootPath: "/private/hidden/team/project/repo", updatedAt: bound.createdAt });
+      await workspace.bindExisting({ workbenchId: managed.workbenchId, displayName: "managed", rootPath: "/private/managed/internal", updatedAt: managed.createdAt });
+      fixture.database.transaction(db => db.prepare("UPDATE workbench_workspace_bindings SET kind='MANAGED' WHERE workbench_id=?").run(managed.workbenchId));
+      expect((await fixture.workbenches.listSummaries()).every(item => !("bindingPath" in item))).toBe(true);
+      const visible = await fixture.workbenches.listSummaries({ includeBindingPath: true });
+      expect(visible.find(item => item.workbenchId === bound.workbenchId)).toMatchObject({ bindingPath: "/…/team/project/repo" });
+      expect(visible.find(item => item.workbenchId === managed.workbenchId)).not.toHaveProperty("bindingPath");
+      expect(JSON.stringify(visible)).not.toContain("/private/");
+    } finally { await fixture.close(); }
+  });
   it("exposes atomic creation through HTTP and rejects a competing versioned choice without creating another workbench", async () => {
     const fixture = await createRuntimeFixture();
     const repository = new SqliteJoiInboxRepository(fixture.database, fixture.clock);

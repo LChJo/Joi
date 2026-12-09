@@ -186,7 +186,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
         conversations: {
           service: conversationStack.conversations,
           catalog: async () => {
-            const [workbenches,networks,partners] = await Promise.all([persistence.workbenches.listSummaries(),modelSourceStack.modelSources.list(),partnerStack.partners.list()]);
+            const [workbenches,networks,partners] = await Promise.all([persistence.workbenches.listSummaries({ includeBindingPath: true }),modelSourceStack.modelSources.list(),partnerStack.partners.list()]);
             return { workbenches,networks: networks.map(({ sourceId,displayName,status,activeModel }) => ({ sourceId,displayName,status,activeModel: { id: activeModel.id } })),
               partners: partners.filter(p => p.kind === "local-pi" && p.status === "ACTIVE").map(({ partnerId,displayName,kind,status,engine }) => ({ partnerId,displayName,kind,status,engine })) };
           },

@@ -165,7 +165,7 @@ class _WorkbenchChoiceState extends State<_WorkbenchChoice> {
         final busy =
             _busy || state.connection != RemoteConnectionState.connected;
         final visible = state.workbenches.where(
-          (workbench) => '${workbench.name} ${workbench.description}'
+          (workbench) => '${workbench.name} ${workbench.bindingPath}'
               .toLowerCase()
               .contains(_query.trim().toLowerCase()),
         );
@@ -274,8 +274,19 @@ class _WorkbenchChoiceState extends State<_WorkbenchChoice> {
                           children: [
                             for (final workbench in visible)
                               ListTile(
-                                title: Text(workbench.name),
-                                subtitle: Text(workbench.description),
+                                dense: true,
+                                title: Text(
+                                  workbench.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: workbench.bindingPath.isEmpty
+                                    ? null
+                                    : Text(
+                                        workbench.bindingPath,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                 enabled: !busy,
                                 onTap: busy
                                     ? null

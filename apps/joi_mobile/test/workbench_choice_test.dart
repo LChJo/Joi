@@ -115,6 +115,47 @@ void main() {
     },
   );
 
+  testWidgets(
+    'clarification picker shows only names and bound paths and keeps selection identity',
+    (tester) async {
+      final controller = FakeRemoteController(
+        RemoteViewState(
+          connection: RemoteConnectionState.connected,
+          supportsHome: true,
+          goals: [
+            RemoteGoalCard.fromJson({
+              'inputId': 'choice',
+              'status': 'CLARIFICATION_REQUIRED',
+              'textPreview': 'Choose a workbench',
+              'clarificationReasonCode': 'workbench_selection_invalid',
+              'questionId': 'q1',
+              'questionVersion': 1,
+            }),
+          ],
+          workbenches: const [
+            RemoteChoice(
+              'bound',
+              'Bound bench',
+              'Long bound scope',
+              '/team/project/repo',
+            ),
+            RemoteChoice('unbound', 'Unbound bench', 'Long unbound scope'),
+          ],
+        ),
+      );
+      await tester.pumpWidget(JoiMobileApp(controller: controller));
+      await tester.pumpAndSettle();
+      expect(find.text('Bound bench'), findsOneWidget);
+      expect(find.text('/team/project/repo'), findsOneWidget);
+      expect(find.text('Unbound bench'), findsOneWidget);
+      expect(find.text('Long bound scope'), findsNothing);
+      expect(find.text('Long unbound scope'), findsNothing);
+      await tester.tap(find.text('Bound bench'));
+      await tester.pumpAndSettle();
+      expect(controller.actions.single, containsPair('workbenchId', 'bound'));
+    },
+  );
+
   testWidgets('uses a composer workbench for one successful send', (
     tester,
   ) async {
@@ -122,12 +163,21 @@ void main() {
       const RemoteViewState(
         connection: RemoteConnectionState.connected,
         supportsHome: true,
-        workbenches: [RemoteChoice('b', '工程')],
+        workbenches: [
+          RemoteChoice(
+            'b',
+            '工程',
+            'Long scope description',
+            '/team/project/repo',
+          ),
+        ],
       ),
     );
     await tester.pumpWidget(JoiMobileApp(controller: controller));
     await tester.tap(find.text('由 joi 判断'));
     await tester.pumpAndSettle();
+    expect(find.text('Long scope description'), findsNothing);
+    expect(find.text('/team/project/repo'), findsOneWidget);
     await tester.tap(find.text('工程'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '第一条');

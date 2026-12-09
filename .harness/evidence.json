@@ -928,12 +928,12 @@
     {
       "id": "e17342c4-7a41-4245-bbe9-b02def3930fc",
       "kind": "source-code",
-      "claim": "Runtime host coordinates owned worker lifecycle and stops numeric reconciliation during emergency shutdown; no real userData is read in tests. Both normal and recovery listeners use the configured development loopback port when supplied. The exclusive desktop writer awaits Turn and dispatch claim reconciliation before its first outbox dispatch and actor tick. One SQLite-backed question service wires conversation/Pi and HTTP/paired answers, starts deadline/reconciliation processing and invokes goal inbox answer projection. Graceful shutdown first closes conversation/child execution with its shutdown reason, then closes the question service before draining the remaining runtime, preserving pending cards for recovery. Startup marks interrupted conversation questions before enabling the default-answer timer. Agent card list reads use the independent WAL snapshot Worker. The authenticated HTTP handler receives a desktop update control backed by worker RPC. Conversation workspace file actions share the desktop artifact open capability over worker RPC. Runtime host records delayed root timer and full-cycle duration independently of Actor scan time, using safe numeric metadata.",
+      "claim": "Runtime host coordinates owned worker lifecycle and stops numeric reconciliation during emergency shutdown; no real userData is read in tests. Both normal and recovery listeners use the configured development loopback port when supplied. The exclusive desktop writer awaits Turn and dispatch claim reconciliation before its first outbox dispatch and actor tick. One SQLite-backed question service wires conversation/Pi and HTTP/paired answers, starts deadline/reconciliation processing and invokes goal inbox answer projection. Graceful shutdown first closes conversation/child execution with its shutdown reason, then closes the question service before draining the remaining runtime, preserving pending cards for recovery. Startup marks interrupted conversation questions before enabling the default-answer timer. Agent card list reads use the independent WAL snapshot Worker. The authenticated HTTP handler receives a desktop update control backed by worker RPC. Conversation workspace file actions share the desktop artifact open capability over worker RPC. Runtime host records delayed root timer and full-cycle duration independently of Actor scan time, using safe numeric metadata. Paired conversation catalog requests the same optional abbreviated bound path summary as home.",
       "location": {
         "path": "src/main/composition/runtime-host.ts"
       },
-      "hash": "5785480aad618ef1f9eda5d1b5dc03b498cf5126b33d11116e67e4801062a638",
-      "observedAt": "2026-12-01T04:29:21.864Z",
+      "hash": "7a3c3fd427246f5b7629f15324d82ff92bd621752f338fe9e4c370437735731c",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
         "endLine": 405
@@ -1712,15 +1712,15 @@
     {
       "id": "4b0b84e3-24d0-44f7-aac1-2c450c507e80",
       "kind": "source-code",
-      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels. Independent waiting-user, active, paused and finished groups with correct resolved-failure counts, no stale lifecycle stage hints, authoritative stop supervision labels. Idle inspection hint reflects main owner state and real queued partner work. Inspection countdown is appended to goal progress, with a scoped timer disposed on removal, not a separate recovery explanation. Mobile renders the supplement-needed lifecycle state and keeps existing continuation controls. Goal status badges use identical desktop label keys for all detailed states, include queued suffix only for live goals, and render a shared inline progress countdown. Goal progress counts match desktop completed/failed/active semantics. Mobile uses the dedicated unresolved historical effect guidance and preserves existing continuation control.",
+      "claim": "The Android home offers a conversation destination; supported controllers open the native conversation screen and older hosts receive an upgrade notice. The home composer uses the shared keyboard submission behavior and connection guard. Goal cards display durable synthesis queue and retry state with localized timing. Execution badges consume localized answered queue and history labels. Independent waiting-user, active, paused and finished groups with correct resolved-failure counts, no stale lifecycle stage hints, authoritative stop supervision labels. Idle inspection hint reflects main owner state and real queued partner work. Inspection countdown is appended to goal progress, with a scoped timer disposed on removal, not a separate recovery explanation. Mobile renders the supplement-needed lifecycle state and keeps existing continuation controls. Goal status badges use identical desktop label keys for all detailed states, include queued suffix only for live goals, and render a shared inline progress countdown. Goal progress counts match desktop completed/failed/active semantics. Mobile uses the dedicated unresolved historical effect guidance and preserves existing continuation control. Home workbench picker uses concise names and optional binding paths, with name/path search; partner choices retain their prior presentation.",
       "location": {
         "path": "apps/joi_mobile/lib/home_screen.dart"
       },
-      "hash": "3106364fec62693dd89c9663b9e38bea785b66229f5d4cae95e57667e3445878",
-      "observedAt": "2026-12-05T14:50:09.095Z",
+      "hash": "c883889da9e8f6a93295a2560bedeb864ca1a1e4222120a70c5f5b7a0a871236",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
-        "endLine": 892
+        "endLine": 901
       }
     },
     {
@@ -1740,43 +1740,43 @@
     {
       "id": "f8b6f0fa-14fe-4833-9554-150cfe6a6c38",
       "kind": "source-code",
-      "claim": "Native conversation RPC negotiates conversations.v1 and reuses serialized encrypted requests, deadlines, generation checks and bounded read.next assembly. Existing task operations remain available on older hosts. questions.v1 is negotiated separately and required for scoped question answers and explicit conversation recovery; responses keep generation checks and unsupported hosts fail locally. Goal map and completed-turn fork RPCs require separately negotiated capabilities. Instructions submitted with CONTINUE require goal.continuation.instructions.v1 and carry the original decision identity. Feed reader admits only real queued/progressing legacy thinking hints; existing single-flight and failure-retaining backoff is preserved. Negotiates goal.turns.v1, rejects unsupported goal.turns reads locally and uses existing bounded encrypted response assembly.",
+      "claim": "Native conversation RPC negotiates conversations.v1 and reuses serialized encrypted requests, deadlines, generation checks and bounded read.next assembly. Existing task operations remain available on older hosts. questions.v1 is negotiated separately and required for scoped question answers and explicit conversation recovery; responses keep generation checks and unsupported hosts fail locally. Goal map and completed-turn fork RPCs require separately negotiated capabilities. Instructions submitted with CONTINUE require goal.continuation.instructions.v1 and carry the original decision identity. Feed reader admits only real queued/progressing legacy thinking hints; existing single-flight and failure-retaining backoff is preserved. Negotiates goal.turns.v1, rejects unsupported goal.turns reads locally and uses existing bounded encrypted response assembly. Paired catalog parses optional bindingPath and retains compatibility when older hosts omit it.",
       "location": {
         "path": "apps/joi_mobile/lib/native_remote_controller.dart"
       },
-      "hash": "6daa4ab3dae725aa93888b6f5e51aea765a46707d704ca223891cc47cc4d666e",
-      "observedAt": "2026-12-08T15:00:36.029Z",
+      "hash": "4cd6ef1d9ff882e358c9ebeba65b3db1f582d7e445ad394826f841ce8b95442d",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
-        "endLine": 1247
+        "endLine": 1248
       }
     },
     {
       "id": "4bf896c9-b798-4616-a9db-8da8c7e8980d",
       "kind": "source-code",
-      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability. Mobile goal grouping and permitted UI actions derive from lifecycle policy class with legacy status fallback, progress counts settled Work, successful zero-work goals display complete, and typed supervision metadata is parsed safely. Parses optional idleSince and current main owner while retaining legacy response compatibility. Parses lastBusinessProgressAt from shared lifecycle DTO while preserving optional legacy fields. Mobile parses optional clarification.autoContinueAt and preserves it during card copying. Remote question parses optional explicitApproval. Carries the optional negotiated goal turn history capability through view state copies.",
+      "claim": "Narrow optional conversation and question controller interfaces extend paired clients without changing existing task controllers. RemoteUserQuestion retains scoped identity/version, options, defaults, answer and delivery, and goal cards project question lists. The card projection retains optional synthesis recovery facts. The remote view state carries the goal map capability. Remote view state also carries the negotiated goal continuation instructions capability. Mobile goal grouping and permitted UI actions derive from lifecycle policy class with legacy status fallback, progress counts settled Work, successful zero-work goals display complete, and typed supervision metadata is parsed safely. Parses optional idleSince and current main owner while retaining legacy response compatibility. Parses lastBusinessProgressAt from shared lifecycle DTO while preserving optional legacy fields. Mobile parses optional clarification.autoContinueAt and preserves it during card copying. Remote question parses optional explicitApproval. Carries the optional negotiated goal turn history capability through view state copies. RemoteChoice keeps optional bound path separate from descriptive scope.",
       "location": {
         "path": "apps/joi_mobile/lib/remote_controller.dart"
       },
-      "hash": "be9ca7c606227f7150bbe6a80dbfd3266a8cb04ddacae4a2b5ce9960ac60b847",
-      "observedAt": "2026-12-08T15:00:36.029Z",
+      "hash": "631d8d692d988092218a10dc99e0d55d3f25d338641210181205457103a7dd7d",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
-        "endLine": 720
+        "endLine": 726
       }
     },
     {
       "id": "baccc11b-b811-475c-8ccc-299ecea71659",
       "kind": "source-code",
-      "claim": "Encrypted native session regressions negotiate normal conversation capability, reassemble full Unicode pages, preserve refusal codes and refuse unsupported hosts locally. Question coverage checks questions.v1, scoped version/default payloads, explicit recovery without resubmitting an answer, disconnection and older-host refusal before sending. The encrypted peer covers both negotiation outcomes and confirms that only the supported host receives continuation instructions with the decision version. Actual remote feed fixture retains authoritative lifecycle, admits active legacy hints and filters settled or anonymous thinking. Encrypted peer tests cover goal turn history capability negotiation, goal and cursor forwarding and older-host refusal.",
+      "claim": "Encrypted native session regressions negotiate normal conversation capability, reassemble full Unicode pages, preserve refusal codes and refuse unsupported hosts locally. Question coverage checks questions.v1, scoped version/default payloads, explicit recovery without resubmitting an answer, disconnection and older-host refusal before sending. The encrypted peer covers both negotiation outcomes and confirms that only the supported host receives continuation instructions with the decision version. Actual remote feed fixture retains authoritative lifecycle, admits active legacy hints and filters settled or anonymous thinking. Encrypted peer tests cover goal turn history capability negotiation, goal and cursor forwarding and older-host refusal. Paired encrypted catalog populates the optional binding path in mobile state.",
       "location": {
         "path": "apps/joi_mobile/test/remote_session_test.dart"
       },
-      "hash": "a75536390fa6fe6c4c580d0151d92ea55f8286e0ebc51ffe9534b2b508dbde1a",
-      "observedAt": "2026-12-08T15:00:36.029Z",
+      "hash": "00c59e0073178156d10e868fcd5a0666ec029709b16a3058e40427ad3f11787e",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
-        "endLine": 1221
+        "endLine": 1229
       }
     },
     {
@@ -1922,29 +1922,29 @@
     {
       "id": "5b5e2d23-0e65-499d-999d-976a1fbe3691",
       "kind": "source-code",
-      "claim": "Capability-gated native conversation UI provides shared history and lifecycle, workbench/network/partner/Skill selection, stable unacknowledged send identities, progressive cursor reads, bounded backoff and foreground cancellation. Epoch and identity guards reject stale reads. Safe Markdown suppresses remote images. The send button, hardware Enter and soft keyboard Send share the same send conditions. Ordinary replies render shared compact tool groups, safe text and horizontally scrollable tables. Question cards retain active/queued/answered history and waitingForUser; versioned answers and explicit terminal-turn recovery require negotiated support and selection-safe refreshes. The conversation timeline opts into compact cards. A completed reply can fork with a stable retry identity and open an empty conversation with the selected configuration. Running conversations retain independent Send and Stop, display linked supplemental receipts, and do not expose Fork for a receipt without a reply. A loaded inline steering marker suppresses its separate receipt; unconsumed and legacy receipts remain visible. New and legacy Pi conversation default selection enables CC Safety Net; explicit saved arrays are restored and native engine config remains distinct.",
+      "claim": "Capability-gated native conversation UI provides shared history and lifecycle, workbench/network/partner/Skill selection, stable unacknowledged send identities, progressive cursor reads, bounded backoff and foreground cancellation. Epoch and identity guards reject stale reads. Safe Markdown suppresses remote images. The send button, hardware Enter and soft keyboard Send share the same send conditions. Ordinary replies render shared compact tool groups, safe text and horizontally scrollable tables. Question cards retain active/queued/answered history and waitingForUser; versioned answers and explicit terminal-turn recovery require negotiated support and selection-safe refreshes. The conversation timeline opts into compact cards. A completed reply can fork with a stable retry identity and open an empty conversation with the selected configuration. Running conversations retain independent Send and Stop, display linked supplemental receipts, and do not expose Fork for a receipt without a reply. A loaded inline steering marker suppresses its separate receipt; unconsumed and legacy receipts remain visible. New and legacy Pi conversation default selection enables CC Safety Net; explicit saved arrays are restored and native engine config remains distinct. Ordinary conversation workbench popup shows the workbench name and optional bound path only.",
       "location": {
         "path": "apps/joi_mobile/lib/conversation_screen.dart"
       },
-      "hash": "e92f0d26f8981ea67bec99af87d52634f2d394da12138290104cd19fa6a4f32e",
-      "observedAt": "2026-12-08T15:00:36.029Z",
+      "hash": "ae0295ef76a9c5210ee093986689d2d56ceeeb757b6371d4fddb12cb7e806b6b",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
-        "endLine": 1086
+        "endLine": 1105
       }
     },
     {
       "id": "00eddc89-bcf1-43bd-ab95-2532ceb7d32a",
       "kind": "source-code",
-      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration. Persisted tool receipt overrides started state without a timeline result; truly missing result remains unknown. Phone tests submit a running follow-up while Stop remains available and retain the existing keyboard and failed-draft checks. A restored timeline test verifies exact-once guidance between the preceding and following assistant paragraphs. Widget sends assert the default CC Safety Net selection and explicit saved empty selection.",
+      "claim": "Synthetic native widget tests cover the phone entry, retained failed drafts, stable retry identities, progressive prefixes, stop retention and keyboard-safe layout, with repository-font screenshots. Hardware Enter and soft keyboard Send reuse a failed draft; Shift+Enter and active composition do not submit. Native regressions cover mixed tools, safe details, 320px tables, and expansion across partner history pages. The conversation timeline test retains active/queued/answered cards and submits only the active question identity and version. The timeline regression verifies that saved answer details are hidden until expanded. The completed-reply fork regression covers capability negotiation, lost receipts, no automatic send and saved configuration. Persisted tool receipt overrides started state without a timeline result; truly missing result remains unknown. Phone tests submit a running follow-up while Stop remains available and retain the existing keyboard and failed-draft checks. A restored timeline test verifies exact-once guidance between the preceding and following assistant paragraphs. Widget sends assert the default CC Safety Net selection and explicit saved empty selection. Tests ordinary conversation workbench menu displays its path without scope description.",
       "location": {
         "path": "apps/joi_mobile/test/conversation_screen_test.dart"
       },
-      "hash": "4cd9cef6e1270efff24710adbb1ec7da5b4a82b79156e9e123296617175f1e20",
-      "observedAt": "2026-12-08T15:00:36.029Z",
+      "hash": "8ccddfe6c81e04bfab408ba3b7aef588f5e1f56605fe2a6eb47d9fccaba47fee",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
-        "endLine": 813
+        "endLine": 834
       }
     },
     {
@@ -4738,12 +4738,12 @@
     {
       "id": "1f411793-be75-49a4-81c6-c58f99aa0488",
       "kind": "source-code",
-      "claim": "Goal map reads use the existing scope-filtered read-worker projection and bind page cursors to the goal and map detail/order revisions. Existing goal.get adds only public leader and progress fields from the summary; turn history uses goal scope and fixed 24-item pages.",
+      "claim": "Goal map reads use the existing scope-filtered read-worker projection and bind page cursors to the goal and map detail/order revisions. Existing goal.get adds only public leader and progress fields from the summary; turn history uses goal scope and fixed 24-item pages. Home remote catalog requests only the opt-in bound path presentation along with existing selectable summary.",
       "location": {
         "path": "src/main/application/remote/remote-home-queries.ts"
       },
-      "hash": "7cd380887df7a8b2caa712af8480ddd87b3431fdb0d4133514ec8d26837f3773",
-      "observedAt": "2026-12-08T15:00:36.029Z",
+      "hash": "b52b70767e60591341d8d631bca38d844b5e47f3b489a560927ba7774539ccaf",
+      "observedAt": "2026-12-09T00:16:22.962Z",
       "range": {
         "startLine": 1,
         "endLine": 101
@@ -7732,12 +7732,12 @@
     {
       "id": "7f171c91-8b0c-46fa-9865-9b495caee8da",
       "kind": "source-code",
-      "claim": "Tests additive public projections, absence of desktop-only reply detail, strict command fields, fixed pagination and missing-goal rejection.",
+      "claim": "Tests additive public projections, absence of desktop-only reply detail, strict command fields, fixed pagination and missing-goal rejection. Checks opt-in remote selection and preservation of abbreviated path through the paired read projection.",
       "location": {
         "path": "tests/unit/remote-home-queries.test.ts"
       },
-      "hash": "4c9cdc7b6cd7fbad12a01909e82526b872c127defbb0cec940e130f9acc17afe",
-      "observedAt": "2026-12-08T15:00:36.029Z"
+      "hash": "ada5e966ceda14b641d9ac01ca0a847d0e272d598972d0b7663d3e2e9298cb54",
+      "observedAt": "2026-12-09T00:16:22.962Z"
     },
     {
       "id": "54cfa87c-6d8c-4087-bd53-ecff034800fd",
@@ -7776,6 +7776,56 @@
         "startLine": 1,
         "endLine": 134
       }
+    },
+    {
+      "id": "39a09978-a6cb-45dd-8887-0e6f2da6a26a",
+      "kind": "source-code",
+      "claim": "Existing workbench clarification rows show name and optional bound path only; creation form and versioned selection remain unchanged.",
+      "location": {
+        "path": "apps/joi_mobile/lib/workbench_choice.dart"
+      },
+      "hash": "178bba039451519ebed3c4ce297a5481d1dd80d8d3e857e13f58dfd6cfbfedaa",
+      "observedAt": "2026-12-09T00:16:22.962Z"
+    },
+    {
+      "id": "1a8ec0b7-7083-4081-b6af-14a9f7720427",
+      "kind": "source-code",
+      "claim": "Home and clarification pickers omit scope, display bound paths, and submit the original workbench identity.",
+      "location": {
+        "path": "apps/joi_mobile/test/workbench_choice_test.dart"
+      },
+      "hash": "fb9dff8222cbc4074d031e22bca895e1b30307a204a533615b3b996676591f18",
+      "observedAt": "2026-12-09T00:16:22.962Z"
+    },
+    {
+      "id": "868cff83-8f01-45ce-a3f9-321821c1c4f6",
+      "kind": "source-code",
+      "claim": "Workbench summary bindingPath is opt-in, already abbreviated and intended for paired user-facing selection.",
+      "location": {
+        "path": "src/main/application/ports/workbench-context.ts"
+      },
+      "hash": "5461bf57808adba48a08762b9fcae7c0fdc1810bed8405c1c6e819578c2d01a3",
+      "observedAt": "2026-12-09T00:16:22.962Z"
+    },
+    {
+      "id": "dc5c9f8c-dbea-48da-8519-fcc5bde324c3",
+      "kind": "source-code",
+      "claim": "Opt-in catalog joins only READY BOUND workspace roots and abbreviates paths before crossing the port; ordinary summary and managed paths stay unchanged.",
+      "location": {
+        "path": "src/main/infrastructure/persistence/legacy-life-store-adapter.ts"
+      },
+      "hash": "bf43e58a8b0f981f726bbdb7462b979f28a98126c038810b8b09c521214cbc17",
+      "observedAt": "2026-12-09T00:16:22.962Z"
+    },
+    {
+      "id": "f86d1a79-290b-4086-94bf-5166ca37c6b0",
+      "kind": "source-code",
+      "claim": "Disposable SQLite regression checks opt-in path abbreviation, managed exclusion and unchanged ordinary catalog.",
+      "location": {
+        "path": "tests/integration/workbench-choice.test.ts"
+      },
+      "hash": "5fd70768f3dd4fc7c8f46c7af96d9913e939fd43c960a98ce946066a5c101da3",
+      "observedAt": "2026-12-09T00:16:22.962Z"
     }
   ]
 }

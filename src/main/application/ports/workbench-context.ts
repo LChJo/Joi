@@ -9,11 +9,13 @@ export interface WorkbenchSummary {
   name: string;
   scopeSummary: string;
   updatedAt: string;
+  /** Opt-in abbreviated path for a user-visible, paired workbench picker. */
+  bindingPath?: string;
 }
 
 export interface WorkbenchCatalog {
   getWorkbench(workbenchId: string): Promise<Workbench | null>;
-  listSummaries(): Promise<WorkbenchSummary[]>;
+  listSummaries(options?: { includeBindingPath?: boolean }): Promise<WorkbenchSummary[]>;
 }
 
 export interface WorkbenchRepository extends WorkbenchCatalog {

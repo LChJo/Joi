@@ -568,7 +568,26 @@ class _ConversationScreenState extends State<ConversationScreen>
             (item) => PopupMenuItem(
               value: _text(item[key]),
               enabled: key != 'sourceId' || item['status'] == 'READY',
-              child: Text(_text(item['name'] ?? item['displayName'])),
+              child: key == 'workbenchId'
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _text(item['name']),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (_text(item['bindingPath']).isNotEmpty)
+                          Text(
+                            _text(item['bindingPath']),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                      ],
+                    )
+                  : Text(_text(item['name'] ?? item['displayName'])),
             ),
           )
           .toList(),

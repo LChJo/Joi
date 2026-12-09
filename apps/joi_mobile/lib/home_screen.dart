@@ -453,6 +453,10 @@ Future<RemoteChoice?> chooseRemote(
   bool automatic = false,
 }) {
   var query = '';
+  String subtitle(RemoteChoice choice) =>
+      automatic ? choice.bindingPath : choice.description;
+  bool matches(RemoteChoice choice) =>
+      '${choice.name} ${subtitle(choice)}'.toLowerCase().contains(query);
   return showModalBottomSheet<RemoteChoice>(
     context: context,
     isScrollControlled: true,
@@ -476,7 +480,11 @@ Future<RemoteChoice?> chooseRemote(
               TextField(
                 autofocus: false,
                 decoration: InputDecoration(
-                  labelText: tr(Msg.mobileSearchNameOrScope),
+                  labelText: tr(
+                    automatic
+                        ? Msg.homeSearchWorkbenches
+                        : Msg.mobileSearchNameOrScope,
+                  ),
                 ),
                 onChanged: (text) =>
                     setState(() => query = text.trim().toLowerCase()),
@@ -492,25 +500,26 @@ Future<RemoteChoice?> chooseRemote(
               Expanded(
                 child: ListView(
                   children: [
-                    for (final item in choices.where(
-                      (c) => '${c.name} ${c.description}'
-                          .toLowerCase()
-                          .contains(query),
-                    ))
+                    for (final item in choices.where(matches))
                       ListTile(
-                        title: Text(item.name),
-                        subtitle: item.description.isEmpty
+                        title: Text(
+                          item.name,
+                          maxLines: automatic ? 1 : null,
+                          overflow: automatic ? TextOverflow.ellipsis : null,
+                        ),
+                        subtitle: subtitle(item).isEmpty
                             ? null
-                            : Text(item.description),
+                            : Text(
+                                subtitle(item),
+                                maxLines: automatic ? 2 : null,
+                                overflow: automatic
+                                    ? TextOverflow.ellipsis
+                                    : null,
+                              ),
+                        dense: automatic,
                         onTap: () => Navigator.pop(context, item),
                       ),
-                    if (choices
-                        .where(
-                          (c) => '${c.name} ${c.description}'
-                              .toLowerCase()
-                              .contains(query),
-                        )
-                        .isEmpty)
+                    if (choices.where(matches).isEmpty)
                       ListTile(
                         title: Text(
                           tr(

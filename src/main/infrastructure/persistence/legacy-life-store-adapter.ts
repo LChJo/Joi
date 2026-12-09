@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import type { WorkbenchBindingDto } from "../../../shared/joi.js";
 import { needsWorkbenchChoice } from "../../../shared/workbench-choice.js";
+import { abbreviatePath } from "../../domain/text/path-abbreviation.js";
 import { DomainError } from "../../domain/errors.js";
 import { clarifyJoiInputInTransaction } from "./sqlite-joi-inbox-repository.js";
 
@@ -30,16 +31,20 @@ export class LegacyLifeStoreAdapter implements WorkbenchRepository, LegacyWorkbe
     return this.database.transaction((connection) => readWorkbench(connection, workbenchId));
   }
 
-  async listSummaries(): Promise<WorkbenchSummary[]> {
+  async listSummaries(options?: { includeBindingPath?: boolean }): Promise<WorkbenchSummary[]> {
+    const includeBindingPath = options?.includeBindingPath === true;
     return this.database.transaction((connection) => connection.prepare(`
-      SELECT workbench_id, name, scope_summary, updated_at FROM workbenches WHERE status = 'ACTIVE'
-       ORDER BY updated_at DESC, workbench_id`).all()).map((value) => {
+      SELECT w.workbench_id, w.name, w.scope_summary, w.updated_at${includeBindingPath ? ", r.root_path AS binding_path" : ""}
+      FROM workbenches w
+      ${includeBindingPath ? "LEFT JOIN workbench_workspace_bindings b ON b.workbench_id=w.workbench_id AND b.kind='BOUND' AND b.status='READY' LEFT JOIN workbench_workspace_roots r ON r.workspace_ref=b.workspace_ref" : ""}
+      WHERE w.status = 'ACTIVE' ORDER BY w.updated_at DESC, w.workbench_id`).all()).map((value) => {
       const row = value as Row;
       return {
         workbenchId: requiredText(row, "workbench_id"),
         name: requiredText(row, "name"),
         scopeSummary: requiredText(row, "scope_summary"),
         updatedAt: requiredText(row, "updated_at"),
+        ...(typeof row.binding_path === "string" ? { bindingPath: abbreviatePath(row.binding_path) } : {}),
       };
     });
   }

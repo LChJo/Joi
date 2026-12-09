@@ -107,7 +107,12 @@ class ChatPeer extends ChangeNotifier implements ConversationRemoteController {
       case 'catalog':
         return {
           'workbenches': [
-            {'workbenchId': 'wb', 'name': '项目'},
+            {
+              'workbenchId': 'wb',
+              'name': '项目',
+              'bindingPath': '/team/project/repo',
+              'scopeSummary': 'Long scope description',
+            },
           ],
           'networks': [
             {'sourceId': 'network', 'displayName': '网络', 'status': 'READY'},
@@ -270,6 +275,22 @@ class PartnerHistoryPeer extends PlaceholderRemoteController {
 }
 
 void main() {
+  testWidgets(
+    'conversation workbench choice shows name and binding path only',
+    (tester) async {
+      final peer = ChatPeer();
+      addTearDown(peer.dispose);
+      await tester.pumpWidget(
+        MaterialApp(home: ConversationScreen(controller: peer)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(tr(Msg.chatWorkbench)));
+      await tester.pumpAndSettle();
+      expect(find.text('/team/project/repo'), findsOneWidget);
+      expect(find.text('Long scope description'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
   testWidgets(
     'saved explicit safety-net opt-out remains off when reopening a conversation',
     (tester) async {

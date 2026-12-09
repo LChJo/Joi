@@ -782,6 +782,7 @@ class NativeRemoteController extends ChangeNotifier
                   b['workbenchId'] as String,
                   b['name'] as String,
                   b['scopeSummary'] as String? ?? '',
+                  b['bindingPath'] as String? ?? '',
                 ),
               )
               .toList(),
