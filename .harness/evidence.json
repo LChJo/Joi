@@ -5612,8 +5612,8 @@
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-result-synthesis.ts"
       },
-      "hash": "5d88046a7558e72b5d83646459f4516378ac7b30522ef2a1a6a2e8b37b501560",
-      "observedAt": "2026-12-08T03:35:31.608Z",
+      "hash": "ecad823e0e10282dd505f4baf157a10ab708c6b5078a6f790d063b95bbeb50c6",
+      "observedAt": "2026-12-09T06:01:37.372840Z",
       "range": {
         "startLine": 1,
         "endLine": 155
