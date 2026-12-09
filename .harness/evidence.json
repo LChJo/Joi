@@ -5286,12 +5286,12 @@
     {
       "id": "896dc993-96d6-4597-8e24-6a4dd5784533",
       "kind": "source-code",
-      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity. Checks user-goal root eligibility at enumeration and inside check transactions, preventing recurring activity for internal notifications. CAS commits facts-only inspection, preserves outbox and enqueues only missing action; result synthesis and explicit partial acceptance use durable facts. Actual business watermark change clears effective retry count and signature; old fingerprint format rebases without treating upgrade as progress; deterministic user decision is committed without a model. Inspection timestamp update cannot regress a newer transactional business timestamp. Due interjections force a single typed inspection; review tool commits batch receipt and re-enables current synthesis and requirement review. Blocked next-step RECONCILE carries current reason and evidence versions; fresh coverage synthesis is scoped to a current owner and limited to one identity per epoch and version pair. Gap reconciliation retains historical recovery and unknown-effect fences, distinguishes leader inspection tools from partner execution, and requests bounded independent Work for the actual remaining gap. Liveness admits current ordinary review or coverage synthesis through the host transaction before generic recovery. Only actual coverage reconciliation exposes coverage tools; failed admission is bounded. Reconciliation directs Joi to retain queued successors and inspect uncertain effects before safely recovering the interrupted predecessor. Goal checks reconcile interrupted dependencies: a verified replacement reconnects unstarted successors, and a predecessor without admissible recovery cancels them with a distinct reason.",
+      "claim": "CAS goal checks, bounded due identities, clock reconciliation, typed intents, pause cleanup and scoped partner inspection capacity. Checks user-goal root eligibility at enumeration and inside check transactions, preventing recurring activity for internal notifications. CAS commits facts-only inspection, preserves outbox and enqueues only missing action; result synthesis and explicit partial acceptance use durable facts. Actual business watermark change clears effective retry count and signature; old fingerprint format rebases without treating upgrade as progress; deterministic user decision is committed without a model. Inspection timestamp update cannot regress a newer transactional business timestamp. Due interjections force a single typed inspection; review tool commits batch receipt and re-enables current synthesis and requirement review. Blocked next-step RECONCILE carries current reason and evidence versions; fresh coverage synthesis is scoped to a current owner and limited to one identity per epoch and version pair. Gap reconciliation retains historical recovery and unknown-effect fences, distinguishes leader inspection tools from partner execution, and requests bounded independent Work for the actual remaining gap. Liveness admits current ordinary review or coverage synthesis through the host transaction before generic recovery. Only actual coverage reconciliation exposes coverage tools; failed admission is bounded. Reconciliation directs Joi to retain queued successors and inspect uncertain effects before safely recovering the interrupted predecessor. Goal checks reconcile interrupted dependencies: a verified replacement reconnects unstarted successors, and a predecessor without admissible recovery cancels them with a distinct reason. Failed-inspection recording uses the minimal lifecycle snapshot, with unchanged epoch/checkVersion CAS and independent failure budget.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-liveness-store.ts"
       },
-      "hash": "3ffccce313204a94d579209ba41d5091055048cc2bed5fc48586a9e0cb23c2de",
-      "observedAt": "2026-12-08T15:06:42.977Z",
+      "hash": "84756ae748e23a94d74bab2937d91ca89c55f7b87bccdc69d7ce39b75ed75d7c",
+      "observedAt": "2026-12-09T06:21:18.113Z",
       "range": {
         "startLine": 1,
         "endLine": 219
@@ -5300,15 +5300,15 @@
     {
       "id": "61e62406-0b2a-402d-9468-d50d9cef09a8",
       "kind": "source-code",
-      "claim": "Current ownerless review obligation is admitted when no real closure obligation or stopped synthesis remains. Paused unresolved historical UNKNOWN effects retain specific user-facing guidance. An interrupted failed predecessor without progressing execution is an explicit dispatch-reconciliation obligation rather than a witnessed queued owner. A stranded interrupted dependency carries its own dispatch-reconciliation reason code.",
+      "claim": "Current ownerless review obligation is admitted when no real closure obligation or stopped synthesis remains. Paused unresolved historical UNKNOWN effects retain specific user-facing guidance. An interrupted failed predecessor without progressing execution is an explicit dispatch-reconciliation obligation rather than a witnessed queued owner. A stranded interrupted dependency carries its own dispatch-reconciliation reason code. Failure snapshots reuse current lifecycle observation and omit evidence and resource inspection.",
       "location": {
         "path": "src/main/infrastructure/persistence/sqlite-goal-lifecycle.ts"
       },
-      "hash": "7b9243d4728b0f100b14274cc08a31dce1282e61295e247a337811ade2bece2e",
-      "observedAt": "2026-12-08T15:06:42.977Z",
+      "hash": "7f7b3b46cf36aae23bbee0cf33c1f66d05bec6c0f32cf1b29cf758df48fbcef0",
+      "observedAt": "2026-12-09T06:21:18.115Z",
       "range": {
         "startLine": 1,
-        "endLine": 237
+        "endLine": 246
       }
     },
     {
@@ -5370,15 +5370,15 @@
     {
       "id": "ed5ddb70-92d2-4a8c-bb1b-7514226a52a8",
       "kind": "source-code",
-      "claim": "Disposable SQLite regressions cover deadlines, finite budgets, fair bounded batches, clock jumps, owner fencing and durable finalization across reconstruction. Persistent idle timing, actual NO_ACTION budget, failure-independent fair thousand-goal sweep and clock adjustment. Transient same-input retry does not consume business budget; one effective no-action settlement is counted once, no-op brief does not reset. Synthetic authoritative Work and new synthesis settlement advance progress immediately; nonauthoritative terminal reports do not.",
+      "claim": "Disposable SQLite regressions cover deadlines, finite budgets, fair bounded batches, clock jumps, owner fencing and durable finalization across reconstruction. Persistent idle timing, actual NO_ACTION budget, failure-independent fair thousand-goal sweep and clock adjustment. Transient same-input retry does not consume business budget; one effective no-action settlement is counted once, no-op brief does not reset. Synthetic authoritative Work and new synthesis settlement advance progress immediately; nonauthoritative terminal reports do not. A denied evidence-read regression proves failure recording remains available and ignores duplicate stale check identities.",
       "location": {
         "path": "tests/integration/joi-goal-liveness.test.ts"
       },
-      "hash": "f2c1c3da06e9122083cbd8dfae055dd584d1fc6df81c018c78cee56df8a58ae2",
-      "observedAt": "2026-12-01T00:53:12.664Z",
+      "hash": "42c3640ff1916571ff8571ce7cf98503e437934b894012f6cccb9defe63f7e63",
+      "observedAt": "2026-12-09T06:21:18.115Z",
       "range": {
         "startLine": 1,
-        "endLine": 308
+        "endLine": 335
       }
     },
     {
@@ -5426,15 +5426,15 @@
     {
       "id": "83dbedca-315c-45ce-a903-a01c4d3a8314",
       "kind": "source-code",
-      "claim": "Pure admission and goal-control reducers. Explicit check events produce mutually exclusive quiescent, schedule or pause commands; independent budgets and inspection acknowledgement are separate from execution ownership and eight-class projection. Pure idle-aware transition schedules facts-only checks, creates recovery only for contradictions or missing next action, and never charges passive wait. Actual exhausted recovery with continuing gaps produces deterministic REQUEST_CONTINUATION; normal known action retains precedence. Pending interjections precede a healthy execution wait or known next step when inspection is due. Blocked ownerless obligations schedule Joi RECONCILE rather than untouched WAIT; three actual ineffective recovery receipts allow an explicit pause. DISPATCH joins the bounded blocked-next-step obligations; healthy resource waits preserve budgets and existing static gates. When current facts admit ordinary review, schedule the host review before generic no-progress exhaustion, while preserving real wait, ownership, and static gates.",
+      "claim": "Pure admission and goal-control reducers. Explicit check events produce mutually exclusive quiescent, schedule or pause commands; independent budgets and inspection acknowledgement are separate from execution ownership and eight-class projection. Pure idle-aware transition schedules facts-only checks, creates recovery only for contradictions or missing next action, and never charges passive wait. Actual exhausted recovery with continuing gaps produces deterministic REQUEST_CONTINUATION; normal known action retains precedence. Pending interjections precede a healthy execution wait or known next step when inspection is due. Blocked ownerless obligations schedule Joi RECONCILE rather than untouched WAIT; three actual ineffective recovery receipts allow an explicit pause. DISPATCH joins the bounded blocked-next-step obligations; healthy resource waits preserve budgets and existing static gates. When current facts admit ordinary review, schedule the host review before generic no-progress exhaustion, while preserving real wait, ownership, and static gates. Failure decisions share the existing lifecycle eligibility and independent budget logic using only lifecycle facts and budgets.",
       "location": {
         "path": "src/main/domain/work/goal-control-transition.ts"
       },
-      "hash": "3cc6a297bbbcf40e04c9c9b2e290273f6c1e704fcac6fdf81bdd044b77132207",
-      "observedAt": "2026-12-05T14:50:09.107Z",
+      "hash": "65884a32c0367d07ec1a83e82e6ebd8b6b6936b33a8530b647a9501cec9a5503",
+      "observedAt": "2026-12-09T06:21:18.116Z",
       "range": {
         "startLine": 1,
-        "endLine": 100
+        "endLine": 105
       }
     },
     {

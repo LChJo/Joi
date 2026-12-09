@@ -2,8 +2,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { GoalLivenessStore, GoalCheckIdentity, GoalCheckCandidate, GoalCheckDecision, GoalPartnerInspectionStore, GoalPartnerInspectionQuery, GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
 import { GOAL_CHECK_INTERVAL_MILLIS, GOAL_NO_PROGRESS_LIMIT } from "../../domain/work/goal-lifecycle.js";
-import { transitionGoalControl } from "../../domain/work/goal-control-transition.js";
-import { loadGoalCheckCandidate, queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
+import { transitionGoalCheckFailure } from "../../domain/work/goal-control-transition.js";
+import { loadGoalCheckCandidate, loadGoalCheckFailureSnapshot, queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
 import { reconcileInterruptedDependencies } from "./sqlite-work-dependency-cascade.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
@@ -107,9 +107,9 @@ export class SqliteGoalLivenessStore implements GoalLivenessStore, GoalPartnerIn
   async failCheck(identity: GoalCheckIdentity, failure: { now: string; reasonCode: string }): Promise<void> {
     this.database.transaction(db => {
       if(!isUserGoal(db,identity.goalInputId))return;
-      const current=loadGoalCheckCandidate(db,identity.goalInputId,failure.now,undefined,this.capacity);
+      const current=loadGoalCheckFailureSnapshot(db,identity.goalInputId,failure.now);
       if (current?.epoch!==identity.epoch || current.checkVersion!==identity.checkVersion) return;
-      const decision=transitionGoalControl(current,{kind:'CHECK_FAILED',now:failure.now});
+      const decision=transitionGoalCheckFailure(current,failure.now);
       db.prepare(`UPDATE joi_goal_liveness SET authority='LIVENESS',check_version=check_version+1,check_failure_count=?,
         last_check_error=?,last_checked_at=?,next_check_at=?,updated_at=?
         WHERE goal_input_id=? AND epoch=? AND check_version=?`).run(decision.inspectionFailureCount,"goal_inspection_failed",failure.now,

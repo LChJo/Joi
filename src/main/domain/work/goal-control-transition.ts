@@ -70,13 +70,18 @@ export function goalRequiresCheck(facts: GoalLifecycleFacts): boolean {
   return !["FINISHED", "WAITING_USER", "PAUSED"].includes(reduceGoalLifecycle(facts).policyClass);
 }
 
+export function transitionGoalCheckFailure(snapshot: Pick<GoalControlSnapshot, "facts" | "budgets">, now: string): GoalControlTransition {
+  const state = { noProgressCount: snapshot.budgets.noProgress, inspectionFailureCount: snapshot.budgets.inspectionFailures };
+  if (!goalRequiresCheck(snapshot.facts) || snapshot.facts.main !== undefined) return { ...state,kind: "QUIESCENT" };
+  return { ...state, inspectionFailureCount: state.inspectionFailureCount + 1, kind: "SCHEDULE",
+    nextCheckAt: new Date(Date.parse(now) + GOAL_CHECK_INTERVAL_MILLIS).toISOString() };
+}
+
 export function transitionGoalControl(snapshot: GoalControlSnapshot, event: GoalControlEvent): GoalControlTransition {
+  if (event.kind === "CHECK_FAILED") return transitionGoalCheckFailure(snapshot,event.now);
   const state = { noProgressCount: snapshot.budgets.noProgress, inspectionFailureCount: snapshot.budgets.inspectionFailures };
   if (!goalRequiresCheck(snapshot.facts) || snapshot.facts.main !== undefined) return { ...state,kind: "QUIESCENT" };
   const nextCheckAt = new Date(Date.parse(event.now) + GOAL_CHECK_INTERVAL_MILLIS).toISOString();
-  if (event.kind === "CHECK_FAILED") {
-    return { ...state, inspectionFailureCount: state.inspectionFailureCount + 1, kind: "SCHEDULE", nextCheckAt };
-  }
   const count = snapshot.businessChanged ? 0 : state.noProgressCount;
   const checked = { kind: "SCHEDULE" as const, inspectionFailureCount: 0, noProgressCount: count, nextCheckAt };
   if (snapshot.idleSince !== undefined) {

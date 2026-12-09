@@ -1,3 +1,4 @@
+import { constants } from "node:sqlite";
 import { createRuntimeFixture } from "../support/runtime-fixture";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
 import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store";
@@ -162,6 +163,32 @@ describe("durable goal liveness", () => {
       }
       expect(await store.load('batch-0000')).toMatchObject({ policyClass: "EXPLORING",noProgressCount:0 });
       expect(fixture.database.transaction(db=>db.prepare("SELECT check_failure_count FROM joi_goal_liveness WHERE goal_input_id='batch-0000'").get())).toEqual({check_failure_count:3});
+    } finally { await fixture.close(); }
+  });
+
+  it("records an inspection failure even when evidence coverage cannot be read", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const now = fixture.clock.now().toISOString();
+      fixture.database.transaction(db => db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,created_at,updated_at)
+        VALUES ('failed-inspection','failed-inspection','Synthetic','CONSUMED',?,?)`).run(now,now));
+      const store = new SqliteGoalLivenessStore(fixture.database);
+      fixture.clock.advance(180_000);
+      const checkedAt = fixture.clock.now().toISOString();
+      const identity = (await store.listDue({now:checkedAt,limit:25}))[0];
+      if (identity === undefined) throw new Error("Missing due check");
+      fixture.database.transaction(db => db.setAuthorizer((action,table) =>
+        action === constants.SQLITE_READ && table === "joi_goal_evidence_reads" ? constants.SQLITE_DENY : constants.SQLITE_OK));
+      try {
+        await expect(store.loadCandidate(identity,checkedAt)).rejects.toThrow();
+        await store.failCheck(identity,{now:checkedAt,reasonCode:"goal_inspection_failed"});
+        await store.failCheck(identity,{now:checkedAt,reasonCode:"goal_inspection_failed"});
+      } finally { fixture.database.transaction(db => db.setAuthorizer(null)); }
+      expect(fixture.database.transaction(db => db.prepare(`SELECT check_failure_count,no_progress_count,check_version,next_check_at
+        FROM joi_goal_liveness WHERE goal_input_id='failed-inspection'`).get())).toMatchObject({
+        check_failure_count:1,no_progress_count:0,check_version:identity.checkVersion+1,
+        next_check_at:new Date(Date.parse(checkedAt)+180_000).toISOString(),
+      });
     } finally { await fixture.close(); }
   });
 

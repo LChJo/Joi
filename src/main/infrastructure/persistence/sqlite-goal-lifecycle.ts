@@ -131,6 +131,15 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
   return { goal,work,main,pending,partners,stopState,facts,hasQueue,currentOutcome,noExecution };
 }
 
+/** Failure recording requires current lifecycle facts, not the evidence and resource inspection that may have failed. */
+export function loadGoalCheckFailureSnapshot(db: DatabaseSync, goalId: string, now: string): Pick<GoalCheckCandidate, "epoch" | "checkVersion" | "facts" | "budgets"> | undefined {
+  const observation=loadGoalObservation(db,goalId,now);
+  if (observation===undefined) return undefined;
+  const {goal,facts}=observation;
+  return { epoch:n(goal,"epoch"),checkVersion:n(goal,"check_version"),facts,
+    budgets:{noProgress:n(goal,"no_progress_count"),inspectionFailures:n(goal,"check_failure_count")} };
+}
+
 export function loadGoalCheckCandidate(db: DatabaseSync, goalId: string, now: string, settlingTurnId?: string, capacity?: GoalInspectionCapacityReader): GoalCheckCandidate | undefined {
   const observation=loadGoalObservation(db,goalId,now,settlingTurnId);
   if (observation===undefined) return undefined;
