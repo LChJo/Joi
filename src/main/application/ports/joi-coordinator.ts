@@ -81,6 +81,8 @@ export interface JoiCoordinatorStore {
   deferObsoleteSynthesis?(inputId: string, turnId?: string): Promise<boolean>;
   validateSynthesisState?(inputId: string, draft: GoalSynthesisDraft | undefined, outcome: GoalSynthesisOutcome): Promise<void>;
   completeResolvedAction?(input: { actionId: string; inputId: string; turnId: string }): Promise<void>;
+  /** Match the receipt to this turn, or check for any plan before correcting a rejected dispatch. */
+  hasCommittedDispatch?(turnId: string, planId?: string): Promise<boolean>;
   completeInput(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown>;
   createTurn(input: {
     selectionReason?: string;

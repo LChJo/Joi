@@ -434,6 +434,11 @@ export class JoiCoordinator {
     const replaySafeTool = (name: string) => joiToolCapability(name).effect !== "ACTION" || isGoalSynthesis && name === "turn_complete";
     const pendingReviewEffects = new Map<string, string>();
     const reviewEffects = { unsafe: false };
+    const unverifiedDispatch = () => {
+      replayState.uncertain = true;
+      reviewEffects.unsafe = true;
+      return new DomainError("joi_dispatch_commit_unverified", "Inspect the turn's dispatch plans before continuing. The dispatch receipt could not be verified.");
+    };
     const observedToolCalls = new Set<string>();
     const observationCalls = new Map<string, string>();
     const completedObservations = new Set<string>();
@@ -472,7 +477,7 @@ export class JoiCoordinator {
     };
     let persistingOutcome = false;
     let dispatchFailureReason: string | undefined;
-    const planningRepair = { sourceInvalid: false };
+    const planningRepair: { sourceInvalid: boolean; dispatchReason?: string } = { sourceInvalid: false };
     let prompt = backgroundContext === undefined ? requestText : `Current continuation request:\n${requestText}`;
     if (input.pendingReplySources?.length) {
       prompt += "\nReread the previously classified user replies from goal_read_inputs at source revisions " + input.pendingReplySources.join(", ")
@@ -540,6 +545,7 @@ export class JoiCoordinator {
         // compiler does not narrow them to their initial literals — the assignments that
         // can make them true happen in the stream callback below.
         const pass = { committedOutcome: false, observedToolCalls: 0, finalOutput: false };
+        const dispatch: { receipt?: { planId: string | undefined }; retry?: string } = {};
         const finishedTurnIds = new Set<string>();
         await this.dependencies.runtime.startTurn({
             executionScope: "turn",
@@ -636,18 +642,23 @@ export class JoiCoordinator {
                     committedOutcomeTools.delete("turn_complete");
                   }
                 }
-                if (event.toolName === "work_dispatch" && !committedOutcomeTools.has("work_dispatch")) {
-                  // A committed dispatch is authoritative; a later skipped SDK call cannot undo it.
-                  // Before commitment, a successful correction clears the earlier failure.
-                  dispatchFailureReason = event.isError || event.reasonCode !== undefined
-                    ? event.reasonCode ?? "tool_execution_error"
-                    : undefined;
+                if (event.toolName === "work_dispatch" && dispatch.receipt === undefined && !committedOutcomeTools.has("work_dispatch")) {
+                  // A request for correction says nothing about the replay safety of this turn.
+                  if (event.dispatchRetryRequired && !event.isError) {
+                    dispatch.retry = event.reasonCode ?? "joi_turn_outcome_uncommitted";
+                    dispatchFailureReason = undefined;
+                  } else if (event.isError || event.reasonCode !== undefined) {
+                    dispatchFailureReason = event.reasonCode ?? "tool_execution_error";
+                  } else if (!event.replaySafeRejection) {
+                    dispatch.receipt = { planId: event.dispatchPlanId };
+                    dispatchFailureReason = undefined;
+                  }
                 }
                 if (event.toolName === "partner_create" && event.reasonCode === "partner_template_work_specific") {
                   dispatchFailureReason = event.reasonCode;
                 }
               }
-              if (event.type === "tool_finished" && !event.isError && event.replaySafeRejection !== true && joiToolCapability(event.toolName).outcome === true) {
+              if (event.type === "tool_finished" && event.toolName !== "work_dispatch" && !event.isError && event.replaySafeRejection !== true && joiToolCapability(event.toolName).outcome === true) {
                 committedOutcomeTools.add(event.toolName);
                 pass.committedOutcome = true;
                 if (event.outcome !== undefined) committedTurnOutcome = event.outcome;
@@ -689,6 +700,18 @@ export class JoiCoordinator {
           if (signal?.aborted) throw new DomainError("joi_turn_aborted", "joi turn was canceled.");
           if((dispatchFailureReason===undefined||dispatchFailureReason==='goal_requirements_pending')&&await this.dependencies.store.deferInterjectionTurn?.(inputId,turnId))return;
           if (evidenceRead.inactive) throw new DomainError("goal_evidence_turn_inactive", "This turn can no longer read evidence.");
+          if (dispatchFailureReason === undefined && [...pendingReviewEffects.values()].includes("work_dispatch")) {
+            throw unverifiedDispatch();
+          }
+          if (dispatch.receipt !== undefined) {
+            const planId = dispatch.receipt.planId;
+            if (!planId || !await this.dependencies.store.hasCommittedDispatch?.(turnId, planId)) throw unverifiedDispatch();
+            committedOutcomeTools.add("work_dispatch");
+            pass.committedOutcome = true;
+          } else if (dispatch.retry !== undefined && dispatchFailureReason === undefined && committedOutcomeTools.size === 0) {
+            if (await this.dependencies.store.hasCommittedDispatch?.(turnId) !== false) throw unverifiedDispatch();
+            planningRepair.dispatchReason = dispatch.retry;
+          }
           if (synthesisRejection !== undefined && repair !== "synthesis-disposition") {
             throw new DomainError(synthesisRejection.code, "Synthesis correction requires a valid evidence state.");
           }
@@ -798,7 +821,7 @@ export class JoiCoordinator {
           const synthesisOutcomeCommitted = isGoalSynthesisOutcome(committedTurnOutcome);
           if (((observedToolCalls.size > 0 || !observationState.only) && committedOutcomeTools.size === 0 && !observationState.answerCommitted) || (isGoalSynthesis && !synthesisOutcomeCommitted)) {
             if (completionRepairAttempted) {
-              throw new DomainError("joi_turn_outcome_uncommitted", "The reasoning Turn ended without a committed outcome.");
+              throw new DomainError(planningRepair.dispatchReason ?? "joi_turn_outcome_uncommitted", "The reasoning Turn ended without a committed outcome.");
             }
             completionRepairAttempted = true;
             emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.turn.repair_requested", {
@@ -807,7 +830,9 @@ export class JoiCoordinator {
               observedToolCount: observedToolCalls.size,
               turnId,
             });
-            prompt = isGoalSynthesis ? SYNTHESIS_OUTCOME_REPAIR_PROMPT : planningRepair.sourceInvalid
+            prompt = isGoalSynthesis ? SYNTHESIS_OUTCOME_REPAIR_PROMPT : planningRepair.dispatchReason !== undefined
+              ? OUTCOME_REPAIR_PROMPT + ` Dispatch rejected (${planningRepair.dispatchReason}). Correct only the rejected arguments using the existing evidence. Do not repeat commands, edits, or deliveries. Bind replyActionSources only to exact outstanding delegated actions.`
+              : planningRepair.sourceInvalid
               ? OUTCOME_REPAIR_PROMPT + " goal_requirements_source_invalid: The cited change was not applied. Do not repeat commands or unchanged edits. Reuse the returned READY revision if sufficient. Otherwise read goal_read_inputs and correct only the invalid source span. Preserve all user constraints."
               : OUTCOME_REPAIR_PROMPT;
             repair = "missing-outcome";

@@ -74,6 +74,7 @@ async function dispatchScenario(corrected: boolean) {
       router: { decide: async () => { throw new Error("Synthetic unused router"); } },runtime,
       sources: { selectInitial: async turnId => ({ modelId: "synthetic",modelRevisionId: "synthetic",sourceId: "synthetic",sourceRevisionId: "synthetic",turnId }) },
       store: { loadInput: inbox.loadInput.bind(inbox),createTurn: input => inbox.createTurn({ inputId: input.inputId,turnId: input.turnId,sessionId: input.sessionId,workbenchId: input.workbenchId,createdAt: input.createdAt }),
+        hasCommittedDispatch: async (_turnId, planId) => commits === 1 && planId === "synthetic-plan",
         recordTurnProgress: inbox.recordTurnProgress.bind(inbox),failTurn: inbox.failTurn.bind(inbox),completeInput: inbox.completeInput.bind(inbox),requireClarification: inbox.requireClarification.bind(inbox) } satisfies JoiCoordinatorStore,
     });
     if (corrected) await expect(coordinator.handle("goal")).resolves.toBeUndefined();

@@ -27,7 +27,7 @@ function setup(kind:"requirements"|"capability",corrected:boolean,fallback=false
     ...(kind==="requirements"?{requirements:{ensure:async()=>contract(),load:async()=>contract()} as unknown as GoalRequirementsRepository}:{}),
     router:{decide:async()=>{throw new Error("Synthetic bound goal");}},
     sources:{avoidSource,selectFallback,selectInitial:async turnId=>({turnId,modelId:"synthetic",modelRevisionId:"model",sourceId:"source",sourceRevisionId:"revision",modelCapability:kind==="capability"?"custom-unverified-tools" as const:"release-tested" as const})},
-    store:{loadInput:async()=>({inputId:"goal",body:initial?"你是谁":"Synthetic work",status:"PENDING" as const,workbenchId:"bench",
+    store:{hasCommittedDispatch:async (_turnId,planId)=>planId==="plan",loadInput:async()=>({inputId:"goal",body:initial?"你是谁":"Synthetic work",status:"PENDING" as const,workbenchId:"bench",
       ...(kind==="capability"&&!initial?{continuationPrompt:"Continue existing executable goal"}:{}),...(retryState===undefined?{}:{retryState})}),createTurn,completeInput:complete,failTurn:fail,requireClarification:async()=>undefined},
     runtime:{abort:()=>undefined,followUp:()=>undefined,isRunning:()=>false,restore:async()=>false,rollbackTurn:async()=>true,steer:()=>undefined,waitForIdle:async()=>undefined,
       startTurn:async turn=>{
@@ -36,7 +36,7 @@ function setup(kind:"requirements"|"capability",corrected:boolean,fallback=false
           ready=true;
           const toolName="work_dispatch";
           turn.onEvent?.({type:"tool_started",turnId:turn.turnId,toolName,toolCallId:"dispatch"});
-          turn.onEvent?.({type:"tool_finished",turnId:turn.turnId,toolName,toolCallId:"dispatch",isError:false});
+          turn.onEvent?.({type:"tool_finished",turnId:turn.turnId,toolName,toolCallId:"dispatch",isError:false,dispatchPlanId:"plan"});
         }
         turn.onEvent?.({type:"text_delta",turnId:turn.turnId,delta:"Synthetic visible answer"});
         turn.onEvent?.({type:"turn_finished",turnId:turn.turnId});

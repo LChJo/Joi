@@ -242,8 +242,7 @@ describe("Pi reasoning runtime contract", () => {
       modelId: "fake", modelRevisionId: "fake", sourceId: "fake", sourceRevisionId: "fake", systemPrompt: "POLICY", turnId: "turn",
       onEvent: event => events.push(event) });
     const finished = events.find(event => event.type === "tool_finished");
-    expect(finished).toMatchObject({ isError: false });
-    expect(finished).not.toHaveProperty("reasonCode");
+    expect(finished).toMatchObject({ isError: false, dispatchRetryRequired: true, reasonCode: "partner_not_found" });
     if (proof) expect(finished).toHaveProperty("replaySafeRejection", true);
     else expect(finished).not.toHaveProperty("replaySafeRejection");
   });

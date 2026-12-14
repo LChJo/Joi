@@ -29,6 +29,7 @@ function fixture(tools: { name: string; finished?: boolean; isError?: boolean; r
           turn.onEvent?.({ ...shared, type: "tool_started" });
           if (tool.finished !== false) {
             const event = { ...shared, type: "tool_finished" as const, isError: tool.isError ?? false,
+              ...(tool.name === "work_dispatch" && !tool.isError && !tool.replaySafeRejection ? { dispatchPlanId: "review-plan" } : {}),
               ...(tool.replaySafeRejection === undefined ? {} : { replaySafeRejection: tool.replaySafeRejection }) };
             turn.onEvent?.(event);
           }
@@ -37,6 +38,7 @@ function fixture(tools: { name: string; finished?: boolean; isError?: boolean; r
     },
     sources: { selectInitial: async turnId => ({ modelId: "model", modelRevisionId: "model-r", sourceId: "source", sourceRevisionId: "source-r", turnId }) },
     store: {
+      hasCommittedDispatch: async (_turnId, planId) => planId === "review-plan",
       completeInput: async () => { throw new Error("commit_failed"); }, createTurn: async () => undefined,
       loadInput: async () => ({ body: "Review current evidence", goalInputId: "goal", inputId: reviewInputId, status: "PENDING", workbenchId: "workbench",
         gapFocus: { resultRevision: 1, requirementsRevision: 1, requirementIds: ["target"], repeatedIds: ["target"], outsideLatestScope: ["target"], noProgressCount: 2 } }),

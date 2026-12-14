@@ -314,7 +314,7 @@ export function createJoiReasoningTools(input: {
         ...(submission.started ? {} : { details: { ...output.details, replaySafeRejection: true } }),
       });
       try {
-        return result(await input.work.plan({
+        const plan = await input.work.plan({
           onCommitStart: () => { submission.started = true; },
           ...(arguments_.requirementsRevision === undefined ? {} : { requirementsRevision: arguments_.requirementsRevision }),
           workbenchId: input.workbenchId,
@@ -343,7 +343,8 @@ export function createJoiReasoningTools(input: {
               : { sessionPolicy: item.sessionPolicy === "resident" ? "RESIDENT" as const : "EPHEMERAL" as const }),
             title: item.title,
           })),
-        }), true);
+        });
+        return { ...result(plan, true), details: { dispatchPlanId: plan.dispatchPlanId } };
       } catch (error) {
         const correction = accessFailure("work_dispatch", error) ?? instructionFailure("work_dispatch", error);
         if (correction !== undefined) return rejected(correction);

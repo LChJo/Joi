@@ -202,6 +202,7 @@ describe("goal finalizing recovery", () => {
       });
       const coordinator = new JoiCoordinator({ requirements, clock: fixture.clock, ids: fixture.ids, runtime, workbenches: fixture.workbenches,
         store: { loadInput: id => inbox.loadInput(id), createTurn: turn => inbox.createTurn({ inputId: turn.inputId, turnId: turn.turnId, sessionId: turn.sessionId, workbenchId: turn.workbenchId, createdAt: turn.createdAt }),
+          hasCommittedDispatch: inbox.hasCommittedDispatch.bind(inbox),
           recordTurnProgress: (id, progress) => inbox.recordTurnProgress(id, progress), completeInput: (...args) => inbox.completeInput(...args),
           failTurn: (...args) => inbox.failTurn(...args), requireClarification: (...args) => inbox.requireClarification(...args) },
         router: { decide: () => Promise.reject(new Error("bound goal")) },

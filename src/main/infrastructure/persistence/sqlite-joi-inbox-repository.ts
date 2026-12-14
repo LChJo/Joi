@@ -1320,6 +1320,12 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     this.database.transaction(db => assertGoalTurnCurrent(db,turnId,mode));
   }
 
+  async hasCommittedDispatch(turnId: string, planId?: string): Promise<boolean> {
+    return this.database.transaction(db => planId === undefined
+      ? db.prepare("SELECT 1 FROM dispatch_plans WHERE turn_id=? LIMIT 1").get(turnId) !== undefined
+      : db.prepare("SELECT 1 FROM dispatch_plans WHERE dispatch_plan_id=? AND turn_id=?").get(planId, turnId) !== undefined);
+  }
+
   async finalizeInput(inputId: string, turnId: string, completion?: JoiInputCompletion): Promise<unknown> {
     const now=this.#clock.now().toISOString();
     this.database.transaction(db => {

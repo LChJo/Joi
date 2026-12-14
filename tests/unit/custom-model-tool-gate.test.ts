@@ -158,7 +158,8 @@ describe("custom model tool capability gate", () => {
         prompts.push(turn.prompt);
         const toolName = prompts.length === 1 ? "partner_list_available" : "work_dispatch";
         turn.onEvent?.({ toolCallId: `tool-${String(prompts.length)}`, toolName, turnId: turn.turnId, type: "tool_started" });
-        turn.onEvent?.({ isError: false, toolCallId: `tool-${String(prompts.length)}`, toolName, turnId: turn.turnId, type: "tool_finished" });
+        turn.onEvent?.({ isError: false, toolCallId: `tool-${String(prompts.length)}`, toolName, turnId: turn.turnId, type: "tool_finished",
+          ...(toolName === "work_dispatch" ? { dispatchPlanId: "plan" } : {}) });
       },
       steer: () => undefined, waitForIdle: async () => undefined,
     };
@@ -172,6 +173,7 @@ describe("custom model tool capability gate", () => {
         sourceId: "source", sourceRevisionId: "sr", turnId,
       }) },
       store: {
+        hasCommittedDispatch: async (_turnId, planId) => planId === "plan",
         completeInput: async (inputId) => { completed.push(inputId); }, createTurn: async () => undefined,
         loadInput: async () => ({ workbenchId: "workbench", body: "analyze the stock", inputId: "input", status: "PENDING" }),
         requireClarification: async () => undefined,

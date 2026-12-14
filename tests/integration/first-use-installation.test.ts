@@ -77,6 +77,7 @@ describe("first-use installation and managed dispatch", () => {
         workbenches: fixture.workbenches, workspaces: fixture.workbenchWorkspaces,
         store: {
           loadInput: id => repository.loadInput(id),
+          hasCommittedDispatch: repository.hasCommittedDispatch.bind(repository),
           createTurn: turn => repository.createTurn({ inputId: turn.inputId, turnId: turn.turnId, workbenchId: turn.workbenchId, sessionId: turn.sessionId, createdAt: turn.createdAt }),
           recordTurnProgress: (id, progress) => repository.recordTurnProgress(id, progress),
           completeInput: (id, turnId, completion) => repository.completeInput(id, turnId, completion),

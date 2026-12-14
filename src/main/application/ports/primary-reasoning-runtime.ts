@@ -13,7 +13,8 @@ export type PrimaryReasoningEvent =
   | { type: "final_output"; text: string; messageId?: string; turnId: string }
   | { type: "thinking_delta"; delta: string; turnId: string }
   | { type: "tool_started"; toolCallId: string; toolName: string; turnId: string }
-  | { type: "tool_finished"; isError: boolean; outcome?: JoiReasoningOutcome; synthesisState?: GoalSynthesisDraft; synthesisCorrectionExhausted?: true; synthesisCoverageExhausted?: true; reasonCode?: string; replaySafeRejection?: true; toolCallId: string; toolName: string; turnId: string }
+  | { type: "tool_finished"; isError: boolean; outcome?: JoiReasoningOutcome; synthesisState?: GoalSynthesisDraft; synthesisCorrectionExhausted?: true; synthesisCoverageExhausted?: true; reasonCode?: string; replaySafeRejection?: true;
+      dispatchRetryRequired?: true; dispatchPlanId?: string; toolCallId: string; toolName: string; turnId: string }
   | { type: "turn_finished"; turnId: string };
 
 export interface StartReasoningTurnInput {

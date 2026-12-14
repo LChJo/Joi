@@ -62,11 +62,8 @@ function validateToolNames(tools: AgentTool[]): void {
   }
 }
 
-function safeToolResultReasonCode(result: unknown): string | undefined {
-  const parsed = safeToolResultRecord(result);
-  if (parsed === undefined) return undefined;
-  if (parsed.status === "RETRY_REQUIRED") return undefined;
-  const reasonCode = parsed.reasonCode;
+function safeToolResultReasonCode(parsed: Record<string, unknown> | undefined): string | undefined {
+  const reasonCode = parsed?.reasonCode;
   return typeof reasonCode === "string" && /^[A-Za-z0-9_.:-]{1,80}$/u.test(reasonCode) ? reasonCode : undefined;
 }
 
@@ -364,7 +361,7 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       && safeTurnOutcome(event.toolName, event.result) !== undefined) runtime.completionTerminated = true;
     if (event.type === "tool_execution_end" && ((event.result as { terminate?: unknown } | undefined)?.terminate === true
       || event.toolName === "user_ask" && !event.isError && (event.result as { isError?: unknown } | undefined)?.isError !== true
-      || event.toolName === "work_dispatch" && event.isError && (safeToolResultReasonCode(event.result) !== undefined
+      || event.toolName === "work_dispatch" && event.isError && (safeToolResultReasonCode(safeToolResultRecord(event.result)) !== undefined
         || runtime.dispatchAcceptanceCalls.has(event.toolCallId) && runtime.dispatchAcceptanceFailures >= 2))) {
       runtime.cancelled = true;
       void runtime.session.abort().catch(() => undefined);
@@ -396,9 +393,11 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       // Error text and model-provided content cannot establish this proof.
       const rejectedBeforeExecution = isError && !runtime.validatedToolCalls.has(event.toolCallId)
         && runtime.agent.state.tools.some(tool => tool.name === event.toolName && tool.prepareArguments === undefined);
-      const details = (event.result as { details?: { correctionExhausted?: unknown; synthesisCoverageExhausted?: unknown } } | undefined)?.details;
+      const details = (event.result as { details?: { correctionExhausted?: unknown; synthesisCoverageExhausted?: unknown; dispatchPlanId?: unknown } } | undefined)?.details;
       const correctionExhausted = event.toolName === "turn_complete" && isError && details?.correctionExhausted === true;
-      const reasonCode = safeToolResultReasonCode(event.result)
+      const parsed = safeToolResultRecord(event.result);
+      const retryRequired = parsed?.status === "RETRY_REQUIRED";
+      const reasonCode = (retryRequired && event.toolName !== "work_dispatch" ? undefined : safeToolResultReasonCode(parsed))
         ?? (correctionExhausted ? "goal_synthesis_correction_exhausted" : undefined)
         ?? (isError && runtime.dispatchAcceptanceCalls.has(event.toolCallId) ? "work_acceptance_checks_required" : undefined);
       runtime.dispatchAcceptanceCalls.delete(event.toolCallId);
@@ -408,6 +407,8 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
       mapped = {
         type: "tool_finished",
         isError,
+        ...(event.toolName === "work_dispatch" && retryRequired ? { dispatchRetryRequired: true as const } : {}),
+        ...(event.toolName === "work_dispatch" && typeof details?.dispatchPlanId === "string" ? { dispatchPlanId: details.dispatchPlanId } : {}),
         ...(outcome === undefined ? {} : { outcome }),
         ...(synthesisState === undefined ? {} : { synthesisState }),
         ...(correctionExhausted ? { synthesisCorrectionExhausted: true } : {}),

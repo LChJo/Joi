@@ -18,7 +18,7 @@ const workbench = createWorkbench({
  */
 describe("joi coordinator session rollback", () => {
   function makeCoordinator(options: { failureCode: string; toolError?: boolean; toolName?: string; replaySafeRejection?: true;
-    burst?: number; sourceInvalid?: boolean; scheduled?: boolean;
+    burst?: number; sourceInvalid?: boolean; scheduled?: boolean; receipt?: "missing" | "conflict" | "absent" | "no-verifier";
     calls?: { name: string; id?: string; started?: boolean; finished?: boolean; safe?: true }[] }) {
     const rollbacks: string[] = [];
     const prompts: string[] = [];
@@ -45,6 +45,8 @@ describe("joi coordinator session rollback", () => {
             turn.onEvent?.({ toolCallId: "call_1", toolName: options.toolName, turnId: turn.turnId, type: "tool_started" });
             turn.onEvent?.({ isError: options.toolError ?? false, toolCallId: "call_1", toolName: options.toolName, turnId: turn.turnId, type: "tool_finished",
               ...(options.sourceInvalid ? { reasonCode: "goal_requirements_source_invalid" } : {}),
+              ...(options.receipt === "conflict" ? { dispatchRetryRequired: true as const, reasonCode: "goal_requirements_source_invalid" }
+                : options.toolName === "work_dispatch" && options.receipt !== "absent" ? { dispatchPlanId: "plan" } : {}),
               ...(options.replaySafeRejection === undefined ? {} : { replaySafeRejection: options.replaySafeRejection }) });
           }
           for (const [index, call] of (options.calls ?? []).entries()) {
@@ -58,6 +60,7 @@ describe("joi coordinator session rollback", () => {
       },
       sources: { selectInitial: async (turnId) => ({ modelId: "model", modelRevisionId: "model-r", sourceId: "source", sourceRevisionId: "source-r", turnId }) },
       store: {
+        ...(options.receipt === "no-verifier" ? {} : { hasCommittedDispatch: async () => options.receipt !== "missing" }),
         completeInput: async () => { throw Object.assign(new Error(options.failureCode), { code: options.failureCode }); },
         createTurn: async () => undefined,
         failTurn,
@@ -94,6 +97,21 @@ describe("joi coordinator session rollback", () => {
     const { coordinator, rollbacks } = makeCoordinator({ failureCode: "goal_resume_required" });
     await expect(coordinator.handle("input")).rejects.toMatchObject({ code: "goal_resume_required" });
     expect(rollbacks).toHaveLength(1);
+  });
+
+  it.each(["missing", "conflict", "absent", "no-verifier"] as const)("rejects an unverified dispatch before settlement without granting replay: %s", async receipt => {
+    const h = makeCoordinator({ failureCode: "unexpected_settlement", toolName: "work_dispatch", receipt });
+    await expect(h.coordinator.handle("input")).rejects.toMatchObject({ code: "joi_dispatch_commit_unverified" });
+    expect(h.prompts).toHaveLength(1);
+    expect(h.rollbacks).toEqual([]);
+    expect(h.failTurn).not.toHaveBeenCalledWith("input", expect.any(String), expect.objectContaining({ replaySafe: true }));
+  });
+
+  it("never requests a second dispatch when the first call has no terminal receipt", async () => {
+    const h = makeCoordinator({ failureCode: "unexpected_settlement", calls: [{ name: "work_dispatch", finished: false }] });
+    await expect(h.coordinator.handle("input")).rejects.toMatchObject({ code: "joi_dispatch_commit_unverified" });
+    expect(h.prompts).toHaveLength(1);
+    expect(h.rollbacks).toEqual([]);
   });
 
   it("keeps the transcript of a Turn that committed a side effect", async () => {
