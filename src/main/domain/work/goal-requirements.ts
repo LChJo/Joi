@@ -1,5 +1,12 @@
 import { DomainError } from "../errors.js";
 
+/** A correction identifies the violated source rule without returning the cited text. */
+export class RequirementSourceError extends DomainError {
+  constructor(readonly issue: "INVALID_SPAN" | "QUOTE_MISMATCH" | "AMBIGUOUS_QUOTE" | "UNREAD_SOURCE" | "NEW_CORRECTION_REQUIRED", message: string) {
+    super("goal_requirements_source_invalid", message);
+  }
+}
+
 export interface RequirementSource {
   sourceRevision: number;
   start: number;
@@ -98,7 +105,7 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
       && change.source.start >= previous.source.end && change.source.sourceRevision > current.processedSourceRevision;
     if (!unchanged && (change.source.sourceRevision <= current.processedSourceRevision
       || (previous !== undefined && change.source.sourceRevision <= previous.source.sourceRevision && !laterUnprocessedSpan))) {
-      throw new DomainError("goal_requirements_source_invalid", "Replacing a requirement needs an unprocessed user correction.");
+      throw new RequirementSourceError("NEW_CORRECTION_REQUIRED", "Replacing a requirement needs an unprocessed user correction.");
     }
     if (!unchanged && previous !== undefined && change.explicitUserCorrection !== true) {
       throw new DomainError("goal_requirements_user_correction_required", "Explicitly identify the user's correction before replacing or retiring a requirement.");

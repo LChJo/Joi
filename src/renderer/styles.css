@@ -1218,6 +1218,11 @@ input:disabled, select:disabled { background: var(--wash); color: var(--faint); 
 .sidebar nav button[aria-current="page"] { background: color-mix(in srgb, var(--forest) 11%, var(--paper)); color: var(--forest-dark); font-weight: 700; }
 .sidebar nav svg { width: 19px; height: 19px; }
 .sidebar footer { display: flex; min-height: 44px; align-items: center; gap: 6px; padding: 8px; color: var(--muted); font-size: 11px; }
+.sidebar-version { flex: none; font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sidebar footer:has(.stream-status, .model-health-status) { flex-wrap: wrap; }
+.sidebar footer:has(.stream-status, .model-health-status) .sidebar-version,
+.navigation-collapsed .sidebar-version { order: 1; flex-basis: 100%; }
+.navigation-collapsed .sidebar-version { text-align: center; font-size: 10px; }
 .sidebar footer .icon-button { width: 32px; height: 32px; margin-left: auto; border: 0; }
 .sidebar footer .stream-retry { margin-left: 0; color: var(--amber); }
 .model-health-status { display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; padding: 3px 0; border: 0; background: transparent; color: var(--amber); font: inherit; line-height: 1.5; text-align: left; cursor: pointer; }

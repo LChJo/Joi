@@ -1,7 +1,7 @@
 import type { WorkbenchSummary } from "./workbench-context.js";
 import type { WorkbenchProposalDto } from "../../../shared/joi.js";
 import type { SourceFailureKind } from "../../domain/model-sources/model-source.js";
-import type { GoalSynthesisDraft, GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
+import type { GoalGapFocus, GoalSynthesisDraft, GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import type { GoalEvidenceChangesQuery } from "./goal-evidence.js";
 import type { JoiTurnRetryState } from "./joi-task.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
@@ -27,6 +27,7 @@ export interface JoiGoalContext {
 }
 
 export interface JoiPendingInput {
+  gapFocus?: GoalGapFocus;
   pendingReplySources?: number[];
   goalEpoch?: number;
   intent?: { kind: GoalIntentKind; epoch: number };

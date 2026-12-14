@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
 import { GOAL_REQUIREMENTS_MAX_CHARS, type GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
-import { mergeGoalRequirements, type GoalRequirements, type RequirementSource, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
+import { mergeGoalRequirements, RequirementSourceError, type GoalRequirements, type RequirementSource, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import { DomainError } from "../../domain/errors.js";
 
 import { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady } from "./sqlite-goal-requirements.js";
@@ -159,7 +159,7 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
         const source = db.prepare("SELECT body, read_offset FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision = ?")
           .get(input.goalInputId, sourceRevision) as { body: string; read_offset: number } | undefined;
         if (source === undefined || !Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > source.body.length
-          || end > source.read_offset || sourceRevision > current.sourceRevision) throw new DomainError("goal_requirements_source_invalid", "Cite a valid, read span in this goal's trusted user input.");
+          || end > source.read_offset || sourceRevision > current.sourceRevision) throw new RequirementSourceError("INVALID_SPAN", "Cite a valid, read span in this goal's trusted user input.");
       }
       const repairs = input.expiredExecutionRepairs ?? [];
       if (repairs.length > 0) {
@@ -212,13 +212,15 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       if (loadGoalRequirements(db, input.goalInputId, input.workbenchId) === null) throw new DomainError("goal_requirements_unavailable", "Initialize this goal first.");
       const row = db.prepare("SELECT body, read_offset FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND source_revision = ?")
         .get(input.goalInputId, input.sourceRevision) as { body: string; read_offset: number } | undefined;
-      if (row === undefined || input.quote.trim() === "" || input.quote.length > 1000) throw new DomainError("goal_requirements_source_invalid", "Cite a bounded exact quote from a trusted user source.");
+      if (row === undefined || input.quote.trim() === "" || input.quote.length > 1000) throw new RequirementSourceError("INVALID_SPAN", "Cite a bounded exact quote from a trusted user source.");
       const start = input.start ?? row.body.indexOf(input.quote);
       const end = start + input.quote.length;
-      if (start < 0 || !Number.isInteger(start) || end > row.read_offset || row.body.slice(start, end) !== input.quote
-        || (input.start === undefined && row.body.includes(input.quote, start + 1))) {
-        throw new DomainError("goal_requirements_source_invalid", "The quote must identify one read span; provide its start offset when it appears more than once.");
-      }
+      if (row.read_offset < row.body.length && (start < 0 || end > row.read_offset))
+        throw new RequirementSourceError("UNREAD_SOURCE", "Read the remaining source pages before citing a span.");
+      if (start < 0 || !Number.isInteger(start) || end > row.read_offset || row.body.slice(start, end) !== input.quote)
+        throw new RequirementSourceError("QUOTE_MISMATCH", "Use an exact quote and its UTF-16 start offset from a read page.");
+      if (input.start === undefined && row.body.includes(input.quote, start + 1))
+        throw new RequirementSourceError("AMBIGUOUS_QUOTE", "The quote occurs more than once. Provide its UTF-16 start offset.");
       return { sourceRevision: input.sourceRevision, start, end };
     });
   }

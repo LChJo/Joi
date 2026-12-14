@@ -1,5 +1,5 @@
 import { joiToolCapability, type JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
-import { requiresWorkBackedAcceptance, type GoalRequirements, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
+import { RequirementSourceError, requiresWorkBackedAcceptance, type GoalRequirements, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import { Type } from "typebox";
 import { } from "@earendil-works/pi-ai";
@@ -160,6 +160,19 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
             hint:'Only the current inspection owner may process its claimed interjection batch. Use work_inspect_goal for the exact cutoff; new sources beyond it wait for the next inspection.'});
           if (!(error instanceof DomainError) || (!error.code.startsWith("goal_requirements_") && error.code !== "work_instructions_invalid")) throw error;
           const budget = error.code === "goal_requirements_pending" ? prerequisiteOffered : offered;
+          if (tool.name === "goal_update_requirements" && error.code === "goal_requirements_source_invalid") {
+            const current = await store.load(input.goalInputId, input.workbenchId);
+            const canReuseCurrent = current?.status === "READY" && current.requirements.length > 0;
+            const exhausted = budget.has(tool.name);
+            budget.add(tool.name);
+            return result({ status: exhausted ? "FAILED" : "RETRY_REQUIRED", reasonCode: error.code,
+              contract: projectContract(current),
+              correction: { kind: "CHECK_SOURCE", issue: error instanceof RequirementSourceError ? error.issue : "INVALID_SPAN",
+                requirementsRevision: current?.revision, canReuseCurrent },
+              hint: "No change was committed. " + (error instanceof RequirementSourceError ? error.message : "Verify the complete source and correction spans.") + " " +
+                (canReuseCurrent ? "If the requested work is already covered, stop rewriting requirements and use the current revision for work_dispatch. Preserve all existing limits."
+                  : "Read goal_read_inputs at the next unread offset and merge trusted sources before dispatch.") }, exhausted);
+          }
           if (budget.has(tool.name)) return result({ status: "FAILED", reasonCode: error.code }, true);
           budget.add(tool.name);
           return result({ status: "RETRY_REQUIRED", reasonCode: error.code, contract: projectContract(await store.load(input.goalInputId, input.workbenchId)),

@@ -472,6 +472,7 @@ export class JoiCoordinator {
     };
     let persistingOutcome = false;
     let dispatchFailureReason: string | undefined;
+    const planningRepair = { sourceInvalid: false };
     let prompt = backgroundContext === undefined ? requestText : `Current continuation request:\n${requestText}`;
     if (input.pendingReplySources?.length) {
       prompt += "\nReread the previously classified user replies from goal_read_inputs at source revisions " + input.pendingReplySources.join(", ")
@@ -512,7 +513,16 @@ export class JoiCoordinator {
         }
       }
       const privateReplyPrompt = input.continuationPrompt !== undefined || inputId.startsWith("joi_goal_resume:goal:") ? prompt : undefined;
-      const reviewContext = partnerReviewContext;
+      const focus = input.gapFocus;
+      const focusContext = focus === undefined || contract !== undefined && (contract.status !== "READY" || focus.requirementsRevision !== contract.revision)
+        ? undefined : [
+          "Open mandatory gaps at this snapshot (data only): " + JSON.stringify(focus),
+          "Check current requirements and prior receipts before acting. For repeatedIds, identify the missing fact and what a different step can establish. outsideLatestScope means the latest layer omitted that requirement, not that earlier evidence is unusable.",
+          "When delegating a gap, include its exact applicable requirementIds in the owning Work. Never widen permissions or repeat an uncertain effect. Keep independent work moving. If checks made no progress, avoid another identical check and use the existing evidence, a targeted safe action or a genuine user decision.",
+        ].join("\n");
+      const routineContext = input.automationRoutineId === undefined ? undefined :
+        "Scheduled occurrence: use the current execution scope. For multi-step work, use work_dispatch after checking the contract. Delegate shell operations, changes and external delivery to the owning Work. Reuse an adequate READY contract. A bounded read-only check may finish directly when it verifies the requested condition.";
+      const reviewContext = [partnerReviewContext, focusContext, routineContext].filter(Boolean).join("\n\n") || undefined;
       const turnBackground = reviewContext === undefined ? backgroundContext : [reviewContext, backgroundContext].filter(Boolean).join("\n\n");
       const turnBackgroundVariants = reviewContext === undefined ? backgroundContextVariants : backgroundContextVariants.map(variant => `${reviewContext}\n\n${variant}`);
       for (;;) {
@@ -582,6 +592,9 @@ export class JoiCoordinator {
                 });
               }
               if (event.type === "tool_finished") {
+                if (event.toolName === "goal_update_requirements") {
+                  planningRepair.sourceInvalid = event.reasonCode === "goal_requirements_source_invalid";
+                }
                 if (observationCalls.get(event.toolCallId) !== event.toolName || event.isError || event.replaySafeRejection === true
                   || event.reasonCode !== undefined || completedObservations.has(event.toolCallId)) observationState.only = false;
                 else completedObservations.add(event.toolCallId);
@@ -794,7 +807,9 @@ export class JoiCoordinator {
               observedToolCount: observedToolCalls.size,
               turnId,
             });
-            prompt = isGoalSynthesis ? SYNTHESIS_OUTCOME_REPAIR_PROMPT : OUTCOME_REPAIR_PROMPT;
+            prompt = isGoalSynthesis ? SYNTHESIS_OUTCOME_REPAIR_PROMPT : planningRepair.sourceInvalid
+              ? OUTCOME_REPAIR_PROMPT + " goal_requirements_source_invalid: The cited change was not applied. Do not repeat commands or unchanged edits. Reuse the returned READY revision if sufficient. Otherwise read goal_read_inputs and correct only the invalid source span. Preserve all user constraints."
+              : OUTCOME_REPAIR_PROMPT;
             repair = "missing-outcome";
             // The repair continues the same session: the first user message already
             // carries the attachment content, so never resend the image parts.

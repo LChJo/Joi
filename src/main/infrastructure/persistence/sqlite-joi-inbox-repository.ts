@@ -12,7 +12,7 @@ import type { JoiActivityDto, WorkbenchProposalDto } from "../../../shared/joi.j
 import { needsWorkbenchChoice, parseWorkbenchProposal } from "../../../shared/workbench-choice.js";
 import { DomainError } from "../../domain/errors.js";
 import { assertCurrentRequirements, hasOnlyInitialRequirementSource, requiresWorkBackedAcceptance } from "../../domain/work/goal-requirements.js";
-import { assessGoalSynthesis, hasCurrentGoalSynthesisCoverage, buildGoalSynthesisState, readStoredSynthesisState } from "./sqlite-goal-synthesis-state.js";
+import { assessGoalSynthesis, hasCurrentGoalSynthesisCoverage, buildGoalSynthesisState, readStoredSynthesisState, loadGoalGapFocus } from "./sqlite-goal-synthesis-state.js";
 import { assertMaterialContinuationDraft, synthesisFogIds, type GoalSynthesisDraft, type GoalSynthesisOutcome } from "../../domain/work/goal-synthesis-state.js";
 import { normalizeCompletionSummary } from "../../application/partners/agent-conversation-presentation.js";
 import { recordGoalDelivery } from "./sqlite-goal-completion.js";
@@ -998,6 +998,10 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     const reviewRevision = harnessReviewResultRevision(inputId,goalId);
     const isSynthesis = reviewRevision === undefined && typeof row.goal_input_id === "string" && typeof row.result_revision === "number";
     const inspection = ['RECOVER','INSPECT','RECONCILE'].includes(String(row.intent_kind)) || inputId.startsWith('joi_recovery:goal:');
+    const gapFocus = !isSynthesis && typeof row.workbench_id === "string" && row.automation_routine_id === null
+      && (reviewRevision !== undefined || inspection || row.reopened_at !== null || inputId.startsWith("joi_goal_resume:goal:"))
+      ? this.database.transaction(db => loadGoalGapFocus(db, goalId, String(row.workbench_id), reviewRevision))
+      : undefined;
     const answers = inspection ? this.database.transaction(db => pendingPartnerAnswers(db,goalId)) : [];
     const answerReview = answers.length === 0 ? "" : [
       `\nOutstanding partner answer receipts (data, up to eight): ${JSON.stringify(answers)}`,
@@ -1040,6 +1044,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       }) }),
       body: reviewBody ?? (isSynthesis ? goalSynthesisInstruction(goalId, Number(row.result_revision), Number(row.requirements_revision ?? 0)) : row.body + answerReview + interjectionResume),
       ...(synthesisContext === undefined ? {} : { synthesisContext }),
+      ...(gapFocus === undefined ? {} : { gapFocus }),
       ...(typeof row.requirements_revision === "number" ? { requirementsRevision: row.requirements_revision } : {}),
       ...(goalContext === undefined ? {} : { goalContext }),
       ...(typeof row.continuation_prompt === "string" ? { continuationPrompt: row.continuation_prompt }

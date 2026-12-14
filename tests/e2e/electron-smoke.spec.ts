@@ -1,7 +1,7 @@
 import { setDesktopTestLocale } from "./locale";
 import { _electron as electron, expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -99,6 +99,8 @@ async function sidebarAppearance(page: Page) {
 
 async function expectStableSidebar(page: Page): Promise<void> {
   const navigation = page.getByRole("navigation", { name: "主导航" });
+  const { version } = JSON.parse(await readFile("package.json", "utf8")) as { version: string };
+  const label = page.locator(".sidebar footer .sidebar-version");
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
     for (const width of [1280, 960, 768]) {
@@ -106,6 +108,9 @@ async function expectStableSidebar(page: Page): Promise<void> {
       await navigation.getByRole("button", { exact: true, name: "joi" }).click();
       await expect(page.locator(".joi-home")).toBeVisible();
       const baseline = await sidebarAppearance(page);
+      await expect(label).toHaveText(`v${version}`);
+      await expect(label).toBeInViewport();
+      expect(await label.evaluate(node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().bottom > window.innerHeight - 90)).toBe(true);
       for (const label of ["工作台", "搭档", "定时任务", "设置", "统计", "已归档", "joi"]) {
         await navigation.getByRole("button", { exact: true, name: label }).click();
         await expect(navigation.locator('[aria-current="page"]')).toHaveText(label);

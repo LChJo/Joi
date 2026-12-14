@@ -1261,7 +1261,7 @@ function GoalStatusBadge({ goal }: { goal: JoiGoalCardDto }) {
       : goal.recovery?.phase === "QUEUED" ? t("home.synthesisQueued") : goalStatusLabel(status);
   const active=goal.lifecycle===undefined ? ACTIVE_GOAL_STATUSES.has(status) : goal.lifecycle.executionState==='EXECUTING'
     && !['PAUSED','WAITING_USER','FINISHED'].includes(goal.lifecycle.policyClass);
-  const execution = goal.lifecycle?.executionState === "QUEUED" && !['PAUSED','WAITING_USER','FINISHED'].includes(goal.lifecycle.policyClass)
+  const execution = (goal.lifecycle?.executionState === "QUEUED" || goal.lifecycle?.executionState === "SCHEDULED" && goal.lifecycle.policyClass === "EXPLORING") && !['PAUSED','WAITING_USER','FINISHED'].includes(goal.lifecycle.policyClass)
     ? goalLifecycleExecutionLabel(goal.lifecycle) : undefined;
   return <span className={`joi-goal-status ${status.toLowerCase()}`}>{active ? <i aria-hidden="true" className="joi-goal-status-dot" /> : null}{label}{execution !== undefined && execution !== label ? ` · ${execution}` : null}</span>;
 }
@@ -1300,7 +1300,8 @@ function GoalProgress({ goal, onInterject, showWorkspaceWaitReasons = true }: { 
     : goal.work.total === 0 ? 0 : Math.round((settled / goal.work.total) * 100);
   // A count of "6/11" hides what the other five are: the reader cannot tell a running Work from a
   // failed one, or a failure that a replacement already answered from one that is still open.
-  const parts: string[] = [`${String(goal.agentCount)} Agent`];
+  const parts: string[] = [goal.work.completed + goal.work.failed > 0
+    ? t("home.totalAgents", { count: goal.agentCount }) : `${String(goal.agentCount)} Agent`];
   const resolvedFailures = goal.work.failedResolved ?? 0;
   if (goal.work.completed > 0) parts.push(t("home.valueWorkCompleted", { p0: String(goal.work.completed) }));
   if (goal.work.failed > 0) {

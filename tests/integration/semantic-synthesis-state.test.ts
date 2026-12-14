@@ -1,6 +1,8 @@
 import { assessGoalSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-synthesis-state.js";
 import path from "node:path";
 import { createGoalEvidenceFixture } from "../support/goal-evidence-fixture.js";
+import { SqliteAutomationStore } from "../../src/main/infrastructure/persistence/sqlite-automation-store.js";
+import { AutomationService } from "../../src/main/application/automation/automation-service.js";
 import { SqliteGoalEvidenceRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-evidence-repository.js";
 import { Type } from "typebox";
 import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type FauxResponseFactory } from "@earendil-works/pi-ai";
@@ -23,6 +25,60 @@ const state = { version: 1 as const,
   conflicts: [{ description: "CONFLICT_REQUIRES_REVIEW", resultIds: ["result-1", "result-2"] }] };
 
 describe("semantic incremental synthesis state", () => {
+  it("RUN-04 separates a repeated scoped obligation from unrelated evidence and advisory gaps", async () => {
+    const f = await createGoalEvidenceFixture([{}, {}]);
+    try {
+      const now = f.clock.now().toISOString();
+      const reviewId = "joi_harness_review:goal:goal:r2:q1";
+      const draft = (resultRevision: number) => JSON.stringify({ version: 1, source: "MODEL", resultRevision,
+        requirementsRevision: 1, claims: [], conflicts: [], unresolved: [
+          { description: "Check target", requirementIds: ["target"], resultIds: [] },
+          { description: "Extra", requirementIds: ["extra"], resultIds: [], advisory: true },
+        ] });
+      f.database.transaction(db => {
+        db.prepare("INSERT INTO joi_goal_requirements VALUES ('goal',?,1,0)").run(f.workbenchId);
+        db.prepare("INSERT INTO joi_goal_requirement_snapshots VALUES ('goal',1,?)").run(JSON.stringify(["target","extra"].map(id =>
+          ({ id, kind: "CONSTRAINT", mandatory: id === "target", scope: "SCOPED", text: id, source: { sourceRevision: 1, start: 0, end: 1 } }))));
+        db.exec(`UPDATE partner_runs SET requirements_revision=1,requirement_ids_json='["extra"]';
+          UPDATE joi_goal_result_sets SET synthesized_revision=revision,synthesized_requirements_revision=1;
+          UPDATE joi_turns SET status='COMPLETED' WHERE turn_id='synthesis-turn';
+          UPDATE joi_inbox_messages SET status='CONSUMED';`);
+        db.prepare(`INSERT INTO joi_goal_outcomes(input_id,result_revision,requirements_revision,completion_summary,disposition,completed_at,updated_at,synthesis_state_json)
+          VALUES ('goal',2,1,'summary','CONTINUE',?,?,?)`).run(now, now, draft(2));
+        db.prepare(`INSERT OR REPLACE INTO joi_goal_outcome_history(goal_input_id,result_revision,requirements_revision,disposition,completion_summary,completed_at,synthesis_state_json)
+          VALUES ('goal',1,1,'CONTINUE','summary',?,?)`).run(now, draft(1));
+        db.prepare(`INSERT INTO joi_inbox_messages(input_id,goal_input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+          VALUES (?,'goal','review','review','PENDING',?,?,?)`).run(reviewId, f.workbenchId, now, now);
+      });
+      const focus = { resultRevision: 2, requirementsRevision: 1, requirementIds: ["target"],
+        repeatedIds: ["target"], outsideLatestScope: ["target"] };
+      expect(await f.inbox.loadInput(reviewId)).toMatchObject({ gapFocus: focus });
+      f.database.transaction(db => {
+        db.exec("UPDATE joi_goal_outcomes SET disposition='ACCEPTED_WITH_GAPS'");
+        db.prepare("UPDATE joi_inbox_messages SET reopened_at=?,status='PENDING' WHERE input_id='goal'")
+          .run(new Date(Date.parse(now) + 1000).toISOString());
+      });
+      expect(await f.inbox.loadInput("goal")).toMatchObject({ gapFocus: focus });
+      f.database.transaction(db => {
+        db.exec("UPDATE joi_goal_outcomes SET disposition='CONTINUE'");
+        db.exec("UPDATE joi_inbox_messages SET reopened_at=NULL,status='CONSUMED' WHERE input_id='goal'");
+      });
+      f.database.transaction(db => db.exec(`UPDATE partner_runs SET requirement_ids_json='["target"]'`));
+      expect(await f.inbox.loadInput(reviewId)).toMatchObject({ gapFocus: { ...focus, outsideLatestScope: [] } });
+      f.database.transaction(db => db.exec("UPDATE joi_goal_result_sets SET revision=3"));
+      expect(await f.inbox.loadInput(reviewId)).not.toHaveProperty("gapFocus");
+      const service = new AutomationService({ clock: f.clock, ids: f.ids, store: new SqliteAutomationStore(f.database), workbenches: f.workbenches });
+      const routine = await service.create({ frequency: { kind: "interval", hours: 1 }, name: "Recurring", prompt: "Check", workbenchId: f.workbenchId });
+      const later = new Date(Date.parse(now) + 3600_000).toISOString();
+      f.database.transaction(db => {
+        db.exec("UPDATE joi_goal_result_sets SET revision=2");
+        db.prepare(`INSERT INTO joi_automation_runs(run_id,routine_id,input_id,occurrence_at,idempotency_key,triggered_at,queued_at,status,result,execution_sequence)
+          VALUES ('run',?,'goal',?,'run-key',?,?,'RUNNING','RUNNING',1)`).run(routine.routineId,later,later,later);
+      });
+      expect(await f.inbox.loadInput(reviewId)).not.toHaveProperty("gapFocus");
+    } finally { await f.close(); }
+  });
+
   it("keeps four verified planned stages moving without charging any continuation round", async () => {
     const fixture = await createGoalEvidenceFixture([{}, {}, {}, {}]);
     const now = fixture.clock.now().toISOString();

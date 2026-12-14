@@ -2,8 +2,43 @@ import type { DatabaseSync } from "node:sqlite";
 import { DomainError } from "../../domain/errors.js";
 import { parseWorkHandoff } from "../../domain/work/work-handoff.js";
 import { sameGoalRequirement, type GoalRequirement, type GoalRequirements } from "../../domain/work/goal-requirements.js";
-import { GoalSynthesisCoverageError, hasNewMandatoryDelivery, hasRepeatedSynthesisGaps, parseGoalSynthesisDraft, synthesisFogIds, type GoalSynthesisCoverageIssues, type GoalSynthesisDraft, type GoalSynthesisState } from "../../domain/work/goal-synthesis-state.js";
+import { GoalSynthesisCoverageError, goalGapFocus, hasNewMandatoryDelivery, hasRepeatedSynthesisGaps, parseGoalSynthesisDraft, synthesisFogIds, type GoalGapFocus, type GoalSynthesisCoverageIssues, type GoalSynthesisDraft, type GoalSynthesisState } from "../../domain/work/goal-synthesis-state.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
+
+/** Compare adjacent committed layers within a scheduled occurrence, including explicit retries. */
+export function loadGoalGapFocus(db: DatabaseSync, goalId: string, workbenchId: string, reviewRevision?: number): GoalGapFocus | undefined {
+  const row = db.prepare(`WITH cycle AS (SELECT MAX(queued_at) AS occurrence FROM joi_automation_runs WHERE input_id=?)
+    SELECT o.result_revision,o.requirements_revision,o.synthesis_state_json,
+      COALESCE(l.no_progress_count,0) AS no_progress,cycle.occurrence
+    FROM joi_goal_outcomes o JOIN joi_goal_result_sets s ON s.original_input_id=o.input_id
+    JOIN joi_inbox_messages g ON g.input_id=o.input_id CROSS JOIN cycle
+    JOIN joi_goal_requirements q ON q.goal_input_id=o.input_id AND q.workbench_id=? AND q.revision=o.requirements_revision
+    LEFT JOIN joi_goal_liveness l ON l.goal_input_id=o.input_id
+    WHERE o.input_id=? AND s.revision=o.result_revision AND s.synthesized_revision=s.revision
+      AND (o.disposition IN ('CONTINUE','BLOCKED') OR (o.disposition='ACCEPTED_WITH_GAPS' AND g.reopened_at>o.completed_at))
+      AND o.completed_at>=COALESCE(cycle.occurrence,'')`).get(goalId,workbenchId,goalId);
+  if (!row || reviewRevision !== undefined && reviewRevision !== row.result_revision) return undefined;
+  const current = readStoredSynthesisState(row.synthesis_state_json);
+  if (!current || current.resultRevision !== row.result_revision || current.requirementsRevision !== row.requirements_revision) return undefined;
+  const contract = loadGoalRequirements(db,goalId,workbenchId);
+  if (contract?.status !== "READY") return undefined;
+  const prior = db.prepare(`SELECT result_revision,disposition,synthesis_state_json FROM joi_goal_outcome_history
+    WHERE goal_input_id=? AND result_revision<? AND completed_at>=? ORDER BY result_revision DESC LIMIT 1`)
+    .get(goalId,current.resultRevision,row.occurrence ?? "");
+  const previous = prior?.disposition === "CONTINUE" || prior?.disposition === "BLOCKED" || prior?.disposition === "ACCEPTED_WITH_GAPS"
+    ? readStoredSynthesisState(prior.synthesis_state_json) : undefined;
+  const scopes = db.prepare(`SELECT p.requirements_revision,p.requirement_ids_json FROM joi_goal_result_members m
+    JOIN partner_result_events e ON e.event_id=m.event_id JOIN partner_runs p ON p.run_id=e.run_id
+    JOIN work_items w ON w.work_id=p.work_id AND w.input_id=m.original_input_id
+    WHERE m.original_input_id=? AND m.revision>? AND m.revision<=? AND p.created_at>=?`)
+    .all(goalId,prior?.result_revision ?? current.resultRevision-1,current.resultRevision,row.occurrence ?? "");
+  const selections = scopes.map(run => run.requirements_revision === current.requirementsRevision
+    ? resultRequirementIds(run.requirement_ids_json) : undefined);
+  const latestScope = selections.length > 0 && selections.every(selection => selection !== undefined)
+    ? new Set(selections.flat()) : undefined;
+  return goalGapFocus(current, previous?.resultRevision === prior?.result_revision ? previous : undefined,
+    contract.requirements, latestScope, Number(row.no_progress));
+}
 
 export function readStoredSynthesisState(value: unknown): GoalSynthesisState | undefined {
   if (typeof value !== "string") return undefined;

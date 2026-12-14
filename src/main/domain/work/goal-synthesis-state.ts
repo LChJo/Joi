@@ -36,6 +36,32 @@ export interface GoalSynthesisState extends Omit<GoalSynthesisDraft, "claims"> {
 
 type RequirementImportance = Pick<GoalRequirement, "id" | "mandatory">;
 
+/** Private planning guidance. A scope match alone is never evidence of completion. */
+export interface GoalGapFocus {
+  resultRevision: number;
+  requirementsRevision: number;
+  requirementIds: string[];
+  repeatedIds: string[];
+  outsideLatestScope: string[];
+  noProgressCount: number;
+}
+
+export function goalGapFocus(current: GoalSynthesisState, previous: GoalSynthesisState | undefined,
+  requirements: readonly RequirementImportance[], latestScope: ReadonlySet<string> | undefined, noProgressCount: number): GoalGapFocus | undefined {
+  if (current.source !== "MODEL") return undefined;
+  const mandatory = new Set(requirements.filter(item => item.mandatory).map(item => item.id));
+  const ids = (state: GoalSynthesisState) => new Set(materialSynthesisGaps(state, requirements)
+    .flatMap(item => item.requirementIds ?? []).filter(id => mandatory.has(id)));
+  const earlier = previous?.source === "MODEL" && previous.requirementsRevision === current.requirementsRevision
+    && previous.resultRevision < current.resultRevision ? ids(previous) : new Set<string>();
+  const all = [...ids(current)];
+  if (!all.length) return undefined;
+  const requirementIds = all.sort((a,b) => Number(earlier.has(b)) - Number(earlier.has(a))).slice(0,24);
+  return { resultRevision: current.resultRevision, requirementsRevision: current.requirementsRevision,
+    requirementIds, repeatedIds: requirementIds.filter(id => earlier.has(id)), noProgressCount,
+    outsideLatestScope: latestScope === undefined ? [] : requirementIds.filter(id => !latestScope.has(id)) };
+}
+
 function materialSynthesisGaps(draft: GoalSynthesisDraft, requirements?: readonly RequirementImportance[]) {
   const optional = new Set(requirements?.filter(requirement => !requirement.mandatory).map(requirement => requirement.id));
   return [

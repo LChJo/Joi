@@ -35,6 +35,10 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
       WITH runnable AS NOT MATERIALIZED (
         SELECT i.input_id, i.goal_input_id, i.created_at, i.status,i.turn_failure_count,i.turn_failed_at,
                i.turn_failure_reason_code,i.turn_retry_at,i.session_generation,i.turn_retry_epoch,
+               (i.goal_input_id IS NOT NULL AND i.workbench_id IS NOT NULL
+                 AND instr(i.input_id,'joi_harness_review:goal:' || i.goal_input_id || ':r') = 1
+                 AND EXISTS (SELECT 1 FROM joi_inbox_messages g WHERE g.input_id=i.goal_input_id
+                   AND g.workbench_id=i.workbench_id AND g.goal_input_id IS NULL)) AS review_turn,
                (i.goal_input_id IS NOT NULL AND i.workbench_id IS NOT NULL AND i.result_revision IS NOT NULL
                  AND i.input_id GLOB 'joi_result_input:goal:*') AS synthesis_turn,
                EXISTS (SELECT 1 FROM joi_goal_execution_gates gate
@@ -47,7 +51,9 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
           FROM joi_inbox_messages i WHERE ${JOI_RUNNABLE_INPUT_SQL}
           AND NOT (${STALE_GOAL_SYNTHESIS_SQL}) AND NOT (${GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL})
       )
-      SELECT * FROM (SELECT * FROM runnable WHERE synthesis_turn = 0 ORDER BY goal_resume DESC, created_at, input_id LIMIT 50)
+      SELECT * FROM (SELECT * FROM runnable WHERE synthesis_turn = 0 AND review_turn = 0 ORDER BY goal_resume DESC, created_at, input_id LIMIT 50)
+      UNION ALL
+      SELECT * FROM (SELECT * FROM runnable WHERE review_turn = 1 ORDER BY created_at, input_id LIMIT 50)
       UNION ALL
       SELECT * FROM (SELECT * FROM runnable WHERE synthesis_turn = 1 ORDER BY created_at, input_id LIMIT 50)
       ORDER BY goal_resume DESC, created_at, input_id`).all()) as Row[])
@@ -56,6 +62,7 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
         inputId: textValue(row, "input_id"),
         ...(typeof row.goal_input_id === "string" ? { goalInputId: row.goal_input_id } : {}),
         ...(row.synthesis_turn === 1 ? { synthesis: true } : {}),
+        ...(row.review_turn === 1 ? { review: true } : {}),
         ...(row.goal_resume === 1 ? { goalResume: true } : {}),
         requiresModelSource: row.requires_model_source !== 0,
         retryState: joiTurnRetryState(row),

@@ -16,6 +16,7 @@ const REASON_KEYS={ goal_queue_stalled: "home.lifecycleQueueStalled",goal_no_pro
   main_turn_stop_unconfirmed: "home.lifecycleStopUnconfirmedPaused" } as const;
 
 export function goalLifecycleLabel(lifecycle: JoiGoalLifecycleDto): string {
+  if (lifecycle.policyClass === "EXPLORING" && (lifecycle.executionState === "SCHEDULED" || lifecycle.executionState === "QUEUED")) return t("home.stateCheck");
   if (lifecycle.policyClass==='PAUSED') return t(lifecycle.detailedState==='USER_PAUSED' ? "home.lifecycleUserPaused" : "home.lifecyclePaused");
   if (lifecycle.policyClass==='WAITING_USER') return t(lifecycle.detailedState==='NEEDS_SUPPLEMENT' ? "home.lifecycleNeedsSupplement" : POLICY_KEYS.WAITING_USER);
   const key=lifecycle.detailedState in DETAIL_KEYS ? DETAIL_KEYS[lifecycle.detailedState as keyof typeof DETAIL_KEYS] : undefined;

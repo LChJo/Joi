@@ -7840,6 +7840,20 @@
     "description": "Goal lifecycle",
     "placeholders": {}
   },
+  "homeStateCheck": "Status check",
+  "@homeStateCheck": {
+    "description": "Queued or scheduled check of a goal",
+    "placeholders": {}
+  },
+  "homeTotalAgents": "{count, plural, one {{count} agent in total} other {{count} agents in total}}",
+  "@homeTotalAgents": {
+    "description": "Cumulative agent sessions across all runs of one goal",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
   "homeLifecycleNeedsSupplement": "Incomplete (supplement needed)",
   "@homeLifecycleNeedsSupplement": {
     "description": "Goal continuation needs user input after ineffective recovery",

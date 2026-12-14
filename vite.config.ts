@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
+import manifest from "./package.json" with { type: "json" };
 
 function developmentCsp(): Plugin {
   const nonce = randomBytes(18).toString("base64");
@@ -15,6 +16,7 @@ function developmentCsp(): Plugin {
 }
 
 export default defineConfig({
+  define: { "import.meta.env.JOI_VERSION": JSON.stringify(manifest.version) },
   base: "./",
   plugins: [react(), developmentCsp()],
   root: ".",

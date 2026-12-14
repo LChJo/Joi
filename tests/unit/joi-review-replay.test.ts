@@ -12,6 +12,7 @@ const workbench = createWorkbench({
 });
 
 function fixture(tools: { name: string; finished?: boolean; isError?: boolean; replaySafeRejection?: true }[]) {
+  const contexts: (string | undefined)[] = [];
   const failTurn = vi.fn(async () => undefined);
   let pass = 0;
   const coordinator = new JoiCoordinator({
@@ -22,6 +23,7 @@ function fixture(tools: { name: string; finished?: boolean; isError?: boolean; r
       abort: () => undefined, followUp: () => undefined, isRunning: () => false, restore: async () => false,
       rollbackTurn: async () => true, steer: () => undefined, waitForIdle: async () => undefined,
       startTurn: async turn => {
+        contexts.push(turn.backgroundContext);
         if (pass++ === 0) for (const [index, tool] of tools.entries()) {
           const shared = { toolCallId: `call-${String(index)}`, toolName: tool.name, turnId: turn.turnId };
           turn.onEvent?.({ ...shared, type: "tool_started" });
@@ -36,14 +38,25 @@ function fixture(tools: { name: string; finished?: boolean; isError?: boolean; r
     sources: { selectInitial: async turnId => ({ modelId: "model", modelRevisionId: "model-r", sourceId: "source", sourceRevisionId: "source-r", turnId }) },
     store: {
       completeInput: async () => { throw new Error("commit_failed"); }, createTurn: async () => undefined,
-      loadInput: async () => ({ body: "Review current evidence", goalInputId: "goal", inputId: reviewInputId, status: "PENDING", workbenchId: "workbench" }),
+      loadInput: async () => ({ body: "Review current evidence", goalInputId: "goal", inputId: reviewInputId, status: "PENDING", workbenchId: "workbench",
+        gapFocus: { resultRevision: 1, requirementsRevision: 1, requirementIds: ["target"], repeatedIds: ["target"], outsideLatestScope: ["target"], noProgressCount: 2 } }),
       requireClarification: async () => undefined, failTurn,
     },
   });
-  return { coordinator, failTurn };
+  return { coordinator, failTurn, contexts };
 }
 
 describe("settled review replay safety", () => {
+  it("RUN-05 carries scoped gaps into the private review and bounded correction", async () => {
+    const { coordinator, contexts } = fixture([{ name: "work_read_evidence" }]);
+    await expect(coordinator.handle(reviewInputId)).rejects.toMatchObject({ code: "joi_turn_outcome_uncommitted" });
+    expect(contexts).toHaveLength(2);
+    for (const context of contexts) {
+      expect(context).toContain('"outsideLatestScope":["target"]');
+      expect(context).toContain('"noProgressCount":2');
+      expect(context).toContain("requirementIds");
+    }
+  });
   it.each(["partner_list_available", "research_audit", "harness_record_decision", "harness_note_fog"])(
     "permits a bounded fresh review after the settled internal tool %s", async name => {
       const { coordinator, failTurn } = fixture([{ name }]);

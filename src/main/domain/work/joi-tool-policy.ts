@@ -116,5 +116,6 @@ export function joiToolPhaseForInput(inputId: string): JoiToolPhase {
 
 export function joiLeaderInspectionOnly(inputId: string): boolean {
   return joiToolPhaseForInput(inputId) !== "PLANNING"
+    || inputId.startsWith("joi_harness_review:goal:")
     || inputId.startsWith("joi_stability:interjections:") || inputId.startsWith("joi_stability:blocked-next-step:");
 }

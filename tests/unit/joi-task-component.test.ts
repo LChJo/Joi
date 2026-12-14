@@ -219,6 +219,27 @@ describe("JoiTaskComponent traversal scheduling", () => {
     expect(harness.parks).toEqual([{ failureCount: 1, inputId, reasonCode: failureCode }]);
     expect(harness.calls).toEqual([inputId]);
   });
+  it("RUN-01 isolates one review while retaining canceled owners and serial ordinary tasks", async () => {
+    const h = makeHarness({ ignoreAbort: true });
+    const review = { createdAt: BASE, inputId: "joi_harness_review:goal:log:r2", goalInputId: "log", review: true };
+    const other = { ...review, inputId: "joi_harness_review:goal:other:r1", goalInputId: "other" };
+    h.state.pending = [review, other, { createdAt: BASE, inputId: "log-result", goalInputId: "log", synthesis: true },
+      { createdAt: BASE, inputId: "bug" }, { createdAt: BASE, inputId: "check", goalInputId: "weekly" }];
+    await h.component.update(ctxAt(0));
+    expect(h.calls).toEqual([review.inputId, "bug"]);
+    h.state.canceled = [review.inputId];
+    h.state.pending = h.state.pending.filter(row => row.inputId !== review.inputId && row.inputId !== "bug");
+    h.settle("bug");
+    await flush();
+    await h.component.update(ctxAt(1_000));
+    expect(h.calls).toEqual([review.inputId, "bug", "check"]);
+    expect(h.signals.get(review.inputId)?.aborted).toBe(true);
+    h.settle(review.inputId);
+    await flush();
+    await h.component.update(ctxAt(2_000));
+    expect(h.calls.slice(3)).toEqual([other.inputId, "log-result"]);
+  });
+
   it("keeps a single serial slot until the in-flight turn settles", async () => {
     const harness = makeHarness();
     harness.state.pending = [

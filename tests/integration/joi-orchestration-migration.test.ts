@@ -443,6 +443,7 @@ describe("JOI-01 non-destructive migration", () => {
             "116_method_learning_source_identity.sql","117_method_learning_decision_fragments.sql","118_method_learning_phase_and_cohorts.sql",
             "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql","132_joi_leader_directions.sql","133_leader_execution_receipts.sql","134_goal_reply_history.sql",
             "135_work_planned_layer.sql","136_goal_reply_work.sql","137_goal_interjections.sql","138_goal_completion_receipts.sql","139_goal_obligation_governance.sql","140_joi_turn_failure_reason.sql",
+            "141_full_turn_completions.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });
@@ -483,6 +484,13 @@ describe("JOI-01 non-destructive migration", () => {
         expect(page?.items).toHaveLength(1);
         expect(result).toMatchObject({ title: "Older task",completedAt: "2026-11-01",status: "COMPLETED" });
         expect(history.readEvidence("wb",`result:${result?.resultId ?? ""}`,0,100,"conclusion")?.text).toBe("Saved legacy answer");
+        upgraded.transaction(db => {
+          expect(db.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE type='trigger' AND tbl_name='joi_turn_completions'").get()?.n).toBe(5);
+          expect(db.prepare("SELECT count(*) AS n FROM joi_goal_result_history WHERE goal_input_id='legacy'").get()?.n).toBe(1);
+          db.prepare("UPDATE joi_turn_completions SET completion_summary=? WHERE input_id='legacy'").run("a".repeat(4101));
+          expect(() => db.exec("UPDATE joi_turn_completions SET completion_summary='   ' WHERE input_id='legacy'")).toThrow();
+          expect(db.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+        });
       } finally { upgraded.close(); }
     } finally { await rm(root,{ recursive: true,force: true }); }
   });

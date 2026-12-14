@@ -140,6 +140,32 @@ describe("persisted joi Turn completions", () => {
     }
   });
 
+  it.each([false, true])("RUN-06 commits a full direct answer exactly once after reopen=%s", async reopened => {
+    const f = await createRuntimeFixture();
+    try {
+      const wb = await f.workbenchRegistry.create({ name: "Long", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
+      const inbox = new SqliteJoiInboxRepository(f.database, f.clock);
+      const now = f.clock.now().toISOString();
+      const earlier = new Date(Date.parse(now) - 1000).toISOString();
+      await inbox.create({ inputId: "long", idempotencyKey: "long", body: "Report", status: "PENDING", workbenchId: wb.workbenchId, createdAt: earlier, updatedAt: now });
+      if (reopened) f.database.transaction(db => {
+        db.prepare("INSERT INTO joi_goal_result_sets(original_input_id,revision,synthesized_revision,updated_at) VALUES ('long',75,75,?)").run(earlier);
+        db.prepare(`INSERT INTO joi_goal_outcomes(input_id,result_revision,disposition,completion_summary,completed_at,updated_at)
+          VALUES ('long',75,'ACCEPTED_WITH_GAPS','partial',?,?)`).run(earlier,earlier);
+        db.prepare("UPDATE joi_inbox_messages SET reopened_at=? WHERE input_id='long'").run(now);
+      });
+      await inbox.createTurn({ inputId: "long", turnId: "answer", sessionId: "session", workbenchId: wb.workbenchId, createdAt: now });
+      const summary = "A".repeat(63_997) + "END";
+      await inbox.completeInput("long","answer",{ outcome: "DIRECT_ANSWER", completionSummary: summary, committedByTool: true });
+      f.database.transaction(db => {
+        expect(db.prepare("SELECT length(completion_summary) AS n FROM joi_turn_completions WHERE input_id='long'").get()?.n).toBe(64_000);
+        expect(db.prepare("SELECT length(body) AS n,substr(body,-3) AS tail FROM joi_goal_result_history WHERE source_key='turn:answer'").all())
+          .toEqual([{ n: 64_000, tail: "END" }]);
+        expect(db.prepare("SELECT COUNT(*) AS n FROM work_items WHERE input_id='long'").get()?.n).toBe(0);
+      });
+    } finally { await f.close(); }
+  });
+
   it("atomically persists a safe direct answer and projects it after repository reconstruction", async () => {
     const fixture = await createRuntimeFixture();
     try {

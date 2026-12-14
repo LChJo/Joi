@@ -1091,7 +1091,7 @@ describe("joi home single entry", () => {
     vi.spyOn(api,"joiHomeFeed").mockResolvedValue({goals:[goal,{...goal,goalId:"archived",title:"归档目标",archivedAt:now}],thinking:["named","archived"].map(goalId=>({goalId,turnId:goalId,phase:"queued",stage:"ROUTING",startedAt:now,agentCount:0,work})),unassignedActions:[]});
     render(<JoiHome api={api} />);
     expect(await screen.findByText("待核查目标")).toBeInTheDocument();
-    expect(screen.getByText("正在核查状态 · 等待调度")).toBeInTheDocument();
+    expect(screen.getByText("状态核查 · 等待调度")).toBeInTheDocument();
     expect(screen.getByText("00:00 joi 巡检").closest(".joi-goal-progress")).not.toBeNull();
     expect(screen.queryByText(/空闲期间将在/)).not.toBeInTheDocument();
     expect(screen.queryByText("排队中",{selector:".joi-thinking strong"})).not.toBeInTheDocument();
@@ -1826,7 +1826,7 @@ describe("joi home single entry", () => {
     render(<JoiHome api={api} />);
     // The five Works that are not completions have to be readable, and a failure a replacement
     // answered is not the same fact as one that is still open.
-    const label = await screen.findByText("7 Agent · 6 工作完成 · 4 失败(3 已解决) · 1 等待中");
+    const label = await screen.findByText("累计 7 Agent · 6 工作完成 · 4 失败(3 已解决) · 1 等待中");
     // A settled Work is settled whatever it produced, so ten of the eleven fill the bar.
     expect(label.closest(".joi-goal-progress")?.querySelector(".joi-goal-progress-track i"))
       .toHaveStyle({ width: "91%" });

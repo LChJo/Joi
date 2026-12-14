@@ -122,6 +122,25 @@ function mockApi() {
 }
 
 describe("joi renderer console", () => {
+  it("keeps the build version in the footer when navigation collapses and a warning is active", async () => {
+    vi.stubEnv("JOI_VERSION", "0.1.99");
+    try {
+      const fixture = mockApi();
+      fixture.runtimeRequest.mockResolvedValue({ configured: true, status: "DEGRADED",
+        modelHealth: { ready: 0, recovering: 2, unavailable: 2 } });
+      const view = render(<ConsoleApp api={fixture.api} />);
+      const warning = await screen.findByRole("button", { name: "模型暂不可用，正在自动恢复" });
+      const footer = view.container.querySelector(".sidebar footer");
+      expect(footer).toContainElement(screen.getByText("v0.1.99"));
+      fireEvent.click(screen.getByRole("button", { name: "收起主导航" }));
+      expect(screen.getByText("v0.1.99")).toBeVisible();
+      expect(footer).toContainElement(warning);
+      expect(footer).toContainElement(screen.getByRole("button", { name: "退出登录" }));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("refreshes model health in the lower-left status and clears the warning after recovery", async () => {
     const fixture = mockApi();
     fixture.runtimeRequest.mockResolvedValue({ configured: true, status: "DEGRADED",

@@ -1,6 +1,16 @@
 import { composeReviewBody } from "../../src/main/application/joi/joi-harness-review-body.js";
+import { joiLeaderInspectionOnly, joiToolAllowedInPhase, joiToolPhaseForInput } from "../../src/main/domain/work/joi-tool-policy.js";
 
 describe("composeReviewBody", () => {
+  it("RUN-03 keeps local review observational with normal dispatch and user decision exits", () => {
+    const review = "joi_harness_review:goal:goal:r2:q3:resume:epoch";
+    expect(joiLeaderInspectionOnly(review)).toBe(true);
+    expect(joiLeaderInspectionOnly("user-goal")).toBe(false);
+    for (const tool of ["work_dispatch", "user_ask", "turn_complete", "work_read_evidence"]) {
+      expect(joiToolAllowedInPhase(tool, joiToolPhaseForInput(review))).toBe(true);
+    }
+    expect(composeReviewBody({ goalInputId: "goal", resultRevision: 2, continuationRequested: true })).toContain("work_dispatch");
+  });
   it("starts at the roadmap and restricts each review to one decision", () => {
     const body = composeReviewBody({ goalInputId: "goal-1",resultRevision: 2 });
     expect(body).toContain("goalInputId=goal-1 resultRevision=2");

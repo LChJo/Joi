@@ -5,6 +5,7 @@ import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persis
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository";
 import { SqliteWorkPlanRepository } from "../../src/main/infrastructure/persistence/sqlite-work-plan-repository";
 import { WorkOrchestrationService } from "../../src/main/application/work/work-orchestration-service";
+import { SqliteJoiTaskReader } from "../../src/main/infrastructure/persistence/sqlite-joi-task-reader.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
 import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store";
 import { GoalLivenessComponent } from "../../src/main/application/actors/components/goal-liveness-component";
@@ -1314,6 +1315,8 @@ describe("SqliteJoiHarnessRepository", () => {
       });
       const inputId = await repository.enqueueReview({ digest: firstDigest, now: NOW });
       expect(inputId).toBe("joi_harness_review:goal:goal-review:r1");
+      const reader = new SqliteJoiTaskReader({ database: fixture.database, failTurn: () => Promise.resolve(), park: () => Promise.resolve() });
+      expect(await reader.listPendingInputs()).toContainEqual(expect.objectContaining({ inputId, review: true, goalInputId: "goal-review" }));
       expect(await repository.listReviewRecoveries()).toEqual([]);
       const row = fixture.database.transaction((connection) => connection.prepare(`
         SELECT status, workbench_id, goal_input_id, result_revision, idempotency_key

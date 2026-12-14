@@ -18,9 +18,11 @@ const workbench = createWorkbench({
  */
 describe("joi coordinator session rollback", () => {
   function makeCoordinator(options: { failureCode: string; toolError?: boolean; toolName?: string; replaySafeRejection?: true;
-    burst?: number;
+    burst?: number; sourceInvalid?: boolean; scheduled?: boolean;
     calls?: { name: string; id?: string; started?: boolean; finished?: boolean; safe?: true }[] }) {
     const rollbacks: string[] = [];
+    const prompts: string[] = [];
+    const backgrounds: (string | undefined)[] = [];
     const failTurn = vi.fn(async () => undefined);
     const recordTurnActivity=vi.fn(async (_turnId:string,_activity:{sequence:number})=>undefined);
     const recordTurnProgress=vi.fn(async (_turnId:string,_progress:{formalOutputStarted:boolean;sideEffectStarted:boolean})=>undefined);
@@ -32,6 +34,8 @@ describe("joi coordinator session rollback", () => {
         abort: () => undefined, followUp: () => undefined, isRunning: () => false, restore: async () => false,
         rollbackTurn: async (_sessionId, turnId) => { rollbacks.push(turnId); return true; },
         startTurn: async (turn) => {
+          prompts.push(turn.prompt);
+          backgrounds.push(turn.backgroundContext);
           for(let i=0;i<(options.burst??0);i++) {
             turn.onActivity?.({kind:"DATA",bytes:1});
             turn.onEvent?.({type:"text_delta",turnId:turn.turnId,delta:"x"});
@@ -40,6 +44,7 @@ describe("joi coordinator session rollback", () => {
           if (options.toolName !== undefined) {
             turn.onEvent?.({ toolCallId: "call_1", toolName: options.toolName, turnId: turn.turnId, type: "tool_started" });
             turn.onEvent?.({ isError: options.toolError ?? false, toolCallId: "call_1", toolName: options.toolName, turnId: turn.turnId, type: "tool_finished",
+              ...(options.sourceInvalid ? { reasonCode: "goal_requirements_source_invalid" } : {}),
               ...(options.replaySafeRejection === undefined ? {} : { replaySafeRejection: options.replaySafeRejection }) });
           }
           for (const [index, call] of (options.calls ?? []).entries()) {
@@ -57,12 +62,24 @@ describe("joi coordinator session rollback", () => {
         createTurn: async () => undefined,
         failTurn,
         recordTurnActivity,recordTurnProgress,
-        loadInput: async () => ({ body: "研究", inputId: "input", status: "PENDING", workbenchId: "workbench" }),
+        loadInput: async () => ({ body: "研究", inputId: "input", status: "PENDING", workbenchId: "workbench",
+          ...(options.scheduled ? { automationRoutineId: "routine", automationExecutionPrompt: "Check" } : {}) }),
         requireClarification: async () => undefined,
       },
     });
-    return { coordinator, rollbacks, failTurn,recordTurnActivity,recordTurnProgress };
+    return { coordinator, rollbacks, failTurn,recordTurnActivity,recordTurnProgress, prompts, backgrounds };
   }
+
+  it("RUN-02 repairs the actual citation failure once and never retries an uncertain command", async () => {
+    const h = makeCoordinator({ failureCode: "unused", toolName: "goal_update_requirements", sourceInvalid: true, scheduled: true,
+      calls: [{ name: "bash" }] });
+    await expect(h.coordinator.handle("input")).rejects.toMatchObject({ code: "joi_turn_outcome_uncommitted" });
+    expect(h.prompts).toHaveLength(2);
+    expect(h.backgrounds[0]).toContain("work_dispatch");
+    expect(h.prompts[1]).toContain("goal_requirements_source_invalid");
+    expect(h.prompts[1]).toContain("Do not repeat");
+    expect(h.rollbacks).toEqual([]);
+  });
 
   it("bounds durable writes for a burst of 10000 streamed data events while retaining the final sequence and safety edge",async()=>{
     const {coordinator,recordTurnActivity,recordTurnProgress}=makeCoordinator({failureCode:"unused",burst:10_000});

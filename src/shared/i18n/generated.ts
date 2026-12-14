@@ -1434,6 +1434,8 @@ export interface MessageParameters {
   "home.synthesisRetryScheduled": { "attempts": number; "time": string };
   "home.synthesisQueuedHint": undefined;
   "home.lifecycleExploring": undefined;
+  "home.stateCheck": undefined;
+  "home.totalAgents": { "count": number };
   "home.lifecycleNeedsSupplement": undefined;
   "home.lifecyclePaused": undefined;
   "home.lifecycleUserPaused": undefined;
@@ -3614,6 +3616,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.synthesisRetryScheduled": "Synthesis temporarily failed after {attempts} attempts. It will retry automatically at {time}.",
     "home.synthesisQueuedHint": "Synthesis is queued and will continue automatically.",
     "home.lifecycleExploring": "Checking goal state",
+    "home.stateCheck": "Status check",
+    "home.totalAgents": "{count, plural, one {{count} agent in total} other {{count} agents in total}}",
     "home.lifecycleNeedsSupplement": "Incomplete (supplement needed)",
     "home.lifecyclePaused": "Automatic progress paused",
     "home.lifecycleUserPaused": "Paused by you",
@@ -5792,6 +5796,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "home.synthesisRetryScheduled": "总结暂时失败，已尝试 {attempts} 次，将于 {time} 自动重试。",
     "home.synthesisQueuedHint": "总结已排队，将自动继续。",
     "home.lifecycleExploring": "正在核查状态",
+    "home.stateCheck": "状态核查",
+    "home.totalAgents": "累计 {count} Agent",
     "home.lifecycleNeedsSupplement": "未完成（待补充）",
     "home.lifecyclePaused": "已暂停自动推进",
     "home.lifecycleUserPaused": "已由用户暂停",
@@ -9074,6 +9080,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "总结已排队，将自动继续。": "home.synthesisQueuedHint",
   "Checking goal state": "home.lifecycleExploring",
   "正在核查状态": "home.lifecycleExploring",
+  "Status check": "home.stateCheck",
+  "状态核查": "home.stateCheck",
   "Incomplete (supplement needed)": "home.lifecycleNeedsSupplement",
   "未完成（待补充）": "home.lifecycleNeedsSupplement",
   "Automatic progress paused": "home.lifecyclePaused",

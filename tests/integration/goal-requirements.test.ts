@@ -13,6 +13,41 @@ import type { JoiReasoningSessionSnapshot } from "../../src/main/application/por
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 
 describe("goal reply history", () => {
+  it("RUN-02 recovers an invalid citation without replacing a ready contract or replaying a command", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "Plan", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      const store = new SqliteGoalRequirementsRepository(fixture.database);
+      const scope = { goalInputId: "goal", workbenchId: wb.workbenchId };
+      const now = fixture.clock.now().toISOString();
+      await inbox.create({ inputId: "goal", idempotencyKey: "goal", body: "Check Check", status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+      await store.ensure(scope);
+      await store.readSource({ ...scope, sourceRevision: 1, offset: 0 });
+      const item = { id: "check", kind: "OBJECTIVE" as const, scope: "GLOBAL" as const, mandatory: true, text: "Check", source: { sourceRevision: 1, start: 0, end: 5 } };
+      await store.update({ ...scope, expectedRevision: 0, processedSourceRevision: 1, upserts: [item], retirements: [] });
+      await inbox.createTurn({ inputId: "goal", turnId: "plan", sessionId: "session", workbenchId: wb.workbenchId, createdAt: now, requirementsRevision: 1 });
+      const update = withGoalRequirementsTools([], { ...scope, requirements: store, turnId: "plan",
+        work: { listForGoal: () => Promise.resolve([]), readBrief: () => Promise.resolve(null), refreshBrief: () => Promise.resolve() },
+      }).find(tool => tool.name === "goal_update_requirements");
+      if (!update) throw new Error("Missing update tool");
+      const args = { expectedRevision: 1, processedSourceRevision: 1, retirements: [],
+        upserts: [{ ...item, source: { sourceRevision: 1, quote: "not a citation" } }] };
+      const reply = await update.execute("invalid", args);
+      const first = reply.content[0];
+      if (first?.type !== "text") throw new Error("Missing correction");
+      expect(JSON.parse(first.text)).toMatchObject({ status: "RETRY_REQUIRED", reasonCode: "goal_requirements_source_invalid",
+        correction: { kind: "CHECK_SOURCE", issue: "QUOTE_MISMATCH", requirementsRevision: 1, canReuseCurrent: true } });
+      expect(first.text).not.toContain("not a citation");
+      const duplicate = await update.execute("again", { ...args, upserts: [{ ...item, source: { sourceRevision: 1, quote: "Check" } }] });
+      expect(duplicate).toMatchObject({ terminate: true });
+      const last = duplicate.content[0];
+      if (last?.type !== "text") throw new Error("Missing correction");
+      expect(JSON.parse(last.text)).toMatchObject({ status: "FAILED", correction: { issue: "AMBIGUOUS_QUOTE" } });
+      expect(await store.resolveSource({ ...scope, sourceRevision: 1, quote: "Check", start: 6 })).toMatchObject({ start: 6, end: 11 });
+      expect((await store.load("goal", wb.workbenchId))?.requirements).toEqual([item]);
+    } finally { await fixture.close(); }
+  });
   it.each([false, true])("moves a confirmed history entry without replaying it (closed=%s)", async closed => {
     const fixture = await createRuntimeFixture();
     try {

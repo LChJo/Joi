@@ -1421,6 +1421,8 @@
   "homeSynthesisRetryScheduled": "总结暂时失败，已尝试 {attempts} 次，将于 {time} 自动重试。",
   "homeSynthesisQueuedHint": "总结已排队，将自动继续。",
   "homeLifecycleExploring": "正在核查状态",
+  "homeStateCheck": "状态核查",
+  "homeTotalAgents": "累计 {count} Agent",
   "homeLifecycleNeedsSupplement": "未完成（待补充）",
   "homeLifecyclePaused": "已暂停自动推进",
   "homeLifecycleUserPaused": "已由用户暂停",

@@ -14,6 +14,8 @@ export interface JoiTaskPendingInput {
   goalInputId?: string;
   /** A bound goal result synthesis can run alongside other goals. */
   synthesis?: boolean;
+  /** Bound harness reviews share a single slot, with the same per-goal exclusion as synthesis. */
+  review?: boolean;
   /** The current gate has a persisted answer awaiting review. */
   goalResume?: boolean;
   /** Persisted user actions are deterministic and do not require a model source. */
