@@ -7,7 +7,7 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 [![CI](https://img.shields.io/badge/CI-quality-blue)](.github/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/node-%3E%3D22.22.0-informational)](package.json)
+[![Node](https://img.shields.io/badge/node-%3E%3D24.12.0%20%3C25-informational)](package.json)
 [![npm](https://img.shields.io/badge/npm-%3E%3D11.0.0-informational)](package.json)
 [![Electron](https://img.shields.io/badge/Electron-43.1.1-47848F)](package.json)
 [![React](https://img.shields.io/badge/React-19.2.7-61DAFB)](package.json)
@@ -182,7 +182,7 @@ User messages, user authorization and system recovery do not consume the autonom
 
 ### Prerequisites
 
-- **Node.js** `>=22.22.0` and **npm** `>=11.0.0` — declared in `package.json#engines` and enforced by `engine-strict=true` in [`.npmrc`](.npmrc).
+- **Node.js** `>=24.12.0 <25` and **npm** `>=11.0.0` — declared in `package.json#engines` and enforced by `engine-strict=true` in [`.npmrc`](.npmrc).
 - A graphical desktop session for the Electron window.
 - Optional, only for the corresponding builds: a Rust toolchain (`npm run build:native:desktop`), and the Flutter SDK plus Android NDK (`npm run build:mobile:android`).
 
@@ -328,7 +328,7 @@ digital-life/
 | Persistence | Node `node:sqlite` (`DatabaseSync`) | built-in | `src/main/infrastructure/persistence/runtime-database.ts` |
 | HTTP | Node `node:http` + `/api/v1` (renderer polls; SSE retired, see [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)) | built-in | `src/main/interfaces/http/` |
 | Relay WebSocket | `ws` | `^8.18.3` | `package.json#dependencies` |
-| Reasoning base | `@joi-pi/pi-agent-core`, `@joi-pi/pi-ai`, `@joi-pi/pi-coding-agent` | [0.1.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.1.0) | `package.json#dependencies` |
+| Reasoning base | `@joi-pi/pi-agent-core`, `@joi-pi/pi-ai`, `@joi-pi/pi-coding-agent` | [0.2.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.2.0) | `package.json#dependencies` |
 | A2A client | `@a2a-js/sdk` | `0.3.14` | `package.json#dependencies` |
 | Partner engines | `@anthropic-ai/claude-agent-sdk`, `@openai/codex-sdk` | `0.3.251` / `0.151.0` | `package.json#dependencies` |
 | Native transport | Rust crate `joi-remote`, `iroh` | `=1.0.2` | `native/joi-remote/Cargo.toml` |

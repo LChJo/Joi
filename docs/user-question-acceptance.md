@@ -25,7 +25,7 @@ ASK-09 的混合回复按来源片段处理。最终交付、持续权限约束�
 
 ## 官方机制与 Joi 职责
 
-固定 `@joi-pi/pi-coding-agent@0.1.0`。官方 `examples/extensions/question.ts` 使用 sequential 工具，等待 UI 后返回结果；`AgentSession.bindExtensions({uiContext,mode:"rpc"})` 为宿主基本交互提供公开接入。这里保留进程内 SDK，不新增 RPC 子进程。TUI `custom()` 不用于 React。
+固定 `@joi-pi/pi-coding-agent@0.2.0`。官方 `examples/extensions/question.ts` 使用 sequential 工具，等待 UI 后返回结果；`AgentSession.bindExtensions({uiContext,mode:"rpc"})` 为宿主基本交互提供公开接入。这里保留进程内 SDK，不新增 RPC 子进程。TUI `custom()` 不用于 React。
 
 官方 `ctx.ui.select/input/confirm` 的 timeout 返回空值／false，不是推荐同意。Joi 的持久 FIFO、30 分钟默认策略、回执、数据库/原生会话对账是宿主实现。显式扩展 dialog timeout 与业务 ACTIVE 30 分钟区分：前者可撤销自身卡片，但不能连带取消同 owner 的其他问题。
 

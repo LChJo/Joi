@@ -224,7 +224,6 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     sources: Pick<ReasoningSourceSelector, "selectInitial"> & Partial<Pick<ReasoningSourceSelector, "reportRunFailure" | "selectById">>;
     tools: PiCodingToolFactory;
     nativeSessions?: PiNativeSessionStore;
-    subagentResultsDirectory?: string;
     memory?: HistoricalMemoryReader;
     sessionSettings?: () => SettingsManager;
     runIdleTimeoutMillis?: number; toolTimeoutMillis?: number;
@@ -334,7 +333,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     const selectedExtensions = request.piExtensions ?? (workScoped && execution.workspacePath !== undefined ? ["cc-safety-net"] as const : []);
     const extensions = await createConversationPiExtensions({ selected: [...selectedExtensions], allowedTools: names, ...(execution.workspacePath === undefined ? {} : { cwd: execution.workspacePath }) });
     const children = this.#subagents === undefined || request.conversationId === undefined || request.subagentChild === true || request.subagentsEnabled === false ? undefined
-      : createJoiSubagentTools(this.#subagents, { parentTurnId: request.workId, revision, request, sourcePin: pin }, names, input.signal,this.dependencies.subagentResultsDirectory);
+      : createJoiSubagentTools(this.#subagents, { parentTurnId: request.workId, revision, request, sourcePin: pin }, names, input.signal);
     let session: AgentSession | undefined;
     let nativeReference: (() => NonNullable<PartnerSessionState["piNativeSession"]>) | undefined;
     const selected = names.filter(name => this.dependencies.tools.names.includes(name) && (execution.workspacePath !== undefined || (PI_WEB_ACCESS_TOOL_NAMES as readonly string[]).includes(name)));
@@ -428,7 +427,6 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
           onAnswer: questionId => { uiAnswers.add(questionId); },
         }) }),
       });
-      children?.bindSession(session.sessionManager.getSessionId(), execution.workspacePath ?? process.cwd());
     } catch (error) { session?.dispose(); await children?.close(true); await extensions.close(); queue.close(); throw error; }
     this.#active.set(input.instanceId, session);
     const active = session;

@@ -23,7 +23,7 @@
   <!-- 列 1：准备 -->
   <rect x="30" y="122" width="250" height="66" rx="8" fill="#ffffff" stroke="#d0d7de"/>
   <text x="44" y="144" font-size="12.5" font-weight="bold" fill="#24292f">系统要求</text>
-  <text x="44" y="162" font-size="10.5" fill="#24292f">Node.js ≥ 22.19.0 · npm ≥ 11.0.0</text>
+  <text x="44" y="162" font-size="10.5" fill="#24292f">Node.js 24.12+ (24.x) · npm ≥ 11.0.0</text>
   <text x="44" y="177" font-size="10.5" fill="#57606a">package.json engines · engine-strict</text>
 
   <rect x="30" y="212" width="250" height="56" rx="8" fill="#ffffff" stroke="#d0d7de"/>

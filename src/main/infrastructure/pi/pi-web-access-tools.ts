@@ -5,6 +5,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { parseHTML } from "linkedom";
+import { readPublicPage } from "./joi-sdk-builtins.js";
 
 export const PI_WEB_ACCESS_TOOL_NAMES = ["web_search", "fetch_content", "get_search_content"] as const;
 
@@ -25,6 +26,7 @@ type FetchImplementation = typeof fetch;
 type ResolveHost = (hostname: string) => Promise<HostAddress[]>;
 
 interface WebAccessOptions {
+  readPublicPage?: typeof readPublicPage;
   fetchImpl?: FetchImplementation;
   resolveHost?: ResolveHost;
   idGenerator?: () => string;
@@ -131,7 +133,7 @@ async function defaultResolveHost(hostname: string): Promise<HostAddress[]> {
   return dnsLookup(normalized, { all: true });
 }
 
-async function validatePublicUrl(input: string, resolveHost: ResolveHost): Promise<URL> {
+async function validatePublicUrl(input: string, resolveHost: ResolveHost): Promise<{ url: URL; hasIPv4: boolean }> {
   let url: URL;
   try {
     url = new URL(input);
@@ -147,7 +149,7 @@ async function validatePublicUrl(input: string, resolveHost: ResolveHost): Promi
   if (isIP(literalHost) !== 0 && privateAddress(literalHost)) throw new Error("web_private_host");
   const addresses = await resolveHost(hostname);
   if (addresses.length === 0 || addresses.some((address) => privateAddress(address.address))) throw new Error("web_private_host");
-  return url;
+  return { url, hasIPv4: addresses.some(address => address.family === 4) };
 }
 
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
@@ -207,6 +209,7 @@ function githubRoot(url: URL): { owner: string; repo: string } | undefined {
 }
 
 export class PiWebAccessToolFactory {
+  readonly #readPublicPage: typeof readPublicPage | undefined;
   readonly #fetch: FetchImplementation;
   readonly #resolveHost: ResolveHost;
   readonly #idGenerator: () => string;
@@ -215,6 +218,7 @@ export class PiWebAccessToolFactory {
   readonly #cache = new Map<string, CachedContent>();
 
   constructor(options: WebAccessOptions = {}) {
+    this.#readPublicPage = options.readPublicPage ?? (options.fetchImpl === undefined ? readPublicPage : undefined);
     this.#fetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
     this.#resolveHost = options.resolveHost ?? defaultResolveHost;
     this.#idGenerator = options.idGenerator ?? (() => `web_${randomUUID()}`);
@@ -231,18 +235,19 @@ export class PiWebAccessToolFactory {
     });
   }
 
-  async #request(url: URL, headers: Record<string, string> = {}): Promise<{ response: Response; url: URL }> {
+  async #request(url: URL, headers: Record<string, string> = {}, signal?: AbortSignal): Promise<{ response: Response; url: URL }> {
     let current = url;
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+      const timeout = AbortSignal.timeout(this.#requestTimeoutMillis);
       const response = await this.#fetch(current, {
         headers,
         redirect: "manual",
-        signal: AbortSignal.timeout(this.#requestTimeoutMillis),
+        signal: signal === undefined ? timeout : AbortSignal.any([signal, timeout]),
       });
       if (![301, 302, 303, 307, 308].includes(response.status)) return { response, url: current };
       const location = response.headers.get("location");
       if (location === null) throw new Error("web_redirect_invalid");
-      current = await validatePublicUrl(new URL(location, current).toString(), this.#resolveHost);
+      current = (await validatePublicUrl(new URL(location, current).toString(), this.#resolveHost)).url;
     }
     throw new Error("web_redirect_limit");
   }
@@ -280,14 +285,15 @@ export class PiWebAccessToolFactory {
   #fetchContentTool(): AgentTool<typeof fetchParameters> {
     return {
       description: "Fetch one public HTTP(S) URL and return bounded readable text. GitHub repository roots return their public README when available.",
-      execute: async (_toolCallId, parameters) => {
+      execute: async (_toolCallId, parameters, signal) => {
         try {
-          const requested = await validatePublicUrl(parameters.url, this.#resolveHost);
+          signal?.throwIfAborted();
+          const { url: requested, hasIPv4 } = await validatePublicUrl(parameters.url, this.#resolveHost);
           const github = githubRoot(requested);
           if (github !== undefined) {
             for (const branch of ["main", "master"]) {
-              const readmeUrl = await validatePublicUrl(`https://raw.githubusercontent.com/${github.owner}/${github.repo}/${branch}/README.md`, this.#resolveHost);
-              const result = await this.#request(readmeUrl, { accept: "text/plain" });
+              const { url: readmeUrl } = await validatePublicUrl(`https://raw.githubusercontent.com/${github.owner}/${github.repo}/${branch}/README.md`, this.#resolveHost);
+              const result = await this.#request(readmeUrl, { accept: "text/plain" }, signal);
               if (!result.response.ok) continue;
               const content = boundedText(await readBoundedText(result.response, this.#maxResponseBytes));
               const responseId = this.#remember({ content, title: `${github.owner}/${github.repo} README`, url: parameters.url });
@@ -299,17 +305,23 @@ export class PiWebAccessToolFactory {
               });
             }
           }
-          const result = await this.#request(requested);
+          // The SDK accepts DNS names with default ports and no query, and resolves A records only.
+          if (this.#readPublicPage && hasIPv4 && !requested.search && !requested.port && !isIP(requested.hostname)) {
+            const page = await this.#readPublicPage(requested.href, signal);
+            if (page.kind === "evidence") {
+              return this.#pageResult(page.body, page.mediaType, requested.href, parameters.mode, {
+                trust: page.trust, verified: page.verified, sourceOrigin: page.sourceOrigin,
+              });
+            }
+            // Retain desktop support for larger pages and other text formats. Never retry a denied destination.
+            if (!["too-large", "unsupported-type", "unsupported-encoding", "invalid-text"].includes(page.reason)) {
+              return errorResult(`web_${page.reason.replaceAll("-", "_")}`, "Unable to read that public web address.");
+            }
+          }
+          const result = await this.#request(requested, {}, signal);
           if (!result.response.ok) return errorResult("web_http_error", `Web request failed with status ${result.response.status.toString()}.`);
           const raw = await readBoundedText(result.response, this.#maxResponseBytes);
-          const extracted = parameters.mode === "raw" ? { content: raw, title: "" } : readableContent(raw, result.response.headers.get("content-type") ?? "");
-          const responseId = this.#remember({ content: extracted.content, title: extracted.title, url: result.url.toString() });
-          const page = firstContentPage(extracted.content);
-          return textResult(page.text, {
-            hasMore: page.hasMore,
-            ...(page.nextOffset === undefined ? {} : { nextOffset: page.nextOffset }),
-            responseId, title: extracted.title, url: result.url.toString(),
-          });
+          return this.#pageResult(raw, result.response.headers.get("content-type") ?? "", result.url.href, parameters.mode);
         } catch (error) {
           const code = error instanceof Error && /^[a-z_]+$/u.test(error.message) ? error.message : "web_request_failed";
           return errorResult(code, "Unable to read that public web address. Check the URL and try again.");
@@ -321,15 +333,22 @@ export class PiWebAccessToolFactory {
     };
   }
 
+  #pageResult(raw: string, mediaType: string, url: string, mode?: string, details: Record<string, unknown> = {}) {
+    const extracted = mode === "raw" ? { content: boundedText(raw), title: "" } : readableContent(raw, mediaType);
+    const responseId = this.#remember({ ...extracted, url });
+    const { text, ...paging } = firstContentPage(extracted.content);
+    return textResult(text, { ...details, ...paging, responseId, title: extracted.title, url });
+  }
+
   #webSearchTool(): AgentTool<typeof searchParameters> {
     return {
       description: "Search the public web for a short research query and return titles, URLs, and snippets.",
-      execute: async (_toolCallId, parameters) => {
+      execute: async (_toolCallId, parameters, signal) => {
         try {
           const query = parameters.query.trim();
           if (query.length === 0) return errorResult("web_query_invalid", "Search query cannot be empty.");
-          const endpoint = await validatePublicUrl(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, this.#resolveHost);
-          const result = await this.#request(endpoint, { accept: "text/html" });
+          const { url: endpoint } = await validatePublicUrl(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, this.#resolveHost);
+          const result = await this.#request(endpoint, { accept: "text/html" }, signal);
           if (!result.response.ok) return errorResult("web_search_failed", "The public web search is temporarily unavailable.");
           const html = await readBoundedText(result.response, this.#maxResponseBytes);
           const parsedHtml = parseHTML(html) as unknown as { document: WebDocument };

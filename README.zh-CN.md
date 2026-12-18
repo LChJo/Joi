@@ -7,7 +7,7 @@
 [English](README.md) | [简体中文](README.zh-CN.md)
 
 [![CI](https://img.shields.io/badge/CI-quality-blue)](.github/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/node-%3E%3D22.19.0-informational)](package.json)
+[![Node](https://img.shields.io/badge/node-%3E%3D24.12.0%20%3C25-informational)](package.json)
 [![npm](https://img.shields.io/badge/npm-%3E%3D11.0.0-informational)](package.json)
 [![Electron](https://img.shields.io/badge/Electron-43.1.1-47848F)](package.json)
 [![React](https://img.shields.io/badge/React-19.2.7-61DAFB)](package.json)
@@ -181,7 +181,7 @@ joi 是 Electron 桌面应用，内嵌同构 Web UI。主进程承载常驻 Runt
 
 ### 环境要求
 
-- **Node.js** `>=22.19.0` 与 **npm** `>=11.0.0` —— 由 `package.json#engines` 声明，并由 [`.npmrc`](.npmrc) 的 `engine-strict=true` 强制校验。
+- **Node.js** `>=24.12.0 <25` 与 **npm** `>=11.0.0` —— 由 `package.json#engines` 声明，并由 [`.npmrc`](.npmrc) 的 `engine-strict=true` 强制校验。
 - 运行 Electron 窗口需要图形桌面会话。
 - 可选，仅在对应构建时需要：Rust 工具链（`npm run build:native:desktop`），以及 Flutter SDK 与 Android NDK（`npm run build:mobile:android`）。
 
@@ -325,7 +325,7 @@ digital-life/
 | 持久化 | Node `node:sqlite`（`DatabaseSync`） | 内置 | `src/main/infrastructure/persistence/runtime-database.ts` |
 | HTTP | Node `node:http` + `/api/v1`（renderer 轮询收敛；SSE 已退役，见 [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)） | 内置 | `src/main/interfaces/http/` |
 | 中继 WebSocket | `ws` | `^8.18.3` | `package.json#dependencies` |
-| 推理基座 | `@joi-pi/pi-agent-core`、`@joi-pi/pi-ai`、`@joi-pi/pi-coding-agent` | [0.1.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.1.0) | `package.json#dependencies` |
+| 推理基座 | `@joi-pi/pi-agent-core`、`@joi-pi/pi-ai`、`@joi-pi/pi-coding-agent` | [0.2.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.2.0) | `package.json#dependencies` |
 | A2A 客户端 | `@a2a-js/sdk` | `0.3.14` | `package.json#dependencies` |
 | 搭档引擎 | `@anthropic-ai/claude-agent-sdk`、`@openai/codex-sdk` | `0.3.251` / `0.151.0` | `package.json#dependencies` |
 | 原生传输 | Rust crate `joi-remote`、`iroh` | `=1.0.2` | `native/joi-remote/Cargo.toml` |

@@ -2,6 +2,46 @@ import { BuiltinPiCodingToolFactory } from "../../src/main/infrastructure/pi/pi-
 import { PiWebAccessToolFactory } from "../../src/main/infrastructure/pi/pi-web-access-tools.js";
 
 describe("Pi web access tools", () => {
+  it("uses SDK evidence for public pages, keeping paging and forwarding cancellation", async () => {
+    const signal = new AbortController().signal;
+    const readPublicPage = vi.fn().mockResolvedValue({
+      kind: "evidence", trust: "untrusted", verified: false, sourceOrigin: "https://example.com",
+      mediaType: "text/plain", body: "a".repeat(21_000) + "tail",
+    });
+    const fetchImpl = vi.fn<typeof fetch>();
+    const factory = new PiWebAccessToolFactory({ readPublicPage, fetchImpl, resolveHost: () => Promise.resolve([{ address: "93.184.216.34", family: 4 }]), idGenerator: () => "sdk" });
+    const [read, page] = factory.create(["fetch_content","get_search_content"]);
+    const result = await read?.execute("read", { url: "https://example.com/page" },signal);
+    expect(readPublicPage).toHaveBeenCalledWith("https://example.com/page",signal);
+    expect(result?.details).toMatchObject({ trust: "untrusted", verified: false, hasMore: true, responseId: "sdk" });
+    expect((await page?.execute("page",{responseId:"sdk",offset:21_000}))?.content).toEqual([{type:"text",text:"tail"}]);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("does not retry a blocked SDK redirect with the compatibility transport", async () => {
+    const readPublicPage = vi.fn().mockResolvedValue({ kind: "rejected", reason: "redirect-denied" });
+    const fetchImpl = vi.fn<typeof fetch>();
+    const factory = new PiWebAccessToolFactory({ readPublicPage, fetchImpl, resolveHost: () => Promise.resolve([{ address: "93.184.216.34", family: 4 }]) });
+    await expect(factory.create(["fetch_content"])[0]?.execute("read", { url:"https://example.com/page" })).resolves.toMatchObject({ isError:true });
+    expect(readPublicPage).toHaveBeenCalledOnce();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["https://example.com/path?query=1", 4, 0],
+    ["https://example.com/path", 6, 0],
+    ["https://example.com/large", 4, 1],
+  ] as const)("keeps desktop support for %s with IPv%s", async (url, family, reads) => {
+    const readPublicPage = vi.fn().mockResolvedValue({ kind: "rejected", reason: "too-large" });
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response("compatible text"));
+    const address = family === 4 ? "93.184.216.34" : "2606:4700:4700::1111";
+    const factory = new PiWebAccessToolFactory({ readPublicPage, fetchImpl, resolveHost: () => Promise.resolve([{ address, family }]) });
+    const result = await factory.create(["fetch_content"])[0]?.execute("read", { url });
+    expect(result?.content).toEqual([{ type: "text", text: "compatible text" }]);
+    expect(readPublicPage).toHaveBeenCalledTimes(reads);
+    expect(fetchImpl).toHaveBeenCalledOnce();
+  });
+
   it("are part of the default partner tool catalog", () => {
     const factory = new BuiltinPiCodingToolFactory();
     expect(factory.names).toEqual(expect.arrayContaining(["web_search", "fetch_content", "get_search_content"]));
