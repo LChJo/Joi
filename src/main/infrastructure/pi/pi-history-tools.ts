@@ -1,5 +1,5 @@
 import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type } from "typebox";
 
 /** The closure binds one private transcript; callers cannot select another session or Work. */

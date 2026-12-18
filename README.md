@@ -328,7 +328,7 @@ digital-life/
 | Persistence | Node `node:sqlite` (`DatabaseSync`) | built-in | `src/main/infrastructure/persistence/runtime-database.ts` |
 | HTTP | Node `node:http` + `/api/v1` (renderer polls; SSE retired, see [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)) | built-in | `src/main/interfaces/http/` |
 | Relay WebSocket | `ws` | `^8.18.3` | `package.json#dependencies` |
-| Reasoning base | `@earendil-works/pi-agent-core`, `pi-ai`, `pi-coding-agent` | `0.87.1` | `package.json#dependencies` |
+| Reasoning base | `@joi-pi/pi-agent-core`, `@joi-pi/pi-ai`, `@joi-pi/pi-coding-agent` | [0.1.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.1.0) | `package.json#dependencies` |
 | A2A client | `@a2a-js/sdk` | `0.3.14` | `package.json#dependencies` |
 | Partner engines | `@anthropic-ai/claude-agent-sdk`, `@openai/codex-sdk` | `0.3.251` / `0.151.0` | `package.json#dependencies` |
 | Native transport | Rust crate `joi-remote`, `iroh` | `=1.0.2` | `native/joi-remote/Cargo.toml` |
@@ -483,7 +483,7 @@ You may use, modify and redistribute the project under Apache-2.0, including its
 
 ## Acknowledgements
 
-- **Pi** agent runtime — `@earendil-works/pi-agent-core`, `pi-ai`, `pi-coding-agent`.
+- **Joi SDK** (Pi agent runtime) — `@joi-pi/pi-agent-core`, `@joi-pi/pi-ai`, `@joi-pi/pi-coding-agent`.
 - **A2A Protocol** and its JavaScript SDK — `@a2a-js/sdk` `0.3.14`.
 - **Claude Agent SDK** and **Codex SDK** for native partner engines.
 - **iroh** for peer-to-peer remote transport.

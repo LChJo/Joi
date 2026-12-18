@@ -1,14 +1,14 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { brotliCompressSync, deflateSync, gzipSync } from "node:zlib";
-import type { CredentialStore } from "@earendil-works/pi-ai";
+import type { CredentialStore } from "@joi-pi/pi-ai";
 
 import type { ModelSourceRecord } from "../../src/main/application/ports/model-source-ports.js";
 import { createModelSource } from "../../src/main/domain/model-sources/model-source.js";
 import { PiModelSourceValidator } from "../../src/main/infrastructure/pi/pi-model-source-validator.js";
 import { RepositoryPiConfiguredModelResolver } from "../../src/main/infrastructure/pi/pi-configured-model-resolver.js";
 import { createModelSourceHttpFetch, withModelSourceHttpTransport } from "../../src/main/infrastructure/pi/model-source-http-transport.js";
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
+import { anthropicMessagesApi } from "@joi-pi/pi-ai/api/anthropic-messages.lazy";
 import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime.js";
 import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
 

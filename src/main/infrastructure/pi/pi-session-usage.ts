@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { SessionEntry, SessionManager } from "@earendil-works/pi-coding-agent";
+import type { SessionEntry, SessionManager } from "@joi-pi/pi-coding-agent";
 import type { UsageContext, UsageRecorder } from "../../application/ports/usage.js";
 import { normalizePiUsage } from "../usage/sdk-usage.js";
 

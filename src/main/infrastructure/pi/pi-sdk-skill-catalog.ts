@@ -7,7 +7,7 @@ import {
   loadSkillsFromDir,
   parseFrontmatter,
   type Skill,
-} from "@earendil-works/pi-coding-agent";
+} from "@joi-pi/pi-coding-agent";
 
 import type { PartnerEngine } from "../../domain/partners/partner.js";
 import type {

@@ -4,7 +4,7 @@ import { SqliteWorkPlanRepository } from "../../src/main/infrastructure/persiste
 import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository.js";
 import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-requirements-tools.js";
 import { Type } from "typebox";
-import { } from "@earendil-works/pi-ai";
+import { } from "@joi-pi/pi-ai";
 
 function fixture(count = 1000) {
   const connection = new DatabaseSync(":memory:");

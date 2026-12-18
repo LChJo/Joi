@@ -192,7 +192,7 @@ WakeRecoveryService → src/ 内零引用，仅 tests/integration/wake-audit-rep
 
 | 引擎 | 实现 | 会话恢复机制 |
 |---|---|---|
-| `PI_CORE` | `pi-partner-engine-runtime.ts`（`@earendil-works/pi-agent-core`） | 进程内 Agent + 会话快照 |
+| `PI_CORE` | `pi-partner-engine-runtime.ts`（`@joi-pi/pi-agent-core`） | 进程内 Agent + 会话快照 |
 | `claude-code` | `claude-agent-sdk-partner-engine-runtime.ts` | 官方 `resume` 恢复 SDK session |
 | `codex` | `codex-agent-sdk-partner-engine-runtime.ts` | 同上 |
 | A2A 远端 | `partner-dispatch-delivery-adapter.ts` + `a2a-gateway-service.ts` | `task_id` / `context_id` |

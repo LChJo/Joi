@@ -1,13 +1,13 @@
-import { Agent } from "@earendil-works/pi-agent-core";
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentSystemPrompt, type Context } from "@earendil-works/pi-ai";
-import { createReadToolDefinition, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
+import { Agent } from "@joi-pi/pi-agent-core";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentSystemPrompt, type Context } from "@joi-pi/pi-ai";
+import { createReadToolDefinition, SessionManager, SettingsManager } from "@joi-pi/pi-coding-agent";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Type } from "typebox";
 import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime.js";
 import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
-import { getCurrentTools } from "@earendil-works/pi-ai";
+import { getCurrentTools } from "@joi-pi/pi-ai";
 import { PiNativeSessionStore } from "../../src/main/infrastructure/pi/pi-native-session-store.js";
 import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
 import { PiSessionUsage } from "../../src/main/infrastructure/pi/pi-session-usage.js";

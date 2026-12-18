@@ -6,7 +6,7 @@ import path from "node:path";
 import * as childProcess from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Type } from "typebox";
-import { createModels,fauxProvider,fauxAssistantMessage,fauxText,fauxToolCall,getCurrentTools } from "@earendil-works/pi-ai";
+import { createModels,fauxProvider,fauxAssistantMessage,fauxText,fauxToolCall,getCurrentTools } from "@joi-pi/pi-ai";
 import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime.js";
 import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
 import type { PartnerRunRequest } from "../../src/main/application/ports/partner-execution.js";

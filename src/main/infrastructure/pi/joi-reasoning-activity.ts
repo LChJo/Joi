@@ -1,4 +1,4 @@
-import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import type { AgentSessionEvent } from "@joi-pi/pi-coding-agent";
 import type { ReasoningActivity } from "../../application/ports/primary-reasoning-runtime.js";
 
 const LIFECYCLE = new Set(["agent_start", "agent_end", "agent_settled", "turn_start", "turn_end", "message_start", "message_end",

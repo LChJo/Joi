@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/require-await */
-import { validateToolArguments } from "@earendil-works/pi-ai";
+import { validateToolArguments } from "@joi-pi/pi-ai";
 import { createJoiReasoningTools, goalFromInputIdPrefix, selectJoiReasoningToolsForInput } from "../../src/main/infrastructure/pi/joi-reasoning-tools.js";
 import { JOI_REASONING_TOOL_NAMES } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
 import { DomainError } from "../../src/main/domain/errors.js";

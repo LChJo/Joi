@@ -1,5 +1,5 @@
-import { contentText } from "@earendil-works/pi-ai";
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import { contentText } from "@joi-pi/pi-ai";
+import type { SessionEntry } from "@joi-pi/pi-coding-agent";
 import type { HistoricalMemoryOrganizer, HistoricalMemoryUpdate } from "../../application/ports/historical-memory.js";
 import type { UsageRecorder } from "../../application/ports/usage.js";
 import type { ReasoningSourceSelector } from "../../application/model-sources/reasoning-source-selector.js";

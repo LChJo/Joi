@@ -1,4 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type,type TSchema } from "typebox";
 import { Check } from "typebox/value";
 import { DomainError } from "../../domain/errors.js";

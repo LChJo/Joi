@@ -1,6 +1,6 @@
 import { Type } from "typebox";
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
-import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
+import type { ExtensionFactory } from "@joi-pi/pi-coding-agent";
 import { vi } from "vitest";
 import { createJoiPiSession } from "../../src/main/infrastructure/pi/joi-pi-session.js";
 import { createPiUserQuestionUI } from "../../src/main/infrastructure/pi/pi-user-question-ui.js";

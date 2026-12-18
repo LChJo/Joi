@@ -1,7 +1,7 @@
 /* Deterministic runtime adapters preserve asynchronous port shapes. */
 /* eslint-disable @typescript-eslint/require-await */
 import { Type } from "typebox";
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
 import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime.js";
 

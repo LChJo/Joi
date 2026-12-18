@@ -1,7 +1,7 @@
 /* Provider doubles exercise the pinned SDK without external requests. */
 /* eslint-disable @typescript-eslint/require-await */
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, type AssistantMessage } from "@earendil-works/pi-ai";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, type AssistantMessage } from "@joi-pi/pi-ai";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { summarizeSegment, SummaryRetryGuard, type SummaryGenerationDiagnostic } from "../../src/main/infrastructure/pi/pi-compaction.js";
 import { createPiContextManager } from "../../src/main/infrastructure/pi/pi-context-manager.js";

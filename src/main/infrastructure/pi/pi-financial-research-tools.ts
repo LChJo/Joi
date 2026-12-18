@@ -1,6 +1,6 @@
 import { Type } from "typebox";
-import { } from "@earendil-works/pi-ai";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { } from "@joi-pi/pi-ai";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Decimal } from "decimal.js";
 
 export const PI_FINANCIAL_RESEARCH_TOOL_NAMES = ["financial_calculate", "research_audit"] as const;

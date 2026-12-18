@@ -1,4 +1,4 @@
-import { createLocalBashOperations, type BashOperations } from "@earendil-works/pi-coding-agent";
+import { createLocalBashOperations, type BashOperations } from "@joi-pi/pi-coding-agent";
 import { DomainError } from "../../domain/errors.js";
 
 export interface ShellResourceLimits { perCallBytes: number; executionBytes: number }

@@ -1,6 +1,6 @@
 /* Synthetic providers implement asynchronous execution ports. */
 /* eslint-disable @typescript-eslint/require-await */
-import { createModels,fauxProvider,fauxAssistantMessage,fauxText,fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels,fauxProvider,fauxAssistantMessage,fauxText,fauxToolCall } from "@joi-pi/pi-ai";
 import { Type } from "typebox";
 import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime";
 import { createPartnerRevision } from "../../src/main/domain/partners/partner";

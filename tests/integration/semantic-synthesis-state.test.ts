@@ -5,7 +5,7 @@ import { SqliteAutomationStore } from "../../src/main/infrastructure/persistence
 import { AutomationService } from "../../src/main/application/automation/automation-service.js";
 import { SqliteGoalEvidenceRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-evidence-repository.js";
 import { Type } from "typebox";
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type FauxResponseFactory } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type FauxResponseFactory } from "@joi-pi/pi-ai";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
 import { JoiHarnessComponent } from "../../src/main/application/actors/components/joi-harness-component.js";
 import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";

@@ -1,8 +1,8 @@
 /* Provider resolution implements an asynchronous infrastructure port. */
 /* eslint-disable @typescript-eslint/require-await */
-import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
-import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
-import { createProvider, type Api, type ApiKeyAuth, type Model, type ModelThinkingLevel, type Provider } from "@earendil-works/pi-ai";
+import { anthropicMessagesApi } from "@joi-pi/pi-ai/api/anthropic-messages.lazy";
+import { openAIResponsesApi } from "@joi-pi/pi-ai/api/openai-responses.lazy";
+import { createProvider, type Api, type ApiKeyAuth, type Model, type ModelThinkingLevel, type Provider } from "@joi-pi/pi-ai";
 
 import type { ModelSourceRecord } from "../../application/ports/model-source-ports.js";
 import {

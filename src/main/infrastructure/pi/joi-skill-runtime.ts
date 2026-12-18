@@ -1,7 +1,7 @@
 import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type } from "typebox";
-import { } from "@earendil-works/pi-ai";
+import { } from "@joi-pi/pi-ai";
 
 import type { PartnerSkillCatalog } from "../../application/ports/partner-skills.js";
 import { DomainError } from "../../domain/errors.js";

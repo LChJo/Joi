@@ -1,6 +1,6 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type } from "typebox";
-import { } from "@earendil-works/pi-ai";
+import { } from "@joi-pi/pi-ai";
 import { DomainError } from "../../domain/errors.js";
 import type { WorkbenchExecutionContextReader } from "../../application/ports/workbench-context.js";
 

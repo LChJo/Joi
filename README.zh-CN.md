@@ -325,7 +325,7 @@ digital-life/
 | 持久化 | Node `node:sqlite`（`DatabaseSync`） | 内置 | `src/main/infrastructure/persistence/runtime-database.ts` |
 | HTTP | Node `node:http` + `/api/v1`（renderer 轮询收敛；SSE 已退役，见 [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)） | 内置 | `src/main/interfaces/http/` |
 | 中继 WebSocket | `ws` | `^8.18.3` | `package.json#dependencies` |
-| 推理基座 | `@earendil-works/pi-agent-core`、`pi-ai`、`pi-coding-agent` | `0.87.1` | `package.json#dependencies` |
+| 推理基座 | `@joi-pi/pi-agent-core`、`@joi-pi/pi-ai`、`@joi-pi/pi-coding-agent` | [0.1.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.1.0) | `package.json#dependencies` |
 | A2A 客户端 | `@a2a-js/sdk` | `0.3.14` | `package.json#dependencies` |
 | 搭档引擎 | `@anthropic-ai/claude-agent-sdk`、`@openai/codex-sdk` | `0.3.251` / `0.151.0` | `package.json#dependencies` |
 | 原生传输 | Rust crate `joi-remote`、`iroh` | `=1.0.2` | `native/joi-remote/Cargo.toml` |
@@ -479,7 +479,7 @@ joi 只读取少量环境变量，其余设置保存在 SQLite 中。仓库里�
 
 ## 致谢
 
-- **Pi** agent runtime —— `@earendil-works/pi-agent-core`、`pi-ai`、`pi-coding-agent`。
+- **Joi SDK**（Pi 智能体运行时） —— `@joi-pi/pi-agent-core`、`@joi-pi/pi-ai`、`@joi-pi/pi-coding-agent`。
 - **A2A Protocol** 及其 JavaScript SDK —— `@a2a-js/sdk` `0.3.14`。
 - **Claude Agent SDK** 与 **Codex SDK** 提供原生搭档引擎。
 - **iroh** 提供点对点远程传输。

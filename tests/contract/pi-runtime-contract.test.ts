@@ -1,4 +1,4 @@
-import { SettingsManager } from "@earendil-works/pi-coding-agent";
+import { SettingsManager } from "@joi-pi/pi-coding-agent";
 /* Test doubles implement asynchronous Pi contracts with deterministic immediate values. */
 /* eslint-disable @typescript-eslint/require-await */
 import { Type } from "typebox";
@@ -10,8 +10,8 @@ import {
   fauxProvider,
   fauxText,
   fauxToolCall,
-} from "@earendil-works/pi-ai";
-import type { Credential, CredentialInfo, CredentialStore } from "@earendil-works/pi-ai";
+} from "@joi-pi/pi-ai";
+import type { Credential, CredentialInfo, CredentialStore } from "@joi-pi/pi-ai";
 import { vi } from "vitest";
 import { PiReasoningFailureClassifier } from "../../src/main/infrastructure/pi/pi-reasoning-failure-classifier.js";
 
@@ -139,9 +139,19 @@ describe("Pi reasoning runtime contract", () => {
     expect(activity).not.toHaveBeenCalled();
   });
 
-  it("CHAT-21 ships the verified Pi and pi-subagents compatibility versions", () => {
-    const pkg = createRequire(import.meta.url)("../../package.json") as { dependencies: Record<string,string> };
-    expect([pkg.dependencies["@earendil-works/pi-agent-core"],pkg.dependencies["@earendil-works/pi-ai"],pkg.dependencies["@earendil-works/pi-coding-agent"],pkg.dependencies["pi-subagents"]]).toEqual(["1.6.0","1.6.0","1.6.0","0.88.0"]);
+  it("CHAT-21 ships one matched Joi SDK release with the verified pi-subagents version", () => {
+    const require = createRequire(import.meta.url);
+    const { dependencies } = require("../../package.json") as { dependencies: Record<string,string> };
+    const { packages } = require("../../package-lock.json") as { packages: Record<string,{ version: string; resolved?: string }> };
+    const version = "0.1.0";
+    const base = `https://github.com/LChJo/Joi-pi/releases/download/joi-sdk-v${version}`;
+    for (const name of ["pi-ai", "pi-agent-core", "pi-coding-agent"]) {
+      const resolved = `${base}/${name}-${version}.tgz`;
+      expect(dependencies[`@joi-pi/${name}`]).toBe(resolved);
+      expect(packages[`node_modules/@joi-pi/${name}`]).toMatchObject({ version, resolved });
+      expect(packages[`node_modules/@earendil-works/${name}`]).toBeUndefined();
+    }
+    expect(dependencies["pi-subagents"]).toBe("0.88.0");
   });
   it.each(["harness_record_decision", "work_dispatch"])("proves a schema-rejected %s never passed the execution barrier", async name => {
     const faux = fauxProvider({ provider: `schema-rejection-${name}` });

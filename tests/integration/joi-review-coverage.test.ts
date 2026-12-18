@@ -12,7 +12,7 @@ import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/
 import { openRuntimeDatabase } from "../../src/main/infrastructure/persistence/runtime-database.js";
 import path from "node:path";
 import { constants } from "node:sqlite";
-import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime.js";
 import { SqlitePiReasoningSessionStore } from "../../src/main/infrastructure/persistence/sqlite-pi-reasoning-session-store.js";
 import { selectJoiReasoningToolsForInput } from "../../src/main/infrastructure/pi/joi-reasoning-tools.js";

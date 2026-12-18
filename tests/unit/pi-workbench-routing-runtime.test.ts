@@ -1,6 +1,6 @@
 /* Pi faux providers resolve immediately in these adapter tests. */
 /* eslint-disable @typescript-eslint/require-await */
-import { createModels, fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxToolCall } from "@joi-pi/pi-ai";
 
 import { PiWorkbenchRoutingRuntime } from "../../src/main/infrastructure/pi/pi-workbench-routing-runtime.js";
 

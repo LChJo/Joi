@@ -1,6 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { DEFAULT_COMPACTION_SETTINGS, estimateTokens } from "@earendil-works/pi-coding-agent";
-import type { Api, Model, Models } from "@earendil-works/pi-ai";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
+import { DEFAULT_COMPACTION_SETTINGS, estimateTokens } from "@joi-pi/pi-coding-agent";
+import type { Api, Model, Models } from "@joi-pi/pi-ai";
 
 import { checkpointMessage, HISTORY_SOFT_TARGET_CHARS, HISTORY_SOFT_TRIGGER_CHARS, isCheckpointMessage, omissionNotice, summarizeSegment, taskAnchorIndices, transcriptFingerprint, SummaryRetryGuard, summaryCandidateKey, summarySavings, SUMMARY_TARGET_CHARS, SUMMARY_HARD_WAIT_MS, type SummarizeResult, type SummaryGenerationDiagnostic } from "./pi-compaction.js";
 import { compactionReserveTokens, leadingSystemMessage } from "./pi-model-budget.js";

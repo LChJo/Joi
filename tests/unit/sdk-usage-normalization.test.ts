@@ -1,7 +1,7 @@
 import { trackPiModels } from "../../src/main/infrastructure/pi/pi-usage.js";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
 import { summarizeSegment } from "../../src/main/infrastructure/pi/pi-compaction.js";
-import { createModels, fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider } from "@joi-pi/pi-ai";
 
 import type { UsageContext, UsageObservation, UsageRecorder, UsageSession } from "../../src/main/application/ports/usage.js";
 import {

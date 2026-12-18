@@ -1,4 +1,4 @@
-import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
+import { openaiCodexProvider } from "@joi-pi/pi-ai/providers/openai-codex";
 import type { CodexAuthorizationPort } from "../../application/ports/model-source-ports.js";
 import { isCodexAuthorizationUrl } from "../../../shared/codex-authorization.js";
 

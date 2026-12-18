@@ -1,4 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { Type } from "typebox";

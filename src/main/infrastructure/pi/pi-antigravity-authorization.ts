@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import type { OAuthAuth, OAuthCredential } from "@earendil-works/pi-ai";
+import type { OAuthAuth, OAuthCredential } from "@joi-pi/pi-ai";
 import type { SubscriptionAuthorizationPort, ModelSourceOAuthCredential, SubscriptionLoginStageEvent } from "../../application/ports/model-source-ports.js";
 import { ANTIGRAVITY_REDIRECT_URI } from "../../../shared/antigravity-authorization.js";
 import { antigravityHeaders, requestAntigravity } from "./antigravity-http.js";

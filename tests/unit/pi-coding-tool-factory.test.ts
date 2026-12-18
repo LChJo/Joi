@@ -6,7 +6,7 @@ import {
   createBashToolDefinition, createEditToolDefinition, createFindToolDefinition,
   createGrepToolDefinition, createLsToolDefinition, createReadToolDefinition,
   createWriteToolDefinition,
-} from "@earendil-works/pi-coding-agent";
+} from "@joi-pi/pi-coding-agent";
 
 import { BuiltinPiCodingToolFactory } from "../../src/main/infrastructure/pi/pi-coding-tool-factory.js";
 

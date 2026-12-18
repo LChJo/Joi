@@ -1,4 +1,4 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
 import type { PartnerRunRequest } from "../../application/ports/partner-execution.js";
 import type { PartnerSessionState } from "../../application/ports/partner-instances.js";
 

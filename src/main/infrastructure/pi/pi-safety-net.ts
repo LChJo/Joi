@@ -1,4 +1,4 @@
-import type { ToolCall } from "@earendil-works/pi-ai";
+import type { ToolCall } from "@joi-pi/pi-ai";
 
 interface SafetyEnvironment { env: Map<string,string>; }
 interface SafetyCore {

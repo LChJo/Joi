@@ -1,6 +1,6 @@
 /* Transport and credential doubles never access real services or user data. */
 /* eslint-disable @typescript-eslint/require-await */
-import type { CredentialStore } from "@earendil-works/pi-ai";
+import type { CredentialStore } from "@joi-pi/pi-ai";
 
 import type { ModelSourceRecord } from "../../src/main/application/ports/model-source-ports.js";
 import { createModelSource } from "../../src/main/domain/model-sources/model-source.js";

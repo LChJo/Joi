@@ -1,7 +1,7 @@
 import { mkdtemp,rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createModels,fauxAssistantMessage,fauxProvider } from "@earendil-works/pi-ai";
+import { createModels,fauxAssistantMessage,fauxProvider } from "@joi-pi/pi-ai";
 import { PiHistoricalMemoryOrganizer } from "../../src/main/infrastructure/pi/pi-historical-memory-organizer.js";
 import { PiNativeSessionStore } from "../../src/main/infrastructure/pi/pi-native-session-store.js";
 import type { HistoricalMemoryUpdate } from "../../src/main/application/ports/historical-memory.js";

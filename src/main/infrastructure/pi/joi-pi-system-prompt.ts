@@ -1,5 +1,5 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
+import type { ExtensionFactory } from "@joi-pi/pi-coding-agent";
 import { piCodingGuidance } from "./pi-coding-guidance.js";
 
 export interface JoiPiPromptOptions {

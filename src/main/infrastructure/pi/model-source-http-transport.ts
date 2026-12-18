@@ -2,7 +2,7 @@ import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { Readable, pipeline } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
-import type { ProviderStreams } from "@earendil-works/pi-ai";
+import type { ProviderStreams } from "@joi-pi/pi-ai";
 
 import { DomainError } from "../../domain/errors.js";
 import { isLanModelSourceAddress } from "./model-source-network-policy.js";

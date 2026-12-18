@@ -1,6 +1,6 @@
-import type { AgentState,AgentMessage } from "@earendil-works/pi-agent-core";
-import { InMemoryCredentialStore,InMemoryModelsStore,type Models,type Message } from "@earendil-works/pi-ai";
-import { createAgentSession,DefaultResourceLoader,ModelRuntime,SessionManager,SettingsManager,type AgentSession,type FileEntry,type ExtensionFactory,type ExtensionUIContext } from "@earendil-works/pi-coding-agent";
+import type { AgentState,AgentMessage } from "@joi-pi/pi-agent-core";
+import { InMemoryCredentialStore,InMemoryModelsStore,type Models,type Message } from "@joi-pi/pi-ai";
+import { createAgentSession,DefaultResourceLoader,ModelRuntime,SessionManager,SettingsManager,type AgentSession,type FileEntry,type ExtensionFactory,type ExtensionUIContext } from "@joi-pi/pi-coding-agent";
 import type { PartnerSessionState } from "../../application/ports/partner-instances.js";
 import { DomainError } from "../../domain/errors.js";
 import { withPiSummaryUsage } from "./pi-summary-usage.js";

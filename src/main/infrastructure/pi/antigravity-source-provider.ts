@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { createProvider, type Model, type ModelThinkingLevel } from "@earendil-works/pi-ai";
-import { googleGenerativeAIApi } from "@earendil-works/pi-ai/api/google-generative-ai.lazy";
+import { createProvider, type Model, type ModelThinkingLevel } from "@joi-pi/pi-ai";
+import { googleGenerativeAIApi } from "@joi-pi/pi-ai/api/google-generative-ai.lazy";
 import { DEFAULT_ANTIGRAVITY_MODEL } from "../../../shared/antigravity-models.js";
 import { observedContextWindow, observedMaxOutputTokens } from "./pi-model-budget.js";
 import { antigravityOAuth } from "./pi-antigravity-authorization.js";

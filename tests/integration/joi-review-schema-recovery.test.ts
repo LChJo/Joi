@@ -1,6 +1,6 @@
 /* Isolated runtime doubles satisfy asynchronous application ports. */
 /* eslint-disable @typescript-eslint/require-await */
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
 import type { JoiReasoningSessionSnapshot } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 import { createWorkbench } from "../../src/main/domain/workbench/workbench.js";

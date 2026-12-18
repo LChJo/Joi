@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
-import type { Message } from "@earendil-works/pi-ai";
+import { SessionManager } from "@joi-pi/pi-coding-agent";
+import type { Message } from "@joi-pi/pi-ai";
 import type { PartnerSessionState, ResidentTurnResult } from "../../application/ports/partner-instances.js";
 import { DomainError } from "../../domain/errors.js";
 import { restorePiSnapshot } from "./joi-pi-session.js";

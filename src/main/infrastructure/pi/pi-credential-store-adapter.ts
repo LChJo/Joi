@@ -1,4 +1,4 @@
-import type { Credential, CredentialInfo, CredentialStore } from "@earendil-works/pi-ai";
+import type { Credential, CredentialInfo, CredentialStore } from "@joi-pi/pi-ai";
 
 /* Pi's credential callbacks are asynchronous even when a mutation is immediate. */
 /* eslint-disable @typescript-eslint/require-await */

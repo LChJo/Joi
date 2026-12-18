@@ -1,4 +1,4 @@
-import type { AgentSession } from "@earendil-works/pi-coding-agent";
+import type { AgentSession } from "@joi-pi/pi-coding-agent";
 import type { ConversationSteeringHandler, ConversationSteeringOutcome } from "../../application/ports/partner-instances.js";
 
 interface PendingSteering {

@@ -1,11 +1,11 @@
 /* Synthetic provider exercises the real Pi session and persisted question service. */
 /* eslint-disable @typescript-eslint/require-await */
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import { vi } from "vitest";
 import { Type } from "typebox";
 import { getExternalJobProvider } from "pi-subagents/external-job-provider";
 import { resolveSubagentCapabilityCeiling } from "pi-subagents/capability-ceiling";
-import type { AgentSession, ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import type { AgentSession, ExtensionFactory } from "@joi-pi/pi-coding-agent";
 import * as sessions from "../../src/main/infrastructure/pi/joi-pi-session.js";
 import { UserQuestionService } from "../../src/main/application/joi/user-question-service.js";
 import { SqliteUserQuestionStore } from "../../src/main/infrastructure/persistence/sqlite-user-question-store.js";

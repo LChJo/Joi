@@ -1,5 +1,5 @@
-import { convertToLlm,serializeConversation } from "@earendil-works/pi-coding-agent";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import { convertToLlm,serializeConversation } from "@joi-pi/pi-coding-agent";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
 import type { ConversationHandoffPort } from "../../application/ports/conversations.js";
 import { restorePiSnapshot } from "./joi-pi-session.js";
 import type { PiNativeSessionStore } from "./pi-native-session-store.js";

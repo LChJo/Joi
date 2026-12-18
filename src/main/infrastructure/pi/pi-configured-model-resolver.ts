@@ -1,4 +1,4 @@
-import { createModels, type Api, type CredentialStore, type Model, type ModelThinkingLevel, type Models } from "@earendil-works/pi-ai";
+import { createModels, type Api, type CredentialStore, type Model, type ModelThinkingLevel, type Models } from "@joi-pi/pi-ai";
 
 import type { ModelSourceRepository } from "../../application/ports/model-source-ports.js";
 import { antigravityDefaultCompactionPercent } from "./antigravity-source-provider.js";

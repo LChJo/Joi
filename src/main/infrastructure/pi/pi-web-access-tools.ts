@@ -1,6 +1,6 @@
 import { Readability } from "@mozilla/readability";
 import { Type } from "typebox";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { randomUUID } from "node:crypto";
 import { isIP } from "node:net";

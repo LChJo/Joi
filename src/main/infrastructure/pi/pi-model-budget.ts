@@ -1,5 +1,5 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { getCurrentSystemPrompt, getCurrentTools, normalizeContext, type Api, type Context, type Model, type SimpleStreamOptions } from "@earendil-works/pi-ai";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
+import { getCurrentSystemPrompt, getCurrentTools, normalizeContext, type Api, type Context, type Model, type SimpleStreamOptions } from "@joi-pi/pi-ai";
 import { DomainError } from "../../domain/errors.js";
 
 export const PI_REQUEST_CAPACITY_ERROR = "model_context_budget_exhausted";

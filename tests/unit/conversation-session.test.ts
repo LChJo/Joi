@@ -1,4 +1,4 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
 import { conversationSeedMessages,HANDOFF_INTRO,normalizeImportedHandoff,pairSessionTools,sessionAssistant } from "../../src/main/infrastructure/pi/conversation-session.js";
 import { withRequestPrompt } from "../../src/main/infrastructure/pi/pi-request-prompt.js";
 

@@ -1,5 +1,5 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import type { Tool } from "@earendil-works/pi-ai";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
+import type { Tool } from "@joi-pi/pi-ai";
 
 /** Refreshes one outgoing policy and tool projection without rewriting the private transcript. */
 export function withRequestPrompt(messages: readonly AgentMessage[],systemPrompt: string,tools?: readonly Tool[]): AgentMessage[] {

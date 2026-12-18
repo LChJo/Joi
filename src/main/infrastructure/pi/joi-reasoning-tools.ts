@@ -1,8 +1,8 @@
 import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
 import { joiToolAllowedInPhase, joiToolPhaseForInput } from "../../domain/work/joi-tool-policy.js";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type } from "typebox";
-import { } from "@earendil-works/pi-ai";
+import { } from "@joi-pi/pi-ai";
 
 import type { PartnerInstanceManager } from "../../application/partners/partner-instance-manager.js";
 import type { PartnerRegistryService } from "../../application/partners/partner-registry-service.js";

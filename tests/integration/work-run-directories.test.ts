@@ -1,6 +1,6 @@
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { createModels, fauxProvider, fauxAssistantMessage, fauxToolCall, fauxText } from "@earendil-works/pi-ai";
+import { createModels, fauxProvider, fauxAssistantMessage, fauxToolCall, fauxText } from "@joi-pi/pi-ai";
 import { WorkOrchestrationService } from "../../src/main/application/work/work-orchestration-service.js";
 import { PartnerInstanceManager } from "../../src/main/application/partners/partner-instance-manager.js";
 import { SqliteDispatchPolicyGate } from "../../src/main/infrastructure/persistence/sqlite-dispatch-policy-gate.js";

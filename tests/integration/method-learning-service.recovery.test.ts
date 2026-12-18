@@ -12,7 +12,7 @@ import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persiste
 import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime";
 import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-requirements-tools";
 import { Type } from "typebox";
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, } from "@joi-pi/pi-ai";
 
 describe("method learning recovery and exposure safeguards", () => {
   let fixture: RuntimeFixture;

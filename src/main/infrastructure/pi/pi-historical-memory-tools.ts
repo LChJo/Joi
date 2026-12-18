@@ -1,5 +1,5 @@
 import type { JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type } from "typebox";
 import type { HistoricalMemoryReader } from "../../application/ports/historical-memory.js";
 import { renderHistoricalContext } from "../../domain/work/historical-context.js";

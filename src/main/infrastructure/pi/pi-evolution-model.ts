@@ -1,5 +1,5 @@
 import { Type } from "typebox";
-import { type AssistantMessage } from "@earendil-works/pi-ai";
+import { type AssistantMessage } from "@joi-pi/pi-ai";
 import { EvolutionModelCallError, type EvolutionModel, type EvolutionSourcePin } from "../../application/ports/evolution.js";
 import type { EvolutionModelFailure } from "../../../shared/evolution.js";
 import type { PiConfiguredModelResolver } from "./pi-configured-model-resolver.js";

@@ -1,6 +1,6 @@
-import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
-import { openAICodexResponsesApi } from "@earendil-works/pi-ai/api/openai-codex-responses.lazy";
-import { createProvider, type OpenAICodexResponsesOptions } from "@earendil-works/pi-ai";
+import { openaiCodexProvider } from "@joi-pi/pi-ai/providers/openai-codex";
+import { openAICodexResponsesApi } from "@joi-pi/pi-ai/api/openai-codex-responses.lazy";
+import { createProvider, type OpenAICodexResponsesOptions } from "@joi-pi/pi-ai";
 import { DomainError } from "../../domain/errors.js";
 import { observedContextWindow, observedMaxOutputTokens } from "./pi-model-budget.js";
 

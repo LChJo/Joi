@@ -1,4 +1,4 @@
-import { createModels, type Credential, type CredentialStore } from "@earendil-works/pi-ai";
+import { createModels, type Credential, type CredentialStore } from "@joi-pi/pi-ai";
 
 import type { ModelSourceRecord, ModelSourceValidator } from "../../application/ports/model-source-ports.js";
 import type { Clock } from "../../application/ports/runtime-store.js";

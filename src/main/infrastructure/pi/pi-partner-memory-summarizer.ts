@@ -1,4 +1,4 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
 import { summarizeSegment } from "./pi-compaction.js";
 
 import type { ReasoningSourceSelector } from "../../application/model-sources/reasoning-source-selector.js";

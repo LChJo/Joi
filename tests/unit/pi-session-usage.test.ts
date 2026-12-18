@@ -1,5 +1,5 @@
-import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { SessionManager } from "@joi-pi/pi-coding-agent";
+import { fauxAssistantMessage } from "@joi-pi/pi-ai";
 import type { UsageContext, UsageObservation, UsageRecorder } from "../../src/main/application/ports/usage.js";
 import { PiSessionUsage } from "../../src/main/infrastructure/pi/pi-session-usage.js";
 

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { AgentEvent } from "@earendil-works/pi-agent-core";
+import type { AgentEvent } from "@joi-pi/pi-agent-core";
 import { emitRuntimeDiagnostic, type PiLatencyFields, type RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";
 
 type Scope = Pick<PiLatencyFields,"workId" | "sourceId" | "purpose" | "runId">;

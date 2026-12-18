@@ -1,6 +1,6 @@
 import { joiToolAllowedInPhase } from "../../domain/work/joi-tool-policy.js";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
-import type { ToolCall } from "@earendil-works/pi-ai";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
+import type { ToolCall } from "@joi-pi/pi-ai";
 import { DomainError } from "../../domain/errors.js";
 import path from "node:path";
 import { tmpdir } from "node:os";

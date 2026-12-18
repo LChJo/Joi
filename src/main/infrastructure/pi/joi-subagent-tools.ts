@@ -1,4 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { createHash } from "node:crypto";
 import { mkdir,readFile,writeFile } from "node:fs/promises";
 import path from "node:path";

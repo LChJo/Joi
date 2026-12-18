@@ -1,6 +1,6 @@
 import { trackPiModels as instrumentPiModels, trackPiStream } from "../../src/main/infrastructure/pi/pi-usage.js";
 import { describe, expect, it, vi } from "vitest";
-import { createAssistantMessageEventStream, type AssistantMessage, type Models } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, type AssistantMessage, type Models } from "@joi-pi/pi-ai";
 import { beginUsage, normalizeClaudeModelUsage as normalizeClaudeUsage, normalizeCodexUsage, normalizePiUsage, safeProviderLabel } from "../../src/main/infrastructure/usage/sdk-usage.js";
 import type { UsageContext, UsageObservation, UsageRecorder } from "../../src/main/application/ports/usage.js";
 

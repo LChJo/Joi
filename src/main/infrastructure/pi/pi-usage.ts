@@ -1,4 +1,4 @@
-import type { Api, AssistantMessage, Model, Models } from "@earendil-works/pi-ai";
+import type { Api, AssistantMessage, Model, Models } from "@joi-pi/pi-ai";
 import type { UsageContext, UsageRecorder } from "../../application/ports/usage.js";
 import { beginUsage, normalizePiUsage, observation, safeProviderLabel, usageFailureStatus, type SafeUsageSession } from "../usage/sdk-usage.js";
 import { emitRuntimeDiagnostic, type RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";

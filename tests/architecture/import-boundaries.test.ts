@@ -21,6 +21,9 @@ describe("production import boundaries", () => {
     ["src/main/infrastructure/pi/runner.ts", "@openai/codex-sdk"],
     ["src/main/application/partners/service.ts", "@anthropic-ai/claude-agent-sdk"],
     ["src/main/infrastructure/mana/runner.ts", "@earendil-works/pi-agent-core"],
+    ["src/main/infrastructure/mana/runner.ts", "@joi-pi/pi-agent-core"],
+    ["src/main/infrastructure/mana/runner.ts", "@joi-pi/pi-ai/providers/openai-codex"],
+    ["src/main/infrastructure/mana/runner.ts", "@joi-pi/pi-coding-agent"],
     ["src/renderer/App.tsx", "@openai/codex-sdk"],
   ])("rejects forbidden import from %s to %s", (source, target) => {
     expect(validateImport(source, target)).toMatchObject({ allowed: false });
@@ -30,6 +33,7 @@ describe("production import boundaries", () => {
     expect(validateImport("src/main/infrastructure/mana/claude-agent-sdk-partner-engine-runtime.ts", "@anthropic-ai/claude-agent-sdk")).toMatchObject({ allowed: true });
     expect(validateImport("src/main/infrastructure/mana/codex-agent-sdk-partner-engine-runtime.ts", "@openai/codex-sdk")).toMatchObject({ allowed: true });
     expect(validateImport("src/main/infrastructure/pi/pi-coding-partner-runner.ts", "@earendil-works/pi-agent-core")).toMatchObject({ allowed: true });
+    expect(validateImport("src/main/infrastructure/pi/joi-pi-session.ts", "@joi-pi/pi-coding-agent")).toMatchObject({ allowed: true });
   });
 
   // Full-suite parallel load can starve this filesystem scan well past the default 5s.

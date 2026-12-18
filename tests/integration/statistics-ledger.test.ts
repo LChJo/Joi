@@ -1,8 +1,8 @@
 import { SqliteUsageStore } from "../../src/main/infrastructure/persistence/sqlite-usage-store";
 import { StatisticsService } from "../../src/main/application/statistics/statistics-service";
 import { createRuntimeFixture, type RuntimeFixture } from "../support/runtime-fixture";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
-import { fauxAssistantMessage } from "@earendil-works/pi-ai";
+import { SessionManager } from "@joi-pi/pi-coding-agent";
+import { fauxAssistantMessage } from "@joi-pi/pi-ai";
 import { PiSessionUsage } from "../../src/main/infrastructure/pi/pi-session-usage.js";
 import { PiNativeSessionStore } from "../../src/main/infrastructure/pi/pi-native-session-store.js";
 import path from "node:path";

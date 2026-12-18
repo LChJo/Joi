@@ -1,4 +1,4 @@
-import { clampThinkingLevel } from "@earendil-works/pi-ai";
+import { clampThinkingLevel } from "@joi-pi/pi-ai";
 
 import { modelRequiresAlwaysOnThinking } from "../../src/main/infrastructure/pi/provider-presets.js";
 import { createPiSourceProvider, defaultThinkingLevel, type PiSourceProviderInput } from "../../src/main/infrastructure/pi/source-provider-factory.js";

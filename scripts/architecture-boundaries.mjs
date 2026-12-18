@@ -45,7 +45,7 @@ const a2aPattern = /^@a2a-js\/sdk(?:\/|$)/;
 const confinedPackages = [
   { pattern: /^@anthropic-ai\/claude-agent-sdk(?:\/|$)/, prefix: "src/main/infrastructure/mana/" },
   { pattern: /^@openai\/codex-sdk(?:\/|$)/, prefix: "src/main/infrastructure/mana/" },
-  { pattern: /^@earendil-works\/pi-(?:agent-core|ai|coding-agent)(?:\/|$)/, prefix: "src/main/infrastructure/pi/" },
+  { pattern: /^@(?:joi-pi|earendil-works)\/pi-(?:agent-core|ai|coding-agent)(?:\/|$)/, prefix: "src/main/infrastructure/pi/" },
 ];
 
 function normalizePath(filePath) {

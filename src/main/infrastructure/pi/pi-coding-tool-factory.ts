@@ -1,4 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import {
   createBashTool,
   createEditTool,
@@ -14,7 +14,7 @@ import {
   createWriteTool,
   createWriteToolDefinition,
   type ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
+} from "@joi-pi/pi-coding-agent";
 import { realpathSync, statSync } from "node:fs";
 import { PI_WEB_ACCESS_TOOL_NAMES, PiWebAccessToolFactory } from "./pi-web-access-tools.js";
 import { PI_FINANCIAL_RESEARCH_TOOL_NAMES, PiFinancialResearchToolFactory } from "./pi-financial-research-tools.js";

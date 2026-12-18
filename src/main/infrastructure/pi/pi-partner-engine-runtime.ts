@@ -1,7 +1,7 @@
-import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
-import type { AgentSession, AgentSessionEvent, ExtensionFactory, SettingsManager } from "@earendil-works/pi-coding-agent";
+import type { AgentMessage, AgentTool } from "@joi-pi/pi-agent-core";
+import type { AgentSession, AgentSessionEvent, ExtensionFactory, SettingsManager } from "@joi-pi/pi-coding-agent";
 import { Type } from "typebox";
-import type { ToolCall } from "@earendil-works/pi-ai";
+import type { ToolCall } from "@joi-pi/pi-ai";
 import { DomainError } from "../../domain/errors.js";
 import { rm } from "node:fs/promises";
 import path from "node:path";

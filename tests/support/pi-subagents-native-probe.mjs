@@ -1,5 +1,7 @@
-import { mkdtemp, mkdir, realpath, readdir, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, readdir, readFile, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { findPackageJSON, registerHooks } from "node:module";
+import { pathToFileURL, URL } from "node:url";
 import path from "node:path";
 import process from "node:process";
 import console from "node:console";
@@ -20,8 +22,33 @@ const platformPaths = process.platform === "win32" ? [] : ["/usr/bin", "/bin", "
 const probePath = [path.dirname(process.execPath), ...platformPaths].join(path.delimiter);
 Object.assign(process.env, { HOME: root, USERPROFILE: root, APPDATA: root, LOCALAPPDATA: root, NPM_CONFIG_PREFIX: root, PATH: probePath, PI_CODING_AGENT_DIR: agentDir, PI_SUBAGENTS_TEMP_ROOT: stateDir });
 process.chdir(workspace);
-const { fauxProvider, fauxAssistantMessage, fauxToolCall, InMemoryCredentialStore, InMemoryModelsStore } = await import("@earendil-works/pi-ai");
-const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } = await import("@earendil-works/pi-coding-agent");
+const { fauxProvider, fauxAssistantMessage, fauxToolCall, InMemoryCredentialStore, InMemoryModelsStore } = await import("@joi-pi/pi-ai");
+const { createAgentSession, DefaultResourceLoader, ModelRuntime, SessionManager, SettingsManager } = await import("@joi-pi/pi-coding-agent");
+// The detached runner discovers peers by manifest name. Give it a disposable
+// upstream namespace backed by exactly the SDK files loaded in this parent.
+const bundle = new URL(".", import.meta.resolve("pi-subagents")).href;
+const sdk = import.meta.resolve("@joi-pi/pi-coding-agent");
+const modules = path.join(root, "node_modules");
+for (const name of ["pi-coding-agent", "pi-agent-core", "pi-ai"]) {
+  const manifest = findPackageJSON(`@joi-pi/${name}`, import.meta.url);
+  const peer = `@earendil-works/${name}`;
+  const dir = path.join(modules, peer);
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, "package.json"), JSON.stringify({ ...JSON.parse(await readFile(manifest, "utf8")), name: peer }));
+  await symlink(path.join(path.dirname(manifest), "dist"), path.join(dir, "dist"), "junction");
+}
+for (const peer of ["@earendil-works/pi-tui", "@earendil-works/pi-schema", "typebox"]) {
+  await symlink(path.dirname(findPackageJSON(peer, sdk)), path.join(modules, peer), "junction");
+}
+process.env.PI_SUBAGENTS_PI_CODING_AGENT_PACKAGE_ROOT = path.join(modules, "@earendil-works/pi-coding-agent");
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (context.parentURL?.startsWith(bundle) && specifier.startsWith("@earendil-works/pi-")) {
+      return nextResolve(specifier, { ...context, parentURL: pathToFileURL(path.join(root, "probe.mjs")).href });
+    }
+    return nextResolve(specifier, context);
+  },
+});
 const { default: registerSubagents } = await import("pi-subagents");
 const { registerAgent } = await import("pi-subagents/agents");
 const { registerExternalJobProvider } = await import("pi-subagents/external-job-provider");

@@ -1,8 +1,8 @@
 import { JOI_INTERNAL_CAPABILITIES, isJoiInternalToolName, joiToolAllowedInPhase, joiToolCapability } from "../../domain/work/joi-tool-policy.js";
 import { isScopedLeaderTool } from "./joi-leader-tools.js";
-import type { AgentMessage, AgentTool } from "@earendil-works/pi-agent-core";
-import type { Api, Model, Models, ModelThinkingLevel } from "@earendil-works/pi-ai";
-import type { AgentSession, AgentSessionEvent, ExtensionFactory, SettingsManager } from "@earendil-works/pi-coding-agent";
+import type { AgentMessage, AgentTool } from "@joi-pi/pi-agent-core";
+import type { Api, Model, Models, ModelThinkingLevel } from "@joi-pi/pi-ai";
+import type { AgentSession, AgentSessionEvent, ExtensionFactory, SettingsManager } from "@joi-pi/pi-coding-agent";
 import type { JoiReasoningSessionSnapshot, JoiReasoningOutcome, PrimaryReasoningEvent, PrimaryReasoningRuntime, ReasoningSessionStore, StartReasoningTurnInput } from "../../application/ports/primary-reasoning-runtime.js";
 import type { RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";
 import { emitRuntimeDiagnostic } from "../../application/ports/runtime-diagnostics.js";

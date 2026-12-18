@@ -1,6 +1,6 @@
 /* Deterministic providers implement asynchronous runtime ports. */
 /* eslint-disable @typescript-eslint/require-await */
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type FauxResponseFactory } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools, type FauxResponseFactory } from "@joi-pi/pi-ai";
 import { Type } from "typebox";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
 import type { JoiReasoningSessionSnapshot, PrimaryReasoningEvent } from "../../src/main/application/ports/primary-reasoning-runtime.js";

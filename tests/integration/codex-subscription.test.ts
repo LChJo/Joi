@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { zstdDecompressSync } from "node:zlib";
 import { Type } from "typebox";
-import type { Message } from "@earendil-works/pi-ai";
+import type { Message } from "@joi-pi/pi-ai";
 import { ModelSourceService } from "../../src/main/application/model-sources/model-source-service.js";
 import { CodexLoginService } from "../../src/main/application/model-sources/codex-login-service.js";
 import { SqliteModelSourceRepository } from "../../src/main/infrastructure/persistence/sqlite-model-source-repository.js";
@@ -137,9 +137,7 @@ describe("Codex subscription model network", () => {
       expect(requests).toHaveLength(2);
       for (const request of requests) {
         expect(request).toMatchObject({ account, authorization: `Bearer ${refreshed}`, body: { model: "gpt-6.1-sol", store: false, stream: true } });
-        expect(request.body.input).toEqual(expect.arrayContaining([
-          expect.objectContaining({ type: "configuration_update", reasoning: { effort: "high" } }),
-        ]));
+        expect(request.body.reasoning).toMatchObject({ effort: "high" });
       }
       expect(requests[0]?.body.tools).toBeUndefined();
       expect(requests[0]?.body.max_output_tokens).toBe(128_000);

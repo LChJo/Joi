@@ -1,6 +1,6 @@
 /* In-memory port doubles intentionally resolve immediately. */
 /* eslint-disable @typescript-eslint/require-await */
-import type { Credential } from "@earendil-works/pi-ai";
+import type { Credential } from "@joi-pi/pi-ai";
 
 import type {
   EncryptedPiCredentialRecord,

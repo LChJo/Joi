@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@earendil-works/pi-agent-core";
+import type { AgentEvent } from "@joi-pi/pi-agent-core";
 import type { ConversationThinkingDto } from "../../../shared/conversations.js";
 import { sanitizeAgentConversationText } from "../../application/partners/agent-conversation-presentation.js";
 

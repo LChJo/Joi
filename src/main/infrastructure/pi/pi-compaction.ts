@@ -1,6 +1,6 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
-import { generateSummary } from "@earendil-works/pi-coding-agent";
-import { createAssistantMessageEventStream, getSupportedThinkingLevels, type Api, type Model, type Models, type AssistantMessage } from "@earendil-works/pi-ai";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
+import { generateSummary } from "@joi-pi/pi-coding-agent";
+import { createAssistantMessageEventStream, getSupportedThinkingLevels, type Api, type Model, type Models, type AssistantMessage } from "@joi-pi/pi-ai";
 import type { SummaryRetryState } from "../../application/ports/summary-state.js";
 import { sessionAssistant } from "./conversation-session.js";
 import { createHash } from "node:crypto";

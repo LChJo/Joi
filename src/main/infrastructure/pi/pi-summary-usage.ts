@@ -1,5 +1,5 @@
-import type { Models } from "@earendil-works/pi-ai";
-import type { SessionManager } from "@earendil-works/pi-coding-agent";
+import type { Models } from "@joi-pi/pi-ai";
+import type { SessionManager } from "@joi-pi/pi-coding-agent";
 
 /** Individual summary attempts are numeric facts even when no completed summary is committed. */
 export function withPiSummaryUsage(models: Models, manager: SessionManager): Models {

@@ -1,6 +1,6 @@
 /* Synthetic responses exercise the production Pi transport without account files. */
 /* eslint-disable @typescript-eslint/require-await */
-import { createModels, type CredentialStore } from "@earendil-works/pi-ai";
+import { createModels, type CredentialStore } from "@joi-pi/pi-ai";
 import { createAntigravitySourceProvider, antigravityModelLimits, antigravityDefaultThinkingEffort, antigravityDefaultCompactionPercent } from "../../src/main/infrastructure/pi/antigravity-source-provider.js";
 import { PiModelSourceCatalog } from "../../src/main/infrastructure/pi/pi-model-source-catalog.js";
 import { rememberObservedMaxOutputTokens } from "../../src/main/infrastructure/pi/pi-model-budget.js";

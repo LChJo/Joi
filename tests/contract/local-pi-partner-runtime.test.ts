@@ -1,4 +1,4 @@
-import { SettingsManager } from "@earendil-works/pi-coding-agent";
+import { SettingsManager } from "@joi-pi/pi-coding-agent";
 /* Faux Pi provider callbacks resolve deterministically in contract tests. */
 /* eslint-disable @typescript-eslint/require-await */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -6,7 +6,7 @@ import type { PartnerRunProgress } from "../../src/main/application/ports/partne
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Type } from "typebox";
-import { getCurrentSystemPrompt, getCurrentTools, createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxThinking, fauxToolCall } from "@earendil-works/pi-ai";
+import { getCurrentSystemPrompt, getCurrentTools, createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxThinking, fauxToolCall } from "@joi-pi/pi-ai";
 import { vi } from "vitest";
 
 import type { ToolTraceDraft } from "../../src/main/application/partners/tool-trace-presentation.js";

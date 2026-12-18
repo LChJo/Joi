@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { createModels, type CredentialStore } from "@earendil-works/pi-ai";
+import { createModels, type CredentialStore } from "@joi-pi/pi-ai";
 import { vi } from "vitest";
 import { summarizeSegment } from "../../src/main/infrastructure/pi/pi-compaction.js";
 import { createPiSourceProvider } from "../../src/main/infrastructure/pi/source-provider-factory.js";

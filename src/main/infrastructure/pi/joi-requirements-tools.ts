@@ -1,8 +1,8 @@
 import { joiToolCapability, type JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
 import { RequirementSourceError, requiresWorkBackedAcceptance, type GoalRequirements, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type } from "typebox";
-import { } from "@earendil-works/pi-ai";
+import { } from "@joi-pi/pi-ai";
 import type { GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
 import type { WorkOrchestrationService } from "../../application/work/work-orchestration-service.js";
 import type { WorkExecutionNeed } from "../../domain/work/work-execution-needs.js";

@@ -1,4 +1,4 @@
-import { Theme, type ExtensionUIContext, type ExtensionUIDialogOptions } from "@earendil-works/pi-coding-agent";
+import { Theme, type ExtensionUIContext, type ExtensionUIDialogOptions } from "@joi-pi/pi-coding-agent";
 import type { UserQuestionService } from "../../application/joi/user-question-service.js";
 import type { EnqueueUserQuestion } from "../../application/ports/user-questions.js";
 import type { UserQuestionAnswer, UserQuestionPrompt } from "../../../shared/user-questions.js";

@@ -1,7 +1,7 @@
 /* Faux provider callbacks implement the asynchronous model boundary. */
 /* eslint-disable @typescript-eslint/require-await */
-import { Agent } from "@earendil-works/pi-agent-core";
-import { createModels,fauxProvider,fauxAssistantMessage,fauxText,fauxThinking,fauxToolCall,getCurrentTools,getCurrentSystemPrompt,type Context } from "@earendil-works/pi-ai";
+import { Agent } from "@joi-pi/pi-agent-core";
+import { createModels,fauxProvider,fauxAssistantMessage,fauxText,fauxThinking,fauxToolCall,getCurrentTools,getCurrentSystemPrompt,type Context } from "@joi-pi/pi-ai";
 import { createJoiPiSession } from "../../src/main/infrastructure/pi/joi-pi-session.js";
 import { PiPartnerEngineRuntime } from "../../src/main/infrastructure/pi/pi-partner-engine-runtime.js";
 import { createPartnerRevision } from "../../src/main/domain/partners/partner.js";
@@ -10,7 +10,7 @@ import type { ConversationChild } from "../../src/main/application/ports/convers
 import { Type } from "typebox";
 import { createPiContextManager } from "../../src/main/infrastructure/pi/pi-context-manager.js";
 import { modelRequestBudget } from "../../src/main/infrastructure/pi/pi-model-budget.js";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@joi-pi/pi-agent-core";
 import type { ConversationThinkingDto } from "../../src/shared/conversations.js";
 import { ConversationThinking } from "../../src/main/infrastructure/pi/conversation-thinking.js";
 import { WORKSPACE_WRITE_CONTINUATION } from "../../src/main/application/partners/local-write-gate.js";

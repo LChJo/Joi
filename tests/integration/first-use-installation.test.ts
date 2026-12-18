@@ -1,4 +1,4 @@
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";

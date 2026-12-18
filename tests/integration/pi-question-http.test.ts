@@ -1,4 +1,4 @@
-import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import { vi } from "vitest";
 import { ConversationService } from "../../src/main/application/joi/conversation-service.js";
 import { UserQuestionService } from "../../src/main/application/joi/user-question-service.js";

@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import { SessionManager } from "@joi-pi/pi-coding-agent";
 import { PiNativeSessionStore } from "../../src/main/infrastructure/pi/pi-native-session-store.js";
 import { ConversationHandoff } from "../../src/main/infrastructure/pi/conversation-handoff.js";
 import { createJoiPiSession } from "../../src/main/infrastructure/pi/joi-pi-session.js";
-import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import type { UsageContext, UsageRecorder } from "../../src/main/application/ports/usage.js";
 
 it("PI-SESSION-15 resumes persisted usage progress without rewriting acknowledged historical entries", async () => {

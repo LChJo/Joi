@@ -2,7 +2,7 @@ import path from "node:path";
 import { openRuntimeDatabaseFixture } from "../support/runtime-database-fixture";
 import { createModelSource } from "../../src/main/domain/model-sources/model-source";
 import { SqliteModelSourceRepository } from "../../src/main/infrastructure/persistence/sqlite-model-source-repository";
-import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import { createModels, fauxProvider, fauxAssistantMessage, fauxText, fauxToolCall } from "@joi-pi/pi-ai";
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator";
 import { PiReasoningRuntime } from "../../src/main/infrastructure/pi/pi-reasoning-runtime";
 import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-requirements-tools";
