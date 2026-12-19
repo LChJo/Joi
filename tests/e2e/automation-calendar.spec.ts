@@ -69,6 +69,7 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     const updated = await updatedResponse;
     const updateCode = updated.ok() ? undefined : (await updated.json() as { code?: string }).code;
     expect(updated.status(), `Automations update error code: ${updateCode ?? "none"}`).toBe(200);
+    await expect(row.locator(".automation-plan-summary")).toContainText("18:00");
 
     for (const locale of ["zh-CN", "en"] as const) {
       if (locale === "en") {
