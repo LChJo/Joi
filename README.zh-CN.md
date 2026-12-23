@@ -76,7 +76,7 @@ joi 的工程目标继承自 [`docs/00-sources-and-glossary.md`](docs/00-sources
 | --- | --- | --- |
 | 首页信息流 | 目标卡（`ARRANGING` / `ARRANGED` / `RUNNING` / `REVIEWING` / `EXTENDING` / `FINALIZING`）、“需你处理”和归档。 | `src/main/application/joi/joi-home-feed-service.ts`、`src/renderer/JoiHome.tsx` |
 | 工作台管理 | 创建 / 合并 / 归档 / 删除工作台、绑定工作区、目标归属歧义时选择工作台。 | `src/main/application/joi/workbench-management-service.ts`、`src/renderer/WorkbenchChoiceDialog.tsx` |
-| 搭档目录与实例 | 全局无 cwd 能力模板，以及工作台私有实例（`EPHEMERAL` / `RESIDENT`）和场景预设包。 | `src/main/application/partners/partner-registry-service.ts`、`src/renderer/PartnerPage.tsx` |
+| 搭档目录与实例 | 全局无 cwd 能力模板，以及工作台私有实例（`EPHEMERAL` / `RESIDENT`）和十个预设群共用的十六位成员。 | `src/main/application/partners/partner-registry-service.ts`、`src/renderer/PartnerPage.tsx` |
 | Work 工作项与 DAG | 带 `READ` / `WRITE` / `NONE` 访问等级、lease、依赖门控与恢复的 Work 工作项。 | `src/main/domain/work/`、`resources/migrations/052_work_dependency_gate.sql` |
 | 工作台 Agent 会话流 | 搭档会话的只读安全投影（Markdown、工具、产物）。 | `src/main/application/partners/workbench-agent-service.ts`、`src/renderer/Console.tsx` |
 | 定时任务 Routine | 唯一全局 Joi scheduler 入口；Routine 可创建新目标，也可在既有首页目标卡收官后继续同一目标。 | `src/main/application/automation/`、`src/renderer/AutomationPanel.tsx` |
@@ -471,7 +471,7 @@ joi 只读取少量环境变量，其余设置保存在 SQLite 中。仓库里�
 
 **joi 以 Apache License 2.0 发布** —— 完整许可证文本见 [`LICENSE`](LICENSE)，标准原文见 <https://www.apache.org/licenses/LICENSE-2.0>。Copyright 2026 aimana。
 
-随项目打包的第三方许可证文本位于 `resources/licenses/`（例如 MIT 许可的 AI Berkshire 场景包）；离线字体 `resources/fonts/NotoSansSC.ttf` 使用 SIL Open Font License 1.1（`resources/fonts/OFL.txt`）。这些随包组件各自保留其原有许可证。
+随项目打包的第三方许可证文本位于 `resources/licenses/`；离线字体 `resources/fonts/NotoSansSC.ttf` 使用 SIL Open Font License 1.1（`resources/fonts/OFL.txt`）。这些随包组件各自保留其原有许可证。
 
 你可以依据 Apache-2.0 使用、修改与再分发本项目，包括其明示的专利授权（第 3 节）；第 7、8 节分别免除担保与责任。
 
@@ -485,4 +485,4 @@ joi 只读取少量环境变量，其余设置保存在 SQLite 中。仓库里�
 - **iroh** 提供点对点远程传输。
 - **Flutter** 支撑 Android 远程客户端。
 - **Noto Sans SC**（SIL OFL 1.1）用于离线导出。
-- **AI Berkshire** 场景包，按其 MIT 许可随附。
+- 保留早期版本使用的 **AI Berkshire** MIT 许可声明。

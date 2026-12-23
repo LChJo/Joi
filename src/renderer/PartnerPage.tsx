@@ -1,8 +1,9 @@
+import { AgentDirectory } from "./AgentDirectory";
 import { CardActionsMenu } from "./CardActionsMenu";
-import { localizeProductText, noticeMessage, t, useI18n, useNotice } from "./i18n";
+import { noticeMessage, t, useI18n, useNotice } from "./i18n";
 import { type ChangeEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from "react";
 
-import type { CodexPermissionsDto, ModelSourceDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, ScenarioPackDto, ScenarioPackRoleStateDto, ToolPolicyModeDto } from "../shared/joi";
+import type { CodexPermissionsDto, ModelSourceDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, ToolPolicyModeDto } from "../shared/joi";
 import { ApiError, type DigitalLifeApi } from "./api";
 import { isBrowserTool, isPartnerToolEnabled } from "../shared/partner-tools";
 
@@ -117,7 +118,8 @@ function KnowledgeDocList({ api, onChanged, partnerId }: { api: DigitalLifeApi; 
   </div>;
 }
 
-function PartnerEditor({ api, engineStatuses, onDone, onManageProviders, partner, sources }: {
+function PartnerEditor({ api, engineStatuses, onDone, onManageProviders, partner, sources,desktop }: {
+  desktop:boolean;
   api: DigitalLifeApi;
   engineStatuses: Record<string, EngineStatus>;
   onDone: (message: string, partnerId?: string) => void;
@@ -266,16 +268,16 @@ function PartnerEditor({ api, engineStatuses, onDone, onManageProviders, partner
       : <div className="chip-group">{skills.map((skill) => <label className="chip" key={skill.id}><input checked={selectedSkills.includes(skill.id)} onChange={() => setSelectedSkills((current) => toggle(current, skill.id))} type="checkbox" />{skill.displayName}</label>)}</div>;
   const localEngineReason = engine !== "pi-core" && engineStatus !== undefined && !engineStatus.available ? (engineStatus.reason ?? t("partners.thisLocalEngineWasNotDetected")) : null;
   const header = partner === null
-    ? <header className="page-title-row"><div><p className="eyebrow">{t("partners.addPartner")}</p><h1>{t("partners.whereWillThisPartnerRun")}</h1><p>{t("partners.localPartnersWorkAlongsideJoiRemotePartnersCollaborateOver")}</p></div><button className="button ghost" onClick={() => onDone(t("partners.returnedToThePartnerList"))} type="button">{t("common.back")}</button></header>
-    : <header className="page-title-row"><div><p className="eyebrow">{t("partners.editPartner")}</p><h1>{partner.displayName}</h1><p>{t("partners.changesCreateANewRevisionWorkAlreadyInProgress")}</p></div><button className="button ghost" onClick={() => onDone(t("partners.returnedToThePartnerList"))} type="button">{t("common.back")}</button></header>;
+    ? <header className="page-title-row"><div>{desktop ? <><h1>{t("desk.newAgent")}</h1><p>{t("desk.chooseEngine")}</p></> : <><p className="eyebrow">{t("partners.addPartner")}</p><h1>{t("partners.whereWillThisPartnerRun")}</h1><p>{t("partners.localPartnersWorkAlongsideJoiRemotePartnersCollaborateOver")}</p></>}</div><button className="button ghost" onClick={() => onDone(t("partners.returnedToThePartnerList"))} type="button">{t("common.back")}</button></header>
+    : <header className="page-title-row"><div><p className="eyebrow">{t(desktop?"desk.editAgent":"partners.editPartner")}</p><h1>{partner.displayName}</h1><p>{t("partners.changesCreateANewRevisionWorkAlreadyInProgress")}</p></div><button className="button ghost" onClick={() => onDone(t("partners.returnedToThePartnerList"))} type="button">{t("common.back")}</button></header>;
 
   return <div className="partner-editor">
     {header}
     {notice === null ? null : <p className="inline-notice danger" role="alert">{notice}</p>}
     {partner?.configuration?.status === "ACTION_REQUIRED" ? <p className="inline-notice warning" role="alert">{configurationMessage(partner.configuration.reasonCodes)}</p> : null}
     {partner === null ? <div className="mode-cards">
-      <button aria-pressed={kind === "local-pi"} className={`mode-card ${kind === "local-pi" ? "selected" : ""}`} onClick={() => setKind("local-pi")} type="button"><strong>{t("home.localPartner")}</strong><span>{t("partners.aPartnerRunningOnThisComputerJoiDispatchesWork")}</span></button>
-      <button aria-pressed={kind === "a2a"} className={`mode-card ${kind === "a2a" ? "selected" : ""}`} onClick={() => setKind("a2a")} type="button"><strong>{t("partners.remoteA2a")}</strong><span>{t("partners.aRemoteAgentConnectedThroughAnAgentCardFor")}</span></button>
+      <button aria-pressed={kind === "local-pi"} className={`mode-card ${kind === "local-pi" ? "selected" : ""}`} onClick={() => setKind("local-pi")} type="button"><strong>{t(desktop?"desk.localAgent":"home.localPartner")}</strong><span>{t(desktop?"desk.localAgentHint":"partners.aPartnerRunningOnThisComputerJoiDispatchesWork")}</span></button>
+      <button aria-pressed={kind === "a2a"} className={`mode-card ${kind === "a2a" ? "selected" : ""}`} onClick={() => setKind("a2a")} type="button"><strong>{t("partners.remoteA2a")}</strong><span>{t(desktop?"desk.remoteAgentHint":"partners.aRemoteAgentConnectedThroughAnAgentCardFor")}</span></button>
     </div> : null}
     {partner !== null && partner.kind === "a2a" ? <p className="inline-notice info">{t("partners.remoteCapabilitiesComeFromTheAgentCardTheseDetails")}</p> : null}
     {partner === null && kind === "a2a" ? <form className="partner-form" onSubmit={(event) => void submitA2a(event)}>
@@ -365,7 +367,7 @@ function PartnerEditor({ api, engineStatuses, onDone, onManageProviders, partner
             {browserTools.length === 0 ? null : <label className="tool-choice" title="browser_*"><input checked={browserToolsEnabled} onChange={event => {
               setToolPolicyMode("CUSTOM");
               setSelectedTools([...enabledTools.filter(tool => !isBrowserTool(tool)),...(event.target.checked ? browserTools : [])]);
-            }} role="switch" type="checkbox" /><span>Agent Browser</span></label>}
+            }} role="switch" type="checkbox" /><span>{t("desk.browserTool")}</span></label>}
           </div>}
           <small className="field-hint">{toolPolicyMode === "ALL" ? (browserTools.length > 0 ? t("partners.defaultToolsEnabledBrowserOptIn") : t("partners.allToolsAreEnabledDisablingAnyToolSwitchesTo")) : t("partners.customPermissionsValueEnabled", { p0: String(enabledToolCount) })}</small>
         </div>}
@@ -376,110 +378,7 @@ function PartnerEditor({ api, engineStatuses, onDone, onManageProviders, partner
   </div>;
 }
 
-function useScenarioCatalog(api: DigitalLifeApi, enabled: boolean, onInstalled: () => Promise<unknown>) {
-  const [packs, setPacks] = useState<ScenarioPackDto[]>([]);
-  const [installing, setInstalling] = useState<string | null>(null);
-  const [installationInterrupted, setInstallationInterrupted] = useState(false);
-  const installationPending = useRef(false);
-  const generation = useRef(0);
-  const [packNotice, setPackNotice] = useNotice();
-  const [catalogState, setCatalogState] = useState<"loading" | "ready" | "failed">("loading");
-  const loadPacks = useCallback(async () => {
-    const request = ++generation.current;
-    try {
-      const page = await api.scenarioPacks();
-      if (request !== generation.current) return;
-      setPacks(page.items);
-      setCatalogState("ready");
-    } catch {
-      if (request === generation.current) setCatalogState("failed");
-    }
-  }, [api]);
-  useEffect(() => {
-    if (!enabled) return;
-    const timer = setTimeout(() => void loadPacks(), 0);
-    return () => clearTimeout(timer);
-  }, [enabled, loadPacks]);
-  useEffect(() => () => { generation.current++; }, []);
-  const install = async (packId: string, teamIds?: string[]) => {
-    if (installationPending.current) return;
-    installationPending.current = true;
-    const key = teamIds?.[0] ?? "full";
-    setInstalling(`${packId}:${key}`);
-    setInstallationInterrupted(false);
-    setPackNotice(null);
-    try {
-      const result = await api.installScenarioPack(packId, teamIds);
-      const created = result.outcomes.filter((item) => item.outcome === "CREATED").length;
-      const reused = result.outcomes.filter((item) => item.outcome === "REUSED").length;
-      const actionRequired = result.outcomes.filter((item) => item.outcome === "ACTION_REQUIRED").length;
-      setPackNotice(noticeMessage("partners.presetPackProcessedValueCreatedValueReusedValue", { p0: String(created), p1: String(reused), p2: (actionRequired === 0 ? "" : t("partners.valueNeedAttention", { p0: String(actionRequired) })) }));
-    } catch (error) {
-      setPackNotice(failureMessage(error, t("partners.couldNotInstallThePresetPackTryAgainLater")));
-      setInstallationInterrupted(true);
-    } finally {
-      await Promise.allSettled([loadPacks(), onInstalled()]);
-      installationPending.current = false;
-      setInstalling(null);
-    }
-  };
-  return { packs, installing, installationInterrupted, packNotice, catalogState, loadPacks, install };
-}
-
-function ScenarioGrid({ catalog }: { catalog: ReturnType<typeof useScenarioCatalog> }) {
-  useI18n();
-  const [expandedPackId, setExpandedPackId] = useState<string | null>(null);
-  const { packs, installing, installationInterrupted, packNotice, catalogState, loadPacks, install } = catalog;
-  if (catalogState === "loading") return <div aria-label={t("partners.loadingScenarioPacks")} className="scenario-pack-loading"><span /><span /><span /></div>;
-  return <div className="scenario-catalog">
-    {catalogState === "failed" ? <div className="inline-notice warning" role="alert"><span>{t("partners.couldNotLoadScenarioPacksTryAgainLater")}</span><button className="button ghost" onClick={() => void loadPacks()} type="button">{t("common.retry")}</button></div> : null}
-    {catalogState === "ready" && packs.length === 0 ? <div className="plain-empty"><h2>{t("partners.noScenarioPacksYet")}</h2><p>{t("partners.youCanStillAddPartnersManuallyPacksAppearHere")}</p></div> : null}
-    <section aria-label={t("partners.scenarioPacks")} className="scenario-pack-group">
-      {packNotice === null ? null : <p className="inline-notice info" role="status">{packNotice}</p>}
-      {installationInterrupted ? <p className="field-hint" role="status">{t("partners.partialInstallationPreserved")}</p> : null}
-      {packs.map((pack) => {
-        const expanded = expandedPackId === pack.id;
-        const fullKey = `${pack.id}:full`;
-        const builtinText = (value: string) => ["programming", "research-analysis", "ai-berkshire-value-research"].includes(pack.id) ? localizeProductText(value) : value;
-        return <article className="scenario-pack" key={pack.id}>
-          <button aria-expanded={expanded} className="scenario-pack-summary" onClick={() => setExpandedPackId(expanded ? null : pack.id)} type="button">
-            <span><strong>{pack.id === "builtin-skills" ? localizeProductText(pack.title) : builtinText(pack.title)}</strong><small>{pack.id === "builtin-skills" ? localizeProductText(pack.blurb) : builtinText(pack.blurb)}</small></span>
-            <span className={`scenario-pack-state ${pack.status.toLowerCase()}`}>{pack.totalRoleCount === 0 ? t("partners.nothingAvailable") : t("partners.valueValuePartners", { p0: String(pack.installedRoleCount), p1: String(pack.totalRoleCount) })} · {packStatusLabel(pack.status)}</span>
-          </button>
-          {expanded ? <div className="scenario-pack-body">
-            <div className="scenario-pack-meta"><span>{t("partners.source")} {pack.source.repository}@{pack.source.revision}</span><span>{(pack.source.repository === "joi/builtin" || pack.id === "builtin-skills") ? localizeProductText(pack.source.license) : pack.source.license}</span></div>
-            {pack.teams.length === 0 ? <div className="scenario-pack-empty"><strong>{t("partners.noInstallableSkillsYet")}</strong><p>{t("partners.installSkillsLocallyAndReopenThisPageRecentlyUsed")}</p></div> : <div className="scenario-team-grid">{pack.teams.map((team) => {
-              const teamKey = `${pack.id}:${team.id}`;
-              return <article className="scenario-team" key={team.id}>
-                <div><strong>{builtinText(team.title)}</strong><p>{builtinText(team.blurb)}</p></div>
-                <div aria-label={t("partners.valuePartner", { p0: builtinText(team.title) })} className="scenario-role-list">{team.roles.map((role) => <span className="scenario-role" key={role.id} title={role.reasonCode}><span>{builtinText(role.title)}</span><small className={`role-state ${role.status.toLowerCase()}`}>{roleStateLabel(role.status)}</small></span>)}</div>
-                <button className="button ghost" disabled={installing !== null} onClick={() => void install(pack.id, [team.id])} type="button">{installing === teamKey ? t("partners.installing") : t("partners.installValue", { p0: builtinText(team.title) })}</button>
-              </article>;
-            })}</div>}
-            <button className="button primary" disabled={installing !== null || pack.totalRoleCount === 0} onClick={() => void install(pack.id)} type="button">{installing === fullKey ? t("partners.installing") : pack.totalRoleCount === 0 ? t("partners.nothingToInstall") : t("partners.installFullPack")}</button>
-          </div> : null}
-        </article>;
-      })}
-    </section>
-  </div>;
-}
-
-function packStatusLabel(status: ScenarioPackDto["status"]): string {
-  if (status === "NOT_INSTALLED") return t("partners.notInstalled");
-  if (status === "ACTIVE") return t("evolution.enabled");
-  if (status === "OUTDATED") return t("partners.updateAvailable");
-  return t("status.actionNeeded");
-}
-
-function roleStateLabel(status: ScenarioPackRoleStateDto): string {
-  if (status === "NOT_INSTALLED") return t("partners.notInstalled");
-  if (status === "ACTIVE") return t("evolution.enabled");
-  if (status === "DISABLED") return t("status.disabled");
-  if (status === "OUTDATED") return t("partners.updateAvailable");
-  return t("status.actionNeeded");
-}
-
-export function PartnerPage({ api, onManageProviders, tab, onTabChange }: { api: DigitalLifeApi; onManageProviders?: () => void; tab?: "partners" | "scenarios"; onTabChange?: (tab: "partners" | "scenarios") => void }) {
+export function PartnerPage({ api, desktop=false, onManageProviders, tab, onTabChange }: { desktop?:boolean; api: DigitalLifeApi; onManageProviders?: () => void; tab?: "partners" | "scenarios"; onTabChange?: (tab: "partners" | "scenarios") => void }) {
   useI18n();
   const [partners, setPartners] = useState<PartnerDto[]>([]);
   const [sources, setSources] = useState<ModelSourceDto[]>([]);
@@ -518,7 +417,7 @@ export function PartnerPage({ api, onManageProviders, tab, onTabChange }: { api:
     const timer = setTimeout(() => void load().catch(() => undefined), 0);
     return () => { clearTimeout(timer); generation.value++; };
   }, [load]);
-  const currentTab = tab ?? "partners";
+  const currentTab = desktop ? tab ?? "partners" : "partners";
   const hasInFlightWork = partners.some(partner => partner.inFlightCount > 0);
   useEffect(() => {
     if (currentTab !== "partners" || view.mode !== "grid" || !hasInFlightWork) return;
@@ -538,7 +437,6 @@ export function PartnerPage({ api, onManageProviders, tab, onTabChange }: { api:
     timer = setTimeout(() => void refresh(), 5_000);
     return () => { stopped = true; clearTimeout(timer); };
   }, [api, currentTab, hasInFlightWork, view.mode]);
-  const scenarioCatalog = useScenarioCatalog(api, currentTab === "scenarios", load);
   const finishEdit = (message: string, partnerId?: string) => {
     setNotice(message);
     if (partnerId === undefined) { setView({ mode: "grid" }); return; }
@@ -562,24 +460,31 @@ export function PartnerPage({ api, onManageProviders, tab, onTabChange }: { api:
     {engineReadFailed ? <span>{t("partners.engineConfigurationUnverified")}</span> : null}
     <button className="button ghost" onClick={() => void load().catch(() => undefined)} type="button">{t("common.retry")}</button>
   </div> : null;
-  if (view.mode === "editor") {
-    return <section className="partner-manager page-section">
+  if(view.mode==="editor"){
+    const editor=<section className="partner-manager page-section">
       {readNotice}
-      <PartnerEditor api={api} engineStatuses={engineStatuses} key={view.partner?.partnerRevisionId ?? "new"} onDone={finishEdit} {...(onManageProviders === undefined ? {} : { onManageProviders })} partner={view.partner} sources={sources} />
+      <PartnerEditor desktop={desktop} api={api} engineStatuses={engineStatuses} key={view.partner?.partnerRevisionId ?? "new"} onDone={finishEdit} {...(onManageProviders === undefined ? {} : { onManageProviders })} partner={view.partner} sources={sources}/>
     </section>;
+    return desktop ? <div className="desk-native desk-panel agent-editor">{editor}</div> : editor;
   }
+  if(desktop) return <AgentDirectory partners={partners} loaded={partnersLoaded} tab={currentTab} change={onTabChange}
+    edit={partner=>{setNotice(null);setView({mode:"editor",partner});}}
+    notice={<div className="desk-native">{notice && <p role="status" className="inline-notice info">{notice}</p>}{readNotice}</div>}
+    status={partner=><>
+      {partner.configuration?.status==="ACTION_REQUIRED" && <small className="catalog-alert">{configurationMessage(partner.configuration.reasonCodes)}</small>}
+      {modelTests[partner.partnerId] && <span className="desk-native"><PartnerModelStatus engine={partner.engine} result={modelTests[partner.partnerId]}/></span>}
+    </>}
+    actions={partner=><CardActionsMenu label={partner.displayName} disabled={false} items={[
+      ...(partner.kind==="local-pi"?[{label:t(partner.engine==="pi-core"?"partners.testModel":"partners.testAvailability"),disabled:modelTests[partner.partnerId]==="TESTING",run:()=>testPartnerModel(partner.partnerId)}]:[]),
+      {label:t(partner.status==="ACTIVE"?"desk.disableAgent":"desk.enableAgent"),run:()=>void api.setPartnerEnabled(partner.partnerId,partner.status!=="ACTIVE").then(()=>load()).catch(()=>setNotice(noticeMessage("partners.partnerStatusCouldNotBeChanged")))},
+      { label: t("partners.copy"), run: () => void api.duplicatePartner(partner.partnerId).then(() => load()).then(() => setNotice(noticeMessage("partners.aNewPartnerHasBeenCopiedFromThisOne"))).catch(() => setNotice(noticeMessage("partners.couldNotCopyThePartner"))) },
+                { label: t("partners.deletePartner"), danger: true, disabled: partner.inFlightCount > 0, run: () => void api.deletePartner(partner.partnerId).then(() => load()).catch(() => setNotice(noticeMessage("partners.thisPartnerCannotBeDeletedYet"))) },
+
+    ]}/>}/>;
   return <section className="partner-manager page-section">
-    <header className="page-title-row"><div><p className="eyebrow">{t("partners.joiPartnerCatalog")}</p><h1>{t("common.partners")}</h1><p>{t("partners.buildAReusableTeamFromPacksOrRegisterPartner")}</p></div><button className="button primary" onClick={() => { setNotice(null); setView({ mode: "editor", partner: null }); }} type="button">{t("partners.addPartner")}</button></header>
+    <header className="page-title-row"><div><p className="eyebrow">{t("partners.partnerCatalog")}</p><h1>{t("common.partners")}</h1></div><button className="button primary" onClick={() => { setNotice(null); setView({ mode: "editor", partner: null }); }} type="button">{t("partners.addPartner")}</button></header>
     {notice === null ? null : <p className="inline-notice info">{notice}</p>}
     {readNotice}
-    <div className="tab-row" role="tablist">
-      <button aria-selected={currentTab === "scenarios"} className={currentTab === "scenarios" ? "selected" : ""} onClick={() => onTabChange?.("scenarios")} role="tab" type="button">{t("partners.scenarioPresets")}</button>
-      <button aria-selected={currentTab === "partners"} className={currentTab === "partners" ? "selected" : ""} onClick={() => onTabChange?.("partners")} role="tab" type="button">{t("partners.partnerCatalog")}</button>
-    </div>
-    {currentTab === "scenarios" ? <>
-      <p className="field-hint">{t("partners.expandAPackToInstallASubteamOrThe")}</p>
-      <ScenarioGrid catalog={scenarioCatalog} />
-    </> : <>
       {!partnersLoaded && !catalogReadFailed ? <p role="status">{t("partners.loadingPartnerCatalog")}</p> : null}
       {partnersLoaded && partners.length === 0 ? <div className="plain-empty"><h2>{t("partners.noPartnersYet")}</h2><p>{t("partners.create23LocalOrRemoteA2aPartnersSo")}</p><button className="button primary" onClick={() => setView({ mode: "editor", partner: null })} type="button">{t("partners.addYourFirstPartner")}</button></div> : null}
       {partners.length > 0 && partners.length < 2 ? <p className="inline-notice warning">{t("partners.startWith23PartnersSoJoiHasAlternatives")}</p> : null}
@@ -613,6 +518,5 @@ export function PartnerPage({ api, onManageProviders, tab, onTabChange }: { api:
           </div>
         </footer>
       </article>)}</div>
-    </>}
   </section>;
 }

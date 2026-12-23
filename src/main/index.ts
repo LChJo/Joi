@@ -1,5 +1,6 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, shell, Tray } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from "electron";
 import { spawn } from "node:child_process";
+import { offerDmgInstall } from "./composition/dmg-launch.js";
 import { randomUUID } from "node:crypto";
 import { existsSync, rmSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -104,9 +105,10 @@ async function startRuntime(desktopUpdate: DesktopUpdater): Promise<void> {
 }
 
 function createMainWindow() {
+  const area=screen.getPrimaryDisplay().workAreaSize;
   const window = new BrowserWindow({
     backgroundColor: "#111715",
-    height: 760,
+    height: Math.min(area.height,920),
     icon: applicationIconPath,
     minHeight: 640,
     minWidth: 960,
@@ -118,7 +120,7 @@ function createMainWindow() {
       preload: path.join(currentDirectory, "../preload/index.cjs"),
       sandbox: true,
     },
-    width: 1180,
+    width: Math.min(area.width,1440),
   });
   window.setMenu(null);
   window.webContents.setWindowOpenHandler(({ frameName, url }) => {
@@ -265,6 +267,21 @@ if (hasSingleInstanceLock) {
 
   app.whenReady()
     .then(async () => {
+      const locale=resolveLocale(uiLocale,app.getPreferredSystemLanguages());
+      const installed=await offerDmgInstall({
+        platform:process.platform,executable:process.execPath,packaged:app.isPackaged&&!isTest,
+        confirm:async()=>!app.isInApplicationsFolder() && (await dialog.showMessageBox({
+          type:"info",
+          message:translate(locale,"desk.installMacTitle"),
+          detail:translate(locale,"desk.installMacDetail"),
+          buttons:[translate(locale,"desk.installMacCopy"),translate(locale,"desk.installMacOpen")],defaultId:0,cancelId:1,
+        })).response===0,
+        copy:()=>app.moveToApplicationsFolder({conflictHandler:()=>false}),
+        onFailure:async()=>{await dialog.showMessageBox({
+          type:"warning",message:translate(locale,"desk.installMacFailed"),detail:translate(locale,"desk.installMacRetry"),
+        });},
+      });
+      if(installed)return;
       const desktopUpdate = await createDesktopUpdater();
       await startRuntime(desktopUpdate);
       mainWindow = createMainWindow();

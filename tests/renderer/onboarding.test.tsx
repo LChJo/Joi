@@ -39,7 +39,8 @@ describe("onboarding and access", () => {
 
   it("sets the local administrator, explains LAN, and connects a model network", async () => {
     const api = new DigitalLifeApi("");
-    vi.spyOn(api, "setup").mockResolvedValue(undefined);
+    vi.spyOn(api, "listPartners").mockResolvedValue({items:[]});
+    const saveSetup=vi.spyOn(api, "setup").mockResolvedValue(undefined);
     vi.spyOn(api, "createModelSource").mockResolvedValue({ ...readySource, status: "DRAFT" });
     vi.spyOn(api, "validateModelSource").mockResolvedValue(readySource);
     vi.spyOn(api, "joiRuntime").mockResolvedValue({ configured: true, status: "READY" });
@@ -49,18 +50,35 @@ describe("onboarding and access", () => {
     fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "different" } });
     fireEvent.submit(formFor(screen.getByLabelText("管理密码")));
     expect(screen.getByRole("alert")).toHaveTextContent("不一致");
+    expect(document.querySelector(".joi-art.private")).not.toBeNull();
     fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "long-password" } });
     fireEvent.submit(formFor(screen.getByLabelText("管理密码")));
-    expect(await screen.findByRole("heading", { name: "其他设备也要来找 joi 吗？" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "连接一个模型" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "返回" }));
-    fireEvent.submit(formFor(screen.getByLabelText("管理密码")));
-    fireEvent.click(await screen.findByRole("button", { name: /先只用本机/ }));
-    expect(await screen.findByRole("heading", { name: "joi需要链接到大模型网络" })).toBeInTheDocument();
+    expect(screen.getByText("管理密码已设置")).toBeVisible();
+    expect(screen.queryByLabelText("管理密码")).toBeNull();
+    expect(screen.getByText("当前仅此电脑可访问")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", {name:"继续"}));
+    expect(saveSetup).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "连接 Kimi" }));
     fireEvent.click(screen.getByRole("button", { name: "开放平台 API" }));
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "test-key" } });
     fireEvent.submit(formFor(screen.getByLabelText("API Key")));
-    fireEvent.click(await screen.findByRole("button", { name: "进入 joi" }));
+    expect(await screen.findByRole("heading",{name:"可以开始聊了"})).toBeVisible();
+    expect(document.querySelector(".joi-art.ready")).not.toBeNull();
+    expect(document.querySelectorAll(".scene-pick button")).toHaveLength(12);
+    expect(screen.getByRole("button", { name: "PPT 制作" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Excel 分析" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "代码审查" }));
+    expect(screen.getByText("小审")).toBeVisible();
+    expect(screen.getByText("小测")).toBeVisible();
+    expect(screen.getByText(/Review 当前分支/u)).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{name:"出行规划"}));
+    expect(screen.getByText("小路")).toBeVisible();
+    expect(screen.getByText("小算")).toBeVisible();
+    fireEvent.click(screen.getByRole("button",{ name: "带着示例进入 Joi" }));
+    expect(complete).toHaveBeenCalledWith(expect.objectContaining({id:"travel"}));
+    expect((complete.mock.calls[0]?.[0] as {example:string}).example).toContain("杭州");
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
   });
 
@@ -78,6 +96,7 @@ describe("onboarding and access", () => {
 
   it("keeps setup failures actionable and allows skipping the model network step", async () => {
     const api = new DigitalLifeApi("");
+    vi.spyOn(api, "listPartners").mockResolvedValue({items:[]});
     vi.spyOn(api, "setup").mockRejectedValueOnce(new ApiError("save_failed", "密码无法保存", 500)).mockResolvedValue(undefined);
     vi.spyOn(api, "createModelSource").mockResolvedValue({ ...readySource, status: "DRAFT" });
     vi.spyOn(api, "validateModelSource").mockResolvedValue({ ...readySource, reasonCode: "auth_failed", status: "DEGRADED" });
@@ -89,17 +108,16 @@ describe("onboarding and access", () => {
     fireEvent.submit(formFor(screen.getByLabelText("管理密码")));
     expect(await screen.findByRole("alert")).toHaveTextContent("密码无法保存");
     fireEvent.submit(formFor(screen.getByLabelText("管理密码")));
-    fireEvent.click(await screen.findByRole("button", { name: /先只用本机/ }));
-    fireEvent.click(screen.getByRole("button", { name: "返回" }));
-    fireEvent.click(screen.getByRole("button", { name: /先只用本机/ }));
-    expect(await screen.findByRole("heading", { name: "joi需要链接到大模型网络" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading",{name:"连接一个模型"})).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name:"返回" }));
+    fireEvent.click(screen.getByRole("button", { name:"继续" }));
     fireEvent.click(screen.getByRole("button", { name: "连接 Kimi" }));
     fireEvent.click(screen.getByRole("button", { name: "开放平台 API" }));
     fireEvent.change(screen.getByLabelText("API Key"), { target: { value: "test-key" } });
     fireEvent.submit(formFor(screen.getByLabelText("API Key")));
     expect(await screen.findByText(/API Key 与所选接入方案不匹配/u)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "暂时跳过" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "暂时跳过" }));
+    expect(screen.getByRole("button", { name: "稍后连接" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "稍后连接" }));
     expect(complete).toHaveBeenCalledOnce();
   });
 

@@ -11,6 +11,10 @@ import { ApiError, DigitalLifeApi, createApi } from "../../src/renderer/api";
 
 function readyApi() {
   const api = new DigitalLifeApi("");
+  vi.spyOn(api, "listConversations").mockResolvedValue({items:[]});
+  vi.spyOn(api, "joiRuntime").mockResolvedValue({configured:true,status:"READY"});
+  vi.spyOn(api, "desktopChat").mockResolvedValue({groups:[],goals:[],reports:[],messages:[]});
+  vi.spyOn(api, "joiHomeFeed").mockResolvedValue({goals:[],thinking:[],unassignedActions:[]});
   vi.spyOn(api, "listLives").mockResolvedValue({ items: [] });
   vi.spyOn(api, "listAgents").mockResolvedValue({ items: [] });
   vi.spyOn(api, "listInteractions").mockResolvedValue({ items: [] });
@@ -50,7 +54,7 @@ describe("application gates", () => {
     render(<App />);
     expect(await screen.findByRole("alert")).toHaveTextContent("连不上本机服务");
     fireEvent.click(screen.getByRole("button", { name: "再试一次" }));
-    expect(await screen.findByRole("heading", { name: "现在想让 joi 做什么？" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "今天想做点什么？" })).toBeInTheDocument();
   });
 
   it("surfaces an unexpected bootstrap error without losing retry", async () => {
@@ -63,12 +67,12 @@ describe("application gates", () => {
   it("routes LAN, desktop setup, and ready sessions to distinct surfaces", async () => {
     vi.mocked(createApi).mockResolvedValueOnce({ api: readyApi(), configured: true, desktop: false });
     const first = render(<App />);
-    expect(await screen.findByRole("heading", { name: "确认是你" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "欢迎回来" })).toBeInTheDocument();
     first.unmount();
 
     vi.mocked(createApi).mockResolvedValueOnce({ api: readyApi(), configured: false, desktop: true });
     const second = render(<App />);
-    expect(await screen.findByRole("heading", { name: "先帮 joi 设个密码。" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "设置管理密码" })).toBeInTheDocument();
     second.unmount();
 
     vi.mocked(createApi).mockResolvedValueOnce({ api: readyApi(), configured: false, desktop: false });
@@ -84,7 +88,7 @@ describe("application gates", () => {
     const password = await screen.findByLabelText("管理密码");
     fireEvent.change(password, { target: { value: "correct password" } });
     fireEvent.submit(formFor(password));
-    expect(await screen.findByRole("heading", { name: "现在想让 joi 做什么？" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "今天想做点什么？" })).toBeInTheDocument();
     lan.unmount();
 
     const desktopApi = readyApi();
@@ -95,8 +99,7 @@ describe("application gates", () => {
     fireEvent.change(first, { target: { value: "correct password" } });
     fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "correct password" } });
     fireEvent.submit(formFor(first));
-    fireEvent.click(await screen.findByRole("button", { name: /先只用本机/ }));
-    fireEvent.click(screen.getByRole("button", { name: "暂时跳过" }));
-    expect(await screen.findByRole("heading", { name: "现在想让 joi 做什么？" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "稍后连接" }));
+    expect(await screen.findByRole("heading", { name: "今天想做点什么？" })).toBeInTheDocument();
   });
 });

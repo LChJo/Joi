@@ -12,6 +12,8 @@ export interface JoiTaskPendingInput {
   createdAt: string;
   inputId: string;
   goalInputId?: string;
+  /** A user goal with its own workbench, durable goal identity and isolated session. */
+  boundGoal?: boolean;
   /** A bound goal result synthesis can run alongside other goals. */
   synthesis?: boolean;
   /** Bound harness reviews share a single slot, with the same per-goal exclusion as synthesis. */

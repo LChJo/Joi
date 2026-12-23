@@ -126,7 +126,7 @@ function readWorkbench(connection: DatabaseSync, workbenchId: string): Workbench
   });
 }
 
-function insertWorkbench(connection: DatabaseSync, workbench: Workbench): void {
+export function insertWorkbench(connection: DatabaseSync, workbench: Workbench): void {
     connection.prepare(`INSERT INTO workbenches
       (workbench_id, legacy_life_id, name, persona_revision_id, persona_summary, scope_summary,
        project_label, workspace_ref, memory_namespace_id, task_summary, status, created_at, updated_at)

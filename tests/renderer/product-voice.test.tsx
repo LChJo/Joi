@@ -29,8 +29,9 @@ describe("joi product voice", () => {
     const api = new DigitalLifeApi("");
     const { container } = render(<SetupJourney api={api} onComplete={vi.fn()} />);
 
-    expect(screen.getByRole("heading", { name: "先帮 joi 设个密码。" })).toBeInTheDocument();
-    expect(screen.getByText(/只存本机/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "设置管理密码" })).toBeInTheDocument();
+    expect(screen.getByText(/你好，我是 Joi/u)).toBeInTheDocument();
+    expect(screen.getByText("当前仅此电脑可访问")).toBeVisible();
     expect(container).not.toHaveTextContent(/STEP|LOCAL ADMIN|Agent Token/);
   });
 });

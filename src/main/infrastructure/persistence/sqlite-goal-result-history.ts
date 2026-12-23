@@ -8,7 +8,7 @@ type Row = Record<string, string | number | null>;
 
 const workbenchResults = `FROM joi_inbox_messages g
   JOIN workbenches w ON w.workbench_id=g.workbench_id AND w.status='ACTIVE'
-  JOIN joi_goal_result_history h ON h.goal_input_id=g.input_id
+  JOIN joi_published_goal_results h ON h.goal_input_id=g.input_id
   WHERE g.workbench_id=? AND g.goal_input_id IS NULL AND g.canceled_at IS NULL AND g.dismissed_at IS NULL
     AND (g.reopened_at IS NULL OR h.completed_at>=g.reopened_at)`;
 
@@ -26,9 +26,9 @@ export function queryGoalResults(db: DatabaseSync, goalId: string, page: GoalRes
     throw new DomainError("goal_result_page_invalid", "Result history paging is invalid.");
   }
   if (!visibleGoal(db, goalId)) return null;
-  const anchor = page.cursor === undefined ? undefined : db.prepare("SELECT completed_at,result_id FROM joi_goal_result_history WHERE goal_input_id=? AND result_id=?").get(goalId, page.cursor);
+  const anchor = page.cursor === undefined ? undefined : db.prepare("SELECT completed_at,result_id FROM joi_published_goal_results WHERE goal_input_id=? AND result_id=?").get(goalId, page.cursor);
   if (page.cursor !== undefined && anchor === undefined) throw new DomainError("goal_result_page_invalid", "Result history paging is invalid.");
-  const rows = db.prepare(`SELECT result_id,completed_at,status FROM joi_goal_result_history
+  const rows = db.prepare(`SELECT result_id,completed_at,status FROM joi_published_goal_results
     WHERE goal_input_id=? AND (? IS NULL OR completed_at<? OR (completed_at=? AND result_id<?))
     ORDER BY completed_at DESC,result_id DESC LIMIT ?`).all(goalId, anchor?.completed_at ?? null, anchor?.completed_at ?? null,
       anchor?.completed_at ?? null, anchor?.result_id ?? null, limit + 1) as Row[];
@@ -39,7 +39,7 @@ export function queryGoalResults(db: DatabaseSync, goalId: string, page: GoalRes
 
 export function queryGoalResult(db: DatabaseSync, goalId: string, resultId: string): GoalResultDto | null {
   if (!visibleGoal(db, goalId)) return null;
-  const row = db.prepare("SELECT result_id,completed_at,status,body FROM joi_goal_result_history WHERE goal_input_id=? AND result_id=?").get(goalId, resultId) as Row | undefined;
+  const row = db.prepare("SELECT result_id,completed_at,status,body FROM joi_published_goal_results WHERE goal_input_id=? AND result_id=?").get(goalId, resultId) as Row | undefined;
   return row === undefined ? null : { ...summary(row), goalId, body: stripPathRedactions(sanitizeAgentConversationText(String(row.body))) };
 }
 

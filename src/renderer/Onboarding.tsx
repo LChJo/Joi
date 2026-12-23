@@ -1,21 +1,129 @@
 import { noticeMessage, t, useI18n, useNotice } from "./i18n";
 import {
-  ArrowLeftIcon,
   ArrowRightIcon,
+  CaretDownIcon,
   CheckCircleIcon,
   LockKeyIcon,
-  NetworkIcon,
+  MoonIcon,
+  ShieldCheckIcon,
+  SunIcon,
 } from "@phosphor-icons/react";
-import { type SyntheticEvent, useState } from "react";
-
+import { type CSSProperties, type ReactNode, type SyntheticEvent, useEffect, useState } from "react";
 import { ADMIN_PASSWORD_MIN_LENGTH } from "../shared/product";
+import { starterRoles, starterRoleFor, starterScenes, type StarterScene } from "../shared/starter-scenes";
 import { ModelSourceSetup } from "./JoiHome";
 import { ApiError, type DigitalLifeApi } from "./api";
 import { LanguageSelector } from "./LanguageSelector";
+import { Face, JoiArt, Wordmark } from "./ChatIdentity";
+import { SplitHandle } from "./SplitHandle";
+import { usePanelSizes } from "./usePanelSizes";
+import { useTheme } from "./useTheme";
 
-function FieldError({ message }: { message: string | null }) {
+interface StageProps {
+  mood?: string;
+  title?: string;
+  sub?: string;
+  step?: 1 | 2;
+  scene?: StarterScene;
+  children: ReactNode;
+  page: "setup" | "login" | "loading" | "error";
+}
+
+export function Stage({ mood = "idle", title, sub, step, scene, children, page }: StageProps) {
   useI18n();
-  return message === null ? null : <p className="form-error" role="alert">{message}</p>;
+  const { dark, choose } = useTheme();
+  const sizes = usePanelSizes(false);
+  const team = scene?.roles ?? [];
+  return (
+    <div className={"desktop-ui" + (dark ? " dark" : "")}>
+      <main className={"journey " + page} style={{ "--panel-width": String(sizes.journey.value) + "px" } as CSSProperties}>
+        <section className="visual-field" id="journey-art" aria-label={t("onboarding.aboutJoi")}>
+          <div className="wordmark">
+            <Wordmark />
+          </div>
+          <div className="illustration">
+            <div className={`constellation ${team.length ? "orbit" : "solo"} team${String(team.length)}`}>
+              <div className="track" />
+              <div className="track inner" />
+              <JoiArt size={192} mood={mood} />
+              {team.map((role, i) => (
+                <span key={role} className={"satellite p" + String(i)}>
+                  <Face id={"scenario_starter_" + role} size={56} />
+                </span>
+              ))}
+            </div>
+            <div className="scene-copy">
+              <b>{title ?? t("desk.introduce")}</b>
+              <p>{sub ?? t("desk.introduceHint")}</p>
+            </div>
+          </div>
+          <SplitHandle {...sizes.journey} />
+        </section>
+        <section className="setup-panel">
+          <div className="journey-top">
+            {step && (
+              <div className="setup-steps">
+                <span className={step === 1 ? "active" : ""}>
+                  {step === 2 ? <CheckCircleIcon /> : 1} {t("desk.localSetup")}
+                </span>
+                <i />
+                <span className={step === 2 ? "active" : ""}>2 {t("desk.connect")}</span>
+              </div>
+            )}
+            <span className="spacer" />
+            <button
+              className="icon"
+              type="button"
+              aria-label={t("desk.appearance")}
+              onClick={() => choose(dark ? "light" : "dark")}
+            >
+              {dark ? <SunIcon /> : <MoonIcon />}
+            </button>
+          </div>
+          <div className="journey-inner">
+            <div className="mini-joi">
+              <JoiArt size={74} mood={mood} />
+            </div>
+            {children}
+          </div>
+          <div className="journey-bottom">
+            <span>{import.meta.env.JOI_VERSION && "Joi · v" + String(import.meta.env.JOI_VERSION)}</span>
+            <LanguageSelector />
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function Password({
+  confirmation = false,
+  login = false,
+  value,
+  change,
+}: {
+  confirmation?: boolean;
+  login?: boolean;
+  value: string;
+  change: (v: string) => void;
+}) {
+  return (
+    <label className="fake-field">
+      {t(confirmation ? "onboarding.confirmPassword" : "onboarding.adminPassword")}
+      <span className="secret-btn">
+        <LockKeyIcon aria-hidden />
+        <input
+          type="password"
+          minLength={ADMIN_PASSWORD_MIN_LENGTH}
+          autoFocus={!confirmation}
+          required
+          value={value}
+          autoComplete={login ? "current-password" : "new-password"}
+          onChange={(event) => change(event.target.value)}
+        />
+      </span>
+    </label>
+  );
 }
 
 export function AccessScreen({ api, onAuthenticated }: { api: DigitalLifeApi; onAuthenticated: () => void }) {
@@ -25,6 +133,7 @@ export function AccessScreen({ api, onAuthenticated }: { api: DigitalLifeApi; on
   const [busy, setBusy] = useState(false);
   const submit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -38,92 +147,230 @@ export function AccessScreen({ api, onAuthenticated }: { api: DigitalLifeApi; on
     }
   };
   return (
-    <main className="access-layout">
-      <section className="access-story" aria-label={t("onboarding.aboutJoi")}>
-        <div className="wordmark"><span className="wordmark-symbol">JOI</span><strong>joi</strong></div>
-        <div>
-          <p className="eyebrow">{t("onboarding.joiIsHere")}</p>
-          <h1>{t("onboarding.welcomeBackJoiIsHere")}</h1>
-          <p>{t("onboarding.enterYourPasswordToPickUpWhereYouLeft")}</p>
-        </div>
-        <p className="security-note"><LockKeyIcon aria-hidden size={17} />  {t("onboarding.yourPasswordStaysOnTheComputerRunningJoiAnd")}</p>
-      </section>
-      <form className="access-form" onSubmit={(event) => void submit(event)}>
-        <LanguageSelector />
-        <p className="eyebrow">{t("onboarding.backToJoi")}</p>
-        <h2>{t("onboarding.confirmItIsYou")}</h2>
-        <p>{t("onboarding.enterTheAdminPasswordSavedDuringSetup")}</p>
-        <label>{t("onboarding.adminPassword")}<input autoFocus autoComplete="current-password" minLength={ADMIN_PASSWORD_MIN_LENGTH} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} /></label>
-        <FieldError message={error} />
-        <button className="button primary wide" disabled={busy} type="submit">{busy ? t("onboarding.joiIsChecking") : t("onboarding.backToJoi")}</button>
+    <Stage page="login" mood={password ? "private" : "idle"} title={t("desk.pickUp")} sub={t("desk.pickUpHint")}>
+      <h1>{t("desk.welcomeBack")}</h1>
+      <p>{t("onboarding.enterTheAdminPasswordSavedDuringSetup")}</p>
+      <form className="journey-password" onSubmit={(event) => void submit(event)}>
+        <Password login value={password} change={setPassword} />
+        {error && (
+          <p className="issue" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="pill primary next" disabled={busy} type="submit">
+          {t(busy ? "onboarding.joiIsChecking" : "onboarding.backToJoi")}
+          <ArrowRightIcon />
+        </button>
       </form>
-    </main>
+    </Stage>
   );
 }
 
-export function SetupJourney({ api, onComplete }: { api: DigitalLifeApi; onComplete: () => void }) {
+function LocalAccess() {
+  return (
+    <details className="local-info">
+      <summary>
+        <ShieldCheckIcon />
+        {t("desk.localOnly")}
+        <CaretDownIcon />
+      </summary>
+      <p>{t("desk.deviceHelp")}</p>
+    </details>
+  );
+}
+
+export interface JourneyProps {
+  api: DigitalLifeApi;
+  onComplete: (scene?: StarterScene) => void;
+  reconnect?: boolean;
+}
+
+export function SetupJourney({ api, onComplete, reconnect = false }: JourneyProps) {
   useI18n();
-  const [step, setStep] = useState(1);
+  const [step, setStep] = useState<"local" | "connect" | "ready">(reconnect ? "connect" : "local");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [connected, setConnected] = useState(false);
+  const [saved, lock] = useState(false);
   const [error, setError] = useNotice();
-  const [busy, setBusy] = useState(false);
-
+  const [busy, wait] = useState(false);
+  const [checking, check] = useState(false);
+  const [scene, pick] = useState<StarterScene>(starterScenes[3]);
+  const [installed, count] = useState<number>();
+  const [retrying, retry] = useState(false);
+  const [revision, refresh] = useState(0);
+  useEffect(() => {
+    if (!saved) return;
+    let dead = false;
+    void api
+      .listPartners()
+      .then((result) => {
+        if (!dead)
+          count(
+            new Set(
+              result.items
+                .filter((p) => p.status === "ACTIVE")
+                .map((p) => starterRoleFor(p.partnerId))
+                .filter(Boolean),
+            ).size,
+          );
+      })
+      .catch(() => {
+        if (!dead) count(0);
+      });
+    return () => {
+      dead = true;
+    };
+  }, [api, saved, revision]);
+  const retryInstall = async () => {
+    retry(true);
+    try {
+      await api.ensureStarters();
+    } catch {
+      setError(noticeMessage("desk.installHint"));
+    } finally {
+      retry(false);
+      refresh((i) => i + 1);
+    }
+  };
   const savePassword = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (password !== confirmation) { setError(noticeMessage("onboarding.thePasswordsDoNotMatch")); return; }
-    setBusy(true); setError(null);
-    try { await api.setup(password); setStep(2); }
-    catch (reason) { setError(reason instanceof ApiError ? reason.displayMessage : noticeMessage("onboarding.couldNotSaveThePasswordTryAgain")); }
-    finally { setBusy(false); }
+    if (busy || saved) return;
+    if (password !== confirmation) {
+      setError(noticeMessage("onboarding.thePasswordsDoNotMatch"));
+      return;
+    }
+    wait(true);
+    setError(null);
+    try {
+      await api.setup(password);
+      setPassword("");
+      setConfirmation("");
+      lock(true);
+      setStep("connect");
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.displayMessage : noticeMessage("onboarding.couldNotSaveThePasswordTryAgain"));
+    } finally {
+      wait(false);
+    }
   };
-  // The model network form reports back after every save attempt, including drafts that failed
-  // validation. The runtime status decides whether the final
-  // button reads as "done" or still skippable.
-  const refreshConnection = async () => {
-    try { setConnected((await api.joiRuntime()).configured); }
-    catch { setConnected(false); }
+  const connected = async () => {
+    try {
+      const runtime = await api.joiRuntime();
+      if (runtime.configured && (runtime.status === "READY" || !!runtime.modelHealth?.ready)) {
+        setError(null);
+        if (reconnect) onComplete();
+        else setStep("ready");
+      } else setError(noticeMessage("desk.noSource"));
+    } catch {
+      setError(noticeMessage("desk.noSource"));
+    }
   };
-
+  const issue = error && (
+    <p className="issue" role="alert">
+      {error}
+    </p>
+  );
+  const complete = installed === Object.keys(starterRoles).length;
+  const hint = complete ? t("desk.installed", { n: starterScenes.length, people: installed }) : installed === undefined ? t("desk.loading") : t("desk.installHint");
+  const retryButton = !complete && installed !== undefined && (
+    <button type="button" disabled={retrying} className="link starter-retry" onClick={() => void retryInstall()}>
+      {t("desk.retryInstall")}
+    </button>
+  );
   return (
-    <main className="setup-layout">
-      <header className="setup-header">
-        <LanguageSelector />
-        <div className="wordmark"><span className="wordmark-symbol">JOI</span><strong>joi</strong></div>
-        <ol className="setup-progress" aria-label={t("onboarding.setupProgress")}>
-          {[t("onboarding.setPassword"), t("onboarding.chooseAccess"), t("onboarding.connectAModel")].map((label, index) => <li aria-current={step === index + 1 ? "step" : undefined} className={step > index + 1 ? "done" : ""} key={label}><span>{step > index + 1 ? <CheckCircleIcon aria-hidden /> : index + 1}</span>{label}</li>)}
-        </ol>
-      </header>
-      <section className="setup-stage">
-        {step === 1 ? <form className="setup-copy form-stack" onSubmit={(event) => void savePassword(event)}>
-          <LockKeyIcon className="stage-icon" aria-hidden size={30} />
-          <p className="eyebrow">{t("onboarding.protectJoiFirst")}</p>
-          <h1>{t("onboarding.setAPasswordForJoiFirst")}</h1>
-          <p>{t("onboarding.aPasswordLetsDevicesOnTheSameNetworkAccess")}</p>
-          <div className="two-fields">
-            <label>{t("onboarding.adminPassword")}<input autoFocus minLength={ADMIN_PASSWORD_MIN_LENGTH} onChange={(event) => setPassword(event.target.value)} required type="password" value={password} /></label>
-            <label>{t("onboarding.confirmPassword")}<input minLength={ADMIN_PASSWORD_MIN_LENGTH} onChange={(event) => setConfirmation(event.target.value)} required type="password" value={confirmation} /></label>
+    <Stage
+      page="setup"
+      mood={step === "ready" ? "ready" : checking ? "thinking" : password || confirmation ? "private" : "idle"}
+      title={t(step === "ready" ? "desk.ready" : step === "connect" ? "desk.modelTitle" : "desk.introduce")}
+      sub={t(step === "ready" ? "desk.readyHint" : step === "connect" ? "desk.modelHint" : "desk.introduceHint")}
+      {...(step === "ready" ? { scene } : { step: step === "local" ? (1 as const) : (2 as const) })}
+    >
+      {step === "local" ? (
+        <>
+          <h1>{t(saved ? "desk.passSaved" : "desk.passTitle")}</h1>
+          <p>{t("desk.passHint", { n: ADMIN_PASSWORD_MIN_LENGTH })}</p>
+          {saved ? (
+            <>
+              <div className="installed">
+                <span className="team-faces">
+                  {["lime", "mint", "note", "route"].map((role) => (
+                    <Face key={role} id={"scenario_starter_" + role} size={27} />
+                  ))}
+                </span>
+                <span>{hint}</span>
+              </div>
+              {retryButton}
+              {issue}
+              <LocalAccess />
+              <button className="pill primary next" type="button" onClick={() => setStep("connect")}>
+                {t("desk.next")}
+                <ArrowRightIcon />
+              </button>
+            </>
+          ) : (
+            <form className="journey-password" onSubmit={(e) => void savePassword(e)}>
+              <Password value={password} change={setPassword} />
+              <Password confirmation value={confirmation} change={setConfirmation} />
+              {issue}
+              <LocalAccess />
+              <button className="pill primary next" disabled={busy} type="submit">
+                {t(busy ? "settings.saving" : "onboarding.saveAndContinue")}
+                <ArrowRightIcon />
+              </button>
+            </form>
+          )}
+        </>
+      ) : step === "connect" ? (
+        <>
+          <ModelSourceSetup
+            api={api}
+            changed={connected}
+            journey={{ back: () => setStep("local"), skip: () => onComplete(), checking: check, reconnect }}
+          />
+          {issue}
+        </>
+      ) : (
+        <>
+          <div className="connected">
+            <CheckCircleIcon />
+            {t("desk.modelConnected")}
           </div>
-          <FieldError message={error} />
-          <button className="button primary" disabled={busy} type="submit">{busy ? t("settings.saving") : t("onboarding.saveAndContinue")}<ArrowRightIcon aria-hidden /></button>
-        </form> : null}
-        {step === 2 ? <div className="setup-copy">
-          <NetworkIcon className="stage-icon" aria-hidden size={30} />
-          <p className="eyebrow">{t("onboarding.chooseWhoCanAccessJoi")}</p>
-          <h1>{t("onboarding.shouldOtherDevicesBeAbleToReachJoi")}</h1>
-          <p>{t("onboarding.keepingItOffIsSafestYouCanEnableA")}</p>
-          <div className="notice-row"><strong>{t("onboarding.current")}</strong><span className="status-dot muted">{t("settings.localAccessOnly")}</span><small>{t("onboarding.changeThisAnytimeInSettings")}</small></div>
-          <div className="button-row"><button className="button ghost" onClick={() => setStep(1)} type="button"><ArrowLeftIcon aria-hidden />{t("common.back")}</button><button className="button primary" onClick={() => setStep(3)} type="button">{t("onboarding.useThisComputerOnly")}<ArrowRightIcon aria-hidden /></button></div>
-        </div> : null}
-        {step === 3 ? <div className="setup-copy setup-model-network">
-          <ModelSourceSetup api={api} changed={refreshConnection} />
-          <div className="button-row">
-            <button className="button ghost" onClick={() => setStep(2)} type="button"><ArrowLeftIcon aria-hidden />{t("common.back")}</button>
-            <button className={connected ? "button primary" : "button quiet"} onClick={onComplete} type="button">{connected ? t("onboarding.enterJoi") : t("onboarding.skipForNow")}</button>
+          <h1>{t("desk.canTalk")}</h1>
+          <p>{hint}</p>
+          {retryButton}
+          {issue}
+          <div className="scene-pick">
+            {starterScenes.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={item.id === scene.id}
+                className={item.id === scene.id ? "active" : ""}
+                onClick={() => pick(item)}
+              >
+                {item.title}
+              </button>
+            ))}
           </div>
-        </div> : null}
-      </section>
-    </main>
+          <div className="try-scene">
+            {scene.roles.map((role) => (
+              <div key={role}>
+                <Face id={"scenario_starter_" + role} size={50} />
+                <b>{starterRoles[role][0]}</b>
+                <small>{starterRoles[role][1]}</small>
+              </div>
+            ))}
+          </div>
+          <div className="scene-sample">{scene.example}</div>
+          <button type="button" className="pill primary next" onClick={() => onComplete(scene)}>
+            {t("desk.openExample")}
+            <ArrowRightIcon />
+          </button>
+          <button type="button" className="link skip" onClick={() => onComplete()}>
+            {t("desk.startBlank")}
+          </button>
+        </>
+      )}
+    </Stage>
   );
 }

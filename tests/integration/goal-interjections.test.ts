@@ -15,6 +15,8 @@ import { GoalLivenessComponent } from "../../src/main/application/actors/compone
 import { goalInspectionTools } from '../../src/main/infrastructure/pi/joi-goal-inspection-tools';
 import { SqliteWorkPlanRepository } from '../../src/main/infrastructure/persistence/sqlite-work-plan-repository';
 
+import { JoiAttachmentService } from "../../src/main/infrastructure/artifacts/joi-attachment-service.js";
+
 it("GI-02/03/04/06 accepts ordered idempotent interjections and schedules one inspection without touching the running Work", async () => {
   const fixture = await createRuntimeFixture();
   try {
@@ -29,7 +31,11 @@ it("GI-02/03/04/06 accepts ordered idempotent interjections and schedules one in
       VALUES ('active-work',?,?,'Synthetic','{}','READ','RUNNING',?,?)`).run(wb.workbenchId,goal,now,now));
     await inbox.completeInput(goal,"initial");
     const first = await inbox.interject({ goalInputId: goal, interjectionId: "one", idempotencyKey: "key-one", text: "Check tests" });
-    const second = await inbox.interject({ goalInputId: goal, interjectionId: "two", idempotencyKey: "key-two", text: "No release" });
+    const storage=new JoiAttachmentService({clock:fixture.clock,database:fixture.database,ids:fixture.ids,rootDirectory:path.join(fixture.root,"artifacts")});
+    const upload=(filename:string)=>storage.upload({filename,mimeType:"text/plain",bytes:new TextEncoder().encode("Synthetic input.")});
+    const file=await upload("before.txt");
+    const later=await upload("later.txt");
+    const second = await inbox.interject({attachmentIds:[file.attachmentId],goalInputId: goal, interjectionId: "two", idempotencyKey: "key-two", text: "No release" });
     expect(first.sourceRevision).toBeLessThan(second.sourceRevision);
     expect(await inbox.interject({ goalInputId: goal, interjectionId: "duplicate", idempotencyKey: "key-one", text: "Check tests" })).toEqual(first);
     await expect(inbox.interject({ goalInputId: goal, interjectionId: "duplicate", idempotencyKey: "key-one", text: "Different" })).rejects.toMatchObject({ code: "goal_interjection_idempotency_conflict" });
@@ -53,7 +59,9 @@ it("GI-02/03/04/06 accepts ordered idempotent interjections and schedules one in
     const intent=String(fixture.database.transaction(db=>db.prepare('SELECT input_id FROM joi_goal_intents WHERE goal_input_id=?').get(goal)?.input_id));
     const contract=await requirements.ensure({goalInputId:goal,workbenchId:wb.workbenchId});
     await inbox.createTurn({inputId:intent,turnId:'inspection',sessionId:'inspection',workbenchId:wb.workbenchId,createdAt:fixture.clock.now().toISOString(),requirementsRevision:contract.revision});
-    const third=await inbox.interject({goalInputId:goal,interjectionId:'three',idempotencyKey:'key-three',text:'New check'});
+    const third=await inbox.interject({goalInputId:goal,interjectionId:'three',idempotencyKey:'key-three',text:'New check',attachmentIds:[later.attachmentId]});
+    expect(await inbox.reviewFiles(goal,"inspection")).toMatchObject([{attachmentId:file.attachmentId,filename:"before.txt"}]);
+    expect(await inbox.reviewFiles("other-goal","inspection")).toEqual([]);
     const page=await liveness.inspectPartners({goalInputId:goal,workbenchId:wb.workbenchId,turnId:'inspection'});
     expect(page.interjectionBatch?.cutoffSourceRevision).toBe(second.sourceRevision);
     await expect(liveness.reviewInterjections({goalInputId:goal,workbenchId:wb.workbenchId,turnId:'inspection',cutoffSourceRevision:second.sourceRevision,requirementsRevision:0,disposition:'WAIT',rationale:'Wait for ongoing Work',now:fixture.clock.now().toISOString()})).rejects.toMatchObject({code:'goal_interjection_review_invalid'});

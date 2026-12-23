@@ -1,6 +1,5 @@
 import {
   base64Field,
-  buildScenarioList,
   HttpError,
   optionalStringArray,
   readJson,
@@ -19,7 +18,6 @@ import {
   partnerRegistryService,
   partnerSkillCatalog,
   rejectPartnerWorkspace,
-  scenarioPackService,
 } from "../api-dependencies.js";
 import { exact, pattern, type RouteDefinition } from "../route-types.js";
 import type { CodexPermissionsDto } from "../../../../shared/joi.js";
@@ -58,68 +56,17 @@ export const PARTNER_CATALOG_ROUTES: RouteDefinition[] = [
       throw new HttpError("absolute_path_response_forbidden", "Directory selection is scoped to a workbench workspace operation.", 410);
     },
   },
-  {
-    auth: "read",
-    id: "GET /api/v1/scenario-packs",
-    match: exact("GET", "/api/v1/scenario-packs"),
-    handle: async (ctx) => {
-      sendJson(ctx.response, 200, { items: await scenarioPackService(ctx.dependencies).list() });
-    },
-  },
-  {
-    auth: "read",
-    id: "GET /api/v1/scenarios",
-    match: exact("GET", "/api/v1/scenarios"),
-    handle: (ctx) => {
-      sendJson(ctx.response, 200, { items: buildScenarioList(ctx.dependencies.skills === undefined ? [] : ctx.dependencies.skills.listForEngine("pi-core")) });
-    },
-  },
+
 ];
 
 export const PARTNER_MUTATION_ROUTES: RouteDefinition[] = [
   {
     auth: "write",
-    id: "POST /api/v1/scenario-packs/:packId/install",
-    match: pattern("POST", /^\/api\/v1\/scenario-packs\/([^/]+)\/install$/),
-    handle: async (ctx, match) => {
-      const body = await readJson(ctx.request);
-      const teamIds = optionalStringArray(body, "teamIds");
-      const result = await scenarioPackService(ctx.dependencies).install(
-        decodeURIComponent((match as RegExpExecArray)[1] ?? ""),
-        teamIds === undefined ? {} : { teamIds },
-      );
-      sendJson(ctx.response, 201, result);
-    },
-  },
-  {
-    auth: "write",
-    id: "POST /api/v1/scenarios/:scenarioId/partners",
-    match: pattern("POST", /^\/api\/v1\/scenarios\/([^/]+)\/partners$/),
-    handle: async (ctx, match) => {
-      const scenarios = buildScenarioList(ctx.dependencies.skills === undefined ? [] : ctx.dependencies.skills.listForEngine("pi-core"));
-      const scenario = scenarios.find((item) => item.id === decodeURIComponent((match as RegExpExecArray)[1] ?? ""));
-      if (scenario === undefined) throw new HttpError("scenario_not_found", "Scenario was not found.", 404);
-      const body = await readJson(ctx.request);
-      const requested = optionalStringArray(body, "roleIds");
-      const roles = scenario.roles ?? [];
-      const chosen = requested === undefined ? roles : roles.filter((role) => requested.includes(role.id));
-      if (requested !== undefined && (chosen.length === 0 || chosen.length !== requested.length)) {
-        throw new HttpError("scenario_role_invalid", "Scenario roles are invalid.", 400);
-      }
-      const items = [];
-      for (const role of chosen) {
-        items.push(await partnerRegistryService(ctx.dependencies).add({
-          capabilities: [],
-          ...(role.blurb === undefined ? {} : { description: role.blurb }),
-          displayName: role.title,
-          kind: "local-pi",
-          prompt: role.prompt,
-          skills: role.skills ?? [],
-          toolPolicyMode: "ALL",
-          tools: [],
-        }));
-      }
-      sendJson(ctx.response, 201, { items });
+    id: "POST /api/v1/partners/ensure-starters",
+    match: exact("POST", "/api/v1/partners/ensure-starters"),
+    handle: async (ctx) => {
+      const failed = await partnerRegistryService(ctx.dependencies).ensureStarters();
+      sendJson(ctx.response, 200, { failed });
     },
   },
   {

@@ -36,7 +36,7 @@ describe("C2 home interactions", () => {
     const countdown = within(progress).getByText(/joi 巡检/u);
     expect(countdown.compareDocumentPosition(indicator) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(indicator.parentElement?.closest("button")).toBeNull();
-    expect(progress).toHaveTextContent("2 Agent");
+    expect(progress).toHaveTextContent("2 位伙伴");
     expect(progress).toHaveTextContent("1 执行中");
     expect(progress).toHaveTextContent("1 等待中");
     expect(progress).toHaveTextContent("等待执行容量");

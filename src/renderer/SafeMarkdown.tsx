@@ -2,14 +2,16 @@ import { isValidElement, memo, useMemo, type ReactNode } from "react";
 import renderMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { currentLocale, t, useI18n } from "./i18n";
+import { MarkdownTable } from "./MarkdownTable";
 import { MarkdownRenderCache } from "./markdown-render-cache";
 
 const COMPONENTS: Components = {
+  table: MarkdownTable,
   a: ({ href, children }) => href !== undefined && /^https?:\/\//iu.test(href) ? <a href={href} rel="noreferrer" target="_blank">{children}</a> : <span>{children}</span>,
   img: ({ alt }) => <span className="agent-remote-image">{t("home.image")}{alt === undefined ? "" : `：${alt}`}]</span>,
 };
 const PLUGINS = [remarkGfm];
-const POLICY_VERSION = "safe-markdown-v1";
+const POLICY_VERSION = "safe-markdown-v2";
 const cache = new MarkdownRenderCache();
 
 // The synchronous react-markdown entry point returns a pure tree without hooks.
@@ -39,7 +41,7 @@ function previewText(tree: ReactNode): string {
     else if (isValidElement<{ children?: ReactNode; alt?: string }>(node)) {
       if (node.type === COMPONENTS.img) return append(`${t("home.image")}${node.props.alt === undefined || node.props.alt === "" ? "" : `：${node.props.alt}`}]`);
       else {
-        const block = typeof node.type === "string" && PREVIEW_BLOCKS.has(node.type);
+        const block = node.type === MarkdownTable || (typeof node.type === "string" && PREVIEW_BLOCKS.has(node.type));
         if (block) append(" ");
         if (!visit(node.props.children, depth + 1)) return false;
         if (block) append(" ");

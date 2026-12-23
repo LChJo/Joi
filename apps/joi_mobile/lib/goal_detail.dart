@@ -876,10 +876,6 @@ class _GoalDetailPageState extends State<GoalDetailPage>
             ),
           ],
           GoalRequirementHistory(entries: _goal.requirementHistory),
-          GoalRequirementHistory(
-            title: Msg.chatGoalExecutionHistory,
-            entries: _goal.executionHistory,
-          ),
           GoalActions(
             key: ValueKey(_goal.goalId),
             controller: widget.controller,

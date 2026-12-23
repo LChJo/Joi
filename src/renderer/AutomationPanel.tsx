@@ -1,3 +1,6 @@
+import { PencilSimpleIcon,TrashIcon } from "@phosphor-icons/react";
+import type { ChatGroup } from "../shared/desktop-chat";
+import {GroupFace} from "./ChatIdentity";
 import { currentLocale, noticeMessage, t, useI18n, useNotice } from "./i18n";
 import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
 
@@ -29,8 +32,15 @@ function continuationGoalId(item: AutomationDto): string {
   return item.target.kind === "GOAL_CONTINUATION" ? item.target.goalId : "";
 }
 
-export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: DigitalLifeApi; initialGoalId?: string; onOpenJoi?: () => void }) {
+export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, groupList }: {
+  api: DigitalLifeApi;
+  groupList?: ChatGroup[];
+  initialGroup?: ChatGroup;
+  initialGoalId?: string;
+  onOpenJoi?: () => void;
+}) {
   useI18n();
+  const [expanded,expand]=useState("");
   const [items, setItems] = useState<AutomationDto[]>([]);
   const [workbenches, setWorkbenches] = useState<WorkbenchDto[]>([]);
   const [partners, setPartners] = useState<PartnerDto[]>([]);
@@ -44,7 +54,11 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
   const [dirty, setDirty] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
   const [editorOpener, setEditorOpener] = useState<HTMLElement | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(initialGroup !== undefined);
+  const [groupPreset, setGroupPreset] = useState(initialGroup);
+  const destinations = groupPreset
+    ? [groupPreset, ...workbenches.filter(item => item.workbenchId !== groupPreset.workbenchId)]
+    : workbenches;
   const [notice, setNotice] = useNotice();
   const [prompt, setPrompt] = useState<Record<string, string>>({});
   const consumedInitialGoal = useRef<string | undefined>(undefined);
@@ -52,6 +66,7 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
   const selectedBusy = selectedItem?.runs.some((run) => run.status === "PENDING" || run.status === "RUNNING" || run.status === "BLOCKED") ?? false;
 
   const openNewEditor = () => {
+    setGroupPreset(undefined);
     setEditorOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setDirty(false);
     setSelected(null);
@@ -71,6 +86,7 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
   };
 
   const openExistingEditor = (item: AutomationDto) => {
+    setGroupPreset(undefined);
     setEditorOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setDirty(false);
     setSchedule(scheduleDraft(item));
@@ -209,8 +225,15 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
       <label>{t("automation.name")}<input defaultValue={selectedItem?.name ?? ""} name="name" required /></label>
       <label>{targetKind === "GOAL_CONTINUATION" ? t("automation.continuationInstructions") : t("automation.prompt")}<textarea defaultValue={selected === null ? "" : prompt[selected] ?? ""} name="prompt" placeholder={selected === null ? (targetKind === "GOAL_CONTINUATION" ? t("automation.whatShouldJoiDoNextWithThisTaskWhen") : t("automation.whatShouldThisTaskDoWhenTheTimeComes")) : t("automation.leaveBlankToKeepTheSavedPrompt")} required={selected === null} /></label>
       {targetKind === "NEW_GOAL" ? <>
-        <label>Workbench<select defaultValue={selectedItem?.workbenchId ?? workbenches[0]?.workbenchId} name="workbenchId" required>{workbenches.map((workbench) => <option key={workbench.workbenchId} value={workbench.workbenchId}>{workbench.name}</option>)}</select></label>
+        <label>{groupList ? t("desk.groups") : "Workbench"}
+          <select defaultValue={selectedItem?.workbenchId ?? destinations[0]?.workbenchId} name="workbenchId" required>
+            {destinations.map(workbench => <option key={workbench.workbenchId} value={workbench.workbenchId}>
+              {groupList?.find(group => group.workbenchId === workbench.workbenchId)?.name ?? workbench.name}
+            </option>)}
+          </select>
+        </label>
         <label>{t("automation.preferredPartner")}<select defaultValue={selectedItem?.preferredPartnerId ?? ""} name="preferredPartnerId"><option value="">{t("automation.useTheCurrentJoiPolicy")}</option>{partners.map((partner) => <option key={partner.partnerId} value={partner.partnerId}>{partner.displayName}</option>)}</select></label>
+        {groupList && <p className="field-hint">{t("automation.newGroupTaskHint")}</p>}
       </> : null}
       </section>
       <AutomationScheduleEditor api={api} draft={schedule} item={selectedItem} onChange={setSchedule} onDirty={() => setDirty(true)} onPreview={setSchedulePreview} />
@@ -223,6 +246,46 @@ export function AutomationPanel({ api, initialGoalId, onOpenJoi }: { api: Digita
     { key: "paused", title: t("status.paused"), items: items.filter((item) => !item.enabled) },
   ];
 
+  if(groupList){
+    return <section className="page page-section desk-routines">
+      <h1>{t("common.scheduledTasks")}</h1>
+      <div className="line"><h2 className="grow">{t("desk.runsLocally")}</h2>
+        <button type="button" className="pill primary" onClick={()=>requestEditor(openNewEditor)}>{t("automation.newScheduledTask")}</button>
+      </div>
+      {notice && <div className="notice" role="status">{notice}</div>}
+      {pendingSwitch && <div className="notice" role="alert"><p>{t("automation.unsavedChanges")}</p><div className="actions">
+        <button className="pill" onClick={()=>setPendingSwitch(null)} type="button">{t("automation.continueEditing")}</button>
+        <button className="pill danger" onClick={()=>{const next=pendingSwitch;setPendingSwitch(null);next();}} type="button">{t("automation.discardChanges")}</button>
+      </div></div>}
+      {formOpen && <div className="desk-native desk-editor">{editor}</div>}
+      {items.length===0 && !formOpen && <p>{t("automation.noScheduledTasksYet")}</p>}
+      {groups.flatMap(bucket=>bucket.items).map(item=>{
+        const group=groupList.find(g=>g.workbenchId===item.workbenchId);
+        const open=expanded===item.routineId;
+        const context=item.target.kind==="NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue",{p0:goals.find(goal=>goal.goalId===continuationGoalId(item))?.title??t("automation.removedTask")});
+        return <article className="scheduled-item" key={item.routineId}>
+          <div className="line">
+            <button type="button" className="row grow" aria-expanded={open} title={t("desk.reviewTask")} onClick={()=>expand(open?"":item.routineId)}>
+              <GroupFace ids={group?.partnerIds??[]} size={36}/><span className="grow"><strong>{item.name}</strong><small>
+                {[group?.name,scheduleSummary(item.frequency),context].filter(Boolean).join(" · ")}
+              </small></span>
+            </button>
+            <button type="button" className="pill" onClick={()=>void toggle(item)}>{item.enabled?t("common.pause"):t("common.resume")}</button>
+            <button type="button" className="icon" aria-expanded={formOpen && selected===item.routineId} title={t("common.edit")} aria-label={t("common.edit")} onClick={()=>requestEditor(()=>openExistingEditor(item))}><PencilSimpleIcon/></button>
+            <button type="button" className="icon" title={t("common.delete")} aria-label={t("common.delete")} onClick={()=>void remove(item)}><TrashIcon/></button>
+          </div>
+          {open&&<div className="run-more">
+            <p>{item.promptConfigured ? t("automation.promptConfigured") : t("automation.promptMissing")} · {item.nextRunAt ? t("automation.nextValue",{p0:new Date(item.nextRunAt).toLocaleString(currentLocale())}) : t("automation.noNextRun")}</p>
+            <div className="actions">
+              <button type="button" className="pill" onClick={()=>requestEditor(()=>void revealPrompt(item))}>{t("automation.viewPrompt")}</button>
+              <button type="button" className="pill" onClick={()=>void runNow(item)}>{t("common.runNow")}</button>
+            </div>
+            <div className="desk-native"><AutomationRuns item={item} onOpenJoi={onOpenJoi}/></div>
+          </div>}
+        </article>;
+      })}
+    </section>;
+  }
   return <section className="page-section automation-page">
     <header className="page-title-row"><div><p className="eyebrow">{t("automation.keepWorkMoving")}</p><h1>{t("common.scheduledTasks")}</h1><p>{t("automation.startANewTaskOnScheduleOrContinueAn")}</p></div><button className="button primary" onClick={() => requestEditor(openNewEditor)} type="button">{t("automation.newScheduledTask")}</button></header>
     {notice === null ? null : <div className="inline-notice info" role="status">{notice}</div>}

@@ -11,14 +11,15 @@ import { GoalResultHistory } from './GoalResultHistory';
 import { GoalInterjectionDialog } from './GoalInterjectionDialog';
 import { GoalDrawerResizeHandle, GoalTitle, GoalMap } from "./GoalDetailPresentation.js";
 import { useGoalDetail } from "./useGoalDetail.js";
-import { useWorkbenchAgentPage } from "./useWorkbenchAgentPage.js";
+import { agentExecutionLabel, useWorkbenchAgentPage } from "./useWorkbenchAgentPage.js";
 import { WorkbenchEvolutionPanel } from './EvolutionSettings';
 import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpIcon, ArrowUpRightIcon, ClockIcon, DotsThreeIcon, PaperclipIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CaretRightIcon, GlobeIcon, ArrowUpIcon, ArrowUpRightIcon, ClockIcon, DotsThreeIcon, PaperclipIcon, XIcon } from "@phosphor-icons/react";
 import { SafeMarkdown as Markdown } from "./SafeMarkdown";
 
 import { REVIEW_RETRY_TEXT, MODEL_SOURCE_CHOICES, THINKING_EFFORTS, type AgentConversationEntryDto, type AgentConversationMessagesDto, type ThinkingEffort, type WorkbenchAgentCardDto, type WorkbenchAgentStatusDto, type WorkbenchArtifactDto, type WorkbenchDetailDto, type WorkbenchDto, type WorkbenchToolTraceDto, type AntigravityDiagnosticsDto, type JoiAcceptedMessageDto, type JoiAttachmentDto, type JoiGoalCardDto, type JoiHomeFeedDto, type JoiSnapshotDto, type JoiThinkingItemDto, type ModelSourceAccessModeDto, type ModelSourceKindDto, type ModelSourceProtocolDto, type PartnerDto } from "../shared/joi";
-import { artifactGroupLabel, groupArtifactsForDisplay } from "../shared/artifact-presentation";
+import { ArtifactRow } from "./ArtifactRow";
+import { groupArtifactsForDisplay } from "../shared/artifact-presentation";
 import { GOAL_ARTIFACT_PREVIEW_LIMIT, type GoalArtifactPageDto } from "../shared/goal-artifacts";
 import { ApiError, type DigitalLifeApi } from "./api";
 import { thinkingEffortLabel } from "./copy";
@@ -28,7 +29,8 @@ import { GoalRequirementHistory, QuestionQueue } from "./UserQuestionCard";
 import { CodexSubscriptionForm } from "./CodexSubscriptionForm";
 import "./conversations.css";
 
-export function ModelSourceSetup({ api, changed }: { api: DigitalLifeApi; changed: () => Promise<void> }) {
+export function ModelSourceSetup({ api, changed,journey,embedded=false }: { embedded?:boolean;api: DigitalLifeApi; changed: () => Promise<void>;
+  journey?: { back:()=>void; skip:()=>void; checking:(active:boolean)=>void; reconnect?:boolean } }) {
   useI18n();
   const [selected, setSelected] = useState<ModelSourceKindDto | null>(null);
   const [selectedAccessMode, setSelectedAccessMode] = useState<ModelSourceAccessModeDto | null>(null);
@@ -39,6 +41,8 @@ export function ModelSourceSetup({ api, changed }: { api: DigitalLifeApi; change
     event.preventDefault();
     if (selected === null || (selected === "codex" || selected === "antigravity") || selectedAccessMode === null || selectedProtocol === null) return;
     const form = new FormData(event.currentTarget);
+    const field = event.currentTarget.elements.namedItem("apiKey");
+    if(journey && field instanceof HTMLInputElement) field.value="";
     const value = (key: string) => {
       const field = form.get(key);
       return typeof field === "string" ? field : "";
@@ -55,6 +59,7 @@ export function ModelSourceSetup({ api, changed }: { api: DigitalLifeApi; change
     const maxOutputTokens = numeric("maxOutputTokens");
     const compactionThresholdPercent = numeric("compactionThresholdPercent");
     const thinkingEffort = value("thinkingEffort");
+    journey?.checking(true);
     setBusy(true); setNotice(noticeMessage("home.checkingTheConnectionThisMayIncurASmallModel"));
     try {
       const source = await api.createModelSource({
@@ -72,12 +77,13 @@ export function ModelSourceSetup({ api, changed }: { api: DigitalLifeApi; change
       });
       const validated = await api.validateModelSource(source.sourceId);
       setNotice(validated.status === "READY" ? noticeMessage("home.connectedJoiIsReadyToThink") : modelSourceReasonText(validated.reasonCode));
-      await changed();
+      if (!journey || validated.status==="READY") await changed();
       if (validated.status === "READY") { setSelected(null); setSelectedAccessMode(null); setSelectedProtocol(null); }
     } catch (error) {
       setNotice(error instanceof ApiError ? error.displayMessage : noticeMessage("home.connectionCheckFailedYourDraftIsSavedForAnother"));
     } finally {
       setBusy(false);
+      journey?.checking(false);
     }
   };
   const selectedChoice = MODEL_SOURCE_CHOICES.find((choice) => choice.kind === selected);
@@ -108,13 +114,7 @@ export function ModelSourceSetup({ api, changed }: { api: DigitalLifeApi; change
     setSelectedProtocol(option?.protocols.length === 1 ? option.protocols[0].protocol : null);
   };
   const cancel = () => { setSelected(null); setSelectedAccessMode(null); setSelectedProtocol(null); setNotice(null); };
-  return <section className="joi-network-gate" aria-labelledby="joi-network-title">
-    <p className="eyebrow">{t("home.niceToMeetYou")}</p>
-    <h1 id="joi-network-title">{t("home.joiNeedsAModelConnection")}</h1>
-    <p>{t("home.chooseAModelProviderYouAlreadyUseCredentialsAre")}</p>
-    <div className="model-source-choices">
-      {providerChoices.map(({ kind,label }) => <button className={selected === kind ? "selected" : ""} key={kind} onClick={() => chooseProvider(kind)} type="button">{t("home.connect")} {label}</button>)}
-    </div>
+  const control = <>
     {selected === "codex" ? <CodexSubscriptionForm api={api} onCancel={cancel} onConnected={changed} /> : null}
     {selected === "antigravity" ? <CodexSubscriptionForm provider="antigravity" api={api} onCancel={cancel} onConnected={changed} /> : null}
     {selectedChoice !== undefined && selectedAccessMode === null ? <section className="model-source-access-picker" aria-label={t("home.valueAccessPlan", { p0: localizeProductText(selectedChoice.label) })}>
@@ -154,6 +154,43 @@ export function ModelSourceSetup({ api, changed }: { api: DigitalLifeApi; change
       <div className="row-actions"><button className="button primary" disabled={busy} type="submit">{busy ? t("home.checking") : t("home.saveAndValidate")}</button><button className="button ghost" onClick={cancel} type="button">{t("common.cancel")}</button></div>
     </form> : null}
     {notice === null ? null : <p className="inline-notice info" role="status">{notice}</p>}
+  </>;
+  if(journey) {
+    const skip=<button type="button" className="link skip" onClick={journey.skip}>{t(journey.reconnect ? "desk.returnChat" : "desk.later")}</button>;
+    if(selected) return <>
+      <button className="link prev" type="button" disabled={busy} onClick={cancel}><ArrowLeftIcon/>{t("desk.switchProvider")}</button>
+      <h1>{t("home.connect")} {selected==="codex"?"Codex":selected==="antigravity"?"Antigravity":localizeProductText(selectedChoice?.label ?? "")}</h1>
+      <p>{t("desk.checkUsage")}</p>
+      <div className="desk-native provider-details">{control}</div>
+      {skip}
+    </>;
+    return <>
+      <h1>{t("desk.chooseModel")}</h1>
+      <p>{t("desk.chooseModelHint")}</p>
+      {api.desktop && <><h3>{t("desk.subscription")}</h3>
+        {(["codex","antigravity"] as const).map(kind=><button type="button" className="provider" key={kind} onClick={()=>chooseProvider(kind)}>
+          <GlobeIcon/><strong className="grow">{kind==="codex"?"Codex":"Antigravity"}</strong><CaretRightIcon/>
+        </button>)}</>}
+      <h3>{t("desk.apiPlan")}</h3>
+      <div className="api-grid">{choices.map(({kind,label})=><button className="api-choice" type="button" key={kind}
+        aria-label={t("home.connect")+" "+label} onClick={()=>chooseProvider(kind)}>{label}</button>)}</div>
+      {notice && <p role="status">{notice}</p>}
+      <div className="line bottom-actions">
+        {!journey.reconnect && <button className="link prev" type="button" onClick={journey.back}><ArrowLeftIcon/>{t("desk.back")}</button>}
+        <span className="spacer"/>{skip}
+      </div>
+    </>;
+  }
+  return <section className="joi-network-gate" aria-labelledby="joi-network-title">
+    {embedded ? <h3 id="joi-network-title">{t("desk.chooseModel")}</h3> : <>
+      <p className="eyebrow">{t("home.niceToMeetYou")}</p>
+      <h1 id="joi-network-title">{t("home.joiNeedsAModelConnection")}</h1>
+    </>}
+    <p>{t("home.chooseAModelProviderYouAlreadyUseCredentialsAre")}</p>
+    <div className="model-source-choices">
+      {providerChoices.map(({ kind,label }) => <button className={selected === kind ? "selected" : ""} key={kind} onClick={() => chooseProvider(kind)} type="button">{t("home.connect")} {label}</button>)}
+    </div>
+    {control}
   </section>;
 }
 
@@ -327,7 +364,7 @@ function AntigravityDiagnosticsPanel({ data, onClose }: { data: AntigravityDiagn
   </details>;
 }
 
-export function ModelSourceManager({ api,leaderOrder,onLeaderSaved }: { api: DigitalLifeApi;leaderOrder?:string[];onLeaderSaved?:(order:string[])=>void }) {
+export function ModelSourceManager({ api,leaderOrder,onLeaderSaved,desktop=false }: {desktop?:boolean; api: DigitalLifeApi;leaderOrder?:string[];onLeaderSaved?:(order:string[])=>void }) {
   useI18n();
   const [sources, setSources] = useState<JoiSnapshotDto["modelSources"]>([]);
   const [partners, setPartners] = useState<PartnerDto[]>([]);
@@ -468,9 +505,9 @@ export function ModelSourceManager({ api,leaderOrder,onLeaderSaved }: { api: Dig
     { key: "disabled", label: t("home.disabledConnections"), items: orderedSources.filter(({ source }) => source.status === "DISABLED") },
   ];
   return <section className="model-source-manager">
-    <header><div><h2>{t("home.modelConnections")}</h2><p>{t("home.primaryAndBackupConnectionsAreUsedInThisOrder")}</p></div><button className="button quiet" onClick={() => setAdding((value) => !value)} type="button">{adding ? t("home.collapse") : t("home.addConnection")}</button></header>
+    <header><div><h2>{t(desktop?"desk.modelConnections":"home.modelConnections")}</h2><p>{t("home.primaryAndBackupConnectionsAreUsedInThisOrder")}</p></div><button className="button quiet" onClick={() => setAdding((value) => !value)} type="button">{adding ? t("home.collapse") : t(desktop?"desk.addConnection":"home.addConnection")}</button></header>
     {leaderOrder && <LeaderModelOrder key={JSON.stringify(leaderOrder)} api={api} saved={leaderOrder} sources={sources} {...(onLeaderSaved ? { onSaved:onLeaderSaved } : {})} />}
-    {adding ? <ModelSourceSetup api={api} changed={async () => { await load(); setAdding(false); }} /> : null}
+    {adding ? <ModelSourceSetup embedded={desktop} api={api} changed={async () => { await load(); setAdding(false); }} /> : null}
     {notice === null ? null : <p className={noticeWarns ? "inline-notice warning" : "inline-notice info"} role={noticeWarns ? "alert" : "status"}>{notice}</p>}
     <datalist id={recommendationsId}>{ANTIGRAVITY_RECOMMENDED_MODELS.map(id => <option key={id} value={id} />)}</datalist>
     <div className="model-source-groups">{groups.filter(group => group.items.length > 0).map(group => <section aria-label={group.label} className="model-source-list" key={group.key}>
@@ -563,30 +600,16 @@ function ArtifactCard({ api, artifact, source, sourceId, workbenchId }: {
 }) {
   useI18n();
   const [notice, setNotice] = useNotice();
-  const available = api.desktop && artifact.artifactId !== undefined;
-  const label = artifact.fileCount !== undefined ? artifactGroupLabel(artifact.directory, t("catalog.workspaceRoot")) : artifact.name;
-  const activate = async (mode: "OPEN" | "REVEAL") => {
-    if (artifact.artifactId === undefined) return;
-    setNotice(mode === "OPEN" ? noticeMessage("home.opening") : noticeMessage("home.locating"));
-    try {
-      await api.openWorkbenchArtifact(workbenchId, { artifactId: artifact.artifactId, mode: artifact.fileCount === undefined ? mode : "OPEN_FOLDER", source, sourceId });
-      setNotice(mode === "OPEN" ? noticeMessage("home.sentToTheSystemToOpen") : noticeMessage("home.revealedInTheFolder"));
-    } catch (error) {
-      setNotice(error instanceof ApiError ? error.displayMessage : noticeMessage("home.thisArtifactCannotBeOpenedRightNow"));
-    }
-  };
-  return <div className={`agent-artifact ${available ? "actionable" : ""}`}>
-    <span className="agent-artifact-copy"><strong>{label}</strong><span>{artifact.fileCount === undefined
-      ? <>{artifact.kind === "DIRECTORY" ? t("home.folder") : artifact.mimeType} · {String(artifact.size)} B</>
-      : <>{t("home.folder")} · {t("home.artifactCount", { count: String(artifact.fileCount) })}</>}</span></span>
-    {available ? <button
-      aria-label={t("home.openArtifactValue", { p0: label })}
-      className="button ghost agent-artifact-open"
-      onClick={() => void activate("OPEN")}
-      onContextMenu={(event) => { event.preventDefault(); void activate("REVEAL"); }}
-      title={t("home.clickToOpenRightClickToRevealInFolder")}
-      type="button"
-    >{artifact.kind === "DIRECTORY" ? t("home.openFolder") : t("common.open")}</button> : null}
+  return <div className="agent-artifact">
+    <ArtifactRow file={artifact} desktop={api.desktop} onOpen={async (artifactId, mode) => {
+      setNotice(mode === "REVEAL" ? noticeMessage("home.locating") : noticeMessage("home.opening"));
+      try {
+        await api.openWorkbenchArtifact(workbenchId, { artifactId, mode, source, sourceId });
+        setNotice(mode === "REVEAL" ? noticeMessage("home.revealedInTheFolder") : noticeMessage("home.sentToTheSystemToOpen"));
+      } catch (error) {
+        setNotice(error instanceof ApiError ? error.displayMessage : noticeMessage("home.thisArtifactCannotBeOpenedRightNow"));
+      }
+    }} />
     {notice === null ? null : <small className="agent-artifact-notice" role="status">{notice}</small>}
   </div>;
 }
@@ -634,7 +657,7 @@ function ToolTraceBody({ view, onReveal }: { view: ToolTraceView | undefined; on
   </div>;
 }
 
-function GoalArtifacts({ api, goal }: { api: DigitalLifeApi; goal: JoiGoalCardDto }) {
+export function GoalArtifacts({ api, goal }: { api: DigitalLifeApi; goal: JoiGoalCardDto }) {
   useI18n();
   const [page, setPage] = useState<GoalArtifactPageDto>(() => ({ items: goal.artifacts ?? [], ...(goal.artifactNextCursor === undefined ? {} : { nextCursor: goal.artifactNextCursor }) }));
   const [position, setPosition] = useState(0);
@@ -685,13 +708,22 @@ function mergeConversationItems(older: AgentConversationEntryDto[], newer: Agent
     .sort((a, b) => a.sequence - b.sequence || a.entryId.localeCompare(b.entryId));
 }
 
-export function AgentMessageStream({ agent, api, workbenchId, goalId, live = false }: {
-  agent: WorkbenchAgentCardDto;
+interface AgentStreamProps {
+  faces?: {agent: React.ReactNode; joi: React.ReactNode};
+  agent: Pick<WorkbenchAgentCardDto,"agentId"|"status"|"supervision">;
+  runId?: string;
   api: DigitalLifeApi;
   workbenchId: string;
   goalId?: string;
   live?: boolean;
-}) {
+}
+
+export function AgentMessageStream(props:AgentStreamProps) {
+  const identity=JSON.stringify([props.workbenchId,props.goalId,props.agent.agentId,props.runId]);
+  return <AgentStreamWindow key={identity} {...props}/>;
+}
+
+function AgentStreamWindow({agent,api,workbenchId,goalId,runId,live=false,faces}:AgentStreamProps) {
   useI18n();
   const [page, setPage] = useState<AgentConversationMessagesDto | null>(null);
   const [observedStatus, setObservedStatus] = useState<WorkbenchAgentStatusDto>();
@@ -709,7 +741,7 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
   const historyAnchor = useRef<{ height: number; top: number } | null>(null);
   const generation = useRef(0);
   const publish = useCallback((next: AgentConversationMessagesDto) => { currentPage.current = next; setPage(next); }, []);
-  const readOptions = useMemo(() => ({ limit: 50, latest: true, ...(goalId === undefined ? {} : { goalId }) }), [goalId]);
+  const readOptions = useMemo(() => ({ limit: 50, latest: true, ...(goalId === undefined ? {} : { goalId }), ...(runId === undefined ? {} : { runId }) }), [goalId,runId]);
   const read = useCallback((cursor?: string) => api.agentConversation(workbenchId, agent.agentId, {
     ...readOptions, ...(cursor === undefined ? {} : { cursor }), view: "messages",
   }), [agent.agentId, api, readOptions, workbenchId]);
@@ -721,7 +753,8 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
       let settled = false;
       try {
         const previous = currentPage.current;
-        const snapshot = refresh ? await readLive() : undefined;
+        // A resident agent's latest card may describe a different run. The exact assignment owns live status.
+        const snapshot = refresh && runId===undefined ? await readLive() : undefined;
         let next = snapshot ?? await read();
         // Catch up after a slow/background tab without leaving a hole between pages.
         const known = new Set(previous?.items.map(item => item.entryId));
@@ -750,7 +783,7 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
     };
     timer = setTimeout(() => void load(), 0);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [live, publish, read, readLive, setNotice]);
+  }, [live, publish, read, readLive, runId, setNotice]);
   useEffect(() => () => { generation.current += 1; }, [read]);
   useLayoutEffect(() => {
     const element = viewport.current;
@@ -824,6 +857,19 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
     if (entry.kind === "ARTIFACT" && entry.artifact !== undefined) return <ArtifactCard api={api} artifact={entry.artifact}
       key={entry.entryId} source="AGENT" sourceId={agent.agentId} workbenchId={workbenchId} />;
     if (entry.kind === "ARTIFACT") return <div className="chat-artifact" key={entry.entryId}>{t("home.artifacts")}</div>;
+    if(faces && entry.kind==="MARKDOWN" && (entry.role==="USER" || entry.role==="AGENT")){
+      const agent=entry.role==="AGENT";
+      const direction=agent?"agent":entry.steeringTurnId?"user":"joi";
+      return <article className={"member-entry from-"+direction} title={time} key={entry.entryId}>
+        {agent && faces.agent}
+        <div className="desk-native member-bubble markdown-body">
+          <time className="agent-entry-time" dateTime={entry.createdAt}>{time}</time>
+          <Markdown>{entry.text??""}</Markdown>
+          {entry.steeringTurnId && <small>{t("chat.steered")}</small>}
+        </div>
+        {direction==="joi" && faces.joi}
+      </article>;
+    }
     return <article className={entry.role === "USER" ? "chat-user markdown-body" : entry.kind === "ERROR" ? "chat-turn-failure markdown-body" : "markdown-body"}
       key={entry.entryId} title={time}><time className="agent-entry-time" dateTime={entry.createdAt}>{time}</time><Markdown>{entry.kind === "ERROR" ? localizeProductText(entry.text ?? "") : entry.text ?? ""}</Markdown></article>;
   };
@@ -848,11 +894,11 @@ export function AgentMessageStream({ agent, api, workbenchId, goalId, live = fal
     {page?.nextCursor === undefined ? null : <p className="agent-history-hint">{loadingHistory ? t("home.loadingEarlierEntries") : t("home.scrollUpForEarlierEntries")}</p>}
     {page === null ? <p className="content-state">{t("home.preparingTheConversation")}</p> : <div className="agent-message-stream chat-output">
       {page.items.length === 0 ? <p className="plain-empty">{t("home.thisAgentHasNoExecutionMessagesToShowYet")}</p> : <ConversationOutput
-        entries={stream.entries} renderEntry={renderEntry}
+        entries={stream.entries} renderEntry={renderEntry} renderSteering={!!faces} memberTools={!!faces}
         status={status === "CANCELED" ? "STOPPED" : status === "RUNNING" || status === "COMPLETED" || status === "FAILED" ? status : "IDLE"}
         renderToolDetails={(result, toolCallId) => <>
           {result && result !== t("chat.toolCompleted") && result !== t("chat.toolFailed") ? <p className="agent-tool-result">{result}</p> : null}
-          {!api.desktop || toolCallId === undefined ? null : <ToolTraceBody onReveal={() => void revealToolTrace(toolCallId)} view={toolTraces[toolCallId]} />}
+          {faces || !api.desktop || toolCallId === undefined ? null : <ToolTraceBody onReveal={() => void revealToolTrace(toolCallId)} view={toolTraces[toolCallId]} />}
         </>}
       />}
     </div>}
@@ -885,7 +931,7 @@ function formatWorkbenchUpdated(iso: string): string {
   return new Date(iso).toLocaleString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-function AgentPageControls({ page }: { page: ReturnType<typeof useWorkbenchAgentPage> }) {
+export function AgentPageControls({ page }: { page: ReturnType<typeof useWorkbenchAgentPage> }) {
   if (!page.hasPrevious && !page.hasNext) return null;
   return <div className="joi-artifact-paging">
     <button className="button ghost" disabled={page.busy || !page.hasPrevious} onClick={page.previous} type="button">{t("common.previousPage")}</button>
@@ -1001,7 +1047,7 @@ export function WorkbenchManager({ api, initialWorkbenchId }: { api: DigitalLife
         </div>
         <div className="row-actions"><button className="button ghost" onClick={() => void workspaceAction("bind")} type="button">{t("home.bindExistingDirectory")}</button><button className="button ghost" onClick={() => void workspaceAction("rebuild")} type="button">{t("home.useDefaultRunDirectory")}</button></div>
       </article>
-      <div className="workbench-detail-tabs" role="tablist"><button aria-selected={tab === "agents"} onClick={() => setTab("agents")} role="tab" type="button">Agent {agentPage.loaded && !agentPage.hasPrevious && !agentPage.hasNext ? <span>{agents.length}</span> : null}</button><button aria-selected={tab === "context"} onClick={() => setTab("context")} role="tab" type="button">{t("home.contextSettings")}</button><button aria-selected={tab === "evolution"} onClick={() => setTab("evolution")} role="tab" type="button">{t("home.automaticEvolution")}</button></div>
+      <div className="workbench-detail-tabs" role="tablist"><button aria-selected={tab === "agents"} onClick={() => setTab("agents")} role="tab" type="button">{t("desk.agentTab")} {agentPage.loaded && !agentPage.hasPrevious && !agentPage.hasNext ? <span>{agents.length}</span> : null}</button><button aria-selected={tab === "context"} onClick={() => setTab("context")} role="tab" type="button">{t("home.contextSettings")}</button><button aria-selected={tab === "evolution"} onClick={() => setTab("evolution")} role="tab" type="button">{t("home.automaticEvolution")}</button></div>
       {tab === "agents" ? <div className="workbench-agent-list" aria-busy={agentPage.busy}>
         <AgentPageControls page={agentPage} />
         {agentPage.failed ? <p className="inline-notice danger" role="alert">{t("common.theRequestFailed")} <button className="button ghost" disabled={agentPage.busy} onClick={agentPage.refresh} type="button">{t("common.retry")}</button></p> : null}
@@ -1039,7 +1085,7 @@ function ClarifyTextarea({ "aria-label": ariaLabel, disabled, onChange, onKeyDow
   return <textarea aria-label={ariaLabel} disabled={disabled} onChange={onChange} onKeyDown={onKeyDown} placeholder={placeholder} ref={ref} rows={1} value={value} />;
 }
 
-function ClarificationActions({ api, partners, workbenchId, workbenches, inputId, onResolved, prompt, questionId, questionVersion, reasonCode, suggestionSeed, continuationSummary, autoContinueAt, onShowContinuationResult }: {
+export function ClarificationActions({ api, partners, workbenchId, workbenches, inputId, onResolved, prompt, questionId, questionVersion, reasonCode, suggestionSeed, continuationSummary, autoContinueAt, onShowContinuationResult }: {
   api: DigitalLifeApi;
   partners: PartnerDto[];
   workbenchId: string | undefined;
@@ -1161,7 +1207,7 @@ function ClarificationActions({ api, partners, workbenchId, workbenches, inputId
   </div>;
 }
 
-function CancelInputButton({ api, inputId, onCanceled }: { api: DigitalLifeApi; inputId: string; onCanceled: () => void }) {
+export function CancelInputButton({ api, inputId, onCanceled }: { api: DigitalLifeApi; inputId: string; onCanceled: () => void }) {
   useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useNotice();
@@ -1225,21 +1271,6 @@ function goalStatusLabel(status: JoiGoalCardDto["status"]): string {
   return t("status.canceled");
 }
 
-function agentExecutionLabel(agent: Pick<WorkbenchAgentCardDto, "executionPhase" | "waitReason" | "resultAssessment" | "questionContinuation" | "supervision"> & { status: string }): string {
-  if (agent.supervision?.state === "STOPPING") return t("home.supervisionStopping");
-  if (agent.supervision?.state === "STOP_UNCONFIRMED") return t("home.supervisionUnconfirmed");
-  if (agent.status === "FAILED" && agent.resultAssessment === "INSUFFICIENT") return t("home.insufficient");
-  if (["COMPLETED","FAILED","CANCELED","UNKNOWN","IDLE"].includes(agent.status)) return agent.status;
-  if (agent.questionContinuation === "QUEUED") return t("home.questionContinuationQueued");
-  if (agent.questionContinuation === "CONTINUED") return t("home.questionContinued");
-  if (agent.waitReason === "CAPACITY") return t("home.waitingForExecutionCapacity");
-  if (agent.waitReason === "WORKSPACE_WRITE" || agent.executionPhase === "WRITE_QUEUED") return t("home.waitingToWrite");
-  if (agent.executionPhase === "READ_QUEUED") return t("home.waitingForWorkspaceReadAccess");
-  if (agent.executionPhase === "READ_RUNNING") return t("home.analyzing");
-  if (agent.executionPhase === "WRITE_RUNNING") return t("home.writing");
-  return agent.status;
-}
-
 function agentModelLabel(agent: WorkbenchAgentCardDto): string {
   return [agent.modelSourceName, agent.modelId].filter(Boolean).join(" · ") || t("home.agentModelNotRecorded");
 }
@@ -1301,7 +1332,7 @@ function GoalProgress({ goal, onInterject, showWorkspaceWaitReasons = true }: { 
   // A count of "6/11" hides what the other five are: the reader cannot tell a running Work from a
   // failed one, or a failure that a replacement already answered from one that is still open.
   const parts: string[] = [goal.work.completed + goal.work.failed > 0
-    ? t("home.totalAgents", { count: goal.agentCount }) : `${String(goal.agentCount)} Agent`];
+    ? t("home.totalAgents", { count: goal.agentCount }) : t("desk.groupCount", { n: goal.agentCount })];
   const resolvedFailures = goal.work.failedResolved ?? 0;
   if (goal.work.completed > 0) parts.push(t("home.valueWorkCompleted", { p0: String(goal.work.completed) }));
   if (goal.work.failed > 0) {
@@ -1455,7 +1486,7 @@ function GoalAgentWarning({ goal, onOpen }: { goal: JoiGoalCardDto; onOpen: () =
     {String(goal.work.failed)}  {t("home.partnerIssuesViewDetails")}</button>;
 }
 
-function GoalFailureNotice({ failure, completedWork }: { failure: NonNullable<JoiGoalCardDto["failure"]>; completedWork: number }) {
+export function GoalFailureNotice({ failure, completedWork }: { failure: NonNullable<JoiGoalCardDto["failure"]>; completedWork: number }) {
   useI18n();
   const reason = errorNotice(failure.reasonCode);
   const synthesisValidationFailed = failure.reasonCode.startsWith("goal_synthesis_");
@@ -1595,7 +1626,7 @@ function thinkingWorkSummary(item: JoiThinkingRenderItem): string {
   const work = item.work ?? { active: 0, completed: 0, failed: 0, total: 0 };
   const agentCount = item.agentCount ?? 0;
   const parts = [
-    agentCount > 0 ? `${String(agentCount)} Agent` : null,
+    agentCount > 0 ? t("desk.groupCount", { n: agentCount }) : null,
     work.total > 0 ? t("home.valueValueWorkCompleted", { p0: String(work.completed), p1: String(work.total) }) : null,
   ].filter((part): part is string => part !== null);
   return parts.join(" · ");
@@ -1605,7 +1636,7 @@ function thinkingWorkSummary(item: JoiThinkingRenderItem): string {
  * The elapsed clock is owned by the row rather than the feed: a running turn ticks once a second,
  * and that repaint must stay inside this row instead of reaching the composer and every goal card.
  */
-function ThinkingRow({ item }: { item: JoiThinkingItemDto }) {
+export function ThinkingRow({ item }: { item: JoiThinkingItemDto }) {
   useI18n();
   const renderItem = item as JoiThinkingRenderItem;
   const isProgressing = item.phase !== "queued";
@@ -1632,7 +1663,7 @@ function ThinkingRow({ item }: { item: JoiThinkingItemDto }) {
   </div>;
 }
 
-function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef, initialAgentStatus, onBack, onResolved, onRetried, onScheduleGoal }: {
+export function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef, initialAgentStatus, onBack, onResolved, onRetried, onScheduleGoal }: {
   api: DigitalLifeApi;
   partners: PartnerDto[];
   workbenches: WorkbenchDto[];
@@ -1697,7 +1728,7 @@ function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef, initi
         <GoalRecoveryNotice goal={goal} />
         {goal.completionSummary === undefined ? null : goal.clarification?.reasonCode === "goal_continuation_required" ? <GoalArtifacts api={api} goal={goal} key={artifactVersion} /> : <article className="joi-goal-result"><h2>{t("home.finalResult")}</h2><div className="joi-md"><Markdown>{goal.completionSummary}</Markdown></div><GoalArtifacts api={api} goal={goal} key={artifactVersion} /></article>}
         <GoalAgentWarning goal={goal} onOpen={() => setSelectedAgent(agents.find(agent => agent.status === "FAILED") ?? selectedAgent)} />
-        <GoalRequirementHistory entries={goal.requirementHistory} executionEntries={goal.executionHistory} history={detailState.detail?.replyHistory}
+        <GoalRequirementHistory entries={goal.requirementHistory} history={detailState.detail?.replyHistory}
           onMove={async sequence => { await api.moveReplyToExecution(goal.goalId, sequence); detailState.retry(); onResolved(); }} />
         {(goal.questions?.length ?? 0) > 0 && (goal.clarification === undefined || goal.clarification.reasonCode === "question_required") ? <QuestionQueue questions={goal.questions ?? []} onAnswer={async (id,input) => { const saved = await api.answerQuestion({kind:"GOAL",id:goal.goalId},id,input); onResolved(); return saved; }} /> : goal.clarification === undefined ? null : <ClarificationActions key={`${goal.clarification.questionId ?? "legacy"}:${String(goal.clarification.questionVersion)}`} api={api} partners={partners} workbenchId={goal.workbench.workbenchId} workbenches={workbenches} inputId={goal.goalId} onResolved={onResolved} prompt={goal.clarification.prompt} questionId={goal.clarification.questionId} questionVersion={goal.clarification.questionVersion} reasonCode={goal.clarification.reasonCode} suggestionSeed={goal.title} continuationSummary={goal.completionSummary} autoContinueAt={goal.clarification.autoContinueAt} />}
         {TERMINAL_GOAL_STATUSES.includes(goal.status) ? <GoalRetryPanel api={api} goal={goal} onDone={() => onRetried(goal)} /> : null}
@@ -1763,7 +1794,7 @@ function GoalResultView({ api, goal, preferredWidthRef, onBack, onOpenDetail, on
       </header>
       <div className="joi-goal-drawer-body">
         <article className="joi-goal-result"><h2>{resultLabel}</h2><div className="joi-md"><Markdown>{body}</Markdown></div><GoalArtifacts api={api} goal={goal} /></article>
-        <GoalRequirementHistory entries={goal.requirementHistory} executionEntries={goal.executionHistory} />
+        <GoalRequirementHistory entries={goal.requirementHistory} />
         <GoalAgentWarning goal={goal} onOpen={() => onOpenDetail("FAILED")} />
         {TERMINAL_GOAL_STATUSES.includes(goal.status) ? <GoalRetryPanel api={api} goal={goal} onDone={() => onRetried(goal)} /> : null}
       </div>
@@ -1790,7 +1821,7 @@ const IDLE_FEED_REFRESH_MILLIS = 7_500;
 function JoiComposer({ api, focusGoalId, onNavigate, onScheduleGoal, snapshot }: {
   api: DigitalLifeApi;
   focusGoalId?: string;
-  onNavigate?: (section: "agents" | "joi", tab?: "partners" | "scenarios") => void;
+  onNavigate?: (section: "agents" | "joi", tab?: "partners") => void;
   onScheduleGoal?: (goalId: string) => void;
   snapshot: JoiSnapshotDto;
 }) {
@@ -2018,7 +2049,7 @@ function JoiComposer({ api, focusGoalId, onNavigate, onScheduleGoal, snapshot }:
       </article>)}
       {!feedError && visibleThinking.length === 0 && feed.unassignedActions.length === 0 && visibleGoals.length === 0 ? <p className="joi-feed-empty">{t("home.aFreshStartTellJoiAGoalAndWork")}</p> : null}
     </div>
-    {snapshot.partners.length >= 2 ? null : <div className="inline-notice warning"><span>{snapshot.partners.length === 0 ? t("home.noWorkPartnersYet") : t("home.onlyValueWorkPartnersAreAvailable", { p0: String(snapshot.partners.length) })}{t("home.buildATeamFromAScenarioPresetOrCreate")}</span><span className="row-actions"><button className="button ghost" onClick={() => onNavigate?.("agents", "scenarios")} type="button">{t("home.viewScenarioPresets")}</button><button className="button ghost" onClick={() => onNavigate?.("agents", "partners")} type="button">{t("home.createPartners")}</button></span></div>}
+    {snapshot.partners.length >= 2 ? null : <div className="inline-notice warning"><span>{snapshot.partners.length === 0 ? t("home.noWorkPartnersYet") : t("home.onlyValueWorkPartnersAreAvailable", { p0: String(snapshot.partners.length) })}</span><span className="row-actions"><button className="button ghost" onClick={() => onNavigate?.("agents", "partners")} type="button">{t("home.createPartners")}</button></span></div>}
     <div className="joi-composer-dock">
       <form
         className={`joi-composer${text.length > 0 || files.length > 0 || imported.length > 0 || targetWorkbench !== undefined ? " has-content" : ""}${dragOver ? " drag-over" : ""}`}
@@ -2070,7 +2101,7 @@ function clarificationText(code: string | undefined, prompt?: string, workbenchN
 export function JoiHome({ api, focusGoalId, onNavigate, onScheduleGoal }: {
   api: DigitalLifeApi;
   focusGoalId?: string;
-  onNavigate?: (section: "agents" | "joi", tab?: "partners" | "scenarios") => void;
+  onNavigate?: (section: "agents" | "joi", tab?: "partners") => void;
   onScheduleGoal?: (goalId: string) => void;
 }) {
   useI18n();

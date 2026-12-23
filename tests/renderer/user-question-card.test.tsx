@@ -13,7 +13,15 @@ for (const locale of ["en", "zh-CN"] as const) {
   Object.assign(catalogs[locale], Object.fromEntries(Object.entries(source).map(([key, value]) => [`chat.${key}`, typeof value === "string" ? value : value.message])));
 }
 
-it("moves only the chosen reply into execution history", async () => {
+it("keeps one-time instructions out of the requirement list and omits execution history", () => {
+  configureLocale({ preference: "zh-CN" });
+  const { container } = render(<GoalRequirementHistory
+    history={[{ sequence: 34, kind: "ADDITION", text: "Single use", placement: "EXECUTION" }]} />);
+  expect(container.querySelector("details")).toBeNull();
+  expect(screen.queryByText(/Single use/)).toBeNull();
+});
+
+it("makes only the chosen reply a one-time instruction", async () => {
   configureLocale({ preference: "en" });
   const move = vi.fn(() => Promise.resolve());
   const { container } = render(<GoalRequirementHistory

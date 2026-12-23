@@ -1,3 +1,7 @@
+import { resolveGroupDirectory } from "../infrastructure/workspace/group-directory.js";
+import { PiDesktopChat } from "../infrastructure/pi/pi-desktop-chat.js";
+import { SqliteDesktopChat } from "../infrastructure/persistence/sqlite-desktop-chat.js";
+import { DesktopChatService } from "../application/joi/desktop-chat-service.js";
 import { joiLeaderInspectionOnly } from "../domain/work/joi-tool-policy.js";
 import { createJoiLeaderTools } from "../infrastructure/pi/joi-leader-tools.js";
 import path from "node:path";
@@ -62,6 +66,7 @@ export function wireJoi(input: {
     ids,
     partners: partnerStack.partners,
     repository: persistence.joiInboxRepository,
+    workMessages:partnerStack.workMessages,
   });
   const automation = new AutomationService({
     clock,
@@ -125,7 +130,14 @@ export function wireJoi(input: {
     }, joiLeaderInspectionOnly(turn.inputId),environmentKeys),
   });
   const leaderSources = modelSourceStack.leaderSources(async () => (await input.settings.get()).joiModelSources ?? []);
+  const desktopStore=new SqliteDesktopChat(database);
+  const desktopChat = new DesktopChatService({
+    resolveDirectory: resolveGroupDirectory,
+    clock, ids, inbox: joiInbox, partners: partnerStack.partners, store: desktopStore, attachments:joiAttachmentStorage,
+    model: new PiDesktopChat({ sources: leaderSources, resolver: modelSourceStack.configuredModelResolver, usage: modelSourceStack.statistics }),
+  });
   const joiCoordinator = new JoiCoordinator({
+    groupContext:(wb,goal)=>desktopStore.context(wb,goal),
     leaderContext:(wb,goal)=>persistence.leader.context(wb,goal),
     requirements: persistence.goalRequirements,
     evolution,
@@ -148,7 +160,7 @@ export function wireJoi(input: {
     workbenches: persistence.workbenches,
     workspaces: workbenchStack.workbenchWorkspaces,
   });
-  return { automation, evolution, evolutionDryRun, leaderSources, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning };
+  return { automation, desktopChat, evolution, evolutionDryRun, leaderSources, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning };
 }
 
 export type JoiBundle = ReturnType<typeof wireJoi>;

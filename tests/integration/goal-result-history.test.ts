@@ -143,6 +143,34 @@ describe("immutable goal result history (AC-37/48/57)", () => {
     } finally { await fixture.close(); }
   });
 
+  it.each(["USER_APPROVAL", "INDEPENDENT_REVIEW"])("J18 J28 does not publish a %s candidate if synthesis wins the race to create a map", async review => {
+    const { fixture, reader, goal, workbench } = await setup();
+    try {
+      const id = goal.inputId;
+      const now = fixture.clock.now().toISOString();
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(id);
+        db.prepare("INSERT INTO joi_goal_requirements(goal_input_id,workbench_id,revision,processed_source_revision) VALUES (?,?,1,1)").run(id,workbench.workbenchId);
+        db.prepare("INSERT INTO joi_goal_requirement_snapshots(goal_input_id,revision,requirements_json) VALUES (?,1,?)")
+          .run(id, JSON.stringify([{ id: "decision", mandatory: true, acceptanceReview: review }]));
+        db.prepare("INSERT INTO joi_goal_result_sets(original_input_id,revision,synthesized_revision,updated_at) VALUES (?,1,1,?)").run(id,now);
+        db.prepare(`INSERT INTO joi_goal_outcomes(input_id,result_revision,requirements_revision,completion_summary,completed_at,updated_at,disposition,completion_key)
+            VALUES (?,1,1,'Pending verification',?,?,'COMPLETED','turn:delivery')`).run(id,now,now);
+      });
+      expect((await reader.listGoalResults(id, {}))?.items).toEqual([]);
+      expect((await reader.load(fixture.clock.now())).goals.find(item=>item.goalId===id)?.status).not.toBe("COMPLETED");
+      fixture.database.transaction(db => {
+        db.prepare("INSERT INTO joi_harness_maps(goal_input_id,workbench_id,status,created_at,updated_at) VALUES (?,?,'ACTIVE',?,?)")
+          .run(id,workbench.workbenchId,now,now);
+        db.prepare("UPDATE joi_inbox_messages SET updated_at=? WHERE input_id=?").run(now,id);
+      });
+      expect((await reader.listGoalResults(id, {}))?.items).toEqual([]);
+      fixture.database.transaction(db => db.prepare("UPDATE joi_harness_maps SET status='CLEARED',cleared_at=? WHERE goal_input_id=?").run(now,id));
+      expect((await reader.listGoalResults(id, {}))?.items).toHaveLength(1);
+      expect((await reader.load(fixture.clock.now())).goals.find(item=>item.goalId===id)?.status).toBe("COMPLETED");
+    } finally { await fixture.close(); }
+  });
+
   it.each(["COMPLETED", "CONTINUE", "BLOCKED"] as const)("archives only a final completed layer after the active map closes: %s", async disposition => {
     const { fixture, reader, goal, workbench } = await setup();
     try {

@@ -14,9 +14,10 @@ import type {
   SystemSettingsDto,
   UserAttachmentDto,
 } from "./types";
-import type { AgentConversationMessagesDto, AgentConversationPageDto, CodexPermissionsDto, WorkbenchAgentCardDto, WorkbenchChangeRequestDto, WorkbenchDetailDto, WorkbenchDto, WorkbenchToolTraceDto, WorkbenchWorkspaceDto, JoiAcceptedMessageDto, JoiActivityDto, JoiAttachmentDto, JoiHomeFeedDto, JoiSnapshotDto, ModelSourceAccessModeDto, ModelSourceDto, ModelSourceKindDto, ModelSourceProtocolDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, PartnerPromptDto, ScenarioDto, ScenarioPackDto, ScenarioPackInstallResultDto, ThinkingEffort } from "../shared/joi";
+import type { AgentConversationMessagesDto, AgentConversationPageDto, CodexPermissionsDto, WorkbenchAgentCardDto, WorkbenchChangeRequestDto, WorkbenchDetailDto, WorkbenchDto, WorkbenchToolTraceDto, WorkbenchWorkspaceDto,GoalSupplementOptions, JoiRetryOptions, JoiAcceptedMessageDto, JoiActivityDto, JoiAttachmentDto, JoiHomeFeedDto, JoiSnapshotDto, ModelSourceAccessModeDto, ModelSourceDto, ModelSourceKindDto, ModelSourceProtocolDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, PartnerPromptDto, ThinkingEffort } from "../shared/joi";
+import type { ChatCommand, ChatConclusionDto, ChatManagement, ChatMessage, ChatTaskDetail, DesktopChatDto, GroupDirectoryChoice } from "../shared/desktop-chat";
 import type { RemoteAccessStatusDto } from "../shared/remote";
-import type { GoalInterjectionReceiptDto,GoalInterjectionsPageDto,JoiGoalTurnPage,JoiGoalTurnPageDto } from '../shared/joi';
+import type { InterjectionTarget, GoalInterjectionReceiptDto,GoalInterjectionsPageDto,JoiGoalTurnPage,JoiGoalTurnPageDto } from '../shared/joi';
 import type { AutomationDto, AutomationPreviewInput, AutomationPreviewDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
 import type { UpdateSystemSettingsInput } from "../shared/system-settings";
 import type { DesktopUpdateCommand, DesktopUpdateStatus } from "../shared/desktop-update";
@@ -47,7 +48,7 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
-interface AgentConversationOptions { cursor?: string; goalId?: string; latest?: boolean; limit?: number }
+interface AgentConversationOptions { runId?: string; cursor?: string; goalId?: string; latest?: boolean; limit?: number }
 
 export class DigitalLifeApi {
   resumeConversationQuestion(conversationId: string, questionId: string) {
@@ -187,6 +188,7 @@ export class DigitalLifeApi {
   joiGoalArtifacts(goalId: string, page: GoalArtifactPage = {}) {
     const query = new URLSearchParams({ limit: String(page.limit ?? 20) });
     if (page.cursor !== undefined) query.set("cursor", page.cursor);
+    if (page.resultId !== undefined) query.set("resultId", page.resultId);
     return this.request<GoalArtifactPageDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/artifacts?${query.toString()}`);
   }
   joiRuntime() { return this.request<JoiRuntimeDto>("/api/v1/joi/runtime"); }
@@ -226,6 +228,18 @@ export class DigitalLifeApi {
   bindWorkbenchWorkspace(workbenchId: string) {
     return this.request<WorkbenchWorkspaceDto>(`/api/v1/workbenches/${encodeURIComponent(workbenchId)}/workspace/bind`, { method: "POST" });
   }
+  chooseGroupDirectory(previous?: string, clear = false) {
+    return this.request<GroupDirectoryChoice | null>("/api/v1/desktop-chat/directory", { method: "POST", body: { previous, clear } });
+  }
+  desktopChat() { return this.request<DesktopChatDto>("/api/v1/desktop-chat"); }
+  chatTask(goalId: string) { return this.request<ChatTaskDetail>(`/api/v1/desktop-chat/tasks/${encodeURIComponent(goalId)}`); }
+  chatConclusion(goalId: string, workResultId: string) {
+    return this.request<ChatConclusionDto>(`/api/v1/desktop-chat/tasks/${encodeURIComponent(goalId)}/conclusions/${encodeURIComponent(workResultId)}`);
+  }
+  sendChat({ requestId, ...body }: ChatCommand) {
+    return this.request<ChatMessage>("/api/v1/desktop-chat", { method: "POST", idempotencyKey: requestId, body });
+  }
+  manageChat(body: ChatManagement) { return this.request<undefined>("/api/v1/desktop-chat", { method: "PATCH", body: { ...body } }); }
   joiHomeFeed() { return this.request<JoiHomeFeedDto>("/api/v1/joi/home-feed"); }
   joiGoalDetail(goalId: string, page: JoiGoalDetailPage = {}) {
     const query = new URLSearchParams({ offset: String(page.offset ?? 0), limit: String(page.limit ?? 50) });
@@ -261,6 +275,7 @@ export class DigitalLifeApi {
   agentConversation(workbenchId: string, agentId: string, options: AgentConversationOptions & { view?: "messages" } = {}) {
     const query = [
       ...(options.latest === true ? ["latest=true"] : []),
+      ...(options.runId === undefined ? [] : [`runId=${encodeURIComponent(options.runId)}`]),
       ...(options.goalId === undefined ? [] : [`goalId=${encodeURIComponent(options.goalId)}`]),
       ...(options.cursor === undefined ? [] : [`cursor=${encodeURIComponent(options.cursor)}`]),
       ...(options.limit === undefined ? [] : [`limit=${encodeURIComponent(String(options.limit))}`]),
@@ -316,8 +331,8 @@ export class DigitalLifeApi {
       idempotencyKey: randomUuid(), method: "POST",
     });
   }
-  sendGoalInterjection(goalId:string,text:string,idempotencyKey:string) {
-    return this.request<GoalInterjectionReceiptDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections`,{body:{text},idempotencyKey,method:'POST'});
+  sendGoalInterjection(goalId:string,text:string,idempotencyKey:string,target?:InterjectionTarget,options?:GoalSupplementOptions) {
+    return this.request<GoalInterjectionReceiptDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections`,{body:{text,...target,...options},idempotencyKey,method:'POST'});
   }
   listGoalInterjections(goalId:string,cursor?:string) {
     return this.request<GoalInterjectionsPageDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections${cursor===undefined?'':`?cursor=${encodeURIComponent(cursor)}`}`);
@@ -364,11 +379,9 @@ export class DigitalLifeApi {
       method: "POST",
     });
   }
-  retryJoiMessage(inputId: string, options: { text?: string } = {}) {
+  retryJoiMessage(inputId: string, options: JoiRetryOptions = {}) {
     return this.request<JoiAcceptedMessageDto>(`/api/v1/joi/messages/${encodeURIComponent(inputId)}/retry`, {
-      body: {
-        ...(options.text === undefined ? {} : { text: options.text }),
-      },
+      body: { ...options },
       method: "POST",
     });
   }
@@ -423,21 +436,8 @@ export class DigitalLifeApi {
   engineSkills(engine: PartnerEngineDto) {
     return this.request<{ items: { displayName: string; id: string }[] }>(`/api/v1/engines/${encodeURIComponent(engine)}/skills`);
   }
-  scenarios() {
-    return this.request<{ items: ScenarioDto[] }>("/api/v1/scenarios");
-  }
-  scenarioPacks() {
-    return this.request<{ items: ScenarioPackDto[] }>("/api/v1/scenario-packs");
-  }
-  installScenarioPack(packId: string, teamIds?: string[]) {
-    return this.request<ScenarioPackInstallResultDto>(`/api/v1/scenario-packs/${encodeURIComponent(packId)}/install`, {
-      body: teamIds === undefined ? {} : { teamIds }, method: "POST",
-    });
-  }
-  createScenarioPartners(scenarioId: string, roleIds: string[]) {
-    return this.request<{ items: PartnerDto[] }>(`/api/v1/scenarios/${encodeURIComponent(scenarioId)}/partners`, {
-      body: { roleIds }, method: "POST",
-    });
+  ensureStarters() {
+    return this.request<{ failed: string[] }>("/api/v1/partners/ensure-starters", { body: {}, method: "POST" });
   }
   createModelSource(body: { accessMode: ModelSourceAccessModeDto; apiKey: string; baseUrl?: string; compactionThresholdPercent?: number; contextWindow?: number; displayName?: string; kind: ModelSourceKindDto; maxOutputTokens?: number; modelId?: string; protocol: ModelSourceProtocolDto; thinkingEffort?: ThinkingEffort }) {
     return this.request<ModelSourceDto>("/api/v1/model-sources", { body, method: "POST" });

@@ -174,3 +174,34 @@ it.each(["COMPLETED","INTERRUPTED"] as const)("CHAT-07 reports %s queued Git ope
     await act(async () => { await Promise.resolve(); });await act(async () => { await vi.advanceTimersByTimeAsync(1000); });expect(screen.getByRole("status")).toHaveTextContent(status === "COMPLETED" ? "Git 操作已完成" : "执行已中断");expect(run).toHaveBeenCalledTimes(1);
   } finally { vi.useRealTimers(); }
 });
+
+it("J07 J23 embeds the group workspace with files first and one toolbar, without an extra workspace title",async()=>{
+  const {api,gitStatus}=setup();
+  render(<ConversationWorkspace api={api} workbenchName="Project" workbenchId="wb" conversation={null}
+    drawer={{directory:<button type="button">绑定目录</button>}}/>);
+  expect(await screen.findByText("README.md")).toBeVisible();
+  expect(screen.queryByText("Project")).toBeNull();
+  expect(screen.getByRole("button",{name:"绑定目录"})).toBeVisible();
+  expect(screen.getByRole("button",{name:"文件"})).toHaveAttribute("aria-current","page");
+  expect(gitStatus).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button",{name:"Git"}));
+  await screen.findByText("A commit");
+  expect(gitStatus).toHaveBeenCalledWith("wb");
+  fireEvent.click(screen.getByRole("button",{name:"文件"}));
+  expect(await screen.findByText("README.md")).toBeVisible();
+});
+
+it("J07 uses the same file rows in group folders without changing directory navigation or preview actions", async () => {
+  const { api, fileListing, fileRead } = setup();
+  render(<ConversationWorkspace api={api} conversation={null} workbenchId="wb" workbenchName="Project" drawer={{ directory: null }} />);
+  const folder = await screen.findByRole("button", { name: "src" });
+  expect(folder).toHaveClass("result-file");
+  expect(folder.querySelector(".result-file-name")).toHaveTextContent("src");
+  fileListing.mockResolvedValue({ items: [{ path: "src/读者调查汇总表.csv", directory: false }] });
+  fireEvent.click(folder);
+  const item = await screen.findByRole("button", { name: "读者调查汇总表.csv" });
+  expect(item).toHaveClass("result-file");
+  expect(item.querySelectorAll("svg")).toHaveLength(2);
+  fireEvent.click(item);
+  await waitFor(() => expect(fileRead).toHaveBeenCalledWith("wb", "src/读者调查汇总表.csv"));
+});

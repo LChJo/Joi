@@ -62,6 +62,11 @@ describe("Workbench Agent HTTP API", () => {
         agentId: ephemeral.instanceId, runId: "run-newer", startedAt: fixture.clock.now().toISOString(),
       }, [{ kind: "MARKDOWN", role: "AGENT", text: "newest" }]));
       const endpoint = `${listeners.loopback.url}/api/v1/workbenches/${encodeURIComponent(workbench.workbenchId)}/agents/${encodeURIComponent(ephemeral.instanceId)}/conversation`;
+      const scopedMessages = await (await fetch(`${endpoint}?view=messages&latest=true&runId=run-http`, { headers })).json() as AgentConversationPageDto;
+      expect(scopedMessages.items.map(item => item.entryId)).toEqual(page.items.map(item => item.entryId));
+      const scopedLive = await (await fetch(`${endpoint}?latest=true&runId=run-newer`, { headers })).json() as AgentConversationPageDto;
+      expect(scopedLive.items.map(item => item.text)).toEqual(["newest"]);
+      expect(scopedLive.nextCursor).toBeUndefined();
       const latest = await (await fetch(`${endpoint}?latest=true&limit=1`, { headers })).json() as AgentConversationPageDto;
       expect(latest.items.map(item => item.text)).toEqual(["newest"]);
       const older = await (await fetch(`${endpoint}?latest=true&limit=1&cursor=${encodeURIComponent(latest.nextCursor ?? "")}`, { headers })).json() as AgentConversationPageDto;

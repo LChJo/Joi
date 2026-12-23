@@ -129,6 +129,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     });
     const modelSourceStack = wireModelSources({ clock, ids, persistence, vault });
     const partnerStack = wirePartners({ clock, diagnostics: runtimeDiagnostics, ids, modelSourceStack, persistence, userDataDirectory });
+    if (await auth.isConfigured()) await partnerStack.partners.ensureStarters();
     const workbenchStack = wireWorkbenches({
       agentListRepository: homeFeedReader,
       artifactOpener: { open: (input) => desktop.artifactOpen(input) },
@@ -172,7 +173,10 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       artifactOpener: { open: (input) => desktop.artifactOpen(input) } });
     await conversationStack.recover();
     exportJobs = runtimeStack.exportJobs;
-    drainRuntime = async () => { await modelSourceStack.codexLogin.close(); await modelSourceStack.antigravityLogin.close(); await conversationStack.close(); userQuestions.close(); await runtimeStack.drain(); };
+    const completeTitles=()=>{void joiStack.desktopChat.completeTitles().catch(()=>undefined);};
+    const unwatch=persistence.modelSourceRepository.watchReady(completeTitles);
+    const stopNaming=()=>{unwatch();joiStack.desktopChat.stopNaming();};
+    drainRuntime = async () => { stopNaming(); await modelSourceStack.codexLogin.close(); await modelSourceStack.antigravityLogin.close(); await conversationStack.close(); userQuestions.close(); await runtimeStack.drain(); };
     await partnerStack.partnerInstances.recoverOnBoot();
     await persistence.joiInboxRepository.recoverOnBoot();
     await persistence.dispatchClaims.recoverOnBoot();
@@ -268,6 +272,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       joiHomeFeed: workbenchStack.joiHomeFeed,
       resultExports: runtimeStack.resultExports,
       joiAttachments: joiStack.joiAttachmentStorage,
+      desktopChat: joiStack.desktopChat,
       joiInbox: joiStack.joiInbox,
       evolution: joiStack.evolution,
       evolutionDryRun: joiStack.evolutionDryRun,
@@ -284,7 +289,6 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       antigravityDiagnostics: modelSourceStack.antigravityDiagnostics,
       operations,
       partners: partnerStack.partners,
-      scenarioPacks: partnerStack.scenarioPacks,
       requestRestart: () => desktop.requestRestart(),
       ...(desktop.desktopUpdate === undefined ? {} : { desktopUpdate: desktop.desktopUpdate }),
       remoteAccess,
@@ -292,6 +296,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       work: workbenchStack.workRepository,
     };
     emergencyStopAll = async () => {
+      stopNaming();
       await partnerStack.stopPiUsageReconciliation();
       await conversationStack.emergencyStop();
       joiStack.evolution.emergencyStop();
@@ -325,6 +330,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       runtimeDatabase = database;
       runtimeListeners = listeners;
       integrity.start();
+      if(await modelSourceStack.modelSources.hasReadySource())completeTitles();
       let lastTimerAt=performance.now();
       outboxTimer = setInterval(() => {
         const cycleStartedAt=performance.now();

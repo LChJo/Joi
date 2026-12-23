@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { GoalInterjectionReceiptDto, GoalInterjectionsPageDto } from "../../../shared/joi.js";
+import {matchesSourceFiles,sourceFiles} from "./sqlite-chat-attachments.js";
+import type { GoalSupplementOptions, InterjectionTarget, GoalInterjectionReceiptDto, GoalInterjectionsPageDto } from "../../../shared/joi.js";
 import { DomainError } from "../../domain/errors.js";
 import { sanitizeAgentConversationText } from '../../application/partners/agent-conversation-presentation.js';
 import { assertGoalTurnCurrent } from "./sqlite-goal-execution-guard.js";
@@ -10,24 +11,28 @@ export function pendingInterjections(db: DatabaseSync, goalId: string): boolean 
   return db.prepare(`SELECT 1 WHERE ${pendingInterjectionsSql("?")}`).get(goalId)!==undefined;
 }
 
-const rowSql = `SELECT j.*,s.body,l.epoch AS current_epoch,g.canceled_at,g.failed_at,g.dismissed_at,g.archived_at,l.user_paused,l.paused_reason,
+const rowSql = `SELECT j.*,target.partner_id,target.work_id,target.run_id,target.received_at,s.body,l.epoch AS current_epoch,g.canceled_at,g.failed_at,g.dismissed_at,g.archived_at,l.user_paused,l.paused_reason,
   EXISTS(SELECT 1 FROM joi_goal_interjection_reviews r JOIN joi_main_turn_supervision t ON t.turn_id=r.turn_id
     WHERE r.goal_input_id=j.goal_input_id AND r.epoch=l.epoch AND r.reviewed_at IS NULL AND r.cutoff_source_revision>=j.source_revision AND t.state='RUNNING') AS reviewing
   FROM joi_goal_interjections j JOIN joi_goal_requirement_sources s USING(goal_input_id,source_revision)
+  LEFT JOIN desktop_interjection_targets target ON target.interjection_id=j.interjection_id
   JOIN joi_inbox_messages g ON g.input_id=j.goal_input_id JOIN joi_goal_liveness l ON l.goal_input_id=j.goal_input_id`;
 
-function receipt(row: Record<string, unknown>): GoalInterjectionReceiptDto {
+function receipt(db:DatabaseSync,row: Record<string, unknown>): GoalInterjectionReceiptDto {
+  const files=sourceFiles(db,String(row.goal_input_id),Number(row.source_revision)).map(file=>file.name);
   const closed = row.canceled_at!==null || row.failed_at!==null || row.dismissed_at!==null || row.archived_at!==null || row.user_paused===1 || row.paused_reason!==null;
-  return { interjectionId: String(row.interjection_id), goalId:String(row.goal_input_id),sourceRevision:Number(row.source_revision),acceptedAt:String(row.accepted_at),
+  return { ...(files.length?{files}:{}), ...(row.on_resume===1 && (row.user_paused===1 || row.paused_reason!==null) && row.reviewed_at===null ? {deferred:true}:{}), interjectionId: String(row.interjection_id), goalId:String(row.goal_input_id),sourceRevision:Number(row.source_revision),acceptedAt:String(row.accepted_at),
     status:typeof row.reviewed_at==='string' ? 'REVIEWED' : closed ? 'UNREVIEWED' : row.reviewing===1 ? 'REVIEWING' : 'PENDING',
+    ...(typeof row.partner_id === "string" ? { target: { partnerId: row.partner_id, ...(typeof row.work_id === "string" ? { workId: row.work_id } : {}), ...(typeof row.run_id === "string" ? { runId: row.run_id } : {}) } } : {}),
+    ...(typeof row.received_at === "string" ? { receivedAt: row.received_at } : {}),
     ...(typeof row.reviewed_at==='string' ? { reviewedAt:row.reviewed_at } : {}) };
 }
 
-export function findInterjection(db:DatabaseSync,goalId:string,key:string,text:string):GoalInterjectionReceiptDto|undefined {
+export function findInterjection(db:DatabaseSync,goalId:string,key:string,text:string,target?:InterjectionTarget,options?:GoalSupplementOptions):GoalInterjectionReceiptDto|undefined {
   const existing=db.prepare(`${rowSql} WHERE j.goal_input_id=? AND j.idempotency_key=?`).get(goalId,key);
   if(existing===undefined)return undefined;
-  if(existing.body!==text)throw new DomainError('goal_interjection_idempotency_conflict','This idempotency key already belongs to another interjection.');
-  return receipt(existing);
+  if(existing.body!==text || (existing.on_resume===1)!==!!options?.whenPaused || !matchesSourceFiles(db,goalId,Number(existing.source_revision),options?.attachmentIds) || (existing.partner_id ?? undefined) !== target?.partnerId || (existing.work_id ?? undefined) !== target?.workId || (existing.run_id ?? undefined) !== target?.runId)throw new DomainError('goal_interjection_idempotency_conflict','This idempotency key already belongs to another interjection.');
+  return receipt(db,existing);
 }
 
 export function listGoalInterjections(db:DatabaseSync,goalId:string,page:{limit?:number;cursor?:string}={}):GoalInterjectionsPageDto {
@@ -35,7 +40,7 @@ export function listGoalInterjections(db:DatabaseSync,goalId:string,page:{limit?
   const cursor=page.cursor===undefined ? Number.MAX_SAFE_INTEGER : Number(page.cursor);
   if(!Number.isSafeInteger(cursor)||cursor<1)throw new DomainError('goal_interjection_invalid','The interjection cursor is invalid.');
   const rows=db.prepare(`${rowSql} WHERE j.goal_input_id=? AND j.source_revision<? ORDER BY j.source_revision DESC LIMIT ?`).all(goalId,cursor,limit+1);
-  const items=rows.slice(0,limit).map(row=>({...receipt(row),text:sanitizeAgentConversationText(String(row.body))}));
+  const items=rows.slice(0,limit).map(row=>({...receipt(db,row),text:sanitizeAgentConversationText(String(row.body))}));
   return {items,...(rows.length>limit ? {nextCursor:String(items.at(-1)?.sourceRevision)} : {})};
 }
 

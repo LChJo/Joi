@@ -17,7 +17,7 @@ import "./conversations.css";
 
 type Picker = "workbench" | "network" | "partner" | "skills" | "extensions" | "attachments" | "inheritance" | "help" | null;
 interface Draft { id: string; workbenchId: string; text: string; partnerId: string; networkId: string; skills: string[]; attachments: JoiAttachmentDto[]; started?: boolean;subagentsEnabled?: boolean;piExtensions?: ConversationPiExtension[]; }
-const extensionLabels = { "agent-browser": "Agent Browser","cc-safety-net": "CC Safety Net" };
+const extensionLabels = { get "agent-browser"() { return t("desk.browserTool"); },"cc-safety-net": "CC Safety Net" };
 const drafts = new WeakMap<DigitalLifeApi, Map<string,Draft>>();
 function mergeConversationSnapshot(previous: ConversationDto, next: ConversationDto): ConversationDto {
   const latest = new Set(next.turns.map(turn => turn.turnId));
@@ -91,7 +91,18 @@ function WorkspaceResizeHandle({ layout,historyOpen,enabled }: { layout: RefObje
     onLostPointerCapture={() => { gesture.current = null;layout.current?.classList.remove("is-resizing"); }} />;
 }
 
-export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSettings?: () => void }) {
+interface ConversationHost {
+  workbenchId: string;
+  conversationId?: string;
+  onAccepted: (id:string)=>void;
+  onSnapshot: (value:ConversationDto|null)=>void;
+  onNew: ()=>void;
+  onBack: ()=>void;
+}
+export function ConversationPage({ api,onSettings,host }: { api: DigitalLifeApi; onSettings?: () => void; host?:ConversationHost }) {
+  const existingId=host?.conversationId;
+  const room=host?.workbenchId;
+  const cacheKey=room ? existingId ?? "new:"+room : "active";
   useI18n();
   const { workbenches,history,listsFailed,retryLists,loadHistory,updateHistory,addWorkbench } = useConversationLists(api);
   const { order: historyOrder,sortable } = useConversationHistoryOrder();
@@ -99,9 +110,12 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
   const [partners,setPartners] = useState<PartnerDto[]>([]);
   const [conversation,setConversation] = useState<ConversationDto | null>(null);
   const [draft,setDraft] = useState<Draft>(() => {
-    const saved = drafts.get(api)?.get("active");
-    return saved ?? { id: randomUuid(),workbenchId: "",text: "",partnerId: "joi-chat",networkId: "",skills: [],attachments: [],piExtensions: [...DEFAULT_CONVERSATION_PI_EXTENSIONS] };
+    const saved = drafts.get(api)?.get(cacheKey);
+    return saved ?? { id: existingId ?? randomUuid(),workbenchId: room ?? "",started:!!existingId,text: "",partnerId: "joi-chat",networkId: "",skills: [],attachments: [],piExtensions: [...DEFAULT_CONVERSATION_PI_EXTENSIONS] };
   });
+  const initial=useRef(draft);
+  const onSnapshot=host?.onSnapshot;
+  useEffect(()=>{onSnapshot?.(conversation);},[conversation,onSnapshot]);
   const [picker,setPicker] = useState<Picker>(null);
   const [restoring,setRestoring] = useState(draft.started === true);
   const [restoreError,setRestoreError] = useState<string | null>(null);
@@ -182,8 +196,8 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
     return () => window.removeEventListener("resize",resize);
   },[]);
   const restoreConversation = useCallback(async () => {
-    const remembered = drafts.get(api)?.get("active");
-    if (remembered?.started !== true) return;
+    const remembered = drafts.get(api)?.get(cacheKey) ?? initial.current;
+    if (remembered.started !== true) return;
     const request = ++selection.current;
     selectedRead.current?.controller.abort();
     const controller = new AbortController();
@@ -199,7 +213,14 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
       const value = await api.getConversation(remembered.id,{ signal: controller.signal });
       if (!accepted()) return;
       if (value.archivedAt !== undefined) discardRemembered();
-      else if (value.conversationId === remembered.id) setConversation(value);
+      else if (value.conversationId === remembered.id && (!room || value.workbenchId===room)) {
+        const config=value.turns.at(-1)?.config ?? value.initialConfig;
+        if (room && config && !remembered.text && !remembered.attachments.length) {
+          setDraft(old=>({...old,partnerId:config.partnerId,networkId:config.networkId,skills:config.skills,
+            subagentsEnabled:config.subagentsEnabled ?? true,piExtensions:currentConversationPiExtensions(config.piExtensions)}));
+        }
+        setConversation(value);
+      }
     } catch (error) {
       if (!accepted()) return;
       if (error instanceof ApiError && error.code === "conversation_not_found") discardRemembered();
@@ -207,7 +228,7 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
     } finally {
       if (!controller.signal.aborted && request === selection.current) setRestoring(false);
     }
-  }, [api]);
+  }, [api,cacheKey,room]);
   useEffect(() => {
     void restoreConversation();
     return () => selectedRead.current?.controller.abort();
@@ -230,8 +251,11 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
     let cache = drafts.get(api);
     if (cache === undefined) { cache = new Map(); drafts.set(api,cache); }
     const saved = { ...draft,workbenchId };
-    cache.set(draft.id,saved); cache.set("active",saved); activeId.current = draft.id;
-  },[api,draft,workbenchId]);
+    cache.set(draft.id,saved);
+    if(room && !existingId && draft.started) cache.delete(cacheKey);
+    else if(!room || !existingId) cache.set(cacheKey,saved);
+    activeId.current = draft.id;
+  },[api,draft,workbenchId,room,existingId,cacheKey]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => { if (onSettings !== undefined && (event.ctrlKey || event.metaKey) && event.key === ",") { event.preventDefault(); onSettings(); } };
     window.addEventListener("keydown",key);return () => window.removeEventListener("keydown",key);
@@ -363,7 +387,7 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
       const canArchive = !next.turns.some(turn => turn.status === "QUEUED" || turn.status === "RUNNING");
       updateHistory(items => [{ conversationId,workbenchId,title,updatedAt,canArchive },...items.filter(item => item.conversationId !== conversationId)]);
       if (selection.current === epoch && activeId.current === sourceId) {
-        selection.current++;selectedRead.current?.controller.abort();setWorkspaceOpen(false);openConversation(next);
+        selection.current++;selectedRead.current?.controller.abort();setWorkspaceOpen(false);openConversation(next);host?.onAccepted(next.conversationId);
       }
     } catch (error) { if (selection.current === epoch) showError(error); }
     finally { setForking(false); }
@@ -441,6 +465,7 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
         return { ...merged,...(previous.context === undefined ? {} : { context: previous.context }),turns: merged.turns.map(turn => currentTurns.get(turn.turnId) ?? turn) };
       });
       setDraft(d => ({ ...d,workbenchId: next.workbenchId,text: "",attachments: [],started: true }));nearBottom.current = true;
+      if(!existingId) host?.onAccepted(next.conversationId);
     } pendingRequest.current = null;await loadHistory(); }
     catch (error) { showError(error); } finally { setSubmitting(false); }
   };
@@ -459,10 +484,10 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
       });
     } catch (error) { if (activeId.current === id) showError(error); } finally { setLoadingHistory(false); }
   };
-  return <div className={`conversation-layout ${workspaceVisible ? "" : "workspace-hidden"} ${historyOpen ? "" : "history-hidden"}`} ref={layout}>
+  return <div className={`conversation-layout ${workspaceVisible ? "" : "workspace-hidden"} ${historyOpen && !host ? "" : "history-hidden"}`} ref={layout}>
     {deleting === null ? null : <DeleteConversationDialog busy={changing} error={deleteError} onCancel={() => setDeleting(null)} onDelete={() => void changeConversation(deleting,true)} title={deleting.title} />}
     {renaming === null ? null : <RenameConversationDialog busy={changing} error={renameError} key={renaming.conversationId} onCancel={() => setRenaming(null)} onSave={title => void renameConversation(title)} title={renaming.title} />}
-    {historyOpen ? <button aria-hidden="true" className="chat-history-backdrop" onClick={() => setHistoryOpen(false)} tabIndex={-1} type="button" /> : null}
+    {!host && <>{historyOpen ? <button aria-hidden="true" className="chat-history-backdrop" onClick={() => setHistoryOpen(false)} tabIndex={-1} type="button" /> : null}
     <aside className="conversation-history" id="conversation-history"><header><h1>{t("chat.title")}</h1><button aria-label={t("common.close")} className="chat-history-close icon-button" onClick={() => setHistoryOpen(false)} type="button"><XIcon /></button></header>
       <button className="chat-new" onClick={newChat} type="button"><PlusIcon />{t("chat.newChat")}</button>
       <input aria-label={t("chat.search")} className="chat-search" onChange={e => setSearch(e.target.value)} placeholder={t("chat.search")} value={search} />
@@ -474,11 +499,11 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
       ))}{listsFailed ? <p className="chat-empty-note" role="alert">{t("chat.error")} <button onClick={retryLists} type="button">{t("common.retry")}</button></p>
         : workbenches === undefined || history === undefined ? <p className="chat-empty-note" role="status">{t("home.loading")}</p>
           : history.length === 0 ? <p className="chat-empty-note">{t("chat.emptyHistory")}</p> : null}</div>
-    </aside>
-    <section className="conversation-center"><header className="conversation-topbar"><button aria-controls="conversation-history" aria-expanded={historyOpen} aria-label={t("chat.showHistory")} className="icon-button" onClick={() => setHistoryOpen(v => !v)} type="button"><ListIcon /></button>
+    </aside></>}
+    <section className="conversation-center">{!host && <header className="conversation-topbar"><button aria-controls="conversation-history" aria-expanded={historyOpen} aria-label={t("chat.showHistory")} className="icon-button" onClick={() => setHistoryOpen(v => !v)} type="button"><ListIcon /></button>
       <div><strong>{conversation?.title ?? t("chat.newChat")}</strong><small>{selectedWorkbench?.name ?? t("chat.chooseWorkbench")} · {t("chat.title")}</small></div>
       <div className="chat-top-actions"><PickerButton name={t("chat.help")} label="" icon={<QuestionIcon />} open={picker === "help"} onToggle={() => toggle("help")}><p>{t("chat.helpText")}</p></PickerButton>
-        {!api.desktop || conversation === null ? null : <button aria-controls="conversation-workspace" aria-expanded={workspaceVisible} aria-label={t("chat.showWorkspace")} className="icon-button" onClick={() => setWorkspaceOpen(v => !v)} type="button"><SidebarSimpleIcon /></button>}</div></header>
+        {!api.desktop || conversation === null ? null : <button aria-controls="conversation-workspace" aria-expanded={workspaceVisible} aria-label={t("chat.showWorkspace")} className="icon-button" onClick={() => setWorkspaceOpen(v => !v)} type="button"><SidebarSimpleIcon /></button>}</div></header>}
       <div className={`conversation-stream ${conversation === null ? "is-empty" : ""}`} onScroll={e => { const el = e.currentTarget;nearBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90; }} ref={stream}>
         {conversation === null ? <div className="chat-welcome">{restoring ? <p role="status">{t("home.loading")}</p> : restoreError === null
           ? <><div className="chat-welcome-mark"><SparkleIcon weight="duotone" /></div><h2>{t("chat.emptyTitle")}</h2><p>{t("chat.emptyHint")}</p></>
@@ -531,9 +556,9 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
       </div>
       <div className="chat-compose-area">{notice === null ? null : <div className="chat-notice" role="alert">{notice}<button aria-label={t("chat.remove")} onClick={() => setNotice(null)} type="button"><XIcon /></button></div>}
         {connectionNotice !== null && connectionNotice.id === conversationId ? <div className="chat-notice" role="alert">{connectionNotice.message}<button aria-label={t("chat.remove")} onClick={() => setConnectionNotice(null)} type="button"><XIcon /></button></div> : null}
-        {conversation === null && !draft.started ? <div className="chat-context-strip"><PickerButton name={t("chat.workbench")} label={selectedWorkbench?.name ?? t("chat.chooseWorkbench")} icon={<FolderIcon />} disabled={submitting || restoring} open={picker === "workbench"} onToggle={() => toggle("workbench")}>
+        {conversation === null && !draft.started ? <div className="chat-context-strip">{!host && <PickerButton name={t("chat.workbench")} label={selectedWorkbench?.name ?? t("chat.chooseWorkbench")} icon={<FolderIcon />} disabled={submitting || restoring} open={picker === "workbench"} onToggle={() => toggle("workbench")}>
           <div role="listbox" aria-label={t("chat.workbench")}>{workbenches?.map(w => <button aria-selected={workbenchId === w.workbenchId} key={w.workbenchId} onClick={() => { patchDraft({ workbenchId: w.workbenchId });setPicker(null); }} role="option" type="button"><FolderIcon />{w.name}</button>)}</div>
-          {api.desktop ? <><button className="chat-quick-workbench" onClick={() => void quickWorkbench()} type="button"><PlusIcon />{t("chat.quickWorkbench")}</button><p>{t("chat.quickHint")}</p></> : null}</PickerButton>
+          {api.desktop ? <><button className="chat-quick-workbench" onClick={() => void quickWorkbench()} type="button"><PlusIcon />{t("chat.quickWorkbench")}</button><p>{t("chat.quickHint")}</p></> : null}</PickerButton>}
           <PickerButton name={t("chat.inherited")} label={t("chat.inherited")} icon={<SparkleIcon />} open={picker === "inheritance"} onToggle={() => toggle("inheritance")}><p>{t("chat.inheritHint")}</p><p>{inheritance?.memoryCount ? `${t("chat.memory")} · ${String(inheritance.memoryCount)}` : t("chat.noMemory")}</p><p>{inheritance?.evolutionRevisionId ? `${t("chat.evolution")} · ${inheritance.evolutionRevisionId}` : t("chat.noEvolution")}</p></PickerButton>
         </div> : null}
         <form className="chat-composer" onSubmit={e => { e.preventDefault();void send(); }}>
@@ -557,6 +582,9 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
               </div>
             </PickerButton>}
             {onSettings === undefined ? null : <button aria-label={t("chat.settings")} className="chat-settings-button" onClick={onSettings} title="Ctrl / ⌘ + ," type="button"><GearSixIcon /></button>}
+            {host && <button className="direct-task-toggle" type="button" onClick={existingId?host.onNew:host.onBack}>
+              {existingId ? <><PlusIcon/>{t("desk.newTask")}</> : t("desk.returnChat")}
+            </button>}
             {busy ? <button aria-label={t("chat.stop")} className="chat-send is-stop" disabled={stopping || submitting} onClick={() => void stop()} type="button"><span aria-hidden="true" className="chat-stop-ring" /><StopIcon aria-hidden="true" weight="fill" /></button> : null}
             <button aria-label={t("chat.send")} className="chat-send" disabled={!canSend} type="submit"><ArrowUpIcon weight="bold" /></button>
           </div></form><input hidden multiple onChange={e => void upload(e.target.files)} ref={fileInput} type="file" />
@@ -564,6 +592,6 @@ export function ConversationPage({ api,onSettings }: { api: DigitalLifeApi; onSe
       </div>
     </section>
     <WorkspaceResizeHandle enabled={workspaceVisible} historyOpen={historyOpen} layout={layout} />
-    {!api.desktop || conversation === null ? null : <ConversationWorkspace api={api} conversation={conversation} workbenchId={draft.workbenchId} workbenchName={selectedWorkbench?.name ?? ""} />}
+    {host || !api.desktop || conversation === null ? null : <ConversationWorkspace api={api} conversation={conversation} workbenchId={draft.workbenchId} workbenchName={selectedWorkbench?.name ?? ""} />}
   </div>;
 }

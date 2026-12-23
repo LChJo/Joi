@@ -189,7 +189,7 @@ function goalStatus(row: Row, harness: HarnessGoalProjection | undefined): JoiGo
     && number(row, "pending_child_count") === 0 && number(row, "active_runs") === 0) return "FAILED";
   // A synthesized result is one completed Wayfinder layer. It becomes the goal's
   // terminal outcome only after the active map is explicitly cleared by review.
-  if (number(row, "outcome_current") === 1 && activeMap) return "REVIEWING";
+  if (number(row, "outcome_current") === 1 && (activeMap || row.pending_review === 1)) return "REVIEWING";
   // An up-to-date synthesized outcome means the goal lifecycle is done even when the
   // orchestration turn is still open (long wait turn) or leaked (orphan not yet recovered).
   if (number(row, "outcome_current") === 1) {
@@ -390,7 +390,8 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
           AND o.completed_at >= COALESCE(i.reopened_at, i.created_at) THEN 1 ELSE 0 END AS outcome_current,
         CASE WHEN o.completed_at < i.reopened_at THEN 1 ELSE 0 END AS outcome_stale,
         o.disposition AS outcome_disposition, o.completion_summary, o.completed_at, tc.completion_summary AS turn_completion_summary,
-        (SELECT h.result_id FROM joi_goal_result_history h WHERE h.goal_input_id=i.input_id
+        EXISTS (SELECT 1 FROM joi_pending_result_reviews pending WHERE pending.goal_input_id=i.input_id) AS pending_review,
+        (SELECT h.result_id FROM joi_published_goal_results h WHERE h.goal_input_id=i.input_id
           AND h.source_key=CASE WHEN o.input_id IS NOT NULL THEN COALESCE(o.completion_key,
             'legacy-outcome:' || o.result_revision || ':' || COALESCE(o.requirements_revision,0) || ':' || o.completed_at)
             ELSE 'turn:' || tc.turn_id END LIMIT 1) AS history_result_id,

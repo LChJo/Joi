@@ -17,6 +17,7 @@
   "newScheduledTask": "新建定时任务",
   "taskType": "任务类型",
   "createANewTask": "创建新任务",
+  "newGroupTaskHint": "每次运行都在所选群里新建任务，不续聊已有任务。",
   "continueAnExistingTask": "继续已有任务",
   "linkedTask": "关联任务",
   "chooseATaskCard": "请选择任务卡片",

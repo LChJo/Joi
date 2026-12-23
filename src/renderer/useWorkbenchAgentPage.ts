@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { GOAL_RECENT_AGENT_LIMIT, type WorkbenchAgentCardDto } from "../shared/joi.js";
 import type { DigitalLifeApi } from "./api.js";
@@ -125,4 +126,19 @@ export function useWorkbenchAgentPage(api: DigitalLifeApi, options: {
     next: () => dispatch.current("next"),
     refresh: () => dispatch.current("refresh"),
   };
+}
+
+export function agentExecutionLabel(agent: Pick<WorkbenchAgentCardDto, "executionPhase" | "waitReason" | "resultAssessment" | "questionContinuation" | "supervision"> & { status: string }): string {
+  if (agent.supervision?.state === "STOPPING") return t("home.supervisionStopping");
+  if (agent.supervision?.state === "STOP_UNCONFIRMED") return t("home.supervisionUnconfirmed");
+  if (agent.status === "FAILED" && agent.resultAssessment === "INSUFFICIENT") return t("home.insufficient");
+  if (["COMPLETED","FAILED","CANCELED","UNKNOWN","IDLE"].includes(agent.status)) return agent.status;
+  if (agent.questionContinuation === "QUEUED") return t("home.questionContinuationQueued");
+  if (agent.questionContinuation === "CONTINUED") return t("home.questionContinued");
+  if (agent.waitReason === "CAPACITY") return t("home.waitingForExecutionCapacity");
+  if (agent.waitReason === "WORKSPACE_WRITE" || agent.executionPhase === "WRITE_QUEUED") return t("home.waitingToWrite");
+  if (agent.executionPhase === "READ_QUEUED") return t("home.waitingForWorkspaceReadAccess");
+  if (agent.executionPhase === "READ_RUNNING") return t("home.analyzing");
+  if (agent.executionPhase === "WRITE_RUNNING") return t("home.writing");
+  return agent.status;
 }

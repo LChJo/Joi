@@ -32,7 +32,7 @@ export class WorkAttachmentStager implements WorkAttachmentStagerPort {
   async stage(input: { inputId: string; workspacePath: string; workId?: string }): Promise<StagedAttachment[]> {
     const rows = this.dependencies.database.transaction((connection) => connection.prepare(`
       SELECT a.attachment_id, a.filename
-        FROM joi_inbox_attachments ia
+        FROM joi_task_attachments ia
         JOIN joi_attachments a ON a.attachment_id = ia.attachment_id
        WHERE ia.input_id = ?
        ORDER BY a.created_at, a.attachment_id`).all(input.inputId)) as Record<string, unknown>[];

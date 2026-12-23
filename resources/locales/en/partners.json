@@ -582,174 +582,28 @@
     "description": "partners: Skills are selected with restricted tools. Enable read before saving.",
     "sourceText": "已选择 Skill 且收窄了工具白名单，请启用 read 后再保存。"
   },
-  "presetPackProcessedValueCreatedValueReusedValue": {
-    "message": "Preset pack processed: {p0} created, {p1} reused{p2}.",
-    "description": "partners: Preset pack processed: {p0} created, {p1} reused{p2}.",
-    "sourceText": "预设包已处理：新建 {p0} 位，复用 {p1} 位{p2}。",
-    "placeholders": {
-      "p0": "string",
-      "p1": "string",
-      "p2": "string"
-    }
-  },
-  "valueNeedAttention": {
-    "message": ", {p0} need attention",
-    "description": "partners: , {p0} need attention",
-    "sourceText": "，{p0} 位需要处理",
-    "placeholders": {
-      "p0": "string"
-    }
-  },
-  "couldNotInstallThePresetPackTryAgainLater": {
-    "message": "Could not install the preset pack. Try again later.",
-    "description": "partners: Could not install the preset pack. Try again later.",
-    "sourceText": "预设包没安装成功，请稍后重试。"
-  },
-  "loadingScenarioPacks": {
-    "message": "Loading scenario packs",
-    "description": "partners: Loading scenario packs",
-    "sourceText": "正在读取场景套件"
-  },
-  "couldNotLoadScenarioPacksTryAgainLater": {
-    "message": "Could not load scenario packs. Try again later.",
-    "description": "partners: Could not load scenario packs. Try again later.",
-    "sourceText": "场景套件没能读取，请稍后重试。"
-  },
-  "noScenarioPacksYet": {
-    "message": "No scenario packs yet",
-    "description": "partners: No scenario packs yet",
-    "sourceText": "还没有场景套件"
-  },
-  "youCanStillAddPartnersManuallyPacksAppearHere": {
-    "message": "You can still add partners manually. Packs appear here when the catalog is available.",
-    "description": "partners: You can still add partners manually. Packs appear here when the catalog is available.",
-    "sourceText": "你仍可手动添加搭档；套件目录恢复后会显示在这里。"
-  },
-  "scenarioPacks": {
-    "message": "Scenario packs",
-    "description": "partners: Scenario packs",
-    "sourceText": "场景套件"
-  },
-  "nothingAvailable": {
-    "message": "Nothing available",
-    "description": "partners: Nothing available",
-    "sourceText": "暂无可用项"
-  },
-  "valueValuePartners": {
-    "message": "{p0}/{p1} partners",
-    "description": "partners: {p0}/{p1} partners",
-    "sourceText": "{p0}/{p1} 位",
-    "placeholders": {
-      "p0": "string",
-      "p1": "string"
-    }
-  },
-  "source": {
-    "message": "Source",
-    "description": "partners: Source",
-    "sourceText": "来源"
-  },
-  "noInstallableSkillsYet": {
-    "message": "No installable skills yet",
-    "description": "partners: No installable skills yet",
-    "sourceText": "还没有可安装的 Skill"
-  },
-  "installSkillsLocallyAndReopenThisPageRecentlyUsed": {
-    "message": "Install skills locally and reopen this page. Recently used capabilities appear here automatically.",
-    "description": "partners: Install skills locally and reopen this page. Recently used capabilities appear here automatically.",
-    "sourceText": "在本机安装 Skill 后重新打开此页，最近使用的能力会自动出现在这里。"
-  },
-  "valuePartner": {
-    "message": "{p0} partner",
-    "description": "partners: {p0} partner",
-    "sourceText": "{p0} 搭档",
-    "placeholders": {
-      "p0": "string"
-    }
-  },
-  "installing": {
-    "message": "Installing…",
-    "description": "partners: Installing…",
-    "sourceText": "安装中…"
-  },
-  "installValue": {
-    "message": "Install {p0}",
-    "description": "partners: Install {p0}",
-    "sourceText": "安装{p0}",
-    "placeholders": {
-      "p0": "string"
-    }
-  },
-  "nothingToInstall": {
-    "message": "Nothing to install",
-    "description": "partners: Nothing to install",
-    "sourceText": "暂无可安装项"
-  },
-  "installFullPack": {
-    "message": "Install full pack",
-    "description": "partners: Install full pack",
-    "sourceText": "安装完整套件"
-  },
-  "notInstalled": {
-    "message": "Not installed",
-    "description": "partners: Not installed",
-    "sourceText": "未安装"
-  },
-  "updateAvailable": {
-    "message": "Update available",
-    "description": "partners: Update available",
-    "sourceText": "有更新"
-  },
   "couldNotLoadThePartnerCatalog": {
     "message": "Could not load the partner catalog.",
     "description": "partners: Could not load the partner catalog.",
     "sourceText": "没能读取统一搭档目录。"
-  },
-  "joiPartnerCatalog": {
-    "message": "joi partner catalog",
-    "description": "partners: joi partner catalog",
-    "sourceText": "joi 的统一搭档目录"
-  },
-  "buildAReusableTeamFromPacksOrRegisterPartner": {
-    "message": "Build a reusable team from packs, or register partner descriptions, prompts, and knowledge documents manually.",
-    "description": "partners: Build a reusable team from packs, or register partner descriptions, prompts, and knowledge documents manually.",
-    "sourceText": "按套件组建一支可复用的协作团队，或手动登记搭档的描述、提示词与知识库。"
-  },
-  "scenarioPresets": {
-    "message": "Scenario presets",
-    "description": "partners: Scenario presets",
-    "sourceText": "场景预设"
   },
   "partnerCatalog": {
     "message": "Partner catalog",
     "description": "partners: Partner catalog",
     "sourceText": "搭档目录"
   },
-  "expandAPackToInstallASubteamOrThe": {
-    "message": "Expand a pack to install a subteam or the full pack. Reinstalling reuses partners without overwriting your changes.",
-    "description": "partners: Expand a pack to install a subteam or the full pack. Reinstalling reuses partners without overwriting your changes.",
-    "sourceText": "展开套件后可安装一个子团队，也可一次安装完整套件。重复安装会复用现有搭档，不覆盖你的修改。"
-  },
   "noPartnersYet": {
     "message": "No partners yet",
     "description": "partners: No partners yet",
     "sourceText": "还没有搭档"
   },
-  "create23LocalOrRemoteA2aPartnersSo": {
-    "message": "Create 2–3 local or remote A2A partners so joi can delegate your ideas, or build a team from Scenario presets above.",
-    "description": "partners: Create 2–3 local or remote A2A partners so joi can delegate your ideas, or build a team from Scenario presets above.",
-    "sourceText": "先建立 2-3 个工作搭档（本机或远端 A2A），joi 才能把你的想法派出去；也可以切到上方「场景预设」一键组建团队。"
-  },
+  "create23LocalOrRemoteA2aPartnersSo": "Add a local or remote A2A partner to get started.",
   "addYourFirstPartner": {
     "message": "Add your first partner",
     "description": "partners: Add your first partner",
     "sourceText": "添加第一个搭档"
   },
-  "startWith23PartnersSoJoiHasAlternatives": {
-    "message": "Start with 2–3 partners so joi has alternatives, or build a team from Scenario presets.",
-    "description": "partners: Start with 2–3 partners so joi has alternatives, or build a team from Scenario presets.",
-    "sourceText": "建议先建立 2-3 个工作搭档，joi 才有得挑、有得换；也可切到「场景预设」一键组建。"
-  },
+  "startWith23PartnersSoJoiHasAlternatives": "You can add more partners so Joi can share the work.",
   "createdByJoi": {
     "message": "Created by joi",
     "description": "partners: Created by joi",

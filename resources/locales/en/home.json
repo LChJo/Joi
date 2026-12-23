@@ -1,17 +1,60 @@
 {
-  "workspaceWaitElapsed": { "message": "Waiting {minutes} min", "placeholders": { "minutes": "string" } },
-  "workspaceWaitPosition": { "message": "Queue position {position}", "placeholders": { "position": "string" } },
-  "workspaceBlockedBy": { "message": "Waiting for: {title}", "placeholders": { "title": "string" } },
+  "workspaceWaitElapsed": {
+    "message": "Waiting {minutes} min",
+    "placeholders": {
+      "minutes": "string"
+    }
+  },
+  "workspaceWaitPosition": {
+    "message": "Queue position {position}",
+    "placeholders": {
+      "position": "string"
+    }
+  },
+  "workspaceBlockedBy": {
+    "message": "Waiting for: {title}",
+    "placeholders": {
+      "title": "string"
+    }
+  },
   "workspaceAnotherTask": "Another task",
   "workspaceQuarantined": "Waiting for execution to stop safely",
-  "workspaceMoreBlockers": { "message": "{count} more blocking tasks", "placeholders": { "count": "string" } },
+  "workspaceMoreBlockers": {
+    "message": "{count} more blocking tasks",
+    "placeholders": {
+      "count": "string"
+    }
+  },
   "workspaceProgressUnavailable": "No progress from the blocker has been confirmed; the queue will be checked.",
-  "workspaceLastProgress": { "message": "Blocker's last progress: {time}", "placeholders": { "time": "string" } },
-  "nativeRunWarning": { "message": "The native engine reported a recoverable error. The task is continuing.", "sourceText": "原生引擎报告可恢复错误，任务仍在继续。" },
+  "workspaceLastProgress": {
+    "message": "Blocker's last progress: {time}",
+    "placeholders": {
+      "time": "string"
+    }
+  },
+  "nativeRunWarning": {
+    "message": "The native engine reported a recoverable error. The task is continuing.",
+    "sourceText": "原生引擎报告可恢复错误，任务仍在继续。"
+  },
   "supervisionStopping": "Stopping execution",
   "supervisionUnconfirmed": "Stop unconfirmed",
-  "supervisionFacts": { "message": "Last activity: {activity} · Last progress: {progress} · Output received: {bytes} bytes", "description": "Safe execution supervision timestamps and output count", "placeholders": { "activity": "string", "progress": "string", "bytes": "string" } },
-  "supervisionTool": { "message": "Current tool: {tool} · Started {started}", "description": "Active tool lifecycle metadata", "placeholders": { "tool": "string", "started": "string" } },
+  "supervisionFacts": {
+    "message": "Last activity: {activity} · Last progress: {progress} · Output received: {bytes} bytes",
+    "description": "Safe execution supervision timestamps and output count",
+    "placeholders": {
+      "activity": "string",
+      "progress": "string",
+      "bytes": "string"
+    }
+  },
+  "supervisionTool": {
+    "message": "Current tool: {tool} · Started {started}",
+    "description": "Active tool lifecycle metadata",
+    "placeholders": {
+      "tool": "string",
+      "started": "string"
+    }
+  },
   "recoveryStopUnconfirmed": "Execution has not confirmed it stopped. The workspace remains isolated while recovery waits for safe cleanup.",
   "recoveryStopping": "Stopping the abnormal execution. Artifact verification and recovery can continue after it stops.",
   "recoveryActive": "A task failed. Recovery is waiting for the remaining executions to finish safely.",
@@ -47,12 +90,37 @@
   "antigravityClientBuiltin": "Using the built-in approved application credentials",
   "antigravityClientEnv": "Using custom OAuth credentials",
   "antigravityRevocationsLabel": "Revocation history",
-  "antigravityScopesLabel": { "message": "Granted scopes: {p0}", "placeholders": { "p0": "string" } },
-  "antigravityMissingScopesLabel": { "message": "Missing scopes: {p0}", "placeholders": { "p0": "string" } },
+  "antigravityScopesLabel": {
+    "message": "Granted scopes: {p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "antigravityMissingScopesLabel": {
+    "message": "Missing scopes: {p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
   "codexSubscription": "Codex subscription",
-  "codexAccountLabel": { "message": "Account {p0}", "placeholders": { "p0": "string" } },
-  "codexPlanLabel": { "message": "{p0} plan", "placeholders": { "p0": "string" } },
-  "codexExpiresLabel": { "message": "Current authorization expires {p0}", "placeholders": { "p0": "string" } },
+  "codexAccountLabel": {
+    "message": "Account {p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "codexPlanLabel": {
+    "message": "{p0} plan",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
+  "codexExpiresLabel": {
+    "message": "Current authorization expires {p0}",
+    "placeholders": {
+      "p0": "string"
+    }
+  },
   "codexSubscriptionHint": "Authorize a ChatGPT account with Codex access. Requests count toward your ChatGPT plan limits.",
   "codexBrowserSignIn": "Continue with ChatGPT",
   "codexDeviceSignIn": "Use a device code",
@@ -69,12 +137,23 @@
   "codexCallbackInvalid": "Paste the complete callback URL from this sign-in.",
   "codexSignInAgain": "The Codex authorization has expired or been revoked. Sign in again.",
   "codexReconnect": "Sign in to Codex again",
-  "completedWorkPreserved": { "message": "{count, plural, one {{count} completed work item is still available.} other {{count} completed work items are still available.}}", "placeholders": { "count": "number" } },
+  "completedWorkPreserved": {
+    "message": "{count, plural, one {{count} completed work item is still available.} other {{count} completed work items are still available.}}",
+    "placeholders": {
+      "count": "number"
+    }
+  },
   "retrySynthesisWithExistingWork": "Continue this task to summarize the existing results again without rerunning completed work.",
   "resolveModelBalance": "Add quota or change the primary model source, then continue this task.",
   "reviewModelContentPolicy": "Review the policy for the model service and adjust the task before continuing.",
-  "piAutomaticCompaction": { "message": "Pi compacts automatically when context usage exceeds the configured window percentage. Leave blank for Pi defaults.", "description": "Explains the automatic compaction trigger" },
-  "piCompactionDefault": { "message": "Pi defaults", "description": "Native automatic compaction defaults" },
+  "piAutomaticCompaction": {
+    "message": "Pi compacts automatically when context usage exceeds the configured window percentage. Leave blank for Pi defaults.",
+    "description": "Explains the automatic compaction trigger"
+  },
+  "piCompactionDefault": {
+    "message": "Pi defaults",
+    "description": "Native automatic compaction defaults"
+  },
   "image": {
     "message": "[Image",
     "description": "home: [Image",
@@ -1192,7 +1271,9 @@
     "message": "Continue automatically in {time}",
     "description": "Host deadline for automatic continuation without added instructions",
     "sourceText": "{time} 后自动继续完善",
-    "placeholders": { "time": "string" }
+    "placeholders": {
+      "time": "string"
+    }
   },
   "continuationStalledHint": {
     "message": "The additional review found no new evidence. You can add a lead or adjust the scope.",
@@ -1482,19 +1563,74 @@
     "description": "home: Cancel task",
     "sourceText": "取消任务"
   },
-  "interject": { "message": "Interject", "description": "Goal action", "sourceText": "插句话" },
-  "interjectHistory": { "message": "Interjection history", "description": "Goal interjection history", "sourceText": "插话记录" },
-  "interjectHint": { "message": "Add requirements, corrections, or priorities. Joi considers them at the next inspection without interrupting running partners. To stop immediately, cancel the task.", "description": "Goal interjection help", "sourceText": "补充要求、纠正或调整优先级。Joi 会在下一次巡检时考虑，不打断正在执行的搭档。如需立即停止，请使用取消任务。" },
-  "interjectInput": { "message": "Interjection", "description": "Interjection input", "sourceText": "插话内容" },
-  "interjectSaved": { "message": "Saved, awaiting Joi inspection", "description": "Interjection receipt", "sourceText": "已保存，待 Joi 巡检" },
-  "interjectPending": { "message": "Awaiting inspection", "description": "Interjection status", "sourceText": "待巡检" },
-  "interjectReviewing": { "message": "Inspecting", "description": "Interjection status", "sourceText": "巡检中" },
-  "interjectReviewed": { "message": "Included in inspection", "description": "Interjection status", "sourceText": "已纳入巡检" },
-  "interjectUnreviewed": { "message": "Run ended before inspection", "description": "Interjection status", "sourceText": "本轮结束未巡检" },
-  "interjectSubmit": { "message": "Send interjection", "description": "Submit interjection", "sourceText": "发送插话" },
-  "interjectFailed": { "message": "The interjection was not saved. Try again.", "description": "Interjection failure", "sourceText": "插话未保存，请重试。" },
-  "interjectLoadFailed": { "message": "Could not load interjections. Try again.", "description": "History failure", "sourceText": "未能加载插话记录，请重试。" },
-  "interjectCount": { "message": "{p0} interjection(s) awaiting inspection", "description": "Pending interjections", "placeholders": { "p0": "string" }, "sourceText": "{p0} 条插话待巡检" },
+  "interject": {
+    "message": "Interject",
+    "description": "Goal action",
+    "sourceText": "插句话"
+  },
+  "interjectHistory": {
+    "message": "Interjection history",
+    "description": "Goal interjection history",
+    "sourceText": "插话记录"
+  },
+  "interjectHint": {
+    "message": "Add requirements, corrections, or priorities. Joi considers them at the next inspection without interrupting running partners. To stop immediately, cancel the task.",
+    "description": "Goal interjection help",
+    "sourceText": "补充要求、纠正或调整优先级。Joi 会在下一次巡检时考虑，不打断正在执行的搭档。如需立即停止，请使用取消任务。"
+  },
+  "interjectInput": {
+    "message": "Interjection",
+    "description": "Interjection input",
+    "sourceText": "插话内容"
+  },
+  "interjectSaved": {
+    "message": "Saved, awaiting Joi inspection",
+    "description": "Interjection receipt",
+    "sourceText": "已保存，待 Joi 巡检"
+  },
+  "interjectPending": {
+    "message": "Awaiting inspection",
+    "description": "Interjection status",
+    "sourceText": "待巡检"
+  },
+  "interjectReviewing": {
+    "message": "Inspecting",
+    "description": "Interjection status",
+    "sourceText": "巡检中"
+  },
+  "interjectReviewed": {
+    "message": "Included in inspection",
+    "description": "Interjection status",
+    "sourceText": "已纳入巡检"
+  },
+  "interjectUnreviewed": {
+    "message": "Run ended before inspection",
+    "description": "Interjection status",
+    "sourceText": "本轮结束未巡检"
+  },
+  "interjectSubmit": {
+    "message": "Send interjection",
+    "description": "Submit interjection",
+    "sourceText": "发送插话"
+  },
+  "interjectFailed": {
+    "message": "The interjection was not saved. Try again.",
+    "description": "Interjection failure",
+    "sourceText": "插话未保存，请重试。"
+  },
+  "interjectLoadFailed": {
+    "message": "Could not load interjections. Try again.",
+    "description": "History failure",
+    "sourceText": "未能加载插话记录，请重试。"
+  },
+  "interjectCount": {
+    "message": "{p0} interjection(s) awaiting inspection",
+    "description": "Pending interjections",
+    "placeholders": {
+      "p0": "string"
+    },
+    "sourceText": "{p0} 条插话待巡检"
+  },
   "remove2f752c": {
     "message": "Remove",
     "description": "home: Remove",
@@ -1959,16 +2095,6 @@
       "p0": "string"
     }
   },
-  "buildATeamFromAScenarioPresetOrCreate": {
-    "message": "Build a team from a scenario preset, or create 2–3 partners on the Partners page.",
-    "description": "home: Build a team from a scenario preset, or create 2–3 partners on the Partners page.",
-    "sourceText": "可以先用场景预设一键组建团队，或去搭档页手动创建 2-3 个。"
-  },
-  "viewScenarioPresets": {
-    "message": "View scenario presets",
-    "description": "home: View scenario presets",
-    "sourceText": "看场景预设"
-  },
   "createPartners": {
     "message": "Create partners",
     "description": "home: Create partners",
@@ -2243,9 +2369,21 @@
     "description": "Goal detail: No unknowns recorded.",
     "sourceText": "尚未记录雾区。"
   },
-  "routeFogResolved": { "message": "Resolved by evidence", "description": "Goal fog disposition", "sourceText": "已有证据解决" },
-  "routeFogAdvisory": { "message": "Advisory observation", "description": "Goal fog disposition", "sourceText": "建议项" },
-  "routeFogOutOfScope": { "message": "Outside current requirements", "description": "Goal fog disposition", "sourceText": "已退出当前需求范围" },
+  "routeFogResolved": {
+    "message": "Resolved by evidence",
+    "description": "Goal fog disposition",
+    "sourceText": "已有证据解决"
+  },
+  "routeFogAdvisory": {
+    "message": "Advisory observation",
+    "description": "Goal fog disposition",
+    "sourceText": "建议项"
+  },
+  "routeFogOutOfScope": {
+    "message": "Outside current requirements",
+    "description": "Goal fog disposition",
+    "sourceText": "已退出当前需求范围"
+  },
   "routeFogActive": {
     "message": "Unresolved",
     "description": "Goal detail: Unresolved",
@@ -2528,29 +2666,125 @@
     "description": "Goal-scoped JOI execution progress",
     "sourceText": "默认显示最近 12 个回合，包含当前活动回合。可展开每轮的工作总结。"
   },
-  "joiProgressAllTurns": { "message": "View all turns", "description": "Goal-scoped JOI history", "sourceText": "查看全部回合" },
-  "joiProgressHistoryTitle": { "message": "Turn history", "description": "Goal-scoped JOI history", "sourceText": "回合历史" },
-  "joiProgressHistoryCount": { "message": "Loaded {loaded} / {total} turns. Expand a turn to inspect its work summary.", "description": "Goal-scoped JOI history", "sourceText": "已加载 {loaded} / {total} 个回合，可展开查看工作总结。", "placeholders": { "loaded": "string", "total": "string" } },
-  "joiProgressLoadMoreTurns": { "message": "Load earlier turns", "description": "Goal-scoped JOI history", "sourceText": "加载更早的回合" },
-  "joiProgressHistoryFailed": { "message": "Could not load turn history. Existing records are retained.", "description": "Goal-scoped JOI history", "sourceText": "回合历史读取失败，已保留当前记录。" },
-  "joiProgressViewTurnSummary": { "message": "View turn work summary", "description": "Goal-scoped JOI history", "sourceText": "查看本轮工作总结" },
-  "joiProgressHideTurnSummary": { "message": "Hide turn work summary", "description": "Goal-scoped JOI history", "sourceText": "收起本轮工作总结" },
-  "joiProgressTurnSummary": { "message": "Turn work summary", "description": "Goal-scoped JOI history", "sourceText": "本轮工作总结" },
-  "joiProgressTurnSummaryUnavailable": { "message": "This version does not provide a work summary for this turn.", "description": "Goal-scoped JOI history", "sourceText": "此版本没有提供本轮工作总结。" },
-  "joiProgressTurnSummaryNoFacts": { "message": "No attributable work facts were recorded for this turn. This does not mean the turn did no work.", "description": "Goal-scoped JOI history", "sourceText": "未记录可归属于本轮的工作事实，不代表本轮没有执行。" },
-  "joiProgressSummaryPlanned": { "message": "Work created", "description": "Turn work summary count", "sourceText": "新增 Work" },
-  "joiProgressSummaryDispatches": { "message": "Dispatch attempts", "description": "Turn work summary count", "sourceText": "派发尝试" },
-  "joiProgressSummaryReads": { "message": "Evidence reads", "description": "Turn work summary count", "sourceText": "证据读回" },
-  "joiProgressSummaryDecisions": { "message": "Route decisions", "description": "Turn work summary count", "sourceText": "路线决策" },
-  "joiProgressSummaryDirections": { "message": "Work instructions", "description": "Turn work summary count", "sourceText": "工作指令" },
-  "joiProgressSummaryFog": { "message": "Gap dispositions", "description": "Turn work summary count", "sourceText": "雾区处置" },
-  "joiProgressSummaryWorkExamples": { "message": "Work created (up to 3)", "description": "Turn work summary preview", "sourceText": "新增 Work（最多 3 项）" },
-  "joiProgressSummaryDecisionExamples": { "message": "Route decisions (up to 3)", "description": "Turn work summary preview", "sourceText": "路线决策（最多 3 项）" },
-  "joiProgressOutcomeDirect": { "message": "Direct answer", "description": "Committed turn outcome", "sourceText": "直接回答" },
-  "joiProgressOutcomeTeamReady": { "message": "Team ready", "description": "Committed turn outcome", "sourceText": "团队准备就绪" },
-  "joiProgressOutcomeSynthesized": { "message": "Synthesis submitted", "description": "Committed turn outcome", "sourceText": "已提交综合结果" },
-  "joiProgressOutcomeContinue": { "message": "Continue supplementing results", "description": "Committed turn outcome", "sourceText": "继续补充结果" },
-  "joiProgressOutcomeBlocked": { "message": "Results blocked", "description": "Committed turn outcome", "sourceText": "结果存在阻塞" },
+  "joiProgressAllTurns": {
+    "message": "View all turns",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "查看全部回合"
+  },
+  "joiProgressHistoryTitle": {
+    "message": "Turn history",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "回合历史"
+  },
+  "joiProgressHistoryCount": {
+    "message": "Loaded {loaded} / {total} turns. Expand a turn to inspect its work summary.",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "已加载 {loaded} / {total} 个回合，可展开查看工作总结。",
+    "placeholders": {
+      "loaded": "string",
+      "total": "string"
+    }
+  },
+  "joiProgressLoadMoreTurns": {
+    "message": "Load earlier turns",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "加载更早的回合"
+  },
+  "joiProgressHistoryFailed": {
+    "message": "Could not load turn history. Existing records are retained.",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "回合历史读取失败，已保留当前记录。"
+  },
+  "joiProgressViewTurnSummary": {
+    "message": "View turn work summary",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "查看本轮工作总结"
+  },
+  "joiProgressHideTurnSummary": {
+    "message": "Hide turn work summary",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "收起本轮工作总结"
+  },
+  "joiProgressTurnSummary": {
+    "message": "Turn work summary",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "本轮工作总结"
+  },
+  "joiProgressTurnSummaryUnavailable": {
+    "message": "This version does not provide a work summary for this turn.",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "此版本没有提供本轮工作总结。"
+  },
+  "joiProgressTurnSummaryNoFacts": {
+    "message": "No attributable work facts were recorded for this turn. This does not mean the turn did no work.",
+    "description": "Goal-scoped JOI history",
+    "sourceText": "未记录可归属于本轮的工作事实，不代表本轮没有执行。"
+  },
+  "joiProgressSummaryPlanned": {
+    "message": "Work created",
+    "description": "Turn work summary count",
+    "sourceText": "新增 Work"
+  },
+  "joiProgressSummaryDispatches": {
+    "message": "Dispatch attempts",
+    "description": "Turn work summary count",
+    "sourceText": "派发尝试"
+  },
+  "joiProgressSummaryReads": {
+    "message": "Evidence reads",
+    "description": "Turn work summary count",
+    "sourceText": "证据读回"
+  },
+  "joiProgressSummaryDecisions": {
+    "message": "Route decisions",
+    "description": "Turn work summary count",
+    "sourceText": "路线决策"
+  },
+  "joiProgressSummaryDirections": {
+    "message": "Work instructions",
+    "description": "Turn work summary count",
+    "sourceText": "工作指令"
+  },
+  "joiProgressSummaryFog": {
+    "message": "Gap dispositions",
+    "description": "Turn work summary count",
+    "sourceText": "雾区处置"
+  },
+  "joiProgressSummaryWorkExamples": {
+    "message": "Work created (up to 3)",
+    "description": "Turn work summary preview",
+    "sourceText": "新增 Work（最多 3 项）"
+  },
+  "joiProgressSummaryDecisionExamples": {
+    "message": "Route decisions (up to 3)",
+    "description": "Turn work summary preview",
+    "sourceText": "路线决策（最多 3 项）"
+  },
+  "joiProgressOutcomeDirect": {
+    "message": "Direct answer",
+    "description": "Committed turn outcome",
+    "sourceText": "直接回答"
+  },
+  "joiProgressOutcomeTeamReady": {
+    "message": "Team ready",
+    "description": "Committed turn outcome",
+    "sourceText": "团队准备就绪"
+  },
+  "joiProgressOutcomeSynthesized": {
+    "message": "Synthesis submitted",
+    "description": "Committed turn outcome",
+    "sourceText": "已提交综合结果"
+  },
+  "joiProgressOutcomeContinue": {
+    "message": "Continue supplementing results",
+    "description": "Committed turn outcome",
+    "sourceText": "继续补充结果"
+  },
+  "joiProgressOutcomeBlocked": {
+    "message": "Results blocked",
+    "description": "Committed turn outcome",
+    "sourceText": "结果存在阻塞"
+  },
   "joiProgressNoTurns": {
     "message": "No JOI turns recorded yet.",
     "description": "Goal-scoped JOI execution progress",
@@ -2706,30 +2940,146 @@
     "description": "Synthesis recovery scheduling",
     "sourceText": "总结已排队，将自动继续。"
   },
-  "lifecycleExploring": { "message": "Checking goal state", "description": "Goal lifecycle", "sourceText": "正在核查状态" },
-  "stateCheck": { "message": "Status check", "description": "Queued or scheduled check of a goal", "sourceText": "状态核查" },
-  "totalAgents": { "message": "{count, plural, one {{count} agent in total} other {{count} agents in total}}", "description": "Cumulative agent sessions across all runs of one goal", "placeholders": { "count": "number" } },
-  "lifecycleNeedsSupplement": { "message": "Incomplete (supplement needed)", "description": "Goal continuation needs user input after ineffective recovery", "sourceText": "未完成（待补充）" },
-  "lifecyclePaused": { "message": "Automatic progress paused", "description": "Goal lifecycle", "sourceText": "已暂停自动推进" },
-  "lifecycleUserPaused": { "message": "Paused by you", "description": "Goal lifecycle", "sourceText": "已由用户暂停" },
-  "lifecycleInspecting": { "message": "Checking partners", "description": "Goal lifecycle", "sourceText": "正在检查搭档" },
-  "lifecycleSettling": { "message": "Settling results", "description": "Goal lifecycle", "sourceText": "正在结算" },
-  "lifecycleScheduled": { "message": "Waiting for idle check", "description": "Goal lifecycle", "sourceText": "等待空闲巡查" },
-  "lifecycleNextCheck": { "message": "Next check", "description": "Goal lifecycle", "sourceText": "下次检查" },
-  "lifecycleNextAction": { "message": "Next attempt", "description": "Goal lifecycle", "sourceText": "下次尝试" },
-  "lifecycleObserved": { "message": "Last observation", "description": "Goal lifecycle", "sourceText": "最近观测" },
-  "lifecycleLastData": { "message": "Last data flow", "description": "Goal lifecycle", "sourceText": "最近数据流" },
-  "lifecycleLastBusiness": { "message": "Last goal progress", "description": "Goal lifecycle", "sourceText": "最近业务进展" },
-  "lifecycleNoProgress": { "message": "Recovery attempts without progress: {count}/{limit}", "description": "Goal lifecycle", "sourceText": "有效恢复无进展：{count}/{limit}", "placeholders": { "count": "number", "limit": "number" } },
-  "lifecycleSnapshotStale": { "message": "State data is stale; showing the last observation.", "description": "Goal lifecycle", "sourceText": "状态数据已过期，显示最近一次观测。" },
-  "lifecycleQueueStalled": { "message": "Scheduling made no progress and has been paused.", "description": "Goal lifecycle", "sourceText": "调度持续没有推进，已暂停。" },
-  "lifecycleNoProgressPaused": { "message": "Repeated checks found no goal progress; execution is paused.", "description": "Goal lifecycle", "sourceText": "连续检查没有实际进展，已暂停。" },
-  "lifecycleRecoveryExhausted": { "message": "Automatic recovery is exhausted. Check the task's failure details, resolve the blocker, then select Continue with optional notes. Existing results will be preserved.", "description": "Goal lifecycle", "sourceText": "自动补救次数已用完。查看任务中的失败详情，排除阻塞后选择「继续」，可补充说明；已有成果将保留。" },
-  "lifecycleUnknownEffectsUnresolved": { "message": "Some historical execution outcomes are unknown. Existing results are preserved. Select Continue to let Joi check the current state and attempt recovery. Joi will ask only about decisions that materially affect the current delivery, without repeating sends or writes.", "description": "Goal lifecycle", "sourceText": "此前有历史执行结果未知。已有成果已保留。选择「继续」，Joi 将检查当前状态并尝试恢复；仅对确实影响本次交付且需要你决定的问题发起确认，不会重复发送或写入。" },
-  "lifecycleSourceUnavailable": { "message": "No model source is available; automatic progress is paused.", "description": "Goal lifecycle", "sourceText": "没有可用模型来源，已暂停。" },
-  "lifecycleStopUnconfirmedPaused": { "message": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.", "description": "Goal lifecycle", "sourceText": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。" },
-  "lifecyclePausedHint": { "message": "Check the blocker before continuing. Existing results will be preserved.", "description": "Goal lifecycle", "sourceText": "请检查阻塞原因后继续，已有成果将保留。" },
-  "lifecycleInspectionFailed": { "message": "Repeated status checks failed. Automatic progress is paused.", "description": "Goal lifecycle", "sourceText": "目标状态检查连续失败，已暂停自动推进。" },
-  "lifecycleCheckCountdown": { "message": "{time} joi check", "description": "Countdown to the next idle goal check", "sourceText": "{time} joi 巡检", "placeholders": { "time": "string" } },
-  "lifecycleActionScheduled": { "message": "Will try again at {time}.", "description": "Goal lifecycle", "sourceText": "将在 {time} 再次尝试。", "placeholders": { "time": "string" } }
+  "lifecycleExploring": {
+    "message": "Checking goal state",
+    "description": "Goal lifecycle",
+    "sourceText": "正在核查状态"
+  },
+  "stateCheck": {
+    "message": "Status check",
+    "description": "Queued or scheduled check of a goal",
+    "sourceText": "状态核查"
+  },
+  "totalAgents": {
+    "message": "{count, plural, one {{count} agent in total} other {{count} agents in total}}",
+    "description": "Cumulative agent sessions across all runs of one goal",
+    "placeholders": {
+      "count": "number"
+    }
+  },
+  "lifecycleNeedsSupplement": {
+    "message": "Incomplete (supplement needed)",
+    "description": "Goal continuation needs user input after ineffective recovery",
+    "sourceText": "未完成（待补充）"
+  },
+  "lifecyclePaused": {
+    "message": "Automatic progress paused",
+    "description": "Goal lifecycle",
+    "sourceText": "已暂停自动推进"
+  },
+  "lifecycleUserPaused": {
+    "message": "Paused by you",
+    "description": "Goal lifecycle",
+    "sourceText": "已由用户暂停"
+  },
+  "lifecycleInspecting": {
+    "message": "Checking partners",
+    "description": "Goal lifecycle",
+    "sourceText": "正在检查搭档"
+  },
+  "lifecycleSettling": {
+    "message": "Settling results",
+    "description": "Goal lifecycle",
+    "sourceText": "正在结算"
+  },
+  "lifecycleScheduled": {
+    "message": "Waiting for idle check",
+    "description": "Goal lifecycle",
+    "sourceText": "等待空闲巡查"
+  },
+  "lifecycleNextCheck": {
+    "message": "Next check",
+    "description": "Goal lifecycle",
+    "sourceText": "下次检查"
+  },
+  "lifecycleNextAction": {
+    "message": "Next attempt",
+    "description": "Goal lifecycle",
+    "sourceText": "下次尝试"
+  },
+  "lifecycleObserved": {
+    "message": "Last observation",
+    "description": "Goal lifecycle",
+    "sourceText": "最近观测"
+  },
+  "lifecycleLastData": {
+    "message": "Last data flow",
+    "description": "Goal lifecycle",
+    "sourceText": "最近数据流"
+  },
+  "lifecycleLastBusiness": {
+    "message": "Last goal progress",
+    "description": "Goal lifecycle",
+    "sourceText": "最近业务进展"
+  },
+  "lifecycleNoProgress": {
+    "message": "Recovery attempts without progress: {count}/{limit}",
+    "description": "Goal lifecycle",
+    "sourceText": "有效恢复无进展：{count}/{limit}",
+    "placeholders": {
+      "count": "number",
+      "limit": "number"
+    }
+  },
+  "lifecycleSnapshotStale": {
+    "message": "State data is stale; showing the last observation.",
+    "description": "Goal lifecycle",
+    "sourceText": "状态数据已过期，显示最近一次观测。"
+  },
+  "lifecycleQueueStalled": {
+    "message": "Scheduling made no progress and has been paused.",
+    "description": "Goal lifecycle",
+    "sourceText": "调度持续没有推进，已暂停。"
+  },
+  "lifecycleNoProgressPaused": {
+    "message": "Repeated checks found no goal progress; execution is paused.",
+    "description": "Goal lifecycle",
+    "sourceText": "连续检查没有实际进展，已暂停。"
+  },
+  "lifecycleRecoveryExhausted": {
+    "message": "Automatic recovery is exhausted. Check the task's failure details, resolve the blocker, then select Continue with optional notes. Existing results will be preserved.",
+    "description": "Goal lifecycle",
+    "sourceText": "自动补救次数已用完。查看任务中的失败详情，排除阻塞后选择「继续」，可补充说明；已有成果将保留。"
+  },
+  "lifecycleUnknownEffectsUnresolved": {
+    "message": "Some historical execution outcomes are unknown. Existing results are preserved. Select Continue to let Joi check the current state and attempt recovery. Joi will ask only about decisions that materially affect the current delivery, without repeating sends or writes.",
+    "description": "Goal lifecycle",
+    "sourceText": "此前有历史执行结果未知。已有成果已保留。选择「继续」，Joi 将检查当前状态并尝试恢复；仅对确实影响本次交付且需要你决定的问题发起确认，不会重复发送或写入。"
+  },
+  "lifecycleSourceUnavailable": {
+    "message": "No model source is available; automatic progress is paused.",
+    "description": "Goal lifecycle",
+    "sourceText": "没有可用模型来源，已暂停。"
+  },
+  "lifecycleStopUnconfirmedPaused": {
+    "message": "Execution has not confirmed stopping; automatic progress is paused and safety isolation remains.",
+    "description": "Goal lifecycle",
+    "sourceText": "执行尚未确认停止，已暂停自动推进；安全隔离仍保留。"
+  },
+  "lifecyclePausedHint": {
+    "message": "Check the blocker before continuing. Existing results will be preserved.",
+    "description": "Goal lifecycle",
+    "sourceText": "请检查阻塞原因后继续，已有成果将保留。"
+  },
+  "lifecycleInspectionFailed": {
+    "message": "Repeated status checks failed. Automatic progress is paused.",
+    "description": "Goal lifecycle",
+    "sourceText": "目标状态检查连续失败，已暂停自动推进。"
+  },
+  "lifecycleCheckCountdown": {
+    "message": "{time} joi check",
+    "description": "Countdown to the next idle goal check",
+    "sourceText": "{time} joi 巡检",
+    "placeholders": {
+      "time": "string"
+    }
+  },
+  "lifecycleActionScheduled": {
+    "message": "Will try again at {time}.",
+    "description": "Goal lifecycle",
+    "sourceText": "将在 {time} 再次尝试。",
+    "placeholders": {
+      "time": "string"
+    }
+  }
 }

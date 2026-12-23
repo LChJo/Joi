@@ -27,7 +27,11 @@ test("normal conversation layout, independent selectors, inherited context and G
   try {
     const page = await app.firstWindow();await setDesktopTestLocale(page,"zh-CN");
     await page.getByLabel("管理密码").fill("conversation fixture password");await page.getByLabel("确认密码").fill("conversation fixture password");
-    await page.getByRole("button",{ name: /保存并继续/ }).click();await page.getByRole("button",{ name: /先只用本机/ }).click();await page.getByRole("button",{ name: "暂时跳过" }).click();
+    page.setDefaultTimeout(9000);
+    await page.locator(".journey-password .next").click();
+    await page.getByRole("button",{ name: "稍后连接" }).click();
+    await expect(page.locator(".first-home")).toBeVisible();
+    await mkdir("test-results",{recursive:true});
     const sent: Record<string,unknown>[] = [];
     const wb = { workbenchId: "joi",name: "Joi 产品研发",scopeSummary: "Product",updatedAt: "2026-11-11" };
     const toolParameters = 'rg -n "memory|cache|dispose|cleanup|listener" src/main/modules/cowork/runtime.ts src/main/modules/cowork/conversation/aggregator.ts';
@@ -39,23 +43,28 @@ test("normal conversation layout, independent selectors, inherited context and G
     await page.route("**/api/v1/**",async route => {
       const path = new URL(route.request().url()).pathname;
       let body: unknown;
-      if (path === "/api/v1/workbenches") body = { items: [wb] };
+      const created=sent[0]?.conversationId;
+      if(path==="/api/v1/desktop-chat")body={groups:[{...wb,partnerIds:[],archived:false}],messages:[],goals:[],reports:[]};
+      else if (path === "/api/v1/workbenches") body = { items: [wb] };
       else if (path === "/api/v1/model-sources") body = { items: [{ sourceId: "network",displayName: "研发网络",activeModel: { id: "Configured model" },status: "READY" }] };
       else if (path === "/api/v1/partners") body = { items: [] };
       else if (path === "/api/v1/conversations" && route.request().method() === "POST") { const input = route.request().postDataJSON() as Record<string,unknown>;sent.push(input);body = { ...displayedChat,conversationId: input.conversationId }; }
-      else if (path === "/api/v1/conversations") body = { items: [chat] };
-      else if (path.startsWith("/api/v1/conversations/")) body = displayedChat;
+      else if (path === "/api/v1/conversations") body = { items: created ? [{...chat,conversationId:created}] : [] };
+      else if (path.startsWith("/api/v1/conversations/")) body = {...displayedChat,conversationId:created};
       else if (path.includes("/skills")) body = { items: [{ id: "user/design",displayName: "design-taste" }] };
       else if (path.includes("conversation-inheritance")) body = { memoryCount: 3,evolutionRevisionId: "method-active" };
       else if (path.endsWith("/git") && path.includes("conversation-workspaces")) body = { available: true,branch: "main",branches: ["main","feature/chat"],ahead: 1,behind: 0,files: [{ path: "src/renderer/ConversationPage.tsx",index: " ",workingTree: "M" }],history: [{ hash: "b602f34",message: "Refine conversation composer",date: "2026-11-11" }] };
       else if (path.endsWith("/diff")) body = { patch: "diff --git a/composer.css b/composer.css\n--- a/composer.css\n+++ b/composer.css\n@@ -1 +1 @@\n-border-radius: 8px;\n+border-radius: 14px;\n",truncated: false };
-      else if (path === "/api/v1/joi/runtime") body = {};
+      else if (path === "/api/v1/joi/runtime") body = {status:"READY",configured:true};
       else if (path === "/api/v1/interactions") body = { items: [] };
       else { await route.continue();return; }
       await route.fulfill({ json: body });
     });
     await page.setViewportSize({ width: 1600,height: 1000 });
-    await page.getByRole("navigation",{ name: "主导航" }).getByRole("button",{ name: "对话",exact: true }).click();
+    await page.reload();
+    await page.locator("#rail .group").filter({hasText:wb.name}).click();
+    await page.getByRole("button",{name:"本群对话设置"}).click();
+    await page.getByRole("button",{name:/普通对话/u}).click();
     await expect(page.getByRole("heading",{ name: "今天想一起做点什么？" })).toBeVisible();
     await expect(page.locator(".conversation-workspace")).toBeHidden();
     await expect(page.getByRole("button",{ name: "显示或收起工作区" })).toHaveCount(0);
@@ -65,21 +74,23 @@ test("normal conversation layout, independent selectors, inherited context and G
     await page.getByRole("button",{ name: "扩展",exact: true }).click();
     await expect(page.getByRole("switch",{ name: "子代理",exact: true })).toBeChecked();
     await expect(page.getByRole("switch",{ name: "OpenWiki",exact: true })).toHaveCount(0);
-    await expect(page.getByRole("switch",{ name: "Agent Browser",exact: true })).not.toBeChecked();
+    await expect(page.getByRole("switch",{ name: "伙伴浏览器",exact: true })).not.toBeChecked();
     // CC Safety Net defaults on: workspace writes are open and the guard is the default safety layer.
     await expect(page.getByRole("switch",{ name: "CC Safety Net",exact: true })).toBeChecked();
-    await page.getByRole("switch",{ name: "Agent Browser",exact: true }).check();
+    await page.getByRole("switch",{ name: "伙伴浏览器",exact: true }).check();
     await expectExtensionSwitches(page);
     await page.screenshot({ path: "test-results/conversation-extensions.png" });
     await page.keyboard.press("Escape");await expect(page.getByRole("button",{ name: "扩展",exact: true })).toBeFocused();
-    expect(await page.locator(".chat-composer-toolbar").evaluate(element => [...element.querySelectorAll(":scope > button, :scope > .chat-picker > button")].map(button => button.getAttribute("aria-label"))))
-      .toEqual(["附件","大模型网络","搭档","Skills","扩展","前往大模型网络设置","发送消息"]);
+    expect(await page.locator(".chat-composer-toolbar").evaluate(element => [...element.querySelectorAll(":scope > button, :scope > .chat-picker > button")].map(button => button.getAttribute("aria-label")??button.textContent)))
+      .toEqual(["附件","大模型网络","搭档","Skills","扩展","前往大模型网络设置","返回聊天","发送消息"]);
     const sendShape = await sendButton.evaluate(element => { const box=element.getBoundingClientRect();return { width: box.width,height: box.height,radius: parseFloat(getComputedStyle(element).borderRadius) }; });
     expect(sendShape.width).toBeGreaterThanOrEqual(32);expect(sendShape.width).toBeLessThanOrEqual(36);expect(sendShape.height).toBe(sendShape.width);expect(sendShape.radius).toBeLessThanOrEqual(8);
-    const expandedWidth = await page.locator(".sidebar").evaluate(element => element.getBoundingClientRect().width);
-    await page.getByRole("button",{ name: "收起主导航" }).click();
-    expect(await page.locator(".sidebar").evaluate(element => element.getBoundingClientRect().width)).toBeLessThan(expandedWidth);
-    await page.getByRole("button",{ name: "展开主导航" }).click();
+    const rail=page.getByRole("separator",{name:"调整聊天列表宽度"});
+    const expandedWidth = await page.locator("#rail").evaluate(element=>element.getBoundingClientRect().width);
+    await rail.press("Home");
+    await expect.poll(()=>page.locator("#rail").evaluate(element=>element.getBoundingClientRect().width)).toBeLessThan(expandedWidth);
+    await rail.dblclick();
+    await expect.poll(()=>page.locator("#rail").evaluate(element=>element.getBoundingClientRect().width)).toBe(expandedWidth);
     await expect(page.getByRole("heading",{ name: "今天想一起做点什么？" })).toBeVisible();
     await page.getByRole("button",{ name: "大模型网络",exact: true }).click();await expect(page.getByRole("option",{ name: /研发网络/ })).toBeVisible();
     await page.getByRole("option",{ name: /研发网络/ }).click();
@@ -106,13 +117,13 @@ test("normal conversation layout, independent selectors, inherited context and G
     await expect(tools.locator("li").last()).toHaveAttribute("data-tool-state","failed");
     await expect(tools).not.toContainText("PRIVATE_TOOL_RESULT");await page.screenshot({ path: "test-results/conversation-tool-details.png" });
     await toolSummary.click();await page.screenshot({ path: "test-results/conversation-tools-compact.png" });
-    await page.getByRole("button",{ name: "显示或收起工作区" }).click();
-    const workspace = page.locator(".conversation-workspace"),separator = page.getByRole("separator",{ name: "调整工作区宽度" });
+    await page.getByRole("navigation",{name:"群工具"}).getByRole("button",{name:"工作区",exact:true}).click();
+    const workspace = page.locator(".conversation-workspace"),separator = page.getByRole("separator",{ name: "调整详情宽度" });
     const beforeWidth = await workspace.evaluate(element => element.getBoundingClientRect().width);
     const divider = await separator.boundingBox();if (divider === null) throw new Error("Missing workspace divider");
     await page.mouse.move(divider.x + divider.width / 2,divider.y + 130);await page.mouse.down();await page.mouse.move(divider.x - 100,divider.y + 130,{ steps: 8 });await page.mouse.up();
     expect(await workspace.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(beforeWidth + 80);
-    await separator.focus();await page.keyboard.press("Home");await expect(separator).toHaveAttribute("aria-valuenow","280");
+    await separator.focus();await page.keyboard.press("Home");await expect(separator).toHaveAttribute("aria-valuenow","320");
     await mkdir("test-results",{ recursive: true });await page.screenshot({ path: "test-results/conversation-production.png" });
     await page.getByRole("button",{ name: "Git",exact: true }).click();await page.getByRole("button",{ name: /^src\/renderer\/ConversationPage/ }).click();
     await page.getByRole("button",{ name: "并排视图" }).click();await expect(page.locator(".chat-diff-columns")).toBeVisible();await page.screenshot({ path: "test-results/conversation-production-diff.png" });
@@ -135,8 +146,8 @@ test("normal conversation layout, independent selectors, inherited context and G
     }
     await page.emulateMedia({ colorScheme: "light" });
     for (const size of [{ width: 1180,height: 850 },{ width: 720,height: 900 },{ width: 390,height: 844 }]) {
-      await page.setViewportSize(size);if (await page.locator(".conversation-workspace").isVisible()) await page.getByRole("button",{ name: "显示或收起工作区" }).click();
-      if (size.width <= 720 && await page.locator(".conversation-history").isVisible()) await page.getByRole("button",{ name: "显示或收起对话列表" }).click();
+      await page.setViewportSize(size);if (await page.locator(".conversation-workspace").isVisible()) await page.getByRole("navigation",{name:"群工具"}).getByRole("button",{name:"工作区",exact:true}).click();
+      await expect(page.locator(".conversation-history")).toHaveCount(0);
       const dimensions = await page.evaluate(() => ({ viewport: innerWidth,width: document.documentElement.scrollWidth,overflow: [...document.querySelectorAll(".app-shell,.console-main,.conversation-layout,.conversation-center,.chat-compose-area")].map(el => ({ class: el.className,width: el.getBoundingClientRect().width,right: el.getBoundingClientRect().right })) }));
       await page.screenshot({ path: `test-results/conversation-${String(size.width)}.png` });
       expect(dimensions.width,JSON.stringify(dimensions)).toBeLessThanOrEqual(dimensions.viewport);
@@ -152,9 +163,10 @@ test("normal conversation layout, independent selectors, inherited context and G
         expect(toolWidth.scrollWidth).toBeLessThanOrEqual(toolWidth.width);
         await page.screenshot({ path: "test-results/conversation-tool-details-mobile.png" });await toolSummary.click();
         await page.screenshot({ path: "test-results/conversation-production-mobile.png" });
-        await page.getByRole("button",{ name: "展开主导航" }).click();
-        await expect(page.getByRole("button",{ name: "收起主导航" })).toBeVisible();
-        await page.getByRole("button",{ name: "收起主导航" }).click();
+        await page.getByRole("button",{name:"聊天列表"}).click();
+        await expect(page.locator("#rail .pinned")).toBeInViewport();
+        await page.keyboard.press("Escape");
+        await expect(page.locator("#rail .pinned")).not.toBeInViewport();
         await page.getByRole("textbox",{ name: "消息" }).fill("窄屏可继续输入");
       }
     }

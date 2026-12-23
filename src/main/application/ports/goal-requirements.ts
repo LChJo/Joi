@@ -9,6 +9,7 @@ import type { GoalRequirements, RequirementsUpdate, RequirementSource } from "..
  * holding its own — a contract that can be written is a contract that can run.
  */
 export const GOAL_REQUIREMENTS_MAX_CHARS = 16_000;
+export const GOAL_SOURCE_PAGE_CHARS = 4_000;
 
 export interface GoalReplyWorkReference {
   start: number;
@@ -18,6 +19,8 @@ export interface GoalReplyWorkReference {
 }
 
 export interface GoalRequirementsRepository {
+  /** A complete original request already in the turn can serve as its own first source page. */
+  presentInitialSource?(input: { goalInputId: string; workbenchId: string; turnId: string; text: string }): Promise<boolean>;
   ensure(input: { goalInputId: string; workbenchId: string; executionPrompt?: string; executionKey?: string }): Promise<GoalRequirements>;
   /** A model request binds the revision it receives for subsequent leader operations. */
   load(goalInputId: string, workbenchId?: string, requestingTurnId?: string): Promise<GoalRequirements | null>;

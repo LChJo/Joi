@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StatisticsDto, StatisticsQuery, UsageEngine, UsagePurpose, UsageTotals } from "../shared/statistics";
 import { ApiError, type DigitalLifeApi } from "./api";
 import { Tooltip } from "./Tooltip";
+import {GroupFace,Row} from "./ChatIdentity";
+import type {ChatGroup} from "../shared/desktop-chat";
 
 type DatePreset = "today" | "7" | "30" | "90" | "year" | "custom";
 
@@ -133,10 +135,53 @@ function CalendarHeatmap({ data }: { data: StatisticsDto["daily"] }) {
   })}</div>;
 }
 
-export function StatisticsPage({ api, onOpenGoal }: { api: DigitalLifeApi; onOpenGoal: (goalId: string) => void }) {
+interface UsageNavigation {
+  groups: ChatGroup[];
+  counts?: Map<string,number>;
+  open: (group:ChatGroup)=>void;
+}
+
+function UsageOverview({data,navigation,expand,error}:{data:StatisticsDto;navigation:UsageNavigation;expand:()=>void;error:string|null}) {
+  const {overview,daily,models,workbenches}=data;
+  const maximum=Math.max(1,...daily.map(d=>d.total));
+  const locale=currentLocale();
+  const weekday=new Intl.DateTimeFormat(locale,{weekday:"narrow",timeZone:"UTC"});
+  const rows=workbenches.flatMap(row=>{
+    const group=navigation.groups.find(g=>g.workbenchId===row.workbenchId);
+    if(!group)return [];
+    const count=navigation.counts?.get(group.workbenchId);
+    return [<Row key={row.workbenchId} icon={<GroupFace ids={group.partnerIds} size={34}/>} title={group.name}
+      hint={group.archived?t("desk.viewArchive"):count!==undefined?t("desk.groupTasks",{n:count}):exactValue(row.total,row)+" tokens"} onClick={()=>navigation.open(group)}/>];
+  });
+  return <section className="page page-section usage-overview" aria-labelledby="usage-title">
+    <h1 id="usage-title">{t("desk.statistics")}</h1>
+    <div className="line"><p>{t("desk.usageRange")}</p><span className="spacer"/><button type="button" className="pill" onClick={expand}>{t("desk.usageMore")}</button></div>
+    {error && <div role="alert" className="notice">{error}</div>}
+    {data.collectionDegraded && <p role="status">{t("statistics.collectionHasFailedBeforeSoTotalsMayBeLow")}</p>}
+    {!overview.records ? <p>{t("desk.noModelUsage")}</p>:<>
+      <h2 title={totalTitle(overview)}>{exactValue(overview.total,overview)} tokens</h2>
+      {overview.unknownRecords>0 && <p>{totalTitle(overview)}</p>}
+      <div className="bars" role="list" aria-label={t("desk.weeklyUsage")}>
+        {daily.map(day=>{
+          const label=usageTooltip(day.date,day);
+          return <div key={day.date} tabIndex={0} role="listitem" data-value={exactValue(day.total,day)} aria-label={label} title={label}>
+            <i style={{height:String(86*day.total/maximum)+"%"}}/>{weekday.format(new Date(day.date+"T12:00:00Z"))}
+          </div>;
+        })}
+      </div>
+      {!!models.length && <><h3>{t("desk.modelUsage")}</h3><div className="model-usage">{models.map(model=>
+        <span key={model.modelKey} title={model.sourceName+" · "+totalTitle(model)}>{model.modelId}{"\u3000"}{exactValue(model.total,model)}</span>)}</div></>}
+    </>}
+    {!!rows.length && <><h3>{t("desk.byGroup")}</h3>{rows}</>}
+  </section>;
+}
+
+export function StatisticsPage({ api, onOpenGoal,desktop }: { api: DigitalLifeApi; onOpenGoal: (goalId: string) => void;desktop?:UsageNavigation }) {
   useI18n();
-  const initialRange = useMemo(() => dateRange("30"), []);
-  const [preset, setPreset] = useState<DatePreset>("30");
+  const [expanded,setExpanded]=useState(false);
+  const defaultPeriod=desktop ? "7" : "30";
+  const initialRange = useMemo(() => dateRange(defaultPeriod), [defaultPeriod]);
+  const [preset, setPreset] = useState<DatePreset>(defaultPeriod);
   const [dateDraft, setDateDraft] = useState(initialRange);
   const [query, setQuery] = useState<StatisticsQuery>(() => ({ ...initialRange, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" }));
   const [data, setData] = useState<StatisticsDto | null>(null);
@@ -197,13 +242,21 @@ export function StatisticsPage({ api, onOpenGoal }: { api: DigitalLifeApi; onOpe
   if (data === null && error === null) return <section aria-label={t("statistics.loadingStatistics")} className="statistics-page statistics-loading" role="status"><span className="load-line wide" /><span className="load-line" /><span className="statistics-skeleton-grid" /></section>;
   if (data === null) return <section className="content-state" role="alert"><p>{error}</p><button className="button quiet" onClick={() => void load()} type="button">{t("statistics.reloadStatistics")}</button></section>;
 
+  if(desktop && !expanded)return <UsageOverview data={data} error={error} navigation={desktop} expand={()=>setExpanded(true)}/>;
+  const showOverview=()=>{
+    const range=dateRange("7");
+    setPreset("7");setDateDraft(range);setCustomError(null);
+    setData(null);setError(null);
+    setQuery({...range,timeZone:query.timeZone});setExpanded(false);
+  };
   const maxHourly = Math.max(1, ...data.hourly.map((item) => item.total));
   const hourly = new Map(data.hourly.map((item) => [`${String(item.weekday)}:${String(item.hour)}`, item]));
   const byHour = query.from === query.to;
   const empty = data.overview.records === 0;
   const completeness = data.overview.records === 0 ? null : Math.round((data.overview.knownRecords / data.overview.records) * 100);
 
-  return <section className="statistics-page page-section" aria-labelledby="statistics-title">
+  return <section className={"statistics-page page-section"+(desktop?" desk-native desk-panel usage-details":"")} aria-labelledby="statistics-title">
+    {desktop && <button className="button quiet" onClick={showOverview} type="button">{t("desk.localRecords")}</button>}
     <header className="statistics-header"><div><p className="eyebrow">{t("statistics.localRecords")}</p><h1 id="statistics-title">{t("statistics.usageStatistics")}</h1><p>{t("statistics.viewRecordedTokenUsageAndTaskCompletionForJoi")}</p></div><button aria-label={t("statistics.refreshStatistics")} className="icon-button" onClick={() => void load()} title={t("statistics.refreshStatistics")} type="button"><ArrowClockwiseIcon aria-hidden /></button></header>
     <section aria-label={t("statistics.statisticsFilters")} className="statistics-filters">
       <div className="statistics-presets" role="group" aria-label={t("statistics.dateRange")}>{([ ["today", t("statistics.today")], ["7", t("statistics.last7Days")], ["30", t("statistics.last30Days")], ["90", t("statistics.last90Days")], ["year", t("statistics.pastYear")], ["custom", t("statistics.custom")] ] as const).map(([key, label]) => <button aria-pressed={preset === key} key={key} onClick={() => key === "custom" ? setPreset("custom") : choosePreset(key)} type="button">{label}</button>)}</div>

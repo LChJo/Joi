@@ -1,3 +1,4 @@
+import {enterDesktop,feature,createRoom} from "./desktop-helpers";
 import { _electron as electron, expect, test } from "@playwright/test";
 import path from "node:path";
 
@@ -9,28 +10,18 @@ test("calendar schedules save through HTTP and remain usable across desktop size
   try {
     const page = await application.firstWindow();
     await setDesktopTestLocale(page, "zh-CN");
-    await page.getByLabel("管理密码", { exact: true }).fill("disposable calendar password");
-    await page.getByLabel("确认密码", { exact: true }).fill("disposable calendar password");
-    await page.getByRole("button", { name: /保存并继续/u }).click();
-    await page.getByRole("button", { name: /先只用本机/u }).click();
-    await page.getByRole("button", { name: "暂时跳过", exact: true }).click();
-    await page.getByRole("button", { name: "工作台", exact: true }).click();
-    await page.getByRole("button", { name: "创建工作台", exact: true }).click();
-    await page.getByLabel("名称", { exact: true }).fill("Calendar verification");
-    await page.getByLabel("工程名称", { exact: true }).fill("Calendar");
-    await page.getByLabel("职责范围", { exact: true }).fill("Synthetic schedule verification");
-    await page.getByLabel("人格摘要", { exact: true }).fill("Disposable test fixture.");
-    const workbenchResponse = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/workbenches");
-    await page.getByRole("button", { name: "保存工作台", exact: true }).click();
-    const workbench = await workbenchResponse;
-    expect(workbench.status()).toBe(201);
-    const { workbenchId } = await workbench.json() as { workbenchId: string };
+    await enterDesktop(page);
+    const workbenchResponse=page.waitForResponse(response=>response.request().method()==="POST"&& new URL(response.url()).pathname==="/api/v1/desktop-chat");
+    await createRoom(page,"Calendar verification");
+    const workbench=await workbenchResponse;
+    expect(workbench.ok()).toBe(true);
+    const {workbenchId}=await workbench.json() as {workbenchId:string};
     await expect.poll(() => page.evaluate(async id => {
       const response = await fetch(`/api/v1/workbenches/${encodeURIComponent(id)}`);
       if (!response.ok) return `HTTP ${String(response.status)}`;
       return (await response.json() as { workspace?: { status: string } }).workspace?.status;
     }, workbenchId), { timeout: 30_000 }).toBe("READY");
-    await page.getByRole("button", { name: "定时任务", exact: true }).click();
+    await feature(page,"定时任务");
     await page.getByRole("button", { name: "新建定时任务", exact: true }).click();
     await page.locator('.automation-editor select[name="workbenchId"]').selectOption(workbenchId);
     await page.getByLabel("名称", { exact: true }).fill("Calendar fixture");
@@ -53,9 +44,9 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     const created = await createdResponse;
     const creationCode = created.ok() ? undefined : (await created.json() as { code?: string }).code;
     expect(created.status(), `Automations create error code: ${creationCode ?? "none"}`).toBe(201);
-    const row = page.locator(".automation-row").filter({ hasText: "Calendar fixture" });
-    await expect(row.locator(".automation-plan-summary")).toContainText("08:00");
-    await expect(row.locator(".automation-plan-summary")).toContainText("14:00");
+    const row = page.locator(".scheduled-item").filter({ hasText: "Calendar fixture" });
+    await expect(row.locator(".row small")).toContainText("08:00");
+    await expect(row.locator(".row small")).toContainText("14:00");
     await row.getByRole("button", { name: "编辑", exact: true }).click();
     await expect(page.getByRole("checkbox", { name: "周三", exact: true })).toBeChecked();
     await page.getByRole("radio", { name: "每月", exact: true }).check();
@@ -73,9 +64,9 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     for (const locale of ["zh-CN", "en"] as const) {
       if (locale === "en") {
         await setDesktopTestLocale(page, locale);
-        await page.getByRole("button", { name: "Scheduled tasks", exact: true }).click();
+        await feature(page,"Schedules");
       }
-      await page.locator(".automation-row").getByRole("button", { name: locale === "en" ? "Edit" : "编辑", exact: true }).click();
+      await page.locator(".scheduled-item").getByRole("button", { name: locale === "en" ? "Edit" : "编辑", exact: true }).click();
       const editor = page.locator(".automation-editor");
       await expect(editor.locator(".automation-preview li")).toHaveCount(5);
       for (const width of [1280, 960, 768]) {

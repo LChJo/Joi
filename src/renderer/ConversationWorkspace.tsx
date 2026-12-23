@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowClockwiseIcon, ArrowLeftIcon, ArrowSquareOutIcon, DotsThreeIcon, FileTextIcon, FolderIcon, FolderOpenIcon, GitBranchIcon, GitCommitIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
+import { ArrowClockwiseIcon, ArrowLeftIcon, ArrowSquareOutIcon, CaretRightIcon, DotsThreeIcon, FileTextIcon, FolderIcon, FolderOpenIcon, GitBranchIcon, GitCommitIcon, MinusIcon, PlusIcon } from "@phosphor-icons/react";
 import { parse } from "diff2html";
 import { LineType } from "diff2html/lib/types";
 import type { ConversationDto, ConversationWorkspaceFileDto, ConversationWorkspaceOpenMode, GitCommandDto, GitCommandInput, GitWorkspaceDto, GitFileDto } from "../shared/conversations";
 import { ApiError, type DigitalLifeApi } from "./api";
+import { FileRowLabel } from "./ArtifactRow";
 import { t, useI18n } from "./i18n";
 import { randomUuid } from "./random-uuid";
 
@@ -66,9 +67,21 @@ function DiffView({ patch,sideBySide }: { patch: string;sideBySide: boolean }) {
   return <div className={`chat-diff ${sideBySide ? "side-by-side" : "unified"}`}>{files.map((file,index) => <section key={index}><strong>{file.newName}</strong>{file.blocks.map((block,i) => <div key={i}><pre className="chat-diff-header">{block.header}</pre>{sideBySide ? <div className="chat-diff-columns">{["old","new"].map(side => <table key={side}><tbody>{block.lines.filter(line => side === "old" ? line.type !== LineType.INSERT : line.type !== LineType.DELETE).map((line,j) => <tr className={`diff-${line.type}`} key={j}><td>{side === "old" ? line.oldNumber : line.newNumber}</td><td><pre>{line.content}</pre></td></tr>)}</tbody></table>)}</div> : <table><tbody>{block.lines.map((line,j) => <tr className={`diff-${line.type}`} key={j}><td>{line.oldNumber}</td><td>{line.newNumber}</td><td><pre>{line.content}</pre></td></tr>)}</tbody></table>}</div>)}</section>)}</div>;
 }
 
-export function ConversationWorkspace({ api,conversation,workbenchId,workbenchName }: { api: DigitalLifeApi;conversation: ConversationDto | null;workbenchId: string;workbenchName: string }) {
+interface WorkspaceProps {
+  drawer?: {directory:ReactNode;artifacts?:ReactNode};
+  api:DigitalLifeApi;
+  conversation:ConversationDto|null;
+  workbenchId:string;
+  workbenchName:string;
+}
+export function ConversationWorkspace(props:WorkspaceProps) {
+  return <GroupWorkspace key={props.workbenchId} {...props}/>;
+}
+function GroupWorkspace({api,conversation,workbenchId,workbenchName,drawer}:WorkspaceProps) {
   useI18n();
-  const [tab,setTab] = useState<Tab>("changes");
+  const [tab,setTab] = useState<Tab>(drawer?"files":"changes");
+  const [fileRefresh,reloadFiles]=useState(0);
+  const watchGit=!drawer || tab==="git" || tab==="changes";
   const [git,setGit] = useState<GitWorkspaceDto | null>(null);
   const [command,setCommand] = useState<GitCommandDto | null>(null);
   const [notice,setNotice] = useState<string | null>(null);
@@ -96,17 +109,21 @@ export function ConversationWorkspace({ api,conversation,workbenchId,workbenchNa
     catch (error) { if (token === epoch.current) fail(error); } finally { loading.current = false; }
   },[api,workbenchId,fail]);
   useEffect(() => {
-    const revision = ++epoch.current;let current = true;
-    const initial = setTimeout(() => { if (current) { setGit(null);setDiff(null);setFile(null);setDirectory("");setFiles([]);setCommand(null);setNotice(null);void refresh(); } },0);
-    const timer = setInterval(() => { if (current) void refresh(); },5_000);
-    return () => { current = false;epoch.current = revision + 1;clearTimeout(initial);clearInterval(timer); };
-  },[workbenchId,refresh]);
+    const revision=++epoch.current;
+    return () => { epoch.current=revision+1; };
+  },[]);
+  useEffect(()=>{
+    if(!watchGit) return;
+    const initial=setTimeout(()=>void refresh(),0);
+    const timer=setInterval(()=>void refresh(),5_000);
+    return ()=>{clearTimeout(initial);clearInterval(timer);};
+  },[watchGit,refresh]);
   useEffect(() => {
     if (!api.desktop || workbenchId === "" || tab !== "files") return;
     let current = true;
     void api.conversationFiles(workbenchId,directory).then(page => { if (current) setFiles(page.items); }).catch((error: unknown) => { if (current) fail(error); });
     return () => { current = false; };
-  },[api,workbenchId,directory,tab,fail]);
+  },[api,workbenchId,directory,tab,fail,fileRefresh]);
   useEffect(() => {
     if (!running || commandId === undefined) return;
     let current = true,fetching = false;
@@ -149,8 +166,14 @@ export function ConversationWorkspace({ api,conversation,workbenchId,workbenchNa
     try { const value = new URL(urlDraft);if (!["http:","https:"].includes(value.protocol) || value.username !== "" || value.password !== "") throw new Error("invalid_url");setUrl(value.toString());setNotice(null); }
     catch { setNotice(t("chat.invalidUrl")); }
   };
-  return <aside className="conversation-workspace" id="conversation-workspace"><header><FolderIcon /><strong>{t("chat.workspace")}</strong><small>{workbenchName}</small><button aria-label={t("chat.refresh")} className="icon-button" onClick={() => void refresh()} type="button"><ArrowClockwiseIcon /></button></header>
-    <nav aria-label={t("chat.workspace")}>{(["changes","git","browser","files"] as const).map(key => <button aria-current={tab === key ? "page" : undefined} key={key} onClick={() => { fileRequest.current++;setTab(key);setDiff(null);setFile(null);setNotice(null); }} type="button">{key === "changes" ? t("chat.changes") : key === "git" ? t("chat.git") : key === "browser" ? t("chat.browser") : t("chat.files")}{key === "changes" && changed.length > 0 ? <small>{changed.length}</small> : null}</button>)}</nav>
+  const tabs:Tab[]=drawer?["files","changes","git","browser"]:["changes","git","browser","files"];
+  return <aside className="conversation-workspace" id="conversation-workspace">{!drawer && <header><FolderIcon /><strong>{t("chat.workspace")}</strong><small>{workbenchName}</small><button aria-label={t("chat.refresh")} className="icon-button" onClick={() => void refresh()} type="button"><ArrowClockwiseIcon /></button></header>}
+    <nav aria-label={t("chat.workspace")}>{tabs.map(key => <button aria-current={tab === key ? "page" : undefined} key={key} onClick={() => { fileRequest.current++;setTab(key);setDiff(null);setFile(null);setNotice(null); }} type="button">{key === "changes" ? t("chat.changes") : key === "git" ? t("chat.git") : key === "browser" ? t("chat.browser") : t("chat.files")}{key === "changes" && changed.length > 0 ? <small>{changed.length}</small> : null}</button>)}{drawer && tab!=="browser" && <button className="workspace-refresh" aria-label={t("chat.refresh")} title={t("chat.refresh")} type="button" onClick={()=>{
+      setNotice(null);
+      if(tab==="files"){if(file)void previewFile(file.path);else reloadFiles(i=>i+1);}
+      else void refresh();
+    }}><ArrowClockwiseIcon/></button>}</nav>
+    {drawer?.directory}
     {notice === null ? null : <p className="chat-workspace-notice" role="status">{notice}</p>}
     <div className="chat-workspace-body">{diff !== null ? <><button className="chat-back" onClick={() => setDiff(null)} type="button"><ArrowLeftIcon />{t("chat.back")}</button><h3>{diff.path}</h3><div className="chat-view-switch"><button aria-pressed={!sideBySide} onClick={() => setSideBySide(false)} type="button">{t("chat.unified")}</button><button aria-pressed={sideBySide} onClick={() => setSideBySide(true)} type="button">{t("chat.sideBySide")}</button></div>{diff.truncated ? <p>{t("chat.truncated")}</p> : null}<DiffView patch={diff.patch} sideBySide={sideBySide} /></>
       : tab === "changes" ? <>
@@ -166,16 +189,27 @@ export function ConversationWorkspace({ api,conversation,workbenchId,workbenchNa
       : tab === "browser" ? <><form className="chat-browser-form" onSubmit={e => { e.preventDefault();openBrowser(); }}><input aria-label={t("chat.browserUrl")} onChange={e => setUrlDraft(e.target.value)} type="url" value={urlDraft} /><button aria-label={t("chat.open")} type="submit"><ArrowSquareOutIcon /></button></form><p className="chat-workspace-caption">{t("chat.browserHint")}</p>{url === "" ? <div className="chat-workspace-empty"><ArrowSquareOutIcon /></div> : <iframe className="chat-browser-frame" referrerPolicy="no-referrer" sandbox="allow-scripts allow-forms" src={url} title={t("chat.browser")} />}</>
       : !api.desktop ? <p className="chat-empty-note">{t("chat.desktopOnly")}</p>
         : tab === "files" ? <>
-          <button className="chat-back" disabled={directory === "" && file === null} onClick={() => {
+          {(!drawer || !!directory || file) && <button className="chat-back" disabled={directory === "" && file === null} onClick={() => {
             fileRequest.current++;
             setNotice(null);
             if (file !== null) setFile(null); else setDirectory(directory.split("/").slice(0,-1).join("/"));
-          }} type="button"><ArrowLeftIcon />{t("chat.back")}</button>
-          <small>{directory || t("chat.root")}</small>
+          }} type="button"><ArrowLeftIcon />{t("chat.back")}</button>}
+          {drawer && !directory && file===null ? <>{drawer.artifacts}<h3>{t("desk.groupFiles")}</h3></> : <small>{directory || t("chat.root")}</small>}
           {file === null ? <div className="chat-file-tree">
-            {files.length === 0 ? <p>{t("chat.emptyFiles")}</p> : files.map(f => <button key={f.path} onClick={() => {
-              if (f.directory) { fileRequest.current++;setDirectory(f.path); } else void previewFile(f.path);
-            }} type="button">{f.directory ? <FolderIcon /> : <FileTextIcon />}<span>{f.path.split("/").at(-1)}</span></button>)}
+            {files.length === 0 ? <p>{t("chat.emptyFiles")}</p> : files.map(f => {
+              const name = f.path.split("/").at(-1) ?? f.path;
+              return (
+                <button key={f.path} className={drawer ? "result-file" : undefined} onClick={() => {
+                  if (f.directory) { fileRequest.current++;setDirectory(f.path); } else void previewFile(f.path);
+                }} type="button">
+                  {drawer ? (
+                    <><FileRowLabel folder={f.directory} name={name} title={f.path} /><CaretRightIcon aria-hidden /></>
+                  ) : (
+                    <>{f.directory ? <FolderIcon /> : <FileTextIcon />}<span>{name}</span></>
+                  )}
+                </button>
+              );
+            })}
           </div> : <>
             <h3>{file.path}</h3>
             {file.unavailable === undefined ? <pre className="chat-file-preview">{file.text}</pre> : <>

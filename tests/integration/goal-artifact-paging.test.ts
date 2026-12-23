@@ -1,3 +1,4 @@
+import { SqliteDesktopChat } from "../../src/main/infrastructure/persistence/sqlite-desktop-chat.js";
 import { readFile } from "node:fs/promises";
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 import { createGoalEvidenceFixture } from "../support/goal-evidence-fixture.js";
@@ -110,7 +111,11 @@ describe("bounded goal artifact projection (AC-PERF-01 / AC-37 / AC-57)", () => 
       expect(repeated?.artifactCount).toBe(count + 1);
       expect(repeated?.artifacts).toEqual(goal?.artifacts);
       expect(probe.statements.filter(sql => /COUNT\(DISTINCT a.relative_path\)|WITH ranked AS/iu.test(sql))).toEqual([]);
-      const page = await fixture.reader.listGoalArtifacts("goal", {});
+      const report = new SqliteDesktopChat(fixture.database).read().reports[0];
+      expect(report?.hasFiles).toBe(true);
+      expect(JSON.stringify(report).length).toBeLessThan(15_000);
+      const page = await fixture.reader.listGoalArtifacts("goal", {resultId:report?.resultId ?? "missing"});
+      expect(page?.items).toEqual(goal?.artifacts);
       expect(page?.items).toHaveLength(2);
       expect(page?.nextCursor).toBeUndefined();
     } finally { await fixture.close(); }

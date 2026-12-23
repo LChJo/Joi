@@ -1,3 +1,4 @@
+import type { WorkMessageDelivery } from "../../application/partners/work-message-delivery.js";
 import type { AgentMessage, AgentTool } from "@joi-pi/pi-agent-core";
 import type { AgentSession, AgentSessionEvent, ExtensionFactory, SettingsManager } from "@joi-pi/pi-coding-agent";
 import { Type } from "typebox";
@@ -218,6 +219,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
   #userQuestions: PiUserQuestions | undefined;
   constructor(private readonly dependencies: {
     usage?: UsageRecorder; diagnostics?: RuntimeDiagnostics; maxWarmAgents?: number;
+    workMessages?: Pick<WorkMessageDelivery,"session">;
     readLeaderDirection?: (actionId:string,workId:string)=>{ revision:number;instructions:string } | undefined;
     contexts: WorkbenchExecutionContextReader; prompts: Pick<PartnerPromptStore, "read">;
     resolver: PiConfiguredModelResolver;
@@ -392,7 +394,8 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     });
     const queue = new PiObservationQueue(() => emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.pi.projection_degraded", { workId: request.workId }));
     const notify = (callback: (() => Promise<void>) | undefined,essential = false) => { if (callback !== undefined) queue.enqueue(() => isCurrent() ? latency.callback("live_event", "projection", callback) : Promise.resolve(),essential); };
-    const ordered = input.steering === undefined ? undefined : new NativeAgentEventProjector({ now: () => new Date() });
+    const channel=input.steering ?? (request.conversationId===undefined ? this.dependencies.workMessages?.session(request.actionId,request.workId):undefined);
+    const ordered = channel === undefined ? undefined : new NativeAgentEventProjector({ now: () => new Date() });
     const live = new LiveConversationPublisher(request.taskProjection, event => { ordered?.apply(event);notify(() => input.onEvent?.(event) ?? Promise.resolve(),event.type === "steering"); return Promise.resolve(); },
       trace => { notify(() => input.onToolTrace?.(trace) ?? Promise.resolve()); return Promise.resolve(); },
       value => { notify(() => input.onThinking?.(value) ?? Promise.resolve()); return Promise.resolve(); }, request.actionId);
@@ -436,7 +439,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
     let completedToolTurn = false;
     let workContinuationRetryUsed = false;
     const firstEntry = active.sessionManager.getEntryCount();
-    const steering = input.steering === undefined ? undefined : new PiConversationSteering(active,firstEntry,(turnId,text) => { void live.steering(turnId,text); },input.signal);
+    const steering = channel === undefined ? undefined : new PiConversationSteering(active,firstEntry,(turnId,text) => { void live.steering(turnId,text); },input.signal);
     let disconnectSteering: (() => Promise<void>) | undefined;
     const finishSteering = async (success: boolean) => {
       const disconnect = disconnectSteering;disconnectSteering = undefined;
@@ -506,7 +509,7 @@ export class PiPartnerEngineRuntime implements PartnerEngineRuntime {
       });
     };
     const unsubscribe = active.subscribe(event => {
-      if (event.type === "agent_start" && steering !== undefined && disconnectSteering === undefined) disconnectSteering = input.steering?.connect(steering.offer);
+      if (event.type === "agent_start" && steering !== undefined && disconnectSteering === undefined) disconnectSteering = channel?.connect(steering.offer);
       if (event.type === "entry_appended" || event.type === "message_start" || event.type === "turn_end" || event.type === "agent_settled") steering?.reconcile();
       if (event.type === "turn_end" || event.type === "agent_settled") reconcileQuestionResults();
       if (event.type === "tool_execution_start" || event.type === "tool_execution_end") latency.event(event);

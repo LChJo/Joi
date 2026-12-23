@@ -1,3 +1,4 @@
+import {enterDesktop,feature} from "./desktop-helpers";
 import { setDesktopTestLocale } from "./locale";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -50,18 +51,14 @@ test("the advanced limits preserve custom sizes and a numeric Pi compaction thre
   try {
     const window = await application.firstWindow();
     await setDesktopTestLocale(window, "zh-CN");
-    await window.getByLabel("管理密码").fill("correct horse battery staple");
-    await window.getByLabel("确认密码").fill("correct horse battery staple");
-    await window.getByRole("button", { name: /保存并继续/ }).click();
-    await window.getByRole("button", { name: /先只用本机/ }).click();
-    await window.getByRole("button", { name: "暂时跳过" }).click();
+    await enterDesktop(window);
 
     seedSizedSource(await application.evaluate(({ app }) => app.getPath("userData")));
     await window.reload();
 
     await window.setViewportSize({ height: 900, width: 1280 });
-    await window.getByRole("button", { exact: true, name: "设置" }).click();
-    await window.getByRole("button", { name: "添加网络" }).click();
+    await feature(window,"设置");
+    await window.getByRole("button", { name: "添加连接" }).click();
     const choices = window.locator(".model-source-choices").getByRole("button");
     await expect(choices).toHaveCount(9);
     const heights = await choices.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));

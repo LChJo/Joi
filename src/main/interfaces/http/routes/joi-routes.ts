@@ -130,8 +130,10 @@ export const JOI_READ_ROUTES: RouteDefinition[] = [
       const service = joiHomeFeedService(ctx.dependencies);
       if (service.listGoalArtifacts === undefined) throw new HttpError("joi_home_feed_unavailable", "Goal artifacts are unavailable.", 503);
       const cursor = ctx.url.searchParams.get("cursor");
+      const resultId=ctx.url.searchParams.get("resultId");
       const page = await service.listGoalArtifacts(decodeURIComponent((match as RegExpExecArray)[1] ?? ""), {
         limit: Number(ctx.url.searchParams.get("limit") ?? "20"), ...(cursor === null ? {} : { cursor }),
+        ...(resultId === null ? {} : { resultId }),
       });
       if (page === null) throw new HttpError("goal_not_found", "Goal was not found.", 404);
       sendJson(ctx.response, 200, page);
@@ -169,7 +171,14 @@ export const JOI_WRITE_ROUTES: RouteDefinition[] = [
       const body=await readJson(ctx.request);
       const service=joiInboxService(ctx.dependencies);
       if(!service.interject)throw new HttpError('goal_interjection_unavailable','Interjections are unavailable.',503);
-      sendJson(ctx.response,202,await service.interject({goalInputId:decodeURIComponent((match as RegExpExecArray)[1]??''),idempotencyKey:key,text:stringField(body,'text')}));
+      const target = body.partnerId === undefined ? undefined : {
+        partnerId: stringField(body, "partnerId"),
+        ...(body.workId !== undefined ? { workId: stringField(body, "workId") } : {}),
+        ...(body.runId !== undefined ? { runId: stringField(body, "runId") } : {}),
+      };
+      sendJson(ctx.response,202,await service.interject({goalInputId:decodeURIComponent((match as RegExpExecArray)[1]??''),idempotencyKey:key,text:stringField(body,'text'),
+        ...(body.attachmentIds!==undefined?{attachmentIds:optionalStringArray(body,"attachmentIds")??[]}:{}),
+        ...(body.whenPaused===true?{whenPaused:true}:{}), ...(target ? { target } : {})}));
     },
   },
   {
@@ -281,6 +290,9 @@ export const JOI_WRITE_ROUTES: RouteDefinition[] = [
     handle: async (ctx, match) => {
       const body = await readJson(ctx.request);
       const retried = await joiInboxService(ctx.dependencies).retry({
+        ...(body.attachmentIds!==undefined?{attachmentIds:optionalStringArray(body,"attachmentIds")??[]}:{}),
+        ...(typeof body.requestId === "string" ? {requestId:body.requestId}:{}),
+        ...(typeof body.partnerId === "string" ? {partnerId:body.partnerId}:{}),
         inputId: decodeURIComponent((match as RegExpExecArray)[1] ?? ""),
         ...(typeof body.text === "string" ? { text: body.text } : {}),
       });

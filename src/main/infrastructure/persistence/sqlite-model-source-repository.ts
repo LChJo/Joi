@@ -122,6 +122,12 @@ function mapRow(row: Row): ModelSourceRecord {
 export class SqliteModelSourceRepository implements ModelSourceRepository {
   constructor(private readonly database: TransactionalDatabase) {}
 
+  readonly #ready=new Set<()=>void>();
+  watchReady(listener:()=>void) {
+    this.#ready.add(listener);
+    return ()=>{this.#ready.delete(listener);};
+  }
+
   async enqueueRecovery(input: OutboxInput): Promise<void> {
     this.database.transaction(connection => {
       connection.prepare(`INSERT INTO outbox (outbox_id, kind, payload_json, status, attempt_count, available_at, created_at)
@@ -192,7 +198,7 @@ export class SqliteModelSourceRepository implements ModelSourceRepository {
   }
 
   async saveHealthIfCurrent(record: ModelSourceRecord, expected: ModelSourceHealthRevision): Promise<boolean> {
-    return this.database.transaction((connection) => {
+    const committed=this.database.transaction((connection) => {
       const updated = connection.prepare(`UPDATE model_sources
         SET status = ?, updated_at = ?
         WHERE source_id = ?
@@ -217,6 +223,10 @@ export class SqliteModelSourceRepository implements ModelSourceRepository {
       );
       return true;
     });
+    if(committed && record.source.status==="READY" && expected.sourceStatus!=="READY") {
+      for(const listener of this.#ready)listener();
+    }
+    return committed;
   }
 
   async recordToolProof(input: { modelRevisionId: string; provenAt: string; sourceRevisionId: string }): Promise<void> {

@@ -85,7 +85,8 @@ void main() {
       'goal': {'completionSummary': '评估结果'},
     });
     await tester.pumpAndSettle();
-    expect(find.text('执行记录'), findsOneWidget);
+    expect(find.text('执行记录'), findsNothing);
+    expect(find.text('2 · 核对指定批次'), findsNothing);
     final history = find.text('需求变更');
     expect(history, findsOneWidget);
     expect(find.text('已保存的评估要求'), findsNothing);

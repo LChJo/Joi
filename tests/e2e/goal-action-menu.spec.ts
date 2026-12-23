@@ -28,7 +28,7 @@ app.whenReady().then(()=>{const w=new BrowserWindow({width:1024,height:720,useCo
           <div class="joi-goal-row">
             <button class="joi-goal-open" type="button">
               <span class="workbench-orb">归</span>
-              <span class="joi-goal-copy"><small>归档工程</small><strong class="joi-goal-title">一个已经完成的目标</strong><span class="joi-goal-progress"><i>2 Agent · 1 工作完成</i></span></span>
+              <span class="joi-goal-copy"><small>归档工程</small><strong class="joi-goal-title">一个已经完成的目标</strong><span class="joi-goal-progress"><i>2 位伙伴 · 1 工作完成</i></span></span>
             </button>
             <div class="joi-goal-side">
               <span class="joi-goal-status completed">已完成</span>

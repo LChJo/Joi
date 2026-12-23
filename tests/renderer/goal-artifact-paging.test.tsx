@@ -36,7 +36,10 @@ it("represents a large legacy folder with one Explorer action without mounting i
   const { container, dialog } = await open(goal(files(3_000)));
   expect(within(dialog).getByText("Published result")).toBeVisible();
   expect(container.querySelectorAll(".agent-artifact")).toHaveLength(1);
-  expect(within(dialog).getByText(/3000 个文件$/u)).toBeVisible();
+  const folder = within(dialog).getByRole("button", { name: "打开产物 deliverables" });
+  expect(folder).toHaveClass("result-file");
+  expect(within(folder).getByText("3000 个文件")).toBeVisible();
+  expect(folder.querySelectorAll("svg")).toHaveLength(2);
   expect(within(dialog).getByRole("button", { name: "打开产物 deliverables" })).toBeVisible();
   expect(screen.queryByText("file-0.json")).toBeNull();
   expect(container.querySelectorAll("details.agent-artifact-group")).toHaveLength(0);

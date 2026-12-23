@@ -1,10 +1,12 @@
-import type { JoiAcceptedMessageDto } from "../../../shared/joi.js";
+import type { InterjectionTarget, GoalSupplementOptions, JoiRetryOptions, JoiAcceptedMessageDto } from "../../../shared/joi.js";
 import { DomainError } from "../../domain/errors.js";
 import type { JoiInboxRecord, JoiInboxRepository } from "../ports/joi-inbox.js";
 import { emitRuntimeDiagnostic, type RuntimeDiagnostics } from "../ports/runtime-diagnostics.js";
 import type { Clock, IdGenerator } from "../ports/runtime-store.js";
 import type { PartnerRegistryService } from "../partners/partner-registry-service.js";
 import { normalizeJoiFailureReasonCode, suggestedActionForJoiInputFailure } from "./joi-input-failure.js";
+
+import type { ChatDispatch } from "../ports/desktop-chat.js";
 
 export class JoiInboxService {
   constructor(private readonly dependencies: {
@@ -13,9 +15,10 @@ export class JoiInboxService {
     ids: IdGenerator;
     partners?: Pick<PartnerRegistryService, "inspect">;
     repository: JoiInboxRepository;
+    workMessages?: {notify(runId:string):void};
   }) {}
 
-  async accept(input: { attachmentIds?: string[]; workbenchId?: string; idempotencyKey: string; text: string }): Promise<JoiAcceptedMessageDto> {
+  async accept(input: { attachmentIds?: string[]; workbenchId?: string; idempotencyKey: string; text: string; dispatch?:ChatDispatch }): Promise<JoiAcceptedMessageDto> {
     const body = input.text.trim();
     const idempotencyKey = input.idempotencyKey.trim();
     if (body.length === 0 || body.length > 32_000) throw new DomainError("joi_message_invalid", "Message is invalid.");
@@ -37,7 +40,7 @@ export class JoiInboxService {
       inputId: this.dependencies.ids.next("input"),
       status: "PENDING",
       updatedAt: now,
-    });
+    }, input.dispatch);
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.input.accepted", {
       attachmentCount: attachmentIds.length,
       workbenchBound: record.workbenchId !== undefined,
@@ -50,11 +53,13 @@ export class JoiInboxService {
     return (await this.dependencies.repository.list()).map(toDto);
   }
 
-  async interject(input:{goalInputId:string;idempotencyKey:string;text:string}) {
+  async interject(input:GoalSupplementOptions & {goalInputId:string;idempotencyKey:string;text:string;target?:InterjectionTarget}) {
     const text=input.text.trim(), key=input.idempotencyKey.trim(), goalId=input.goalInputId.trim();
     if(!goalId||goalId.length>160||!text||text.length>8000||!key||key.length>240)throw new DomainError('goal_interjection_invalid','An interjection must contain 1 to 8000 characters and a valid idempotency key.');
     if(!this.dependencies.repository.interject)throw new DomainError('goal_interjection_unavailable','Interjections are unavailable.');
-    return this.dependencies.repository.interject({goalInputId:goalId,interjectionId:this.dependencies.ids.next('interjection'),idempotencyKey:key,text});
+    const receipt=await this.dependencies.repository.interject({goalInputId:goalId,interjectionId:this.dependencies.ids.next('interjection'),idempotencyKey:key,text,...(input.attachmentIds?.length?{attachmentIds:input.attachmentIds}:{}),...(input.whenPaused ? {whenPaused:true}:{}),...(input.target ? { target: input.target } : {})});
+    if(receipt.target?.runId && !receipt.deferred) this.dependencies.workMessages?.notify(receipt.target.runId);
+    return receipt;
   }
 
   async listInterjections(goalInputId:string,page:{limit?:number;cursor?:string}={}) {
@@ -197,12 +202,15 @@ export class JoiInboxService {
     return toDto(record);
   }
 
-  async retry(input: { inputId: string; text?: string }): Promise<JoiAcceptedMessageDto> {
+  async retry(input: { inputId: string } & JoiRetryOptions): Promise<JoiAcceptedMessageDto> {
     const inputId = input.inputId.trim();
     if (inputId.length === 0 || inputId.length > 160) throw new DomainError("joi_input_invalid", "joi input is invalid.");
     const text = typeof input.text === "string" ? input.text.trim() : "";
     if (text.length > 8_000) throw new DomainError("joi_retry_invalid", "Supplementary text is too long.");
-    const record = await this.dependencies.repository.retry(inputId, { ...(text === "" ? {} : { text }) });
+    if(!text && input.attachmentIds?.length) throw new DomainError("joi_retry_invalid","Include the follow-up message.");
+    const record = await this.dependencies.repository.retry(inputId, text === "" ? {} : { text,
+      ...(input.attachmentIds?.length ? {attachmentIds:input.attachmentIds}:{}),
+      ...(input.requestId ? {requestId:input.requestId}:{}),...(input.partnerId ? {partnerId:input.partnerId}:{}) });
     if (record === null) throw new DomainError("joi_retry_unavailable", "This goal cannot be continued right now.");
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.input.retried", {
       inputId: record.inputId,

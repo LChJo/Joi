@@ -9,6 +9,35 @@ const base = {
 };
 
 describe("joi system prompt", () => {
+  it("AC-46/53 keeps scheduling and recovery instructions out of unrelated phases", () => {
+    const initial = buildJoiSystemPrompt({ ...base, initialSourceChars: 9 });
+    expect(initial).toContain("sourceRevision=1, UTF-16 start=0 end=9");
+    expect(initial).toContain("goal_update_requirements");
+    expect(initial).toContain("acceptanceChecks");
+    expect(initial).not.toContain("goal_resume exactly once");
+    expect(initial).not.toContain("For RESULT_CONTINUE");
+    const decision = buildJoiSystemPrompt({ ...base, compactSynthesis: true, synthesisInstructions: "SETTLE" });
+    expect(decision).toContain("SETTLE");
+    expect(decision).toContain("independent review");
+    expect(decision).toContain("personal approval");
+    expect(decision).toContain("RESULT_CONTINUE");
+    expect(decision).toContain("not proof of an empty result");
+    expect(decision).not.toContain("partner_create");
+    expect(decision).not.toContain("harness_chart_path");
+    expect(decision).not.toContain("workbench_bind_workspace");
+    expect(decision).not.toContain("goal_update_requirements");
+  });
+
+  it("AC-46/53 dispatches a clear lookup by outcome and checks coverage without inventing a procedure", () => {
+    const prompt = buildJoiSystemPrompt(base);
+    expect(prompt).toContain("one mandatory DELIVERABLE");
+    expect(prompt).toContain("one short sentence");
+    expect(prompt).toContain("查当前待办");
+    expect(prompt).toContain("BODY_PRESENT alone cannot prove coverage");
+    expect(prompt).toContain("do not require a process report");
+    expect(prompt.indexOf("one mandatory DELIVERABLE")).toBeLessThan(prompt.indexOf("Start a goal map"));
+  });
+
   it("makes goal convergence a leading instruction rather than a new execution gate", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt.indexOf("Current goal first")).toBeGreaterThan(0);

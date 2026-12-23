@@ -1,3 +1,5 @@
+import {reply,configure,connectModel,type Block} from "./desktop-model";
+import type { DesktopChatDto } from "../../src/shared/desktop-chat";
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import path from "node:path";
@@ -5,34 +7,21 @@ import { DatabaseSync } from "node:sqlite";
 import type { JoiGoalCardDto } from "../../src/shared/joi";
 import type { GoalResultDto } from "../../src/shared/goal-results";
 import { enqueueGoalResultSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-result-synthesis.js";
-import { waitForDesktopTestReady } from "./locale";
+import { setDesktopTestLocale, waitForDesktopTestReady } from "./locale";
 
 const scenarios = [
   { request: "Synthetic explicit delivery check", answer: "Confirmed explicit delivery is complete.", repair: false },
   { request: "Synthetic empty final delivery check", answer: "Confirmed repaired delivery is complete.", repair: true },
 ] as const;
+const separateRequest="请分别交付，写周刊开头，设计封面构图。不对外发送。";
+const parts=[{request:"写周刊开头",answer:"开头从一次三人接力写稿讲起。",repair:false},{request:"设计封面构图",answer:"封面用一页纸连接三位作者。",repair:false}] as const;
 const progress = "Synthetic progress before verification.";
 const shadowId = "synthetic-shadow-goal";
 const shadowAnswer = "The synthetic read result satisfies the declared scope.";
 
-type Block = { type: "text"; text: string } | { type: "tool_use"; name: string; input: Record<string, unknown>; id: string };
-
-function reply(response: ServerResponse, sequence: number, blocks: Block[]) {
-  response.writeHead(200, { "Content-Type": "text/event-stream" });
-  const send = (event: Record<string, unknown>) => response.write(`event: ${String(event.type)}\ndata: ${JSON.stringify(event)}\n\n`);
-  send({ type: "message_start", message: { id: `synthetic-message-${String(sequence)}`, type: "message", role: "assistant", model: "synthetic-joi", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } });
-  for (const [index, block] of blocks.entries()) {
-    send({ type: "content_block_start", index, content_block: block.type === "text" ? { type: "text", text: "" } : { type: "tool_use", id: block.id, name: block.name, input: {} } });
-    send({ type: "content_block_delta", index, delta: block.type === "text" ? { type: "text_delta", text: block.text } : { type: "input_json_delta", partial_json: JSON.stringify(block.input) } });
-    send({ type: "content_block_stop", index });
-  }
-  send({ type: "message_delta", delta: { stop_reason: blocks.some(block => block.type === "tool_use") ? "tool_use" : "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } });
-  send({ type: "message_stop" });
-  response.end();
-}
-
 async function startModel() {
   const counts = new Map<string, number>();
+  const channel={group:"",creates:0,asks:0};
   const repairTools: string[] = [];
   const unexpected: string[] = [];
   let sequence = 0;
@@ -46,9 +35,22 @@ async function startModel() {
       for await (const chunk of request) chunks.push(Buffer.from(chunk as Uint8Array));
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { messages?: unknown; tools?: { name: string }[] };
       const history = JSON.stringify(body.messages ?? []);
-      const scenario = scenarios.find(item => history.includes(item.request));
+      const scenario = scenarios.find(item => history.includes(item.request)) ?? parts.find(item=>history.replaceAll(separateRequest,"").includes(item.request));
       sequence++;
       const tool = (name: string, input: Record<string, unknown>): Block => ({ type: "tool_use", name, input, id: `synthetic-tool-${String(sequence)}` });
+      if(body.tools?.some(t=>t.name==="create_group")){
+        if(history.includes(separateRequest)){
+          reply(response,sequence,[tool("start_task",{workbenchId:channel.group,taskTitle:"周刊",
+            deliverables:parts.map((item,i)=>({taskTitle:i?"封面构图":"周刊开头",excerpt:item.request}))})]);
+        }else if(history.includes("Synthetic explicit delivery check")){
+          channel.asks++;
+          reply(response,sequence,[tool("ask_user",{text:"这次准备给哪些读者？",taskTitle:"读者提纲",options:["编辑","读者"],workbenchId:channel.group})]);
+        }else if(history.includes("新建一个群") || body.tools.length===1){
+          channel.creates++;
+          reply(response,sequence,[tool("create_group",{groupTitle:body.tools.length===1?"编辑部样刊":"采访组",scope:"编辑安排",partnerIds:["scenario_starter_lime"]})]);
+        }else reply(response,sequence,[tool("reply",{text:"可以先确定读者。"})]);
+        return;
+      }
       if (history.includes(shadowId)) {
         if (history.includes("Harness review: assess")) {
           shadowReviewCalls++;
@@ -84,33 +86,9 @@ async function startModel() {
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
   if (address === null || typeof address === "string") throw new Error("synthetic_model_not_listening");
-  return { url: `http://127.0.0.1:${String(address.port)}`, counts, repairTools, unexpected, releaseReview,
+  return { url: `http://127.0.0.1:${String(address.port)}`, counts,channel, repairTools, unexpected, releaseReview,
     shadowCalls: () => ({ synthesis: shadowSynthesisCalls, review: shadowReviewCalls }),
     close: () => { releaseReview(); server.closeAllConnections(); return new Promise<void>(resolve => server.close(() => resolve())); } };
-}
-
-async function configure(page: Page, baseUrl: string) {
-  return page.evaluate(async url => {
-    const bridge = window.digitalLifeDesktop;
-    if (bridge === undefined) throw new Error("desktop_bridge_missing");
-    const grant = await bridge.createBootstrapNonce();
-    const origin = (await bridge.getRuntimeInfo()).apiOrigin;
-    const bootstrap = await fetch(`${origin}/api/v1/auth/bootstrap`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ nonce: grant.nonce }) });
-    if (!bootstrap.ok) throw new Error("bootstrap_failed");
-    const { csrfToken } = await bootstrap.json() as { csrfToken: string };
-    const post = async (route: string, body: object) => {
-      const response = await fetch(`${origin}/api/v1${route}`, { method: "POST", headers: { "content-type": "application/json", "x-csrf-token": csrfToken }, body: JSON.stringify(body) });
-      if (!response.ok) throw new Error(`setup_failed:${route}:${String(response.status)}`);
-      return response.status === 204 ? undefined : response.json() as Promise<unknown>;
-    };
-    await post("/auth/setup", { password: "Disposable delivery check password" });
-    const source = await post("/model-sources", { kind: "generic-openai", protocol: "anthropic", accessMode: "custom", displayName: "Synthetic delivery model", modelId: "synthetic-joi", baseUrl: url, apiKey: "disposable-fixture-key", thinkingEffort: "off" }) as { sourceId: string };
-    const validated = await post(`/model-sources/${source.sourceId}/validate`, {}) as { status: string; reasonCode?: string };
-    if (validated.status !== "READY") throw new Error(`model_validation_failed:${validated.reasonCode ?? "unknown"}`);
-    const workbench = await post("/workbenches", { name: "Synthetic delivery", personaSummary: "Return the confirmed result", projectLabel: "Synthetic checks", scopeSummary: "Disposable local verification" }) as { workbenchId: string };
-    const partner = await post("/partners", { kind: "local-pi", displayName: "Synthetic evidence partner", capabilities: [], skills: [], tools: [] }) as { partnerRevisionId: string };
-    return { workbenchId: workbench.workbenchId, partnerRevisionId: partner.partnerRevisionId };
-  }, baseUrl);
 }
 
 async function submit(page: Page, text: string, workbenchId: string) {
@@ -153,7 +131,16 @@ test("the actual desktop runtime delivers explicit and repaired answers, not too
       expect(body).toBe(scenario.answer);
       expect(body).not.toContain(progress);
       expect(model.counts.get(scenario.request)).toBe(scenario.repair ? 5 : 3);
-      await expect(page.locator(".joi-goal-result-preview").filter({ hasText: scenario.answer })).toBeVisible({ timeout: 15_000 });
+      const receipt=page.locator(".home-report").filter({hasText:scenario.answer});
+      await expect(receipt).toBeVisible({timeout:15_000});
+      await receipt.locator(".flow-result").click();
+      await expect(page.locator(".desk-report")).toContainText(scenario.answer);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".desk-report")).toHaveCount(0);
+      await receipt.locator(".receipt-head").click();
+      await expect(page.locator(".group-turn .result-copy").filter({hasText:scenario.answer})).toBeVisible();
+      await page.locator(".pinned").click();
+      await expect(receipt).toHaveCount(1);
     }
     expect(model.repairTools).toContain("goal_read_inputs");
     expect(model.repairTools).not.toContain("turn_complete");
@@ -219,15 +206,27 @@ test("the default desktop exposes the current result and requires an explicit ap
       expect((await readGoal())?.status).not.toBe("COMPLETED");
       expect((await readGoal())?.completionSummary).toBe(shadowAnswer);
       expect(database.prepare("SELECT status FROM joi_harness_maps WHERE goal_input_id=?").get(shadowId)?.status).toBe("ACTIVE");
+      await page.locator("#rail .group-item .group").filter({hasText:"Synthetic delivery"}).click();
       const card = page.locator(".user-question-form").filter({ has: page.getByRole("radio", { name: "批准当前结果 / Approve" }) }).first();
       await expect(card).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator(".joi-goal-result-preview").filter({ hasText: shadowAnswer })).toBeVisible();
+      await expect(page.locator(".desk-question")).toContainText(shadowAnswer);
+      expect(database.prepare("SELECT count(*) AS total, count(CASE WHEN source_key LIKE 'turn:%' THEN 1 END) AS direct FROM joi_goal_result_history WHERE goal_input_id=?").get(shadowId)).toEqual({total:0,direct:0});
+      await expect(page.locator(".group-turn .flow-result")).toHaveCount(0);
+      await page.screenshot({path:"tmp/desktop-review/desktop-approval.png",animations:"disabled"});
       await card.getByRole("radio", { name: "批准当前结果 / Approve" }).check();
       await card.locator("button[type=submit]").click();
       await expect.poll(async () => (await readGoal())?.status, { timeout: 30_000 }).toBe("COMPLETED");
       expect(database.prepare("SELECT json_extract(payload_json,'$.answer.source') AS source,json_extract(payload_json,'$.answer.selectedOptionIds[0]') AS selection FROM user_questions WHERE scope_id=?").get(shadowId))
         .toEqual({ source: "USER", selection: "approve" });
       expect(database.prepare("SELECT COUNT(*) AS n FROM work_items WHERE input_id=?").get(shadowId)?.n).toBe(1);
+      expect(database.prepare("SELECT COUNT(*) AS n FROM joi_goal_result_history WHERE goal_input_id=?").get(shadowId)?.n).toBe(1);
+      await expect(page.locator(".group-turn .flow-result")).toHaveCount(1);
+      await page.locator(".group-turn .flow-result").click();
+      await expect(page.locator(".desk-report")).toContainText(shadowAnswer);
+      await page.locator(".pinned").click();
+      await expect(page.locator(".home-report")).toHaveCount(1);
+      await page.locator(".home-report .flow-result").click();
+      await expect(page.locator(".desk-report")).toContainText(shadowAnswer);
     } finally { database.close(); }
   } finally { try { await application.close(); } finally { await model.close(); } }
 });
@@ -261,4 +260,84 @@ test("the default desktop policy settles the same verified read snapshot without
       expect(database.prepare("SELECT COUNT(*) AS n FROM joi_inbox_messages WHERE goal_input_id=? AND input_id LIKE 'joi_harness_review:%'").get(shadowId)?.n).toBe(0);
     } finally { database.close(); }
   } finally { model.releaseReview(); try { await application.close(); } finally { await model.close(); } }
+});
+
+test("J02 J13–15 J18 J28 creates groups through both model paths, then answers a bound home question and opens its result in both feeds",async()=>{
+  test.setTimeout(105_000);
+  const model=await startModel();
+  const app=await electron.launch({args:["."],env:{...process.env,JOI_TEST:"1"}})
+    .catch(async(error:unknown)=>{await model.close();throw error;});
+  try{
+    const page=await app.firstWindow({timeout:60_000});
+    page.setDefaultTimeout(12_000);
+    await setDesktopTestLocale(page,"zh-CN");
+    await waitForDesktopTestReady(page);
+    await connectModel(page,model.url);
+    await page.reload();
+    await page.setViewportSize({width:1440,height:920});
+    const input=page.locator("#text");
+    const send=async(text:string)=>{await input.fill(text);await input.press("Enter");};
+    const state=()=>page.evaluate(async()=>{
+      const snapshot=await (await fetch("/api/v1/desktop-chat")).json() as DesktopChatDto;
+      return {groups:snapshot.groups.map(group=>({id:group.workbenchId,name:group.name})),
+        goals:snapshot.goals.map(goal=>({group:goal.workbenchId,title:goal.title})),
+        receipts:snapshot.messages.map(item=>item.kind)};
+    });
+    await page.locator(".start-chat").click();
+    await send("整理本周样刊，对照来稿和选题。");
+    await expect(page.locator(".room-title")).toContainText("编辑部样刊");
+    expect((await state()).receipts).toEqual([]);
+    await send("帮我新建一个群，专门做采访");
+    const receipt=page.locator(".receipt-head").filter({hasText:"采访组"});
+    await expect(receipt).toBeVisible();
+    await expect(page.locator(".room-title")).toContainText("编辑部样刊");
+    await receipt.click();
+    await expect(page.locator(".room-title")).toContainText("采访组");
+    const created=await state();
+    expect(created.groups.map(group=>group.name).sort()).toEqual(["采访组","编辑部样刊"].sort());
+    expect(created.goals).toHaveLength(0);
+    expect(created.receipts).toEqual(["created"]);
+    model.channel.group=created.groups.find(g=>g.name==="采访组")?.id??"";
+    expect(model.channel.group).not.toBe("");
+    await page.locator(".pinned").click();
+    await send("选题前先想什么？");
+    await expect(page.locator(".home-turn").filter({hasText:"可以先确定读者。"})).toBeVisible();
+    await send(scenarios[0].request);
+    const card=page.locator(".joi-question");
+    await expect(card).toContainText("采访组");
+    await card.getByRole("button",{name:"编辑"}).click();
+    await card.locator("textarea").fill("保留采访主题");
+    await input.fill("另外的草稿");
+    await page.screenshot({path:"tmp/desktop-review/desktop-ask.png",animations:"disabled"});
+    await card.getByRole("button",{name:"回答并继续"}).click();
+    await expect(input).toHaveValue("另外的草稿");
+    await expect(card).toHaveCount(0);
+    await expect(page.locator(".home-report")).toContainText(scenarios[0].answer,{timeout:40_000});
+    expect(model.channel).toMatchObject({creates:2,asks:1});
+    const snapshot=await state();
+    expect(snapshot.goals).toEqual([{group:model.channel.group,title:"读者提纲"}]);
+    expect(snapshot.receipts).toEqual(["created","reply","ask","dispatched"]);
+    await page.screenshot({path:"tmp/desktop-review/desktop-receipt.png",animations:"disabled"});
+    await page.locator(".home-report .receipt-head").click();
+    await expect(page.locator(".room-title")).toContainText("采访组");
+    await expect(page.locator(".group-turn .result-copy")).toHaveText(scenarios[0].answer);
+    await expect(page.locator(".group-turn").filter({hasText:"保留采访主题"})).toHaveCount(1);
+    await page.locator(".group-turn .flow-result").click();
+    await expect(page.locator(".desk-report")).toContainText(scenarios[0].answer);
+    await page.screenshot({path:"tmp/desktop-review/desktop-report.png",animations:"disabled"});
+    await page.locator(".desk-report").getByRole("button",{name:"回到对话",exact:true}).click();
+    await expect(page.locator(".desk-report")).toHaveCount(0);
+    await page.locator(".pinned").click();
+    await expect(input).toHaveValue("另外的草稿");
+    await send(separateRequest);
+    const tasks=page.locator(".receipt").filter({hasText:"封面构图"}).filter({hasText:"周刊开头"});
+    await expect(tasks.locator(".receipt-row")).toHaveCount(2);
+    await expect(page.locator(".mine").filter({hasText:separateRequest})).toHaveCount(1);
+    await page.screenshot({path:"tmp/desktop-review/desktop-parallel.png",animations:"disabled"});
+    for(const part of parts)await expect(page.locator(".home-report").filter({hasText:part.answer})).toHaveCount(1,{timeout:40_000});
+    await tasks.locator(".receipt-row").last().click();
+    await expect(page.getByRole("tab",{name:/封面构图/u})).toHaveAttribute("aria-selected","true");
+    await expect(page.locator(".group-turn .result-copy")).toHaveText(parts[1].answer);
+    await expect(page.locator(".group-turn").filter({hasText:parts[0].answer})).toHaveCount(0);
+  }finally{try{await app.close();}finally{await model.close();}}
 });

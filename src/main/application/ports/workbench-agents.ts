@@ -17,6 +17,7 @@ export interface WorkbenchToolTraceRevealInput {
 }
 
 export interface WorkbenchAgentConversationQuery {
+  runId?: string;
   agentId: string;
   workbenchId: string;
   goalId?: string;

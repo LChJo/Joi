@@ -68,6 +68,19 @@ function rowOf(element: HTMLElement): HTMLElement {
 }
 
 describe("AutomationPanel", () => {
+  it("J07 presents schedules as group rows and preserves the full actions in details",async()=>{
+    const {api,runAutomationNow}=mockApi();
+    render(<AutomationPanel api={api} groupList={[{workbenchId:"workbench_1",name:"产品工作",scopeSummary:"",partnerIds:["scenario_starter_lime"],updatedAt:routine.createdAt,archived:false}]}/>);
+    const title=await screen.findByText("早间检查");
+    const row=rowOf(title);
+    expect(screen.getByRole("heading",{name:"按本机时间运行"})).toBeVisible();
+    expect(within(row).getByText(/产品工作/u)).toBeVisible();
+    expect(within(row).getByRole("button",{name:"编辑"})).toBeVisible();
+    fireEvent.click(title);
+    const trigger=within(row).getByRole("button",{name:"立即执行"});
+    fireEvent.click(trigger);
+    await waitFor(()=>expect(runAutomationNow).toHaveBeenCalledWith("routine_1"));
+  });
   it("preserves minute intervals that cannot be represented as whole hours", async () => {
     const fixture = mockApi();
     fixture.listAutomations.mockResolvedValue({ items: [{ ...routine, frequency: {

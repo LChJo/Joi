@@ -106,6 +106,7 @@ export interface JoiCoordinatorStore {
     reviewReplaySafe?: boolean;
   }): Promise<void>;
   loadInput(inputId: string): Promise<JoiPendingInput | null>;
+  reviewFiles?(goalId:string,turnId:string): Promise<NonNullable<JoiPendingInput["attachments"]>>;
   recordTurnProgress?(turnId: string, progress: { formalOutputStarted: boolean; sideEffectStarted: boolean }): Promise<void>;
   recordTurnActivity?(turnId: string, activity: { sequence: number; kind: "DATA" | "TOOL_PROGRESS" | "LIFECYCLE"; bytes: number; observedAt?: string; semanticObservedAt?: string }): Promise<void>;
   askProjectRuleDecision?(inputId: string, question: UserQuestionPrompt & { toolCallId: string }): Promise<number | null>;

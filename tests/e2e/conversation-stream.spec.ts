@@ -1,5 +1,6 @@
 import { _electron as electron,expect,test,type Page } from "@playwright/test";
 import { createServer,type ServerResponse } from "node:http";
+import { enterDesktop,mockRoom } from "./desktop-helpers";
 import { setDesktopTestLocale } from "./locale";
 import type { ConversationDto,ConversationUpdateDto } from "../../src/shared/conversations";
 
@@ -33,8 +34,7 @@ test("CHAT-11/45 Electron keeps activity moving while live output awaits a refre
   try {
     const page = await app.firstWindow();await page.emulateMedia({ reducedMotion: "no-preference" });
     await setDesktopTestLocale(page,"zh-CN");origin = new URL(page.url()).origin;
-    await page.getByLabel("管理密码").fill("stream fixture password");await page.getByLabel("确认密码").fill("stream fixture password");
-    await page.getByRole("button",{ name: /保存并继续/ }).click();await page.getByRole("button",{ name: /先只用本机/ }).click();await page.getByRole("button",{ name: "暂时跳过" }).click();
+    await enterDesktop(page);
     const turn: ConversationDto["turns"][number] = { turnId: "turn",text: "Show a streamed answer",status: "RUNNING",createdAt: "2026-11-13T00:00:00Z",
       config: { partnerId: "joi-chat",partnerName: "joi",networkId: "network",networkName: "Network",modelName: "model",skills: [],attachmentIds: [] },entries: [],artifacts: [] };
     const chat: ConversationDto = { conversationId: "chat",workbenchId: "wb",title: "实时回答",updatedAt: turn.createdAt,turns: [turn] };
@@ -56,8 +56,10 @@ test("CHAT-11/45 Electron keeps activity moving while live output awaits a refre
       else { await route.continue();return; }
       await route.fulfill({ json: body });
     });
-    await page.getByRole("navigation",{ name: "主导航" }).getByRole("button",{ name: "对话",exact: true }).click();
-    await page.getByRole("button",{ name: "实时回答",exact: true }).click();
+    await mockRoom(page,{name:"Project",workbenchId:"wb",updatedAt:turn.createdAt});
+    await page.reload();
+    await page.getByRole("button",{name:"Project",exact:true}).click();
+    await expect(page.getByRole("tab",{name:/实时回答/u})).toHaveAttribute("aria-selected","true");
     const response = await connected.promise;
     const publish = (text: string) => {
       turn.entries = [

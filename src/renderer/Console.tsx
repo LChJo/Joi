@@ -1,18 +1,12 @@
 import { errorNotice, translateNotice, currentLocale, noticeMessage, t, useI18n, useNotice } from "./i18n";
 import {
-  ArchiveIcon,
+  ArrowLeftIcon,
+  PlugIcon, MagicWandIcon, DevicesIcon, LockSimpleIcon, SunIcon, WrenchIcon,
+  XIcon,
   ArrowClockwiseIcon,
-  ChartBarIcon,
-  ChatsCircleIcon,
-  SquaresFourIcon,
   ClockCounterClockwiseIcon,
-  GearSixIcon,
-  HeartbeatIcon,
   NetworkIcon,
-  PulseIcon,
-  RobotIcon,
   ShieldWarningIcon,
-  SignOutIcon,
   WarningCircleIcon,
   DeviceMobileIcon,
   TrashIcon,
@@ -22,7 +16,7 @@ import { QRCodeSVG } from "qrcode.react";
 
 import { ADMIN_PASSWORD_MIN_LENGTH } from "../shared/product";
 import { ApiError, type DigitalLifeApi } from "./api";
-import { WorkbenchManager, JoiHome, ModelSourceManager } from "./JoiHome";
+import { ModelSourceManager } from "./JoiHome";
 import { PartnerPage } from "./PartnerPage";
 import { JoiSkillSettings } from "./JoiSkillSettings";
 import { AutomationPanel } from "./AutomationPanel";
@@ -30,19 +24,25 @@ import { listenerStatusLabel } from "./copy";
 import type { DiagnosticsDto, InteractionDto } from "./types";
 import type { SystemSettingsDto } from "../shared/system-settings";
 import { StatisticsPage } from "./StatisticsPage";
-import { JoiBrand } from "./JoiBrand";
-import { ConversationPage } from "./ConversationPage";
-import { ArchivePage } from "./ArchivePage";
+import { ChatDialog, ChatMenu, DeskArchive } from "./ChatMenus";
+import { ChatHeader, Rail, RailFoot } from "./ChatNavigation";
+import { CreateGroup } from "./ChatComposer";
+import { ChatDrawer } from "./ChatDrawer";
+import { ChatTimeline } from "./ChatTimeline";
+import { DesktopContext, useDesktopController, useDesk } from "./useDesktopChat";
+import { SplitHandle } from "./SplitHandle";
+import {usePanelSizes} from "./usePanelSizes";
+import type { CSSProperties } from "react";
 import { LanguageSelector } from "./LanguageSelector";
 import { DesktopUpdateSettings } from "./DesktopUpdateSettings";
 
-type Section = "agents" | "archived" | "automations" | "joi" | "conversations" | "lives" | "settings" | "statistics";
 type SettingsTab = "connections" | "diagnostics" | "models" | "security" | "skills" | "version";
 
 const SESSION_DISPLAY_LIMIT = 10;
 const REMOTE_STATUS_REFRESH_MS = 1_000;
 const DIAGNOSTICS_REFRESH_MS = 10_000;
 
+const settingsIcons={models:PlugIcon,skills:MagicWandIcon,connections:DevicesIcon,security:LockSimpleIcon,version:SunIcon,diagnostics:WrenchIcon};
 const SETTINGS_TABS = [
   { key: "models", get label() { return t("settings.modelConnections"); } },
   { key: "skills", get label() { return t("settings.skills"); } },
@@ -51,17 +51,6 @@ const SETTINGS_TABS = [
   { key: "version", get label() { return t("settings.version"); } },
   { key: "diagnostics", get label() { return t("settings.diagnostics"); } },
 ] as const satisfies readonly { key: SettingsTab; label: string }[];
-
-const NAVIGATION = [
-  { icon: HeartbeatIcon, key: "joi", label: "joi" },
-  { icon: ChatsCircleIcon, key: "conversations", get label() { return t("chat.title"); } },
-  { icon: SquaresFourIcon, key: "lives", get label() { return t("common.workbenches"); } },
-  { icon: RobotIcon, key: "agents", get label() { return t("common.partners"); } },
-  { icon: PulseIcon, key: "automations", get label() { return t("common.scheduledTasks"); } },
-  { icon: GearSixIcon, key: "settings", get label() { return t("common.settings"); } },
-  { icon: ChartBarIcon, key: "statistics", get label() { return t("common.statistics"); } },
-  { icon: ArchiveIcon, key: "archived", get label() { return t("common.archived"); } },
-] as const;
 
 function Notice({ children, tone = "info" }: { children: React.ReactNode; tone?: "danger" | "info" | "success" }) {
   useI18n();
@@ -220,9 +209,11 @@ export function SystemPanel({ api, diagnostics, interactions, onIntegrityCheck }
   </section>;
 }
 
-export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: DigitalLifeApi; diagnostics: DiagnosticsDto | null; interactions?: InteractionDto[] }) {
+export function SettingsPanel({ api, diagnostics, interactions = [], initialTab="models", appearance }: { initialTab?:SettingsTab; appearance?: React.ReactNode; api: DigitalLifeApi; diagnostics: DiagnosticsDto | null; interactions?: InteractionDto[] }) {
   useI18n();
-  const [activeTab, setActiveTab] = useState<SettingsTab>("models");
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const desktop=appearance!==undefined;
+  const sizes=usePanelSizes(false);
   const [currentDiagnostics, setCurrentDiagnostics] = useState<DiagnosticsDto | null>(diagnostics);
   const [backups, setBackups] = useState<Awaited<ReturnType<DigitalLifeApi["listBackups"]>>["items"]>([]);
   const [sessions, setSessions] = useState<Awaited<ReturnType<DigitalLifeApi["listSessions"]>>["items"]>([]);
@@ -310,8 +301,8 @@ export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: Di
   const handleTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
     const tabCount = SETTINGS_TABS.length;
     let nextIndex: number | null = null;
-    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabCount;
-    if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabCount) % tabCount;
+    if (event.key === "ArrowRight" || event.key==="ArrowDown") nextIndex = (index + 1) % tabCount;
+    if (event.key === "ArrowLeft" || event.key==="ArrowUp") nextIndex = (index - 1 + tabCount) % tabCount;
     if (event.key === "Home") nextIndex = 0;
     if (event.key === "End") nextIndex = tabCount - 1;
     if (nextIndex === null) return;
@@ -340,11 +331,14 @@ export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: Di
     ? t("settings.localAccessOnly")
     : effective.status === "blocked" ? t("settings.sharingIsTemporarilyUnavailable") : effective.pending === undefined ? t("settings.availableToTrustedDevices") : t("settings.newConfigurationNotApplied");
   const selectedTab = SETTINGS_TABS.find((tab) => tab.key === activeTab) ?? SETTINGS_TABS[0];
-  return <section className="page-section settings-page">
-    <header className="page-title-row settings-page-header"><div className="settings-page-heading"><p className="eyebrow">{t("settings.makeJoiWorkYourWay")}</p><h1>{t("settings.joiSettings")}</h1><p>{t("settings.manageModelConnectionsDevicesSecurityAndData")}</p></div><LanguageSelector /></header>
+  return <section className="page-section settings-page" style={{"--panel-width":String(sizes.settings.value)+"px"} as CSSProperties}>
+    <header className="page-title-row settings-page-header"><div className="settings-page-heading">{desktop ? <h1>{t("desk.settings")}</h1> : <><p className="eyebrow">{t("settings.makeJoiWorkYourWay")}</p><h1>{t("settings.joiSettings")}</h1><p>{t("settings.manageModelConnectionsDevicesSecurityAndData")}</p></>}</div><LanguageSelector /></header>
     {notice === null ? null : <Notice>{notice}</Notice>}
-    <div aria-label={t("settings.settingsCategories")} className="settings-tabs" role="tablist">
-      {SETTINGS_TABS.map((tab, index) => <button
+    <div aria-label={t("settings.settingsCategories")} className="settings-tabs" role="tablist" id="settings-nav">
+      {SETTINGS_TABS.map((tab, index) => {
+        const Icon=settingsIcons[tab.key];
+        const label=desktop && tab.key==="models" ? t("desk.modelConnections") : desktop && tab.key==="version"? t("desk.version"):tab.label;
+        return <button
         aria-controls={`settings-panel-${tab.key}`}
         aria-selected={activeTab === tab.key}
         id={`settings-tab-${tab.key}`}
@@ -354,7 +348,9 @@ export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: Di
         role="tab"
         tabIndex={activeTab === tab.key ? 0 : -1}
         type="button"
-      >{tab.label}</button>)}
+      >{desktop && <Icon aria-hidden/>}{label}</button>;
+      })}
+      <SplitHandle {...sizes.settings}/>
     </div>
     <div
       aria-labelledby={`settings-tab-${selectedTab.key}`}
@@ -363,7 +359,7 @@ export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: Di
       role="tabpanel"
       tabIndex={0}
     >
-      {activeTab === "models" ? <ModelSourceManager api={api} {...(settings ? { leaderOrder:settings.joiModelSources ?? [],onLeaderSaved:(order:string[])=>setSettings(current=>current && ({...current,joiModelSources:order})) } : {})} /> : null}
+      {activeTab === "models" ? <ModelSourceManager api={api} desktop={desktop} {...(settings ? { leaderOrder:settings.joiModelSources ?? [],onLeaderSaved:(order:string[])=>setSettings(current=>current && ({...current,joiModelSources:order})) } : {})} /> : null}
       {activeTab === "skills" ? <JoiSkillSettings api={api} /> : null}
       {activeTab === "connections" ? <>
         <RemoteAccessSettings api={api} />
@@ -383,6 +379,7 @@ export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: Di
       </> : null}
       {activeTab === "security" ? <section><ShieldWarningIcon aria-hidden /><div><h2>{t("settings.passwordAndDevices")}</h2><p>{t("settings.joiShowsOnlyDeviceTypesAndRecentActivityChanging")}</p><div className="session-list">{sessions.slice(0, SESSION_DISPLAY_LIMIT).map((session, index) => <span key={session.deviceId}>{session.current ? t("settings.currentDevice") : session.kind === "desktop" ? t("settings.anotherDesktopWindow") : t("settings.lanDeviceValue", { p0: String(index + 1) })} · {new Date(session.lastActivityAt).toLocaleString(currentLocale())}</span>)}</div><form className="inline-settings" onSubmit={(event) => void changePassword(event)}><label>{t("settings.currentPassword")}<input autoComplete="current-password" minLength={ADMIN_PASSWORD_MIN_LENGTH} name="currentPassword" required type="password" /></label><label>{t("settings.newPassword")}<input autoComplete="new-password" minLength={ADMIN_PASSWORD_MIN_LENGTH} name="newPassword" required type="password" /></label><div className="row-actions"><button className="button quiet" type="submit">{t("settings.changePassword")}</button><button className="button ghost" onClick={() => void api.logoutAllLan().then(loadOperations).then(() => setNotice(noticeMessage("settings.allLanDevicesHaveBeenSignedOut")))} type="button">{t("settings.signOutAllLanDevices")}</button></div></form><span className={`status-dot ${currentDiagnostics?.storage?.state === "low" ? "warn" : "ok"}`}>{currentDiagnostics?.storage?.state === "low" ? t("settings.lowDiskSpace") : t("settings.credentialsStoredSeparately")}</span></div></section> : null}
       {activeTab === "version" ? <>
+        {appearance}
         <DesktopUpdateSettings api={api} />
         <section className="backup-settings"><ClockCounterClockwiseIcon aria-hidden /><div><h2>{t("settings.backupAndRestore")}</h2><p>{t("settings.backupsExcludePartnerCredentialsAfterRestoringOtherDevicesMust")}</p><span className="status-dot muted">{t("settings.dataFormatV")}{currentDiagnostics?.schemaVersion ?? "-"} · {backups.length}  {t("settings.availableBackups")}</span>{backups.slice(0, 3).map((backup) => <div className="backup-row" key={backup.backupId}><span>{new Date(backup.createdAt).toLocaleString(currentLocale())} · {(backup.databaseBytes / 1024 / 1024).toFixed(1)} MB</span><button className="button ghost" onClick={() => void restore(backup.backupId)} type="button">{t("common.resume")}</button></div>)}</div><button className="button quiet" onClick={() => void createBackup()} type="button">{t("settings.createBackup")}</button></section>
       </> : null}
@@ -391,25 +388,81 @@ export function SettingsPanel({ api, diagnostics, interactions = [] }: { api: Di
   </section>;
 }
 
-export function ConsoleApp({ api }: { api: DigitalLifeApi }) {
-  useI18n();
-  const version = import.meta.env.JOI_VERSION as string | undefined;
-  const [section, setSection] = useState<Section>("joi");
-  const [navigationCollapsed, setNavigationCollapsed] = useState(() => window.innerWidth <= 980);
+import { useTheme } from "./useTheme";
+import { SetupJourney } from "./Onboarding";
+import type { StarterScene } from "../shared/starter-scenes";
+
+function ShellEscape() {
+  const desk=useDesk();
+  useEffect(()=>{
+    const escape=(event:KeyboardEvent)=>{
+      if (event.key!=="Escape" || event.defaultPrevented || event.isComposing) return;
+      if (desk.modal) {event.preventDefault();desk.setModal(null);desk.setError("");}
+      else if (desk.menu) {desk.menu.trigger.focus();desk.setMenu(null);}
+      else if (desk.railOpen) desk.showRail(false);
+      else if (desk.page!=="chat") desk.go("chat");
+      else if (desk.panelOpen) desk.back();
+    };
+    document.addEventListener("keydown",escape);
+    return ()=>document.removeEventListener("keydown",escape);
+  },[desk]);
+  return null;
+}
+
+function ModelConnections({ api }: { api: DigitalLifeApi }) {
+  const [order, setOrder] = useState<string[]>();
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
-    let narrow = window.innerWidth <= 980;
-    const resize = () => { const next = window.innerWidth <= 980;if (next !== narrow) { narrow = next;setNavigationCollapsed(next); } };
-    window.addEventListener("resize",resize);
-    return () => window.removeEventListener("resize",resize);
-  },[]);
-  const [focusedGoalId, setFocusedGoalId] = useState<string | undefined>(undefined);
-  const [selectedWorkbenchId, setSelectedWorkbenchId] = useState<string | undefined>();
-  const [scheduledGoalId, setScheduledGoalId] = useState<string | undefined>();
-  const contentRef = useRef<HTMLElement>(null);
-  const [partnersTab, setPartnersTab] = useState<"partners" | "scenarios">("partners");
-  const go = (next: Section, tab: "partners" | "scenarios" = "partners") => { setPartnersTab(tab); setSection(next); };
+    let live = true;
+    void api.settings().then(settings => {
+      if (live) setOrder(settings.joiModelSources ?? []);
+    }).catch(() => { if (live) setFailed(true); });
+    return () => { live = false; };
+  }, [api]);
+  return <div className="desk-native desk-panel desk-settings">
+    {failed && <p role="alert">{t("settings.couldNotLoadTheseSettings")}</p>}
+    <ModelSourceManager api={api} desktop {...(order ? { leaderOrder: order, onLeaderSaved: setOrder } : {})} />
+  </div>;
+}
+
+function Management({interactions,appearance}:{interactions:InteractionDto[];appearance:React.ReactNode}) {
+  const desk=useDesk();
+  const {page,go,api,scheduleTarget}=desk;
+  const counts=new Map<string,number>();
+  for(const {group} of desk.active) counts.set(group.workbenchId,(counts.get(group.workbenchId)??0)+1);
+  const [tab,setTab]=useState<"partners"|"scenarios">("partners");
+  return <div className="full">
+    <header><button type="button" className="link" onClick={()=>go("chat")}><ArrowLeftIcon/>{t("desk.returnChat")}</button>
+    </header>
+    {desk.error && !desk.modal && <div role="alert" className="notice">{desk.error}</div>}
+    <div className="desk-scroll">
+    {page==="archive" ? <DeskArchive/> : page==="agents" ? <PartnerPage desktop api={api} tab={tab} onTabChange={setTab} onManageProviders={()=>go("settings")}/>
+        : page==="statistics" ? <StatisticsPage api={api} desktop={{groups:desk.groups,counts,open:group=>{
+            desk.open(group);
+            if(!group.archived)desk.setDrawer({type:"goals"});
+          }}} onOpenGoal={id=>{
+            const task=desk.all.find(item=>item.goal?.goalId===id);
+            if(task)desk.openTask(task);else desk.home();
+          }}/>
+        : page==="models" ? <ModelConnections api={api}/>
+        : page==="automations" ? <AutomationPanel api={api} groupList={desk.groups} {...scheduleTarget} onOpenJoi={desk.home}/>
+        : <div className="desk-native desk-panel desk-settings"><SettingsPanel key={page} api={api} diagnostics={null} interactions={interactions} initialTab={page==="version"?"version":"models"} appearance={appearance}/></div>}
+    </div>
+    <RailFoot/>
+  </div>;
+}
+
+function useAppearance() {
+  const {dark,choose,value}=useTheme();
+  const appearance=<section className="desk-appearance"><div><h2>{t("desk.appearance")}</h2>
+    <div className="actions">{(["light","dark","system"] as const).map(theme=><button type="button" aria-pressed={theme===value} key={theme}
+      className={"button "+(theme===value?"primary":"quiet")} onClick={()=>choose(theme)}>{t(`desk.${theme}`)}</button>)}</div></div></section>;
+  return {appearance,dark};
+}
+
+export function ConsoleApp({ api, example }: { api: DigitalLifeApi;example?:StarterScene }) {
+  useI18n();
   const [interactions, setInteractions] = useState<InteractionDto[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useNotice();
   const [streamState, setStreamState] = useState<"connected" | "connecting" | "reconnecting">("connecting");
   const [modelRuntime, setModelRuntime] = useState<Awaited<ReturnType<DigitalLifeApi["joiRuntime"]>>>();
@@ -420,7 +473,6 @@ export function ConsoleApp({ api }: { api: DigitalLifeApi }) {
       .then(([interactionPage, runtime]) => { setInteractions(interactionPage.items); setModelRuntime(runtime); setError(null); setStreamState("connected"); })
       .catch((reason: unknown) => { setError(reason instanceof ApiError ? reason.displayMessage : noticeMessage("settings.couldNotLoadTheLatestStatus")); setStreamState("reconnecting"); })
       .finally(() => {
-        setLoading(false);
         if (statusInFlight.current === pending) statusInFlight.current = null;
       });
     statusInFlight.current = pending;
@@ -438,8 +490,32 @@ export function ConsoleApp({ api }: { api: DigitalLifeApi }) {
     : health.ready > 0
       ? health.recovering > 0 ? t("settings.modelsPartialRecovering") : t("settings.modelsPartialUnavailable")
       : health.recovering > 0 ? t("settings.modelsRecovering") : t("settings.modelsUnavailable");
-  useEffect(() => { if (contentRef.current !== null) contentRef.current.scrollTop = 0; }, [section, selectedWorkbenchId]);
-  return <div className={`app-shell ${navigationCollapsed ? "navigation-collapsed" : "navigation-expanded"}`}><aside className="sidebar"><JoiBrand /><nav aria-label={t("settings.mainNavigation")} id="primary-navigation">{NAVIGATION.map(({ icon: Icon, key, label }) => <button aria-current={section === key ? "page" : undefined} key={key} title={label} onClick={() => { if (key === "lives") setSelectedWorkbenchId(undefined); if (key === "automations") setScheduledGoalId(undefined); setFocusedGoalId(undefined); setSection(key); }} type="button"><Icon aria-hidden /><span>{label}</span></button>)}</nav><button aria-controls="primary-navigation" aria-expanded={!navigationCollapsed} aria-label={t(navigationCollapsed ? "chat.expandNavigation" : "chat.collapseNavigation")} className="navigation-toggle" onClick={() => setNavigationCollapsed(value => !value)} title={t(navigationCollapsed ? "chat.expandNavigation" : "chat.collapseNavigation")} type="button"><span aria-hidden>{navigationCollapsed ? ">>>" : "<<<"}</span></button><footer>
-      {version && <small className="sidebar-version">v{version}</small>}
-      {streamState === "reconnecting" ? <div className="stream-status"><span className={`stream-indicator ${streamState}`} /><span title={t("settings.youCanStillUseThisPageAndRefreshStatus")}>{t("settings.statusUpdatesDisconnected")}</span></div> : null}{streamState === "reconnecting" ? <button aria-label={t("settings.reconnectStatusUpdates")} className="icon-button stream-retry" onClick={reconnectStream} title={t("settings.reconnectStatusUpdates")} type="button"><ArrowClockwiseIcon aria-hidden /></button> : null}{streamState !== "reconnecting" && modelWarning !== undefined ? <button aria-label={modelWarning} aria-live="polite" className="model-health-status" onClick={() => setSection("settings")} title={`${modelWarning}: ${t("settings.openModelSettings")}`} type="button"><WarningCircleIcon aria-hidden /><span>{modelWarning}</span></button> : null}<button aria-label={t("settings.signOut")} className="icon-button" onClick={() => void api.logout().finally(() => window.location.reload())} type="button"><SignOutIcon /></button></footer></aside><main className="console-main" ref={contentRef}>{error === null ? null : <Notice tone="danger"><WarningCircleIcon aria-hidden />{error}<button className="button quiet" onClick={() => void load()} type="button">{t("onboarding.tryAgain")}</button></Notice>}{loading ? <LoadingPage /> : section === "joi" ? <JoiHome api={api} {...(focusedGoalId === undefined ? {} : { focusGoalId: focusedGoalId })} onNavigate={go} onScheduleGoal={(goalId) => { setScheduledGoalId(goalId); setSection("automations"); }} /> : section === "conversations" ? <ConversationPage api={api} onSettings={() => setSection("settings")} /> : section === "lives" ? <WorkbenchManager api={api} {...(selectedWorkbenchId === undefined ? {} : { initialWorkbenchId: selectedWorkbenchId })} /> : section === "agents" ? <PartnerPage api={api} onManageProviders={() => setSection("settings")} tab={partnersTab} onTabChange={setPartnersTab} /> : section === "automations" ? <AutomationPanel api={api} {...(scheduledGoalId === undefined ? {} : { initialGoalId: scheduledGoalId })} onOpenJoi={() => setSection("joi")} /> : section === "statistics" ? <StatisticsPage api={api} onOpenGoal={(goalId) => { setFocusedGoalId(goalId); setSection("joi"); }} /> : section === "archived" ? <ArchivePage api={api} onContinued={(goalId) => { setFocusedGoalId(goalId); setSection("joi"); }} /> : <SettingsPanel api={api} diagnostics={null} interactions={interactions} />}</main></div>;
+  const desk=useDesktopController(api,modelRuntime,example);
+  const {dark,appearance}=useAppearance();
+  const disconnected=desk.offline || !!(desk.current?.goal && desk.workOffline) || streamState==="reconnecting";
+  const status=!disconnected && modelWarning ? <button className="model-health-status" type="button" aria-label={modelWarning}
+    title={t("settings.openModelSettings")} onClick={()=>desk.go("settings")}><WarningCircleIcon/>{modelWarning}</button> : null;
+  return <DesktopContext.Provider value={desk}>
+    <div className={"desktop-ui"+(dark?" dark":"")}>
+      <ShellEscape/>
+      {desk.page==="connect" ? <SetupJourney api={api} reconnect onComplete={()=>{desk.go("chat");void load();void desk.refresh();desk.focusInput();}}/> :
+      desk.page!=="chat" && desk.page!=="create" ? <Management key={desk.page} interactions={interactions} appearance={appearance}/> :
+      <div id="shell" className={desk.railOpen?"show-rail":""} style={{"--drawer-width":String(desk.sizes.drawer.value)+"px"} as CSSProperties}>
+        <Rail status={status}/>
+        {desk.railOpen && <button type="button" className="shade" aria-label={t("desk.close")} onClick={()=>desk.showRail(false)}/>}
+        <main>
+          <ChatHeader/>
+          {disconnected && <div className="notice" role="status"><span>{error ?? t("desk.disconnected")}</span>
+            <button type="button" className="pill" aria-label={t("settings.reconnectStatusUpdates")} onClick={()=>{reconnectStream();void desk.refresh();}}>
+              <ArrowClockwiseIcon/>{t("desk.reconnect")}
+            </button></div>}
+          {desk.error && !desk.modal && <div className="notice" role="alert">{desk.error}<button className="icon" type="button" aria-label={t("desk.close")} onClick={()=>desk.setError("")}><XIcon/></button></div>}
+          {desk.page==="create" ? <CreateGroup/> : <ChatTimeline/>}
+        </main>
+        {desk.panelOpen && <ChatDrawer/>}
+      </div>}
+      {desk.menu && <ChatMenu menu={desk.menu}/>}
+      {desk.modal && <ChatDialog key={desk.modal.kind} modal={desk.modal}/>}
+    </div>
+  </DesktopContext.Provider>;
 }

@@ -28,6 +28,10 @@ export default tseslint.config(
     ],
   },
   eslint.configs.recommended,
+  {
+    files: ["design/ui-redesign/prototypes/*.js"],
+    languageOptions: { sourceType: "script", globals: globals.browser },
+  },
   ...tseslint.configs.strictTypeChecked.map((config) => ({
     ...config,
     files: ["**/*.{ts,tsx,cts}"],

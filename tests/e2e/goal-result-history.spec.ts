@@ -1,3 +1,4 @@
+import {mockTaskRooms} from "./desktop-helpers";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
@@ -25,7 +26,7 @@ app.whenReady().then(() => {
       const value = pathname.endsWith('/auth/status') ? { configured: true }
         : pathname.endsWith('/auth/bootstrap') ? { csrfToken: 'disposable-history-csrf' }
         : pathname.endsWith('/settings') ? { uiLocale: 'zh-CN' }
-        : { workbenchChanges: [], workbenches: [], modelSources: [], work: [], partners: [], goals: [], thinking: [], unassignedActions: [], runtime: { configured: true, status: 'READY' } };
+        : { items:[],messages:[],groups:[],reports:[],workbenchChanges: [], workbenches: [], modelSources: [], work: [], partners: [], goals: [], thinking: [], unassignedActions: [], runtime: { configured: true, status: 'READY' } };
       response.writeHead(200, { 'content-type': 'application/json' }); response.end(JSON.stringify(value)); return;
     }
     const target = path.resolve(renderer, '.' + (pathname === '/' ? '/index.html' : pathname));
@@ -75,36 +76,32 @@ app.whenReady().then(() => {
         : url.pathname === "/api/v1/auth/bootstrap" ? { csrfToken: "disposable-history-csrf" }
         : url.pathname === "/api/v1/joi" ? { workbenchChanges: [], workbenches: [], modelSources: [], work: [], partners: [], runtime: { configured: true, status: "READY" } }
         : url.pathname === "/api/v1/joi/home-feed" ? { goals: [goal], thinking: [], unassignedActions: [] }
-        : url.pathname === "/api/v1/joi/goals/history-goal/results" ? url.searchParams.has("cursor")
-          ? { items: results.slice(20).map(({ resultId, completedAt, status }) => ({ resultId, completedAt, status })) }
-          : { items: results.slice(0, 20).map(({ resultId, completedAt, status }) => ({ resultId, completedAt, status })), nextCursor: "older-page" }
         : selected ?? { items: [] };
       await route.fulfill({ json: body });
     });
+    await mockTaskRooms(page,()=>[goal],()=>results.toReversed().map(({resultId,goalId,status,completedAt},i)=>({
+       resultId,goalId,status,completedAt,version:i+1,summary:"消息整理"
+    })));
     await page.reload();
-    await page.locator(".joi-goal-result-preview").click();
-    await page.getByRole("button", { name: "历史结果", exact: true }).click();
-    const history = page.getByRole("dialog", { name: "历史结果", exact: true });
-    await expect(history.locator(".joi-history-entry")).toHaveCount(20);
-    await history.getByRole("button", { name: "加载更多", exact: true }).click();
-    await expect(history.locator(".joi-history-entry")).toHaveCount(22);
-    const list = history.locator(".joi-history-list");
-    for (const width of [1280, 480]) {
-      await page.setViewportSize({ width, height: 900 });
-      await list.evaluate(element => { element.scrollTop = 0; });
-      await history.getByRole("heading", { name: "历史结果", exact: true }).hover();
-      expect(await history.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-      await page.screenshot({ path: `test-results/e2e-history-list-${String(width)}.png`, animations: "disabled" });
+    await page.locator(".home-report .flow-result").last().click();
+    await expect(page.locator(".desk-report")).toContainText("第 1 次正文");
+    for(const width of [1280,480]){
+      await page.setViewportSize({width,height:900});
+      const report=page.locator(".desk-report");
+      await report.getByRole("button",{name:"导出全文",exact:true}).click();
+      await expect(report.getByRole("menu")).toBeInViewport({ratio:1});
+      expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+      await page.keyboard.press("Escape");
+      await expect(report.getByRole("menu")).toHaveCount(0);
     }
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await list.evaluate(element => { element.scrollTop = element.scrollHeight; });
-    const listPosition = await list.evaluate(element => element.scrollTop);
-    expect(listPosition).toBeGreaterThan(0);
-    await history.getByRole("button", { name: /已完成（有缺口）/u }).click();
+    await page.setViewportSize({width:1280,height:900});
+    await page.getByRole("button",{name:"进入任务对话",exact:true}).click();
+    await expect(page.getByRole("button", { name: "执行记录", exact: true })).toHaveCount(0);
+    await page.locator("#stream .flow-result").first().click();
+    const history = page.locator(".desk-report");
+    await expect(history.locator(".tabs button")).toHaveCount(22);
+    await expect(history.getByRole("button", { name: "v1", exact: true })).toHaveAttribute("aria-pressed","true");
     await expect(history.getByRole("heading", { name: "第 22 次正文", exact: true })).toBeVisible();
-    await expect(page.getByRole("dialog")).toHaveCount(1);
-    await expect(history.locator(".joi-goal-result")).not.toContainText(goal.title);
     await expect(history.getByRole("button", { name: "继续", exact: true })).toHaveCount(0);
     const updated = "新的正式交付正文";
     goal = { ...goal, resultId: "new-delivery", completionSummary: updated, updatedAt: "2026-11-02T07:00:00Z" };
@@ -112,10 +109,10 @@ app.whenReady().then(() => {
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await refreshed;
     await expect(history.getByRole("heading", { name: "第 22 次正文", exact: true })).toBeVisible();
-    await expect(history.locator(".joi-goal-result")).not.toContainText(updated);
+    await expect(history).not.toContainText(updated);
     for (const width of [1280, 480]) {
       await page.setViewportSize({ width, height: 900 });
-      await expect(history.getByRole("button", { name: "返回历史结果", exact: true })).toBeInViewport({ ratio: 1 });
+      await history.getByRole("button", { name: "导出全文", exact: true }).scrollIntoViewIfNeeded();
       await expect(history.getByRole("button", { name: "导出全文", exact: true })).toBeInViewport({ ratio: 1 });
       expect(await history.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
@@ -139,13 +136,9 @@ app.whenReady().then(() => {
     await expect(history.getByRole("menu")).toHaveCount(0);
     await expect(history.getByRole("heading", { name: "第 22 次正文", exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 900 });
+    await history.getByRole("button", { name: "v22", exact: true }).click();
+    await expect(history).toContainText("第 1 次正文");
     await page.keyboard.press("Escape");
-    await expect(history.locator(".joi-history-entry")).toHaveCount(22);
-    expect(await history.locator(".joi-history-list").evaluate(element => element.scrollTop)).toBe(listPosition);
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(1);
-    await expect(page.getByRole("dialog").getByRole("button", { name: "查看详情", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(history).toHaveCount(0);
   } finally { await application.close(); }
 });

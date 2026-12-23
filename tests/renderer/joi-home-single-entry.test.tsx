@@ -400,6 +400,9 @@ describe("Workbench context center", () => {
     expect(toolResult).toBeVisible();
     expect(screen.getByText("report.md")).toBeInTheDocument();
     const artifactButton = screen.getByRole("button", { name: "打开产物 report.md" });
+    expect(artifactButton).toHaveClass("result-file");
+    expect(artifactButton.querySelectorAll("svg")).toHaveLength(2);
+    expect(within(artifactButton).getByText("report.md")).toBeVisible();
     fireEvent.click(artifactButton);
     await waitFor(() => expect(openArtifact).toHaveBeenCalledWith(workbench.workbenchId, {
       artifactId: "entry-4", mode: "OPEN", source: "AGENT", sourceId: ephemeral.agentId,
@@ -432,13 +435,13 @@ describe("Workbench context center", () => {
     expect(screen.getByText("内部链接").closest("a")).toBeNull();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
-    const log = screen.getByRole("log", { name: "Agent 执行记录" });
+    const log = screen.getByRole("log", { name: "伙伴对话" });
     Object.defineProperties(log, { clientHeight: { value: 200 }, scrollHeight: { value: 1000 } });
     log.scrollTop = 0;
     fireEvent.scroll(log);
     expect(await screen.findByText("已恢复")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "加载更早记录" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "返回 Agent 列表" }));
+    fireEvent.click(screen.getByRole("button", { name: "返回伙伴列表" }));
     fireEvent.click(await screen.findByRole("button", { name: "删除 实现者" }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith(workbench.workbenchId, ephemeral.agentId));
   });
@@ -487,7 +490,7 @@ describe("Workbench context center", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("请求没成功。");
     fireEvent.click(screen.getByRole("button", { name: "重试" }));
     fireEvent.click(await screen.findByRole("button", { name: "查看 容错搭档 详情" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("没能读取 Agent 对话。");
+    expect(await screen.findByRole("alert")).toHaveTextContent("没能读取伙伴对话。");
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 });
@@ -1114,7 +1117,7 @@ describe("joi home single entry", () => {
       const timer = await screen.findByText("02:23 joi 巡检");
       const progress = timer.closest(".joi-goal-progress");
       if (!(progress instanceof HTMLElement)) throw new Error("Inspection countdown must be inside goal progress");
-      expect(within(progress).getByText("1 Agent · 1 进行中")).toBeInTheDocument();
+      expect(within(progress).getByText("1 位伙伴 · 1 进行中")).toBeInTheDocument();
       expect(screen.getByText("忙碌目标").closest(".joi-goal-copy")?.querySelector(".joi-goal-inspection-countdown")).toBeNull();
       clock.mockReturnValue(Date.parse(now) + 1000);
       expect(await screen.findByText("02:22 joi 巡检", {}, { timeout: 2000 })).toBeInTheDocument();
@@ -1145,7 +1148,7 @@ describe("joi home single entry", () => {
     expect(screen.queryByText("progressing")).not.toBeInTheDocument();
     expect(screen.getByText("搭档执行中", { selector: ".joi-thinking-stage" })).toBeInTheDocument();
     expect(screen.getByText(/已用/u, { selector: ".joi-thinking-elapsed" })).toBeInTheDocument();
-    expect(screen.getByText(/2 Agent · 1\/2 工作完成/u, { selector: ".joi-thinking-meta" })).toBeInTheDocument();
+    expect(screen.getByText(/2 位伙伴 · 1\/2 工作完成/u, { selector: ".joi-thinking-meta" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "工作状态" })).not.toBeInTheDocument();
     expect(await screen.findByRole("button", { name: "登录工程" })).toBeInTheDocument();
   });
@@ -1177,7 +1180,7 @@ describe("joi home single entry", () => {
     expect(screen.getByText("等待搭档回应", { selector: ".joi-thinking-stage" })).toBeInTheDocument();
     expect(screen.getByText("正在汇总结果", { selector: ".joi-thinking-stage" })).toBeInTheDocument();
     expect(screen.getByText("正在整理任务", { selector: ".joi-thinking-stage" })).toBeInTheDocument();
-    expect(screen.getByText("2 Agent · 1/3 工作完成", { selector: ".joi-thinking-meta" })).toBeInTheDocument();
+    expect(screen.getByText("2 位伙伴 · 1/3 工作完成", { selector: ".joi-thinking-meta" })).toBeInTheDocument();
     expect(screen.queryByText(/失败/u, { selector: ".joi-thinking-meta" })).not.toBeInTheDocument();
     expect(screen.getAllByText(/已用 [0-9]+ 秒/u, { selector: ".joi-thinking-elapsed" })).toHaveLength(2);
     expect(screen.getAllByText(/已用 1 分钟/u, { selector: ".joi-thinking-elapsed" })).toHaveLength(2);
@@ -1221,10 +1224,10 @@ describe("joi home single entry", () => {
     expect(screen.getByLabelText("joi 信息流")).toBeInTheDocument();
     expect(screen.getAllByRole("table")).toHaveLength(1);
     expect(screen.getByText("功能").tagName).toBe("STRONG");
-    expect(screen.getByLabelText("这条目标的 Agent 列表")).toBeInTheDocument();
+    expect(screen.getByLabelText("这条目标的伙伴列表")).toBeInTheDocument();
     await waitFor(() => expect(listAgents).toHaveBeenCalledWith(workbench.workbenchId, { goalId: "goal-1", limit: 100 }));
-    expect(within(screen.getByLabelText("这条目标的 Agent 列表")).getByText("实际使用的网络 · deepseek-chat")).toBeInTheDocument();
-    expect(within(screen.getByLabelText("这条目标的 Agent 列表")).getByText("审查网络 · review-model")).toBeInTheDocument();
+    expect(within(screen.getByLabelText("这条目标的伙伴列表")).getByText("实际使用的网络 · deepseek-chat")).toBeInTheDocument();
+    expect(within(screen.getByLabelText("这条目标的伙伴列表")).getByText("审查网络 · review-model")).toBeInTheDocument();
     expect(await screen.findByText("改造完成报告")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /审查者/u }));
@@ -1264,7 +1267,7 @@ describe("joi home single entry", () => {
     render(<JoiHome api={api} />);
     fireEvent.click(await screen.findByText("跟踪分析过程"));
     expect(await screen.findByText("模型信息未记录")).toBeInTheDocument();
-    expect(await screen.findByText("这位 Agent 还没有可展示的执行消息。")).toBeInTheDocument();
+    expect(await screen.findByText("这位伙伴还没有可展示的执行消息。")).toBeInTheDocument();
     expect(await screen.findByText("正在流式整理证据", {}, { timeout: 1_400 })).toBeInTheDocument();
     expect(conversation.mock.calls.length).toBeGreaterThanOrEqual(2);
   });
@@ -1348,10 +1351,10 @@ describe("joi home single entry", () => {
     const drawer = await screen.findByRole("dialog");
     expect(within(drawer).getByRole("heading", { name: "最终结果" })).toBeInTheDocument();
     expect(within(drawer).getByText("已通过验收，完整报告如下。")).toBeInTheDocument();
-    expect(within(drawer).queryByLabelText("这条目标的 Agent 列表")).not.toBeInTheDocument();
+    expect(within(drawer).queryByLabelText("这条目标的伙伴列表")).not.toBeInTheDocument();
 
     fireEvent.click(within(drawer).getByRole("button", { name: "查看详情" }));
-    expect(await screen.findByLabelText("这条目标的 Agent 列表")).toBeInTheDocument();
+    expect(await screen.findByLabelText("这条目标的伙伴列表")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "研究一下登录改造" })).toBeInTheDocument();
     await waitFor(() => expect(listAgents).toHaveBeenCalledWith(workbench.workbenchId, { goalId: "goal-1", limit: 100 }));
 
@@ -1605,7 +1608,7 @@ describe("joi home single entry", () => {
     render(<JoiHome api={api} />);
     expect(await screen.findByText("处理失败")).toBeInTheDocument();
     expect(screen.getByText(/已自动尝试 8 次，现已停止重试/u)).toBeInTheDocument();
-    expect(screen.getByText(/尚未启动 Agent，也没有派发工作/u)).toBeInTheDocument();
+    expect(screen.getByText(/尚未启动伙伴，也没有派发工作/u)).toBeInTheDocument();
     expect(screen.getByText(/重启或升级 joi 后重新提交/u)).toBeInTheDocument();
     expect(screen.getByText(/诊断编号：unsafe_reasoning_tool/u)).toBeInTheDocument();
     expect(screen.queryByText("已取消")).not.toBeInTheDocument();
@@ -1826,7 +1829,7 @@ describe("joi home single entry", () => {
     render(<JoiHome api={api} />);
     // The five Works that are not completions have to be readable, and a failure a replacement
     // answered is not the same fact as one that is still open.
-    const label = await screen.findByText("累计 7 Agent · 6 工作完成 · 4 失败(3 已解决) · 1 等待中");
+    const label = await screen.findByText("累计 7 位伙伴 · 6 工作完成 · 4 失败(3 已解决) · 1 等待中");
     // A settled Work is settled whatever it produced, so ten of the eleven fill the bar.
     expect(label.closest(".joi-goal-progress")?.querySelector(".joi-goal-progress-track i"))
       .toHaveStyle({ width: "91%" });
@@ -2063,8 +2066,8 @@ describe("joi home single entry", () => {
     }];
     vi.spyOn(api, "joiSnapshot").mockResolvedValue(thin);
     render(<JoiHome api={api} />);
-    expect(await screen.findByText(/场景预设一键组建团队/u)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "看场景预设" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "去搭档页创建" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "看场景预设" })).toBeNull();
   });
 
   it("hides the partner nudge once at least two partners exist", async () => {
@@ -2079,7 +2082,7 @@ describe("joi home single entry", () => {
     vi.spyOn(api, "joiSnapshot").mockResolvedValue(enough);
     render(<JoiHome api={api} />);
     expect(await screen.findByLabelText("给 joi 输入")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "看场景预设" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "去搭档页创建" })).not.toBeInTheDocument();
   });
 
   it("shows an actionable clarification message keyed by the reason code", async () => {
@@ -2364,7 +2367,7 @@ describe("joi home single entry", () => {
     expect(screen.queryByRole("group", { name: "选择一个搭档继续任务" })).not.toBeInTheDocument();
   });
 
-  it("offers scenario and partner-page exits from the thin-roster nudge", async () => {
+  it("offers a partner-page exit from the thin-roster nudge", async () => {
     const api = new DigitalLifeApi("");
     const thin = snapshot([readySource]);
     thin.partners = [];
@@ -2373,9 +2376,7 @@ describe("joi home single entry", () => {
     vi.spyOn(api, "listJoiActivity").mockResolvedValue({ items: [] });
     const nav = vi.fn();
     render(<JoiHome api={api} onNavigate={nav} />);
-    fireEvent.click(await screen.findByRole("button", { name: "看场景预设" }));
-    expect(nav).toHaveBeenCalledWith("agents", "scenarios");
-    fireEvent.click(screen.getByRole("button", { name: "去搭档页创建" }));
+    fireEvent.click(await screen.findByRole("button", { name: "去搭档页创建" }));
     expect(nav).toHaveBeenCalledWith("agents", "partners");
   });
 

@@ -110,15 +110,15 @@ it("CHAT-02/03 starts from a blank composer, selects independently, and locks th
   expect(screen.queryAllByText("首次发送后，工作台不可更改")).toHaveLength(0);
   const extensions = screen.getByRole("button",{ name: "扩展" });
   fireEvent.click(extensions);
-  expect(screen.getByRole("dialog",{ name: "扩展" }).textContent).toBe("扩展子代理Agent BrowserCC Safety Net");
+  expect(screen.getByRole("dialog",{ name: "扩展" }).textContent).toBe("扩展子代理伙伴浏览器CC Safety Net");
   expect(screen.queryByRole("switch",{ name: "OpenWiki" })).not.toBeInTheDocument();
   const subagents = screen.getByRole("switch",{ name: "子代理" });
   expect(subagents).toBeChecked();
   fireEvent.click(subagents);expect(subagents).not.toBeChecked();
-  expect(screen.getByRole("switch",{ name: "Agent Browser" })).not.toBeChecked();
+  expect(screen.getByRole("switch",{ name: "伙伴浏览器" })).not.toBeChecked();
   // CC Safety Net defaults on: workspace writes are open and the guard is the default safety layer.
   expect(screen.getByRole("switch",{ name: "CC Safety Net" })).toBeChecked();
-  fireEvent.click(screen.getByRole("switch",{ name: "Agent Browser" }));
+  fireEvent.click(screen.getByRole("switch",{ name: "伙伴浏览器" }));
   expect(extensions).toHaveTextContent("扩展 · 2");
   fireEvent.keyDown(document,{ key: "Escape" });
   expect(screen.queryByRole("dialog",{ name: "扩展" })).not.toBeInTheDocument();
