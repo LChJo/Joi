@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 /** The renderer owns startup authentication before a test establishes its own session. */
 export async function waitForDesktopTestReady(page: Page): Promise<void> {
-  await page.locator(".journey, .desktop-ui #shell, .desktop-ui .full").first().waitFor({ state: "visible" });
+  await page.locator(".journey.setup, .journey.login, .desktop-ui #shell, .desktop-ui .full").first().waitFor({ state: "visible" });
 }
 
 /** Existing scenarios choose their fixture language independently of the host OS. */
