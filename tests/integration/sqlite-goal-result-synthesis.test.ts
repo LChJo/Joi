@@ -3,6 +3,8 @@ import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persiste
 import { SqliteJoiHarnessRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-repository.js";
 import { enqueueGoalResultSynthesis } from "../../src/main/infrastructure/persistence/sqlite-goal-result-synthesis.js";
 import { harnessReviewInputId } from "../../src/main/infrastructure/persistence/sqlite-joi-harness-review-identity.js";
+import { SqliteGoalLivenessStore } from "../../src/main/infrastructure/persistence/sqlite-goal-liveness-store.js";
+import { decideGoalCheck } from "../../src/main/application/actors/components/goal-liveness-component.js";
 import { queryGoalLifecycle } from "../../src/main/infrastructure/persistence/sqlite-goal-lifecycle.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
 
@@ -105,7 +107,7 @@ describe("goal-level result synthesis", () => {
     }
   });
 
-  it("batches authoritative Agent results, shows finalizing, and completes only after a bounded goal outcome is persisted", async () => {
+  it.each([false,true])("J20 batches results and settles the final assignment through the correct review path (pending note %s)", async pendingNote => {
     const fixture = await createRuntimeFixture();
     try {
       const workbench = await fixture.workbenchRegistry.create({ name: "研究", personaSummary: "persona", projectLabel: "股票", scopeSummary: "分析" });
@@ -156,12 +158,20 @@ describe("goal-level result synthesis", () => {
           VALUES (?, ?, ?, ?, ?, 'COMPLETED', ?)`)
           .run(`event-${String(index)}`, `run-${String(index)}`, workbench.workbenchId, `work-${String(index)}`, partner.partnerRevisionId, createdAt);
       });
-      const inbox = new SqliteJoiInboxRepository(fixture.database);
+      const inbox = new SqliteJoiInboxRepository(fixture.database,fixture.clock);
+      const nextCheck=()=>fixture.database.transaction(db=>db.prepare("SELECT next_check_at FROM joi_goal_liveness WHERE goal_input_id='goal-stock'").get()?.next_check_at);
+      const later=new Date(fixture.clock.now().getTime()+160000).toISOString();
+      const defer=()=>fixture.database.transaction(db=>db.prepare("UPDATE joi_goal_liveness SET next_check_at=? WHERE goal_input_id='goal-stock'").run(later));
+      if(pendingNote) {
+        await inbox.interject({goalInputId:"goal-stock",idempotencyKey:"keep",interjectionId:"keep",text:"保留引用。"});
+        defer();
+      }
       insertResult(1, now);
       await expect(inbox.enqueuePartnerResult({
         workbenchId: workbench.workbenchId, eventId: "event-1", resultId: "result-1", status: "COMPLETED", summary: "摘要 1", workId: "work-1",
       })).resolves.toBeNull();
 
+      if(pendingNote)expect(nextCheck()).toBe(later);
       fixture.database.transaction((connection) => {
         connection.prepare("UPDATE work_items SET status = 'COMPLETED' WHERE work_id = 'work-2'").run();
         connection.prepare("UPDATE dispatch_attempts SET status = 'COMPLETED' WHERE dispatch_attempt_id = 'attempt-2'").run();
@@ -171,6 +181,22 @@ describe("goal-level result synthesis", () => {
       const synthesisInputId = await inbox.enqueuePartnerResult({
         workbenchId: workbench.workbenchId, eventId: "event-2", resultId: "result-2", status: "COMPLETED", summary: "摘要 2", workId: "work-2",
       });
+      if(pendingNote){
+        expect(synthesisInputId).toBeNull();
+        expect(nextCheck()).toBe(fixture.clock.now().toISOString());
+        const current=fixture.clock.now().toISOString();
+        fixture.database.transaction(db=>db.prepare("UPDATE joi_goal_liveness SET idle_since=? WHERE goal_input_id='goal-stock'").run(current));
+        const liveness=new SqliteGoalLivenessStore(fixture.database);
+        const identity=(await liveness.listDue({now:current,limit:1}))[0];
+        const candidate=identity && await liveness.loadCandidate(identity,current);
+        if (!candidate) throw new Error("Missing scheduled result review");
+        expect(decideGoalCheck(candidate,true,current).intent).toBe("INSPECT");
+        expect((await inbox.listInterjections("goal-stock")).items[0]?.status).toBe("PENDING");
+        defer();
+        await inbox.enqueuePartnerResult({workbenchId:workbench.workbenchId,eventId:"event-2",resultId:"result-2",status:"COMPLETED",summary:"摘要 2",workId:"work-2"});
+        expect(nextCheck()).toBe(later);
+        return;
+      }
       expect(synthesisInputId).toBe("joi_result_input:goal:goal-stock");
       expect(await inbox.loadInput(synthesisInputId ?? "missing")).toMatchObject({
         goalInputId: "goal-stock", resultRevision: 2, status: "PENDING",

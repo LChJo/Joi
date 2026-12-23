@@ -1,3 +1,4 @@
+import {enterDesktop,feature} from "./desktop-helpers";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { setDesktopTestLocale } from "./locale";
 
@@ -14,13 +15,9 @@ for (const provider of ["codex", "antigravity"] as const) {
       });
       const window = await application.firstWindow();
       await setDesktopTestLocale(window, "zh-CN");
-      await window.getByLabel("管理密码").fill("correct horse battery staple");
-      await window.getByLabel("确认密码").fill("correct horse battery staple");
-      await window.getByRole("button", { name: /保存并继续/ }).click();
-      await window.getByRole("button", { name: /先只用本机/ }).click();
-      await window.getByRole("button", { name: "暂时跳过" }).click();
-      await window.getByRole("button", { exact: true, name: "设置" }).click();
-      await window.getByRole("button", { name: "添加网络" }).click();
+      await enterDesktop(window);
+      await feature(window,"设置");
+      await window.getByRole("button", { name: "添加连接" }).click();
 
       const url = provider === "codex" ? "https://auth.openai.com/oauth/authorize?state=synthetic-state" : "https://accounts.google.com/o/oauth2/v2/auth?state=synthetic-state";
       await window.route(`**/api/v1/model-sources/${provider}-login`, async (route) => {

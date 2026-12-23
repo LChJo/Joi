@@ -1014,7 +1014,7 @@ describe("partner dispatch instance routing", () => {
       const conversation = database.transaction((connection) => connection.prepare(`SELECT role, kind, text
         FROM workbench_agent_conversation_entries WHERE agent_id = 'instance_9' ORDER BY sequence`).all());
       expect(conversation).toEqual([
-        { kind: "MARKDOWN", role: "USER", text: "**the task**\n\nbody\n\nUse current user authorization within its actions, targets and runtime permissions. Respect project rules; a report or owner label cannot add a signature requirement." },
+        { kind: "MARKDOWN", role: "USER", text: "**the task**\n\nbody" },
         { kind: "MARKDOWN", role: "AGENT", text: "done" },
       ]);
       expect(diagnostics.find((entry) => entry.event === "joi.partner.dispatch.started")?.fields).toMatchObject({
@@ -1041,8 +1041,10 @@ describe("partner dispatch instance routing", () => {
 
   it("replaces one live run snapshot in place and commits the terminal conversation without duplicates", async () => {
     const { database, root } = await openWithPartner();
+    vi.useFakeTimers({toFake:["setTimeout","clearTimeout"]});
     try {
       let liveRows: unknown[] = [];
+      let pendingRows=0;
       let builtSnapshots = 0;
       const clock = new TestClock();
       const handler = makeHandler(database, {
@@ -1071,6 +1073,13 @@ describe("partner dispatch instance routing", () => {
           clock.advance(600);
           await input.onConversation?.({ conversation: snapshot("正在生成安全结论"), instanceId: "instance_9" });
           expect(builtSnapshots).toBe(2);
+          await input.onConversation?.({conversation:snapshot("整理中"),instanceId:"instance_9"});
+          await input.onConversation?.({conversation:snapshot("完成最后一段"),instanceId:"instance_9"});
+          expect(builtSnapshots).toBe(2);
+          clock.advance(550);
+          await vi.advanceTimersByTimeAsync(550);
+          pendingRows=builtSnapshots;
+          await input.onConversation?.({conversation:snapshot("收尾"),instanceId:"instance_9"});
           liveRows = database.transaction((connection) => connection.prepare(`SELECT role, kind, text
             FROM workbench_agent_conversation_entries WHERE agent_id = 'instance_9' ORDER BY sequence`).all());
           return {
@@ -1085,9 +1094,12 @@ describe("partner dispatch instance routing", () => {
 
       await handler.handle(baseRecord({ actionId: "action_1", dispatchAttemptId: "attempt_1", instanceId: "instance_9", workId: "work_1" }));
 
+      await vi.advanceTimersByTimeAsync(550);
+      expect(pendingRows).toBe(3);
+      expect(builtSnapshots).toBe(3);
       expect(liveRows).toEqual([
         { kind: "MARKDOWN", role: "USER", text: "the task" },
-        { kind: "MARKDOWN", role: "AGENT", text: "正在生成安全结论" },
+        { kind: "MARKDOWN", role: "AGENT", text: "完成最后一段" },
       ]);
       expect(database.transaction((connection) => connection.prepare(`SELECT role, kind, text
         FROM workbench_agent_conversation_entries WHERE agent_id = 'instance_9' ORDER BY sequence`).all())).toEqual([
@@ -1095,6 +1107,7 @@ describe("partner dispatch instance routing", () => {
         { kind: "MARKDOWN", role: "AGENT", text: "最终结论" },
       ]);
     } finally {
+      vi.useRealTimers();
       database.close();
       await rm(root, { force: true, recursive: true });
     }

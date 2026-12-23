@@ -3,7 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { JoiMainTurnSupervision, JoiTaskInbox, JoiTaskPendingInput, JoiTaskStaleTurn, JoiTurnRetryState } from "../../application/ports/joi-task.js";
-import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, JOI_RUNNABLE_INPUT_SQL, STALE_GOAL_SYNTHESIS_SQL } from "./sqlite-joi-runnable.js";
+import { joiUserGoalRootSql, GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, JOI_RUNNABLE_INPUT_SQL, STALE_GOAL_SYNTHESIS_SQL } from "./sqlite-joi-runnable.js";
 import { joiTurnRetryState } from "./sqlite-joi-turn-retry-state.js";
 import { normalizeJoiFailureReasonCode } from "../../application/joi/joi-input-failure.js";
 
@@ -33,7 +33,7 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
     // Each lane has its own scan window so a backlog in one cannot hide the other.
     const pending = (this.dependencies.database.transaction((connection) => connection.prepare(`
       WITH runnable AS NOT MATERIALIZED (
-        SELECT i.input_id, i.goal_input_id, i.created_at, i.status,i.turn_failure_count,i.turn_failed_at,
+        SELECT i.input_id, i.goal_input_id, i.created_at, (i.workbench_id IS NOT NULL AND ${joiUserGoalRootSql("i")}) AS bound_goal, i.status,i.turn_failure_count,i.turn_failed_at,
                i.turn_failure_reason_code,i.turn_retry_at,i.session_generation,i.turn_retry_epoch,
                (i.goal_input_id IS NOT NULL AND i.workbench_id IS NOT NULL
                  AND instr(i.input_id,'joi_harness_review:goal:' || i.goal_input_id || ':r') = 1
@@ -61,6 +61,7 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
         createdAt: textValue(row, "created_at"),
         inputId: textValue(row, "input_id"),
         ...(typeof row.goal_input_id === "string" ? { goalInputId: row.goal_input_id } : {}),
+        ...(row.bound_goal === 1 ? { boundGoal: true } : {}),
         ...(row.synthesis_turn === 1 ? { synthesis: true } : {}),
         ...(row.review_turn === 1 ? { review: true } : {}),
         ...(row.goal_resume === 1 ? { goalResume: true } : {}),

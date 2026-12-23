@@ -6,11 +6,13 @@ import {
   sessionToken,
   stringField,
 } from "../http-core.js";
+import { DESKTOP_CHAT_ROUTES } from "./desktop-chat-routes.js";
 import { AuthError } from "../../../application/auth/auth-service.js";
 import { workbenchAgentService, workbenchChangeService } from "../api-dependencies.js";
 import { exact, pattern, type RouteDefinition } from "../route-types.js";
 
 export const WORKBENCH_ROUTES: RouteDefinition[] = [
+  ...DESKTOP_CHAT_ROUTES,
   {
     auth: "write",
     id: "POST /api/v1/workbenches/:workbenchId/archive",
@@ -58,6 +60,7 @@ export const WORKBENCH_ROUTES: RouteDefinition[] = [
       const input = {
         agentId: decodeURIComponent(groups[2] ?? ""),
         latest: ctx.url.searchParams.get("latest") === "true",
+        ...(ctx.url.searchParams.has("runId") ? { runId: ctx.url.searchParams.get("runId") ?? "" } : {}),
         ...(ctx.url.searchParams.has("goalId") ? { goalId: ctx.url.searchParams.get("goalId") ?? "" } : {}),
         workbenchId: decodeURIComponent(groups[1] ?? ""),
         ...(cursor === undefined ? {} : { cursor }),

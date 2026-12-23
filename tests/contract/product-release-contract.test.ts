@@ -3,7 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { JoiBrand } from "../../src/renderer/JoiBrand";
+import { JoiArt,Wordmark } from "../../src/renderer/ChatIdentity";
 
 const readProjectFile = (filePath: string) => readFile(path.resolve(filePath), "utf8");
 
@@ -16,7 +16,7 @@ describe("joi product and release contract", () => {
       readProjectFile("README.md"),
       readProjectFile("README.zh-CN.md"),
       readProjectFile("src/renderer/Onboarding.tsx"),
-      readProjectFile("src/renderer/Console.tsx"),
+      readProjectFile("src/renderer/ChatNavigation.tsx"),
     ]);
     const packageJson = JSON.parse(packageSource) as {
       build: { appId: string; directories: { output: string }; productName: string };
@@ -31,11 +31,31 @@ describe("joi product and release contract", () => {
     expect(html).toContain("<title>joi</title>");
     expect(readme).toMatch(/^# joi\r?$/m);
     expect(chineseReadme).toMatch(/^# joi\r?$/m);
-    expect(onboarding).toContain("<strong>joi</strong>");
-    expect(consoleSource).toContain("<JoiBrand />");
-    const brandMarkup = renderToStaticMarkup(createElement(JoiBrand));
-    expect(brandMarkup).toContain('aria-label="joi"');
-    expect(brandMarkup).toContain(">joi</strong>");
+    expect(onboarding).toContain("<Wordmark");
+    expect(consoleSource).toContain("<JoiArt");
+    expect(consoleSource).toContain(">Joi</");
+    expect(renderToStaticMarkup(createElement(Wordmark))).toContain('aria-label="Joi"');
+  });
+
+  it("J09 J12 shares the approved vector across the installed icon, shortcut and both installers",async()=>{
+    const config=JSON.parse(await readProjectFile("package.json")) as {build:{
+      nsis:{include:string;installerSidebar:string};dmg:{background:string;contents:unknown[]};
+    }};
+    const svg=await readProjectFile("resources/branding/icon.svg");
+    const mark=renderToStaticMarkup(createElement(JoiArt,{size:74}));
+    for (const match of mark.matchAll(/<path fill="[^"]+" d="([^"]+)"/gu)) expect(svg).toContain(match[1]);
+    expect(svg).toContain("#f7ca7e");
+    expect(svg).not.toContain("base64,");
+    const bitmap=await readFile(config.build.nsis.installerSidebar);
+    expect(bitmap.toString("ascii",0,2)).toBe("BM");
+    expect([bitmap.readInt32LE(18),bitmap.readInt32LE(22)]).toEqual([164,314]);
+    expect(await readProjectFile(config.build.nsis.include)).toContain("MUI_PAGE_WELCOME");
+    expect(config.build.dmg.contents).toContainEqual(expect.objectContaining({type:"link",path:"/Applications"}));
+    const bg=await readFile(config.build.dmg.background);
+    expect([bg.readUInt32BE(16),bg.readUInt32BE(20)]).toEqual([660,410]);
+    const icon=await readFile("resources/branding/icon.png");
+    expect(icon.equals(await readFile("public/icon.png"))).toBe(true);
+    expect([icon.readUInt32BE(16),icon.readUInt32BE(20)]).toEqual([1024,1024]);
   });
 
   it("removes the default native menu from the desktop window", async () => {

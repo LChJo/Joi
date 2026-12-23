@@ -19,6 +19,7 @@ it("authenticates bounded artifact reads and rejects invalid, cross-goal and dis
     const headers = { cookie: session.headers.get("set-cookie")?.split(";", 1)[0] ?? "" };
     const page = await (await fetch(url, { headers })).json() as GoalArtifactPageDto;
     expect(page.items).toHaveLength(20);
+    expect((await fetch(`${url}?resultId=not-this-goal`,{headers})).status).toBe(404);
     expect(JSON.stringify(page)).not.toContain("workspace:");
     const more = await (await fetch(`${url}?cursor=${encodeURIComponent(page.nextCursor ?? "")}`, { headers })).json() as GoalArtifactPageDto;
     expect(more.items).toHaveLength(5);

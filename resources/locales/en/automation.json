@@ -89,6 +89,11 @@
     "description": "automation: Create a new task",
     "sourceText": "创建新任务"
   },
+  "newGroupTaskHint": {
+    "message": "Each run starts a new task in the selected group without continuing an existing conversation.",
+    "description": "How a scheduled group task starts on each run",
+    "sourceText": "每次运行都在所选群里新建任务，不续聊已有任务。"
+  },
   "continueAnExistingTask": {
     "message": "Continue an existing task",
     "description": "automation: Continue an existing task",

@@ -364,11 +364,9 @@ sequenceDiagram
 - 导出的备份不包含可移植明文 Token。
 - MVP 默认永久保留生命数据；用户可手动删除，不做静默 TTL 清理。
 
-## 12. 场景预设包
+## 12. 预设群与成员
 
-- `ScenarioPack` 是版本化的内置目录定义，包含稳定 pack id、role id、子团队映射、可移植 prompt、能力与获准工具；它不是工作台，也不拥有 cwd。
-- `ScenarioPackBinding(packId, roleId, partnerId, definitionVersion)` 是安装事实。同一角色跨多个子团队共享一个全局 Partner，重复安装返回 `REUSED`。
-- ACTIVE 绑定保留用户新增的 immutable Partner revision；DISABLED、配置异常和 OUTDATED 返回 `ACTION_REQUIRED`，不自动修复；DELETED 角色只有在用户再次安装时才建立替代 Partner。
-- 首次 Partner id 可由 pack/role 稳定推导，使“Partner 已创建、绑定尚未落库”的中断可在下一次安装中收敛，不重复创建搭档。
-- AI Berkshire 内置快照归因到 `xbtlin/ai-berkshire@2760dc48`（MIT），覆盖二十个 canonical workflow 与一个 Codex 写作 overlay；运行时不依赖来源目录或外部 Python 脚本。
+- 场景定义以稳定角色标识引用成员。每个角色只在本机注册一次，跨群复用能力模板，群内工作记录仍独立。
+- 注册服务以当前版本为准，已编辑、停用或删除的成员均保留原状。旧套件生成的成员沿用已有身份。
+- 预设不附带本地 Skill、工作目录、凭据或交易授权。
 - `financial_calculate` 只接受固定 operation 和十进制定点输入，禁止表达式求值；`research_audit` 只返回有界聚合审计结果，不回显研究正文。

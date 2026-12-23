@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BrainIcon, CaretDownIcon, CheckIcon, CircleNotchIcon, FolderIcon, WrenchIcon, XCircleIcon } from "@phosphor-icons/react";
+import { BrainIcon, CaretDownIcon, CheckIcon, CircleNotchIcon, FileTextIcon, FolderIcon, GlobeIcon, MagnifyingGlassIcon, PencilSimpleIcon, TerminalWindowIcon, WrenchIcon, XCircleIcon } from "@phosphor-icons/react";
 import type { AgentConversationEntryDto } from "../shared/joi";
 import type { ConversationContextDto,ConversationDto,ConversationEntryDto,ConversationThinkingDto,ConversationTurnStatus } from "../shared/conversations";
 import { ConversationContext } from "./ConversationContext";
@@ -31,6 +31,8 @@ interface OutputProps {
   context?: ConversationContextDto;
   children?: ConversationDto["children"];
   onCancel?: (childId: string) => void;
+  renderSteering?:boolean;
+  memberTools?: boolean;
   renderEntry?: (entry: AgentConversationEntryDto) => ReactNode;
   renderToolDetails?: (result: string | undefined, revealableCallId: string | undefined) => ReactNode;
   questions?: UserQuestionDto[];
@@ -43,7 +45,37 @@ function thinkingLabel(thinking: ConversationThinkingDto): string {
 function thinkingDuration(thinking: ConversationThinkingDto): string {
   return thinking.durationMs === undefined ? "" : t("chat.thinkingDuration",{ seconds: Math.round(thinking.durationMs / 10) / 100 });
 }
-function ToolGroup({ entries,status,context: fallbackContext,children = [],onCancel,renderToolDetails,activeSince }: OutputProps & { activeSince: number }) {
+const toolActions = [
+  { names: ["bash", "shell", "exec", "exec_command", "run_command", "terminal"], label: "desk.actionCommand", icon: TerminalWindowIcon },
+  { names: ["read", "read_file"], label: "desk.actionRead", icon: FileTextIcon },
+  { names: ["write", "write_file"], label: "desk.actionWrite", icon: FileTextIcon },
+  { names: ["edit", "edit_file", "apply_patch"], label: "desk.actionEdit", icon: PencilSimpleIcon },
+  { names: ["find", "ls", "list_directory", "glob"], label: "desk.actionFind", icon: FolderIcon },
+  { names: ["grep", "search", "web_search"], label: "desk.actionSearch", icon: MagnifyingGlassIcon },
+  { names: ["browser", "web_fetch", "fetch"], label: "desk.actionBrowse", icon: GlobeIcon },
+  { names: ["work_handoff"], label: "desk.actionHandoff", icon: CheckIcon },
+] as const;
+function actionFor(name: string) {
+  return toolActions.find(action => action.names.some(alias => alias === name.toLowerCase()));
+}
+
+function MemberToolSummary({ tools, states, failed }: { tools: ToolActivity[]; states: ToolState[]; failed: number }) {
+  const first = actionFor(tools[0]?.name ?? "");
+  const action = tools.every(tool => actionFor(tool.name) === first) ? first : undefined;
+  const Icon = action?.icon ?? WrenchIcon;
+  const pending = states.includes("started") ? "started" : states.find(state => state !== "completed" && state !== "failed");
+  return <>
+    <Icon aria-hidden="true" />
+    <span className="member-tool-label">{t(action?.label ?? "desk.actionTools")}</span>
+    {tools.length > 1 && <small>{t("desk.actionCount", { n: tools.length })}</small>}
+    {failed > 0 && <small data-tool-state="failed">{t("desk.actionFailures", { n: failed })}</small>}
+    {pending === "started" ? <span className="member-tool-status" role="img" aria-label={t(stateLabels.started)}><ToolStateIcon state="started" /></span>
+      : pending ? <small>{t(pending === "unknown" ? "desk.actionUnconfirmed" : stateLabels[pending])}</small>
+      : failed === 0 && <span className="member-tool-status" role="img" aria-label={t(stateLabels.completed)}><CheckIcon weight="bold" /></span>}
+  </>;
+}
+
+function ToolGroup({ entries,status,memberTools,context: fallbackContext,children = [],onCancel,renderToolDetails,activeSince }: OutputProps & { activeSince: number }) {
   const activities = entries.flatMap(entry => entry.kind === "ACTIVITY" ? [entry.activity] : []);
   const context = activities.findLast(activity => activity.type === "CONTEXT")?.context ?? fallbackContext;
   const thought = activities.findLast(activity => activity.type === "THINKING")?.thinking;
@@ -86,14 +118,20 @@ function ToolGroup({ entries,status,context: fallbackContext,children = [],onCan
   const states = tools.map(tool => toolState(tool,status,activeSince));
   const succeeded = states.filter(state => state === "completed").length;
   const failed = states.filter(state => state === "failed").length;
-  return <details className="chat-tool-group"><summary data-tool-state={latestState}>{latest === undefined || latestState === undefined ? <BrainIcon /> : <><ToolStateIcon state={latestState} /><span>{t("chat.latestTool")}</span><span className="chat-tool-summary-main"><strong>{latest.name}</strong><ToolParameters parameters={latest.parameters} /></span><span className="chat-tool-state">{t(stateLabels[latestState])}</span><small>{t("chat.toolCount",{ count: tools.length })}</small>{succeeded === 0 ? null : <small>{t("chat.toolSuccessCount",{ count: succeeded })}</small>}{failed === 0 ? null : <small>{t("chat.toolFailureCount",{ count: failed })}</small>}</>}{brief === "" ? null : <span className="chat-activity-brief">{brief}</span>}<CaretDownIcon className="chat-tool-chevron" /></summary>
+  const compact = memberTools && tools.length > 0;
+  return <details className={compact ? "chat-tool-group member-tools" : "chat-tool-group"}>
+    <summary data-tool-state={compact ? undefined : latestState}>
+      {compact ? <MemberToolSummary tools={tools} states={states} failed={failed} /> : <>{latest === undefined || latestState === undefined ? <BrainIcon /> : <><ToolStateIcon state={latestState} /><span>{t("chat.latestTool")}</span><span className="chat-tool-summary-main"><strong>{latest.name}</strong><ToolParameters parameters={latest.parameters} /></span><span className="chat-tool-state">{t(stateLabels[latestState])}</span><small>{t("chat.toolCount",{ count: tools.length })}</small>{succeeded === 0 ? null : <small>{t("chat.toolSuccessCount",{ count: succeeded })}</small>}{failed === 0 ? null : <small>{t("chat.toolFailureCount",{ count: failed })}</small>}</>}{brief === "" ? null : <span className="chat-activity-brief">{brief}</span>}</>}
+      <CaretDownIcon className="chat-tool-chevron" />
+    </summary>
+    {compact && brief !== "" && <div className="chat-activity-brief">{brief}</div>}
     {tools.length === 0 ? null : <ol>{tools.map(tool => { const state = toolState(tool,status,activeSince);return <li data-tool-state={state} key={tool.id}><ToolStateIcon state={state} /><div className="chat-tool-details"><div className="chat-tool-detail-heading"><strong>{tool.name}</strong><span className="chat-tool-state">{t(stateLabels[state])}</span></div><ToolParameters parameters={tool.parameters} />{renderToolDetails?.(tool.result,tool.completed && tool.hasCall && tool.traceAvailable ? tool.callId : undefined)}</div></li>; })}</ol>}
     <ConversationContext conversation={{ ...(context === undefined ? {} : { context }),children }} {...(onCancel === undefined ? {} : { onCancel })} />
     {thinkingSummary === "" ? null : <div className="chat-thinking"><p>{thinkingSummary}</p>{summaryTruncated ? <small>{t("chat.thinkingSummaryTruncated")}</small> : null}</div>}
   </details>;
 }
 
-export function ConversationOutput({ entries,status,context,children,onCancel,renderEntry,renderToolDetails,questions = [],onAnswerQuestion,onResumeQuestion }: OutputProps) {
+export function ConversationOutput({ entries,status,context,children,onCancel,renderEntry,renderSteering,memberTools = false,renderToolDetails,questions = [],onAnswerQuestion,onResumeQuestion }: OutputProps) {
   const output: ReactNode[] = [];
   const lastThinking = entries.findLast(entry => entry.kind === "ACTIVITY" && entry.activity.type === "THINKING");
   const lastActivity = entries.findLast(entry => entry.kind === "ACTIVITY" || entry.kind === "TOOL_CALL" || entry.kind === "TOOL_RESULT");
@@ -102,7 +140,7 @@ export function ConversationOutput({ entries,status,context,children,onCancel,re
   const toolDetails = renderToolDetails === undefined ? {} : { renderToolDetails };
   let tools: ConversationEntryDto[] = [],groupKey = "first-activity";
   if (lastActivity === undefined && (context !== undefined || (children?.length ?? 0) > 0)) output.push(<ToolGroup activeSince={activeSince} entries={[]} key="first-activity" status={status} {...fallback} />);
-  const flush = () => { if (tools.length > 0) { output.push(<ToolGroup activeSince={activeSince} entries={tools} key={groupKey} status={status} {...toolDetails} {...(tools.at(-1) === lastActivity ? fallback : {})} />);tools = []; } };
+  const flush = () => { if (tools.length > 0) { output.push(<ToolGroup activeSince={activeSince} entries={tools} key={groupKey} memberTools={memberTools} status={status} {...toolDetails} {...(tools.at(-1) === lastActivity ? fallback : {})} />);tools = []; } };
   const pendingQuestions = [...questions];
   const renderQuestionsBefore = (createdAt?: string) => {
     while (pendingQuestions.length > 0 && (createdAt === undefined || (pendingQuestions[0]?.createdAt ?? "") <= createdAt)) {
@@ -120,7 +158,7 @@ export function ConversationOutput({ entries,status,context,children,onCancel,re
     if (entry.kind === "TOOL_CALL" || entry.kind === "TOOL_RESULT" || entry.kind === "ACTIVITY") { tools.push(entry);continue; }
     flush();
     groupKey = `activity-after-${entry.entryId}`;
-    output.push(entry.role === "USER" && entry.steeringTurnId !== undefined ? <div className="chat-user chat-steering" key={entry.entryId}><SafeMarkdown>{entry.text ?? ""}</SafeMarkdown><small>{t("chat.steered")}</small></div> : renderEntry?.(entry) ?? (entry.kind === "MARKDOWN" ? <div className="markdown-body" key={entry.entryId}><SafeMarkdown>{entry.text ?? ""}</SafeMarkdown></div>
+    output.push(entry.role === "USER" && entry.steeringTurnId !== undefined && !renderSteering ? <div className="chat-user chat-steering" key={entry.entryId}><SafeMarkdown>{entry.text ?? ""}</SafeMarkdown><small>{t("chat.steered")}</small></div> : renderEntry?.(entry) ?? (entry.kind === "MARKDOWN" ? <div className="markdown-body" key={entry.entryId}><SafeMarkdown>{entry.text ?? ""}</SafeMarkdown></div>
       : entry.kind === "ARTIFACT" ? <div className="chat-artifact" key={entry.entryId}><FolderIcon />{entry.artifact?.name}</div> : <p key={entry.entryId}>{entry.text}</p>));
   }
   flush();

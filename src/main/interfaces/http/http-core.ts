@@ -1,8 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { AuthError } from "../../application/auth/auth-service.js";
-import type { PartnerSkillOption } from "../../application/ports/partner-skills.js";
-import { BUILTIN_SCENARIOS, type ScenarioDto } from "../../../shared/joi.js";
 
 export const SESSION_COOKIE = "digital_life_session";
 export const MAX_BODY_BYTES = 1024 * 1024;
@@ -198,25 +196,4 @@ export function eventCursor(value: string | null): { eventId: string; occurredAt
 
 export function encodeEventCursor(cursor: { eventId: string; occurredAt: string }): string {
   return Buffer.from(JSON.stringify(cursor)).toString("base64url");
-}
-
-export function buildScenarioList(skills: PartnerSkillOption[]): ScenarioDto[] {
-  const skillScenarios = skills
-    .slice()
-    .sort((left, right) => (right.modifiedAt ?? 0) - (left.modifiedAt ?? 0))
-    .slice(0, 6)
-    .map((skill) => ({
-      blurb: skill.description === undefined ? "围绕这个能力组建搭档团队" : (skill.description.length > 48 ? `${skill.description.slice(0, 48)}…` : skill.description),
-      id: `skill:${skill.id}`,
-      prompt: `我想围绕能力「${skill.displayName}」（${skill.id}）组建能运用它的搭档团队：请创建合适的本机搭档并把该技能挂给它（pi-core 引擎，必要时挑选合适的 READY 模型源）；本轮只组建团队，不必执行具体任务。`,
-      roles: [{
-        id: "primary",
-        prompt: `你是一位围绕能力「${skill.displayName}」（${skill.id}）开展工作的搭档。DO：接到相关工作时先读取并遵循该技能的说明，再完成行为并交付结果。验收标准：交付物体现该技能的关键约束，且可被独立验证。范围外：不做与该技能无关的工作、不修改技能本身。`,
-        skills: [skill.id],
-        title: `${skill.displayName} 搭档`,
-      }],
-      source: "skill" as const,
-      title: skill.displayName,
-    }));
-  return [...BUILTIN_SCENARIOS, ...skillScenarios];
 }

@@ -80,3 +80,18 @@ it("routes interjections only to an available inspection without an existing own
   expect(transitionGoalControl({...state,hasQueuedInterjectionInspection:true},{kind:"CHECK_DUE",now,sourceReady:true}).intent).toBeUndefined();
   expect(transitionGoalControl({...state,facts:{...state.facts,stopState:"STOP_UNCONFIRMED"}},{kind:"CHECK_DUE",now,sourceReady:true}).intent).toBeUndefined();
 });
+
+it("J20 inspects pending inputs at a final delivery before the first periodic check", () => {
+  const event={kind:"CHECK_DUE" as const,now,sourceReady:true};
+  const ready={...snapshot(),idleSince:now,hasPendingInterjections:true,hasUnsynthesizedDelivery:true};
+  expect(transitionGoalControl(ready,event).intent).toBe("INSPECT");
+  expect(transitionGoalControl({...ready,hasUnsynthesizedDelivery:false},event).intent).toBeUndefined();
+  expect(transitionGoalControl({...ready,hasPendingInterjections:false},event).intent).toBeUndefined();
+  expect(transitionGoalControl({...ready,facts:{...ready.facts,activeWorkCount:1}},event).intent).toBeUndefined();
+  expect(transitionGoalControl({...ready,hasQueuedInterjectionInspection:true},event).intent).toBeUndefined();
+  expect(transitionGoalControl(ready,{...event,sourceReady:false}).intent).toBeUndefined();
+  for(const gate of [{userPaused:true},{canceled:true},{waitingUser:true},{stopState:"STOP_UNCONFIRMED" as const},
+    {main:{intent:"INSPECT" as const,state:"EXECUTING" as const,turnId:"checking"}}]) {
+    expect(transitionGoalControl({...ready,facts:{...ready.facts,...gate}},event).intent).toBeUndefined();
+  }
+});

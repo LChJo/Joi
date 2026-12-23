@@ -35,6 +35,28 @@ function record(sourceId: string, order: number): ModelSourceRecord {
 }
 
 describe("SqliteModelSourceRepository", () => {
+  it("J24 only notifies a ready source after the matching health change commits",async()=>{
+    const root=await mkdtemp(path.join(os.tmpdir(),"joi-source-recovery-"));
+    const database=await openRuntimeDatabaseFixture(path.join(root,"runtime.sqlite"));
+    try{
+      const repo=new SqliteModelSourceRepository(database);
+      const first=record("mock",0);
+      await new SqlitePiCredentialRepository(database).write({encryptedBlob:new Uint8Array([1]),providerId:"joi-source:mock",type:"api_key",version:1});
+      await repo.create(first);
+      const ready=vi.fn();
+      const stop=repo.watchReady(ready);
+      const expected={sourceRevisionId:"revision-mock",modelRevisionId:"model-mock",credentialVersion:1,
+        sourceStatus:first.source.status,sourceUpdatedAt:first.source.updatedAt};
+      const changed={...first,source:{...first.source,status:"READY" as const}};
+      expect(await repo.saveHealthIfCurrent(changed,{...expected,credentialVersion:2})).toBe(false);
+      expect(ready).not.toHaveBeenCalled();
+      expect(await repo.saveHealthIfCurrent(changed,expected)).toBe(true);
+      expect(ready).toHaveBeenCalledTimes(1);
+      stop();
+      await repo.saveHealthIfCurrent(changed,{...expected,sourceStatus:"READY"});
+      expect(ready).toHaveBeenCalledTimes(1);
+    } finally {database.close();await rm(root,{recursive:true,force:true});}
+  });
   it("deletes a used source and its secret without changing historical turn revisions after restart", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-source-delete-"));
     const databasePath = path.join(root, "runtime.sqlite");

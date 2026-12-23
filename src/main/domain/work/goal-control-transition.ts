@@ -40,6 +40,7 @@ export interface GoalControlSnapshot {
   hasPendingInput: boolean;
   needsInspection: boolean;
   hasPendingInterjections?: boolean;
+  hasUnsynthesizedDelivery?: boolean;
   hasQueuedInterjectionInspection?: boolean;
   /** The main Turn has settled; partner work and other goals do not reset this clock. */
   idleSince?: string;
@@ -84,7 +85,8 @@ export function transitionGoalControl(snapshot: GoalControlSnapshot, event: Goal
   const nextCheckAt = new Date(Date.parse(event.now) + GOAL_CHECK_INTERVAL_MILLIS).toISOString();
   const count = snapshot.businessChanged ? 0 : state.noProgressCount;
   const checked = { kind: "SCHEDULE" as const, inspectionFailureCount: 0, noProgressCount: count, nextCheckAt };
-  if (snapshot.idleSince !== undefined) {
+  const settling = snapshot.hasPendingInterjections && snapshot.hasUnsynthesizedDelivery && snapshot.facts.activeWorkCount === 0;
+  if (!settling && snapshot.idleSince !== undefined) {
     const firstCheck = new Date(Math.min(Date.parse(snapshot.idleSince),Date.parse(event.now)) + GOAL_CHECK_INTERVAL_MILLIS).toISOString();
     if (firstCheck > event.now) return { ...checked, nextCheckAt: firstCheck };
   }

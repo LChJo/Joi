@@ -543,6 +543,6 @@ describe("console shell", () => {
     vi.spyOn(api, "diagnostics").mockRejectedValue(new Error("offline"));
     render(<ConsoleApp api={api} />);
     expect(await screen.findByText("没能整理出最新状态。", {}, { timeout: 4_000 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "再试一次" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "重新连接状态更新" })).toBeInTheDocument();
   });
 });

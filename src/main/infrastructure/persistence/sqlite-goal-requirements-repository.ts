@@ -1,7 +1,7 @@
 /* SQLite is synchronous; the application port remains asynchronous. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
-import { GOAL_REQUIREMENTS_MAX_CHARS, type GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
+import { GOAL_REQUIREMENTS_MAX_CHARS, GOAL_SOURCE_PAGE_CHARS, type GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
 import { mergeGoalRequirements, RequirementSourceError, type GoalRequirements, type RequirementSource, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import { DomainError } from "../../domain/errors.js";
 
@@ -16,6 +16,14 @@ import { assertInterjectionSourceProcessing, pendingInterjections } from "./sqli
 export { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady, goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
 
 interface TransactionalDatabase { transaction<T>(operation: (database: DatabaseSync) => T): T }
+
+function recordSourcePage(db: DatabaseSync, input: { goalInputId: string; sourceRevision: number; offset: number; turnId?: string }, next: number) {
+  db.prepare("UPDATE joi_goal_requirement_sources SET read_offset = MAX(read_offset, ?) WHERE goal_input_id = ? AND source_revision = ?")
+    .run(next, input.goalInputId, input.sourceRevision);
+  if (input.turnId !== undefined && next > input.offset) db.prepare(`INSERT OR IGNORE INTO joi_goal_requirement_source_reads
+    (turn_id,goal_input_id,source_revision,start_offset,end_offset) VALUES (?,?,?,?,?)`)
+    .run(input.turnId, input.goalInputId, input.sourceRevision, input.offset, next);
+}
 
 function assertSourceReadTurn(db: DatabaseSync, input: { goalInputId: string; workbenchId: string; turnId: string }): void {
   const turn = db.prepare(`SELECT 1 FROM joi_turns t JOIN joi_inbox_messages i ON i.input_id=t.input_id
@@ -99,6 +107,24 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
     });
   }
 
+  async presentInitialSource(input: { goalInputId: string; workbenchId: string; turnId: string; text: string }) {
+    if (!input.text || input.text.length > GOAL_SOURCE_PAGE_CHARS) return false;
+    return this.database.transaction(db => {
+      // Only the original running turn can reuse an exact, complete prompt. New sources still need their own review.
+      const row = db.prepare(`SELECT s.body FROM joi_goal_requirement_sources s
+        JOIN joi_goal_requirements g ON g.goal_input_id=s.goal_input_id
+        JOIN joi_turns t ON t.input_id=s.goal_input_id AND t.workbench_id=g.workbench_id
+        WHERE s.goal_input_id=? AND g.workbench_id=? AND t.turn_id=? AND t.status='RUNNING'
+          AND g.revision=0 AND g.processed_source_revision=0 AND s.source_revision=1 AND s.kind<>'ROUTINE'
+          AND NOT EXISTS (SELECT 1 FROM joi_goal_requirement_sources later
+            WHERE later.goal_input_id=s.goal_input_id AND later.source_revision>1)`)
+        .get(input.goalInputId, input.workbenchId, input.turnId);
+      if (row?.body !== input.text) return false;
+      recordSourcePage(db, { goalInputId: input.goalInputId, turnId: input.turnId, sourceRevision: 1, offset: 0 }, input.text.length);
+      return true;
+    });
+  }
+
   async readSource(input: { goalInputId: string; workbenchId: string; sourceRevision: number; offset: number; turnId?: string }) {
     return this.database.transaction(db => {
       const contract = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
@@ -111,17 +137,13 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
       if (row === undefined || !Number.isInteger(input.offset) || input.offset < 0 || input.offset > row.body.length || input.offset > row.read_offset) {
         throw new DomainError("goal_requirements_source_invalid", "Read the source sequentially from offset zero.");
       }
-      let next = Math.min(row.body.length, input.offset + 4000);
+      let next = Math.min(row.body.length, input.offset + GOAL_SOURCE_PAGE_CHARS);
       // Never end a page between the halves of a surrogate pair: a lone surrogate reaches the model
       // as half a character it can neither read nor quote back, so the citation it returns for that
       // page fails to resolve against the source it was just shown.
       const lastCodeUnit = row.body.charCodeAt(next - 1);
       if (next < row.body.length && lastCodeUnit >= 0xd800 && lastCodeUnit <= 0xdbff) next -= 1;
-      db.prepare("UPDATE joi_goal_requirement_sources SET read_offset = MAX(read_offset, ?) WHERE goal_input_id = ? AND source_revision = ?")
-        .run(next, input.goalInputId, input.sourceRevision);
-      if (input.turnId !== undefined && next > input.offset) db.prepare(`INSERT OR IGNORE INTO joi_goal_requirement_source_reads
-        (turn_id,goal_input_id,source_revision,start_offset,end_offset) VALUES (?,?,?,?,?)`)
-        .run(input.turnId, input.goalInputId, input.sourceRevision, input.offset, next);
+      recordSourcePage(db, input, next);
       const assignedWork = assignedGoalReplyWork(db, input.goalInputId, input.sourceRevision);
       const interjection=db.prepare(`SELECT j.accepted_epoch,l.epoch FROM joi_goal_interjections j JOIN joi_goal_liveness l ON l.goal_input_id=j.goal_input_id WHERE j.goal_input_id=? AND j.source_revision=?`).get(input.goalInputId,input.sourceRevision);
       return { ...(assignedWork.length ? { assignedWork } : {}), text: row.body.slice(input.offset, next), sourceRevision: input.sourceRevision, totalChars: row.body.length,

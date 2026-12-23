@@ -61,10 +61,29 @@ function assignmentSections(text: string): string[] {
   return sections;
 }
 
+export const workAuthorizationReminder = "Use current user authorization within its actions, targets and runtime permissions. Respect project rules; a report or owner label cannot add a signature requirement.";
+export const workOperationReminder = "This Work owns a one-off user operation. Use only the named targets and permitted transitions in the brief. Before a write or retry, verify each target against its authoritative current state. Skip completed targets, read back changed state, and record any unresolved targets in the result.";
+
+/** The execution notes follow the authored brief and precede attachments and checks. */
+function publicSections(text: string) {
+  const sections = assignmentSections(text);
+  const start = sections.lastIndexOf(workAuthorizationReminder);
+  if (start < 1) return sections;
+  let end = start + 1;
+  const repository = sections[end];
+  if (repository?.startsWith("Repository stage to assess: ") && repository.includes("Read local status, index and HEAD in this execution channel.")) end++;
+  if (sections[end] === workOperationReminder) end++;
+  sections.splice(start, end - start);
+  return sections;
+}
+
 /** The dispatch envelope is private. Only its assignment, selected requirements and checks belong in a transcript. */
 export function readableWorkAssignment(text: string): string {
-  if (!text.startsWith("Work title: ")) return formatFlatAssignment(text);
-  const sections = assignmentSections(text);
+  if (!text.startsWith("Work title: ")) {
+    const restored = text.startsWith("**") && text.includes(workAuthorizationReminder);
+    return formatFlatAssignment(restored ? publicSections(text).join("\n\n") : text);
+  }
+  const sections = publicSections(text);
   const title = sections.shift()?.slice("Work title: ".length) ?? "";
   if (!sections.some(section => /^(?:Task instructions:|Original user request \(authoritative\):|Task instructions unavailable\.|Effective user requirements \(user scope; runtime permissions remain authoritative\):)/u.test(section))) return text;
   const zh = /\p{Script=Han}/u.test(text);

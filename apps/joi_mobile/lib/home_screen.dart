@@ -199,7 +199,7 @@ String executionStatusLabel({
 }
 
 String goalProgressLabel(RemoteGoalCard goal) {
-  final parts = ['${goal.agentCount} Agent'];
+  final parts = [tr(Msg.deskGroupCount, {'n': goal.agentCount})];
   if (goal.completedWork > 0) {
     parts.add(tr(Msg.homeValueWorkCompleted, {'p0': '${goal.completedWork}'}));
   }

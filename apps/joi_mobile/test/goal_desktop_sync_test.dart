@@ -127,6 +127,19 @@ class SupervisedAgentPeer extends GoalPeer {
 }
 
 void main() {
+  test('goal progress uses the localized partner count', () {
+    final goal = RemoteGoalCard.fromJson({
+      'goalId': 'count',
+      'title': 'Task',
+      'status': 'RUNNING',
+      'agentCount': 2,
+    });
+    expect(
+      goalProgressLabel(goal),
+      startsWith(tr(Msg.deskGroupCount, {'n': 2})),
+    );
+  });
+
   testWidgets('goal detail displays safe model and latest turn facts', (
     tester,
   ) async {

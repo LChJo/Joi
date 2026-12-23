@@ -1,3 +1,4 @@
+import {enterDesktop,feature,createRoom} from "./desktop-helpers";
 import { _electron as electron, expect, test } from "@playwright/test";
 import path from "node:path";
 import { setDesktopTestLocale } from "./locale";
@@ -9,12 +10,8 @@ test("diagnostics and evolution keep user-facing status readable across sizes an
   try {
     const page = await application.firstWindow();
     await setDesktopTestLocale(page, "zh-CN");
-    await page.getByLabel("管理密码").fill("disposable evolution password");
-    await page.getByLabel("确认密码").fill("disposable evolution password");
-    await page.getByRole("button", { name: /保存并继续/u }).click();
-    await page.getByRole("button", { name: /先只用本机/u }).click();
-    await page.getByRole("button", { name: "暂时跳过" }).click();
-    await page.getByRole("button", { name: "设置", exact: true }).click();
+    await enterDesktop(page);
+    await feature(page,"设置");
     await page.getByRole("tab", { name: "诊断", exact: true }).click();
     const diagnostics = page.locator(".diagnostics-panel");
     await expect(diagnostics.getByRole("heading", { name: "工作概况" })).toBeVisible();
@@ -31,13 +28,8 @@ test("diagnostics and evolution keep user-facing status readable across sizes an
     await diagnostics.getByText("技术详情", { exact: true }).click();
     await expect(diagnostics.getByText("数据版本", { exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 1100 });
-    await page.getByRole("button", { name: "工作台", exact: true }).click();
-    await page.getByRole("button", { name: "创建工作台" }).click();
-    await page.getByLabel("名称", { exact: true }).fill("学习设计预览");
-    await page.getByLabel("工程名称", { exact: true }).fill("界面验证");
-    await page.getByLabel("职责范围", { exact: true }).fill("隔离界面验证");
-    await page.getByLabel("人格摘要", { exact: true }).fill("仅用于隔离测试。");
-    await page.getByRole("button", { name: "保存工作台" }).click();
+    await page.getByRole("button",{name:"返回聊天",exact:true}).click();
+    await createRoom(page,"学习设计预览");
     const learning: EvolutionLearningDto = {
       version: 2, evaluatorVersion: "hidden-evaluator", stage: "DIAGNOSING", blockers: ["not_idle", "daily_candidate_limit"],
       globalBudget: { enabled: true, paused: false, dailyCallLimit: 150, callsUsedToday: 99, tokensToday: 137008 },
@@ -55,9 +47,12 @@ test("diagnostics and evolution keep user-facing status readable across sizes an
       poolEvaluable: 4, poolVerificationFailed: 0, batches: [], learning,
     } }));
     const openEvolution = async (english = false) => {
-      await page.getByRole("button", { name: english ? "Workbenches" : "工作台", exact: true }).click();
-      await page.getByRole("button", { name: `${english ? "Open workbench" : "打开工作台"} 学习设计预览`, exact: true }).click();
-      await page.getByRole("tab", { name: english ? "Automatic evolution" : "自主进化", exact: true }).click();
+      if(english){
+        await page.setViewportSize({width:1280,height:1100});
+        await page.getByRole("button",{name:"学习设计预览",exact:true}).click();
+      }
+      await page.getByRole("button",{name:english?"Group info":"群资料",exact:true}).click();
+      await page.getByRole("button",{name:english?"Self-improvement":"自主进化",exact:true}).click();
     };
     await openEvolution();
     await expect(page.getByRole("region", { name: "当前进展" })).toBeVisible();
@@ -77,8 +72,8 @@ test("diagnostics and evolution keep user-facing status readable across sizes an
     }
     await page.setViewportSize({ width: 768, height: 1100 });
     const refresh = async () => {
-      await page.getByRole("tab", { name: /Agent/u }).click();
-      await page.getByRole("tab", { name: "自主进化", exact: true }).click();
+      await page.locator("#drawer").getByRole("button",{name:"返回",exact:true}).click();
+      await page.getByRole("button",{name:"自主进化",exact:true}).click();
       await expect(page.getByRole("region", { name: "当前进展" })).toBeVisible();
     };
     learning.stage = "CANARY";

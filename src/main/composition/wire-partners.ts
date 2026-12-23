@@ -4,8 +4,8 @@ import type { PartnerEngineRuntime } from "../application/ports/partner-instance
 import { PartnerKnowledgeService } from "../application/partners/partner-knowledge-service.js";
 import { PartnerModelProbeService } from "../application/partners/partner-model-probe-service.js";
 import { PartnerRegistryService } from "../application/partners/partner-registry-service.js";
-import { ScenarioPackService } from "../application/partners/scenario-pack-service.js";
 import { PartnerEngineCatalog } from "../application/partners/partner-engine-catalog.js";
+import { WorkMessageDelivery } from "../application/partners/work-message-delivery.js";
 import { PartnerInstanceManager } from "../application/partners/partner-instance-manager.js";
 import { NATIVE_RUN_DEADLINES } from "../application/partners/partner-run-deadlines.js";
 import { PartnerWorkMemoryService } from "../application/partners/partner-work-memory-service.js";
@@ -41,7 +41,9 @@ export function wirePartners(input: {
     repository: persistence.partnerRegistryRepository,
     skills: partnerSkillCatalog,
   });
+  const workMessages=new WorkMessageDelivery(persistence.workMessageOutbox);
   const piRuntime = new PiPartnerEngineRuntime({
+      workMessages,
       readLeaderDirection:(actionId,workId)=>persistence.leader.observeDirection(actionId,workId),
       nativeSessions,
       memory: persistence.historicalMemory,
@@ -72,10 +74,10 @@ export function wirePartners(input: {
       prompts: persistence.partnerPromptStore,
     })],
   ]);
-  const scenarioPacks = new ScenarioPackService({ clock, ids, partners, repository: persistence.scenarioPackRepository, skills: partnerSkillCatalog });
   const engineCatalog = new PartnerEngineCatalog(partnerEngines);
   return {
     nativeSessions,
+    workMessages,
     stopPiUsageReconciliation,
     piRuntime,
     engineCatalog,
@@ -101,7 +103,6 @@ export function wirePartners(input: {
     }),
     partnerSkillCatalog,
     partners,
-    scenarioPacks,
   };
 }
 

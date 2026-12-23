@@ -61,6 +61,20 @@ describe("statistics page", () => {
   beforeEach(() => vi.setSystemTime(new Date("2026-09-22T08:00:00.000Z")));
   afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+  it("J07 starts the desktop overview with seven local days, per-group navigation and detailed statistics",async()=>{
+    const api=new DigitalLifeApi("");
+    const request=vi.spyOn(api,"statistics").mockResolvedValue(statistics());
+    const group={workbenchId:"workbench-stats",name:"统计设计",partnerIds:["scenario_starter_lime"],archived:false,scopeSummary:"",updatedAt:"2026-09-22"};
+    const open=vi.fn();
+    render(<StatisticsPage api={api} onOpenGoal={vi.fn()} desktop={{groups:[group],open}}/>);
+    const groups=await screen.findByRole("heading",{name:"按群查看任务"});
+    expect(groups).toBeVisible();
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({from:"2026-09-16",to:"2026-09-22"}));
+    fireEvent.click(screen.getByRole("button",{name:/统计设计/u}));
+    expect(open).toHaveBeenCalledWith(group);
+    fireEvent.click(screen.getByRole("button",{name:"查看明细"}));
+    expect(screen.getByLabelText("统计筛选")).toBeVisible();
+  });
   it("renders all seven calm data panels and preserves unknown usage semantics", async () => {
     setup();
     expect(await screen.findByRole("heading", { name: "用量统计" })).toBeInTheDocument();

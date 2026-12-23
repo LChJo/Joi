@@ -314,9 +314,9 @@ function readConversationMessages(connection: DatabaseSync, input: WorkbenchAgen
         SELECT trace.is_error FROM workbench_agent_tool_traces trace
         WHERE trace.run_id=e.run_id AND trace.tool_call_id=e.tool_call_id AND trace.agent_id=e.agent_id
       ) END AS trace_error
-    FROM workbench_agent_conversation_entries e WHERE agent_id = ?${scope}${boundary === undefined ? "" : " AND (sequence, entry_id) < (?, ?)"}
+    FROM workbench_agent_conversation_entries e WHERE agent_id = ?${scope}${input.runId === undefined ? "" : " AND e.run_id = ?"}${boundary === undefined ? "" : " AND (sequence, entry_id) < (?, ?)"}
     ORDER BY sequence ${direction}, entry_id ${direction} LIMIT ? OFFSET ?`)
-    .all(input.agentId, ...(input.goalId === undefined ? [] : [input.goalId, input.workbenchId]), ...(boundary ?? []), limit + 1, offset) as Row[];
+    .all(input.agentId, ...(input.goalId === undefined ? [] : [input.goalId, input.workbenchId]), ...(input.runId === undefined ? [] : [input.runId]), ...(boundary ?? []), limit + 1, offset) as Row[];
   const items = rows.slice(0, limit).map((row): AgentConversationEntryDto => {
     const artifact = storedArtifact(row.artifact_json);
     const entryId = required(row, "entry_id");

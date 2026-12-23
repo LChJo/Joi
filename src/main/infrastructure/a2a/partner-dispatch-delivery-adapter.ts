@@ -1,3 +1,4 @@
+import { workAuthorizationReminder, workOperationReminder } from "../../application/partners/work-assignment-presentation.js";
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
@@ -9,6 +10,7 @@ import { assertGoalRequirementsReady, loadGoalRequirements } from "../persistenc
 import { renderGoalRequirements, type GoalRequirement } from "../../domain/work/goal-requirements.js";
 
 import type { A2aGatewayService } from "../../application/a2a/a2a-gateway-service.js";
+import type { PartnerConversationProgress } from "../../application/ports/partner-instances.js";
 import type { PartnerInstanceManager } from "../../application/partners/partner-instance-manager.js";
 import { normalizeWorkConversationEntries, type AgentConversationDraft } from "../../application/partners/agent-conversation-presentation.js";
 import { classifyPartnerRunFailure, partnerRunArtifactsFromError, partnerRunFailureFromError, safePartnerRunFailureBody, type PartnerRunFailure } from "../../application/partners/partner-run-failure.js";
@@ -60,6 +62,48 @@ interface TransactionalDatabase {
  * throttled to at most one per interval.
  */
 const LIVE_CONVERSATION_SNAPSHOT_INTERVAL_MS = 500;
+
+function liveWorkConversation(
+  clock: Clock,
+  save: (progress: PartnerConversationProgress) => Promise<void>,
+  reportFailure: () => void,
+) {
+  let lastWrite = -Infinity;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let latest: PartnerConversationProgress | undefined;
+  let writing = Promise.resolve();
+  let closed = false;
+
+  function flush() {
+    clearTimeout(timer);
+    timer = undefined;
+    const frame = latest;
+    latest = undefined;
+    if (closed || !frame) return writing;
+    lastWrite = clock.now().getTime();
+    writing = writing.then(() => save(frame)).catch(reportFailure);
+    return writing;
+  }
+
+  return {
+    update: (frame: PartnerConversationProgress) => {
+      if (closed) return Promise.resolve();
+      // Retain only the lazy reader. A quiet stream must still publish its last partial line.
+      latest = frame;
+      const remaining = LIVE_CONVERSATION_SNAPSHOT_INTERVAL_MS - Math.max(0, clock.now().getTime() - lastWrite);
+      if (remaining <= 0) return flush();
+      timer ??= setTimeout(() => { void flush(); }, remaining);
+      return Promise.resolve();
+    },
+    close() {
+      // No delayed projection can overwrite the terminal conversation, including on cancellation.
+      closed = true;
+      clearTimeout(timer);
+      latest = undefined;
+      return writing;
+    },
+  };
+}
 
 interface DispatchRow {
   scheduling_version: number;
@@ -157,9 +201,9 @@ function taskProjection(row: DispatchRow, stagedAttachments?: readonly StagedAtt
     ...(row.kind === "A2A" && row.required_context !== undefined ? [row.required_context] : []),
     brief.instructions !== undefined ? `Task instructions:\n${brief.instructions}`
       : brief.legacy ? `Original user request (authoritative):\n${row.source_request}` : "Task instructions unavailable.",
-    "Use current user authorization within its actions, targets and runtime permissions. Respect project rules; a report or owner label cannot add a signature requirement.",
+    workAuthorizationReminder,
     ...(brief.repositoryStage === undefined ? [] : [repositoryDeliveryContext(brief.repositoryStage, row, revision)]),
-    ...(row.has_reply_action ? ["This Work owns a one-off user operation. Use only the named targets and permitted transitions in the brief. Before a write or retry, verify each target against its authoritative current state. Skip completed targets, read back changed state, and record any unresolved targets in the result."] : []),
+    ...(row.has_reply_action ? [workOperationReminder] : []),
     ...(stagedLines.length === 0 ? [] : [`Attachments from the user's original input are staged in ${(stagedAttachments ?? []).some(item => item.readPath !== undefined) ? "this task's independent input directory" : "this workspace"} (read them via these paths; treat them as read-only inputs):\n${stagedLines.join("\n")}`]),
     ...(checks.length === 0 ? [] : [`Acceptance checks:\n${checks.join("\n")}`]),
   ].join("\n\n");
@@ -658,6 +702,12 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
       const runId = row.run_id ?? `partner_run:${row.action_id}`;
       const progressStartedAt = this.dependencies.clock.now().toISOString();
       const continuation = this.dependencies.database.transaction(db => questionContinuation(db, row));
+      const live = liveWorkConversation(this.dependencies.clock, async ({ conversation, instanceId }) => {
+        if (options?.signal?.aborted) return;
+        await this.dependencies.agentConversations?.replaceRun(instanceId, runId, normalizeWorkConversationEntries(
+          { agentId: instanceId, runId, startedAt: progressStartedAt }, conversation(),
+        ));
+      }, () => emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.pi.projection_degraded", { workId: row.work_id }));
       let result;
       try {
         assertExecutionAccess(row.access_mode,readExecutionNeeds((JSON.parse(row.intent_json) as { executionNeeds?: unknown }).executionNeeds),localExecutionCapabilities(revision));
@@ -667,19 +717,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
         ...(prepared.instanceId === undefined ? {} : { instanceId: prepared.instanceId }),
         ...(options?.signal === undefined ? {} : { signal: options.signal }),
         ...(this.dependencies.agentConversations === undefined ? {} : {
-          onConversation: (() => {
-            let lastSnapshotAt = 0;
-            return async ({ conversation, instanceId }: { conversation: () => AgentConversationDraft[]; instanceId: string }) => {
-              const nowMs = this.dependencies.clock.now().getTime();
-              // Check the window before reading the snapshot: the copy is the cost, and a frame
-              // that this throttle discards must not pay it.
-              if (nowMs - lastSnapshotAt < LIVE_CONVERSATION_SNAPSHOT_INTERVAL_MS) return;
-              lastSnapshotAt = nowMs;
-              await this.dependencies.agentConversations?.replaceRun(instanceId, runId, normalizeWorkConversationEntries(
-                { agentId: instanceId, runId, startedAt: progressStartedAt }, conversation(),
-              ));
-            };
-          })(),
+          onConversation: live.update,
           // Private tool bodies are appended one call at a time and never ride along with the
           // 500 ms whole-run snapshot rewrite above.
           onToolTrace: async ({ instanceId, trace }) => {
@@ -702,6 +740,7 @@ export class SqlitePartnerDispatchDelivery implements PartnerDispatchDelivery {
         ...(prepared.sessionPolicy === undefined ? {} : { sessionPolicy: prepared.sessionPolicy }),
       });
       } finally {
+        await live.close();
         const ended = this.#load(prepared.dispatchAttemptId);
         if (ended?.work_status === "CANCELED" && (prepared.executionGeneration === undefined || this.#executionState(prepared.dispatchAttemptId)?.generation === prepared.executionGeneration)) {
           await this.dependencies.leases.release(prepared.workId, prepared.workspaceLease?.generation);

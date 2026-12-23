@@ -1,0 +1,177 @@
+import type { WorkbenchDto, WorkbenchWorkspaceDto } from "./joi.js";
+import type { GoalResultSummaryDto } from "./goal-results.js";
+
+export interface ChatGroup extends WorkbenchDto {
+  fullName?: string;
+  taskCount?: number;
+  partnerIds: string[];
+  archived: boolean;
+  directoryHint?: string;
+  workspace?: WorkbenchWorkspaceDto;
+}
+
+export interface GroupDirectoryChoice {
+  selectionId: string;
+  displayName: string;
+}
+
+export interface ChatCommand {
+  intent: "CREATE" | "CHAT" | "AUTO" | "TASK" | "ANSWER";
+  requestId: string;
+  text: string;
+  workbenchId?: string;
+  fromGroup?: string;
+  fromGoal?: string;
+  partnerIds?: string[];
+  directory?: string;
+  directorySelectionId?: string;
+  attachmentIds?: string[];
+  questionId?: string;
+  version?: number;
+  scene?: string;
+  onlyChat?: boolean;
+}
+
+export interface ChatMessage {
+  files?: string[];
+  kind: "created" | "dispatched" | "reply" | "ask" | "choose";
+  requestId: string;
+  createdAt: string;
+  input: string;
+  reply?: string;
+  local?: boolean;
+  workbenchId?: string;
+  fromGroup?: string;
+  fromGoal?: string;
+  goalId?: string;
+  goalIds?: string[];
+  deliverables?: { taskTitle: string; excerpt: string }[];
+  title?: string;
+  options?: string[];
+  version?: number;
+  answered?: boolean;
+  questionId?: string;
+}
+
+export interface ChatManagement {
+  action: "rename" | "invite" | "members" | "archive" | "restore" | "delete";
+  workbenchId: string;
+  goalId?: string;
+  name?: string;
+  partnerIds?: string[];
+}
+
+export interface ChatGoal {
+  goalId: string;
+  workbenchId: string;
+  createdAt: string;
+  title?: string;
+  titlePending?: true;
+  archived: boolean;
+  hostArchived?: boolean;
+  partnerIds: string[];
+}
+
+export interface ChatReport extends GoalResultSummaryDto {
+  contributions?: { workResultId?: string; partnerId: string; name: string; title: string; summary: string }[];
+  hasFiles?: boolean;
+  goalId: string;
+  summary: string;
+  version: number;
+}
+
+export interface DesktopChatDto {
+  groups: ChatGroup[];
+  goals: ChatGoal[];
+  messages: ChatMessage[];
+  reports: ChatReport[];
+}
+
+export interface ChatConclusionDto {
+  goalId: string;
+  workId: string;
+  runId: string;
+  workResultId: string;
+  body: string;
+}
+
+export interface ChatAssignment {
+  workId: string;
+  title: string;
+  partnerId?: string;
+  name?: string;
+  agentId?: string;
+  runId?: string;
+  startedAt?: string;
+  layer?: number;
+  dependencies: string[];
+  status: string;
+  phase?: string;
+  tool?: string;
+  workResultId?: string;
+  latest: string[];
+  latestSequences?: number[];
+  pendingQuestion?: { id: string; version: number };
+  result?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ChatTaskDetail {
+  goalId: string;
+  original: string;
+  files: string[];
+  assignments: ChatAssignment[];
+  continuations?: { id: string; text: string; at: string; partnerId?: string; files?: string[] }[];
+  answers: {
+    id: string;
+    text: string;
+    prompt?: string;
+    at: string;
+    workId?: string;
+    runId?: string;
+    delivered?: boolean;
+    automatic?: boolean;
+  }[];
+}
+
+/** Without a model, only a direct request with a supplied name can create a group from chat. */
+export function groupRequest(input: string) {
+  const text = input.trim().replace(/[\s。！!]+$/u, "");
+  const zh =
+    /^(?:请|麻烦)?(?:帮我|给我|帮忙)?(?:新建|创建|(?:建|开|拉)(?=一下|一|个|名为|叫|群|[「“"'‘]))(?:一下)?(?:一个新|个新|一个|一|个)?(?:名为|名字叫|叫)?([^，,。？?!！\n]*?)的?群(?:聊|组)?(.*)$/u.exec(
+      text,
+    );
+  const en =
+    /^(?:please\s+)?(?:create|start|make|open)\s+(?!(?:the|this|that|my|our|your)\s+)(?:a\s+)?(?:new\s+)?(.*?)\s*\bgroup\b(.*)$/iu.exec(
+      text,
+    );
+  if (!zh && !en) return;
+  const after = (zh?.[2] ?? en?.[2] ?? "").trim();
+  if (
+    /^(?:的|里|怎么|如何|需要|可以吗|是否|之后|能否|要不要|为什么|settings\b|permissions\b|status\b|instructions\b)/iu.test(after)
+  )
+    return;
+  const named = /^(?:[，, ]*?(?:名字叫|叫做|叫|名为|名称为|named|called)\s*)([^，,。！？?!\n]+)/iu.exec(after)?.[1];
+  const name = (named ?? zh?.[1] ?? en?.[1])?.replace(/^[「“"'‘\s]+|[」”"'’\s]+$/gu, "").trim();
+  if (!name && !after) return { bare: true };
+  return { bare: false, ...(name ? { name } : {}) };
+}
+
+export function localGroupMember(activeIds: string[]) {
+  return (
+    activeIds.find((id) => id === "scenario_starter_lime" || id.startsWith("scenario_starter_lime_replacement")) ?? activeIds[0]
+  );
+}
+
+export function conclusionPreview(raw: string) {
+  const lines = raw.split(/\r?\n/u).filter((line) => line.trim() && !/^\s*(?:#{1,6} |```|\|[\s:|-]+\|)/u.test(line));
+  const preview = (lines.join(" ").trim() || raw)
+    .replace(/!?\[([^\]]*)\]\([^)]+\)/gu, "$1")
+    .replace(/(?:\*\*|__|`|^#+\s*|^[-*+]\s+)/gu, "")
+    .replace(/\s+/gu, " ")
+    .trim();
+  if (preview.length <= 140) return preview;
+  const sentence = /^(.+?[。！？]|.+?[.!?](?=\s))/u.exec(preview.slice(0, 140))?.[1];
+  return sentence ?? Array.from(preview).slice(0, 137).join("") + "…";
+}

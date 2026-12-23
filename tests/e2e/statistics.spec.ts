@@ -1,3 +1,4 @@
+import {feature, mockTaskRooms} from "./desktop-helpers";
 import { setDesktopTestLocale } from "./locale";
 import { _electron as electron, expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
@@ -54,8 +55,11 @@ test("statistics navigation, filters, hover tooltips, goal routing and desktop t
       }
       await route.fulfill({ json: body });
     });
+    await mockTaskRooms(page,()=>[{goalId:"statistics-goal",title:"整理研究结论",workbench:{workbenchId:"statistics-workbench",name:"产品研究"},updatedAt:new Date().toISOString()}]);
     await page.reload();
-    await page.getByRole("button", { name: "统计", exact: true }).click();
+    await feature(page,"用量统计");
+    await page.getByRole("button",{name:"查看明细"}).click();
+    await page.getByRole("button",{name:"最近 30 天",exact:true}).click();
     await expect(page.getByRole("heading", { name: "用量统计" })).toBeVisible();
     await expect(page.locator(".statistics-bar-input")).toHaveCount(30);
     await page.getByRole("button", { name: "今天", exact: true }).click();
@@ -109,6 +113,8 @@ test("statistics navigation, filters, hover tooltips, goal routing and desktop t
       }
     }
     await page.getByRole("button", { name: "打开目标 整理研究结论" }).click();
-    await expect(page.getByRole("dialog", { name: "产品研究 的目标详情" })).toBeVisible();
+    await expect(page.locator(".room-title")).toContainText("产品研究");
+    await expect(page.locator(".goal-summary h2")).toContainText("整理研究结论");
+    await expect(page.locator(".goal-extra")).toHaveCount(0);
   } finally { await application.close(); }
 });

@@ -17,7 +17,7 @@ async function freeLoopbackPort(): Promise<number> {
   return address.port;
 }
 
-test("development window loads Vite, completes local setup and opens conversations", async () => {
+test("development window loads Vite, completes local setup and opens Joi chat", async () => {
   test.setTimeout(60_000);
   const apiPort = await freeLoopbackPort();
   const vite = await createViteServer({
@@ -34,17 +34,16 @@ test("development window loads Vite, completes local setup and opens conversatio
       const page = await app.firstWindow();
       const pageErrors: string[] = [];
       page.on("pageerror", error => pageErrors.push(error.name));
-      await expect(page.locator(".setup-layout")).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(".journey")).toBeVisible({ timeout: 15_000 });
       expect(await page.evaluate(() => window.digitalLifeDesktop !== undefined)).toBe(true);
-      const password = page.locator('.setup-stage input[type="password"]');
+      const password = page.locator('.journey-password input[type="password"]');
       await password.nth(0).fill("Synthetic dev startup password");
       await password.nth(1).fill("Synthetic dev startup password");
-      await page.locator('.setup-stage button[type="submit"]').click();
-      await page.locator(".setup-stage .button-row button").last().click();
-      await page.locator(".setup-stage .button-row button").last().click();
-      await expect(page.locator(".console-main")).toBeVisible();
-      await page.locator(".sidebar nav button").filter({ hasText: /^(对话|Conversations)$/u }).click();
-      await expect(page.locator(".chat-composer textarea")).toBeVisible();
+      await page.locator('.journey-password button[type="submit"]').click();
+      await page.locator(".journey").getByRole("button",{name:/^(稍后连接|Connect later|Skip for now)$/u}).click();
+      await expect(page.locator(".desktop-ui #rail")).toBeVisible();
+      await page.locator("#rail .pinned").click();
+      await expect(page.locator(".desk-composer textarea")).toBeFocused();
       expect(pageErrors).toEqual([]);
     } finally { await app.close(); }
     await access(path.join(profile, "runtime.sqlite"));

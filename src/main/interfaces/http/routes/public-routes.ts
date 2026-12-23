@@ -90,6 +90,7 @@ export const PUBLIC_ROUTES: PublicRouteDefinition[] = [
         remoteAddress: requestAddress(ctx.request),
         sessionToken: sessionToken(ctx.request),
       });
+      await ctx.dependencies.partners?.ensureStarters();
       sendEmpty(ctx.response, 204);
     },
   },

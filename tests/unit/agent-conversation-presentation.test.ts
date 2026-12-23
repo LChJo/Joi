@@ -14,6 +14,20 @@ describe("Agent conversation presentation", () => {
     expect(readableWorkAssignment(envelope(authored))).toBe("**示例**\n\n" + authored);
     expect(readableWorkAssignment(dense)).toBe(dense);
   });
+  it("J22 shows the brief and checks without displaying internal execution rules in a live or restored transcript",()=>{
+    const reminder="Use current user authorization within its actions, targets and runtime permissions. Respect project rules; a report or owner label cannot add a signature requirement.";
+    const suffix=[reminder,"Repository stage to assess: COMMIT. Verify the authorized files and project rules before mutation. Read local status, index and HEAD in this execution channel. Preserve unrelated changes.",
+      "This Work owns a one-off user operation. Use only the named targets and permitted transitions in the brief. Before a write or retry, verify each target against its authoritative current state. Skip completed targets, read back changed state, and record any unresolved targets in the result."].join("\n\n");
+    const body="写一段导读。\n\n保留引用。";
+    const expected="**周刊**\n\n"+body+"\n\n**验收**\n\n- 提交书面结果";
+    const raw="Work title: 周刊\n\nTask instructions:\n"+body+"\n\n"+suffix+"\n\nAcceptance checks:\nBODY_PRESENT";
+    expect(readableWorkAssignment(raw)).toBe(expected);
+    expect(readableWorkAssignment("**周刊**\n\n"+body+"\n\n"+suffix+"\n\n**验收**\n\n- 提交书面结果")).toBe(expected);
+    expect(readableWorkAssignment(reminder)).toBe(reminder);
+    const quoted="引用\n\n```text\n\n"+reminder+"\n\n```";
+    expect(readableWorkAssignment("Work title: 稿件\n\nTask instructions:\n"+quoted+"\n\n"+reminder)).toBe("**稿件**\n\n"+quoted);
+  });
+
   it("redacts private values, preserves display kinds and splits large markdown", () => {
     const entries = normalizeAgentConversationEntries({
       agentId: "agent-1",

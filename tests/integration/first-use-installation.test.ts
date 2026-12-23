@@ -25,11 +25,8 @@ describe("first-use installation and managed dispatch", () => {
     const fixture = await createRuntimeFixture();
     try {
       expect(await fixture.partners.list()).toEqual([]);
-      const installation = await fixture.scenarioPacks.install("programming", {});
-      const installed = await fixture.partners.list();
-      expect(installed).toHaveLength(installation.installedRoleCount);
-      expect((await fixture.scenarioPacks.install("programming", {})).outcomes.every(role => role.outcome === "REUSED")).toBe(true);
-      const partner = installed[0];
+      expect(await fixture.partners.ensureStarters()).toEqual([]);
+      const partner = (await fixture.partners.list()).find((item) => item.partnerId === "scenario_starter_review");
       if (partner === undefined) throw new Error("missing installed partner");
 
       const repository = new SqliteJoiInboxRepository(fixture.database, fixture.clock);

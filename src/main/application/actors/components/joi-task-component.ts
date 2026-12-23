@@ -31,6 +31,7 @@ interface InFlightTurn {
   startedAt: number;
   synthesis: boolean;
   review: boolean;
+  boundGoal:boolean;
   userCanceled?: boolean;
   retryEpoch?: number;
   supervisor: MainTurnSupervisor;
@@ -41,7 +42,7 @@ interface InFlightTurn {
 
 /**
  * Schedules PENDING rows and reserves each goal until its driver settles.
- * Bound reviews and syntheses use separate capacity alongside the ordinary serial slot.
+ * Workbench-bound user goals own independent SDK sessions. Only unbound routing and internal requests share the serial slot.
  */
 export class JoiTaskComponent implements ActorComponent {
   readonly componentName = "joi-task";
@@ -225,9 +226,8 @@ export class JoiTaskComponent implements ActorComponent {
           emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.turn_cancel_requested", { inputId: turn.inputId, reason: "goal_answer" });
         }
       } else if (turn.review) reviewRunning = true;
-      else ordinaryRunning = true;
+      else if(!turn.boundGoal) ordinaryRunning = true;
     }
-    if (ordinaryRunning && reviewRunning && synthesisCount >= MAX_CONCURRENT_SYNTHESES) return;
 
     const now = ctx.now.getTime();
     // Cooldowns belong to the queued attempt; explicit continuation starts a fresh retry epoch.
@@ -275,7 +275,7 @@ export class JoiTaskComponent implements ActorComponent {
       const synthesis = candidate.synthesis === true;
       if (synthesis && resumingGoals.has(goalInputId)) continue;
       const review = !synthesis && candidate.review === true && candidate.goalInputId !== undefined;
-      if (synthesis ? synthesisCount >= MAX_CONCURRENT_SYNTHESES : review ? reviewRunning : ordinaryRunning) continue;
+      if (synthesis ? synthesisCount >= MAX_CONCURRENT_SYNTHESES : review ? reviewRunning : ordinaryRunning && !candidate.boundGoal) continue;
       if (candidate.inputId.startsWith("evolution:") && this.#inFlight.size > 0) continue;
       if (candidate.requiresModelSource !== false) {
         const gate = candidate.inputId.startsWith("evolution:") ? this.dependencies.evolutionGate ?? this.dependencies.gate : this.dependencies.gate;
@@ -287,7 +287,7 @@ export class JoiTaskComponent implements ActorComponent {
       activeGoals.add(goalInputId);
       if (synthesis) synthesisCount += 1;
       else if (review) reviewRunning = true;
-      else ordinaryRunning = true;
+      else if(!candidate.boundGoal) ordinaryRunning = true;
     }
   }
 
@@ -295,7 +295,7 @@ export class JoiTaskComponent implements ActorComponent {
     const { inputId, retryState } = candidate;
     const startedAt = ctx.now.getTime();
     const abortController = new AbortController();
-    const turn: InFlightTurn = { abortController, cancelRequested: false, goalInputId, inputId, settled: undefined, startedAt, synthesis, review,
+    const turn: InFlightTurn = { abortController, cancelRequested: false, goalInputId, inputId, settled: undefined, startedAt, synthesis, review, boundGoal:candidate.boundGoal===true,
       supervisor: new MainTurnSupervisor(ctx.monotonicNow ?? startedAt),
       ...(retryState === undefined ? {} : { retryEpoch: retryState.epoch }) };
     this.#inFlight.set(inputId, turn);

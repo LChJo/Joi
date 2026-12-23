@@ -1,4 +1,5 @@
 import { _electron as electron, expect, test } from "@playwright/test";
+import { mockTaskRooms } from "./desktop-helpers";
 import { setDesktopTestLocale } from "./locale";
 import type { JoiGoalCardDto, JoiSnapshotDto } from "../../src/shared/joi";
 
@@ -28,12 +29,15 @@ test("paused goals keep the instructions and three actions reachable in both loc
         : { items: [] };
       await route.fulfill({ json: body });
     });
+    await mockTaskRooms(page,()=>[goal]);
     for (const locale of ["zh-CN", "en"] as const) {
+      await page.setViewportSize({width:1280,height:1100});
       await setDesktopTestLocale(page, locale);
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
       // The same card also runs in the remote web shell without the desktop minimum.
       await page.addStyleTag({ content: "html { min-width: 0; }" });
-      const card = page.locator(".joi-goal-card");
+      await page.locator("#rail .group").click();
+      const card = page.locator(".desk-question");
       const controls = card.locator(".joi-continuation-controls");
       const actions = controls.getByRole("button");
       await expect(actions).toHaveCount(3);
@@ -72,7 +76,7 @@ test("paused goals keep the instructions and three actions reachable in both loc
   }
 });
 
-test("C2 home keeps compact targets, a narrow expanding composer and reachable actions", async () => {
+test("J01 J06 J23 home keeps compact reports, an expanding composer and reachable task actions", async () => {
   const application = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } });
   try {
     expect(await application.evaluate(({ app }) => app.getPath("userData"))).toContain("joi-e2e");
@@ -97,81 +101,78 @@ test("C2 home keeps compact targets, a narrow expanding composer and reachable a
       const pathname = new URL(route.request().url()).pathname;
       const body = pathname === "/api/v1/auth/status" ? { configured: true }
         : pathname === "/api/v1/auth/bootstrap" ? { csrfToken: "disposable-c2-csrf" }
+        : pathname === "/api/v1/joi/attachments"? {attachmentId:"plan",filename:"plan.txt",mimeType:"text/plain",size:10,createdAt:"2026-10-20T00:00:00Z"}
         : pathname === "/api/v1/joi" ? snapshot
         : pathname === "/api/v1/joi/home-feed" ? { goals, thinking: [], unassignedActions: [] }
         : { items: [] };
       await route.fulfill({ json: body });
     });
+    await mockTaskRooms(page,()=>goals);
     await page.reload();
-    await expect(page.locator(".joi-goal-card")).toHaveCount(3);
-    expect(await page.locator(".joi-goal-result-copy").evaluateAll(elements => elements.every(element => element.childElementCount === 0 && element.textContent.length <= 321))).toBe(true);
-    const input = page.getByLabel("给 joi 输入", { exact: true });
-    const composer = page.locator(".joi-composer");
-    await expect(input).not.toBeFocused();
+    const reports=page.locator(".home-report");
+    await expect(reports).toHaveCount(2);
+    const copies=reports.locator(".result-copy");
+    expect(await copies.evaluateAll(elements=>elements.every(el=>el.childElementCount===0&&el.textContent.length<=321))).toBe(true);
+    const input=page.locator("#text");
+    const composer=page.locator(".desk-composer");
+    const feed=page.locator("#stream");
     for (const colorScheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme });
-      for (const width of [1280, 960, 768]) {
-        await page.setViewportSize({ width, height: 900 });
-        await page.getByRole("heading", { name: "现在想让 joi 做什么？" }).click();
-        const compact = await composer.boundingBox();
-        expect(compact?.height).toBeLessThanOrEqual(70);
-        expect(compact?.width).toBeLessThanOrEqual(681);
-        expect(900 - ((compact?.y ?? 0) + (compact?.height ?? 0))).toBeLessThanOrEqual(20);
-        const feed = page.locator(".joi-feed-single");
-        if (width === 1280) expect((await feed.boundingBox())?.width).toBeGreaterThan((compact?.width ?? 0) + 80);
-        const gap = await feed.evaluate(element => parseFloat(getComputedStyle(element).rowGap));
-        expect(gap).toBeLessThanOrEqual(8);
-        await expect(page.locator(".joi-goal-open .workbench-orb").first()).toHaveText("工程");
-        const open = page.locator(".joi-goal-title-open").first();
-        const title = open.locator(".joi-goal-title");
+      await page.emulateMedia({colorScheme});
+      for (const width of [1280,960,768,390]) {
+        await page.setViewportSize({width,height:900});
+        await page.locator("main>header b").first().click();
+        const compact=await composer.boundingBox();
+        if(!compact)throw new Error("Missing composer");
+        expect(compact.height).toBeLessThanOrEqual(112);
+        expect(compact.width).toBeLessThanOrEqual(Math.min(851,width));
+        expect(compact.y+compact.height).toBeGreaterThanOrEqual(865);
+        expect(compact.y+compact.height).toBeLessThanOrEqual(900);
+        const open=reports.last().locator(".receipt-head");
         await open.hover();
-        expect(await open.evaluate(element => getComputedStyle(element).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
-        expect(await title.evaluate(element => getComputedStyle(element).color)).toBe(await page.locator(".joi-goal-result-link").first().evaluate(element => getComputedStyle(element).color));
-        await page.getByRole("heading", { name: "现在想让 joi 做什么？" }).hover();
-        expect(await title.evaluate(element => getComputedStyle(element).color)).not.toBe(await page.locator(".joi-goal-result-link").first().evaluate(element => getComputedStyle(element).color));
+        expect(await open.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
         await open.focus();
         await page.keyboard.press("Tab");
         await page.keyboard.press("Shift+Tab");
         await expect(open).toBeFocused();
-        await expect(open).toHaveCSS("outline-style", "solid");
-        await page.getByRole("heading", { name: "现在想让 joi 做什么？" }).click();
-        expect(await page.locator(".joi-goal-card").first().evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-        expect((await page.locator(".joi-goal-result-preview").first().boundingBox())?.height).toBeLessThanOrEqual(64);
-        await expect(page.locator(".joi-goal-result-copy").first()).toBeInViewport();
-        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
-        await feed.evaluate(element => { element.scrollTop = element.scrollHeight; });
-        await expect(page.locator(".joi-goal-card").last()).toBeInViewport({ ratio: 1 });
-        await input.fill("保留草稿\n第二行");
-        await page.getByRole("heading", { name: "现在想让 joi 做什么？" }).click();
-        expect((await composer.boundingBox())?.height).toBeGreaterThan((compact?.height ?? 0) + 30);
-        await expect(input).toHaveValue("保留草稿\n第二行");
+        await expect(open).toHaveCSS("outline-style","solid");
+        expect((await copies.last().boundingBox())?.height).toBeLessThanOrEqual(96);
+        await expect(copies.last()).toBeInViewport();
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        await feed.evaluate(element=>{element.scrollTop=element.scrollHeight;});
+        await expect(reports.last()).toBeInViewport({ratio:.98});
+        await input.fill("保留草稿\n第二行\n第三行");
+        await page.locator("main>header b").first().click();
+        expect((await composer.boundingBox())?.height).toBeGreaterThan(compact.height+30);
+        await expect(input).toHaveValue("保留草稿\n第二行\n第三行");
         await input.fill("");
-        await page.getByRole("heading", { name: "现在想让 joi 做什么？" }).click();
-        await feed.evaluate(element => { element.scrollTop = 0; });
-        await page.screenshot({ path: `test-results/e2e-home-c2-${String(width)}-${colorScheme}.png` });
+        await page.screenshot({path:`test-results/e2e-home-c2-${String(width)}-${colorScheme}.png`});
       }
     }
-    const historyGoal = goals.find(goal => goal.status === "COMPLETED");
-    if (historyGoal === undefined) throw new Error("Missing completed fixture");
-    for (let index = 3; index < 14; index += 1) goals.push({ ...historyGoal, goalId: `history-${String(index)}`, title: `历史目标 ${String(index)}` });
+    const historyGoal=goals.find(goal=>goal.status==="COMPLETED");
+    if(!historyGoal)throw new Error("Missing completed fixture");
+    for(let index=3;index<14;index++)goals.push({...historyGoal,goalId:`history-${String(index)}`,title:`历史目标 ${String(index)}`});
+    await page.setViewportSize({width:1280,height:900});
     await page.reload();
-    await expect(page.locator(".joi-goal-card")).toHaveCount(14);
-    const last = page.locator(".joi-goal-card").last();
-    await last.scrollIntoViewIfNeeded();
-    await expect(last).toBeInViewport({ ratio: 1 });
-    await last.getByRole("button", { name: /更多操作/u }).click();
-    const remove = page.getByRole("menuitem", { name: "移除" });
-    await expect(remove).toBeInViewport({ ratio: 1 });
-    expect(await remove.evaluate(element => {
-      const rect = element.getBoundingClientRect();
-      return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === element;
+    await expect(reports).toHaveCount(13);
+    await expect(reports.last()).toBeInViewport({ratio:.98});
+    await expect(page.locator("#activity-items .row")).toHaveCount(14);
+    await page.locator(".desk-composer input[type=file]").setInputFiles({name:"plan.txt",mimeType:"text/plain",buffer:Buffer.from("disposable")});
+    await expect(composer).toContainText("plan.txt");
+    expect((await composer.boundingBox())?.height).toBeGreaterThan(100);
+    await reports.filter({hasText:"历史目标 13"}).locator(".receipt-head").click();
+    const selected=page.getByRole("tab",{selected:true});
+    await expect(selected).toContainText("历史目标 13");
+    await selected.hover();
+    await page.locator(".flow-item:has([aria-selected=true]) .item-more").click();
+    const remove=page.getByRole("menuitem",{name:"删除"});
+    await expect(remove).toBeInViewport({ratio:1});
+    expect(await remove.evaluate(element=>{
+      const r=element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
     })).toBe(true);
     await page.keyboard.press("Escape");
-    await input.focus();
-    await page.getByLabel("给 joi 添加附件").setInputFiles({ name: "plan.txt", mimeType: "text/plain", buffer: Buffer.from("disposable") });
-    await page.getByRole("heading", { name: "现在想让 joi 做什么？" }).click();
-    await expect(page.locator(".joi-file-summary")).toContainText("plan.txt");
-    expect((await composer.boundingBox())?.height).toBeGreaterThan(90);
+    await page.locator("#rail .pinned").click();
+    await expect(composer).toContainText("plan.txt");
   } finally {
     await application.close();
   }
@@ -200,45 +201,34 @@ test("task and result headers keep long titles readable and actions horizontal",
         : { items: [] };
       await route.fulfill({ json: body });
     });
+    await mockTaskRooms(page,()=>[goal]);
     await page.reload();
-    await expect(page.locator(".workbench-orb").first()).toHaveText("aima");
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
       for (const width of [1280, 768, 480]) {
-        await page.setViewportSize({ width, height: 900 });
-        await page.locator(".joi-goal-result-preview").click();
-        const dialog = page.getByRole("dialog");
-        const checkHeader = async () => {
-          const heading = dialog.locator(".joi-goal-detail-title h1");
-          await expect(heading).toBeVisible();
-          const typography = await heading.evaluate(element => {
-            const style = getComputedStyle(element);
-            return { size: style.fontSize, lineHeight: style.lineHeight, weight: style.fontWeight, height: element.getBoundingClientRect().height };
-          });
-          expect(typography.size).toBe("19px");
-          expect(typography.lineHeight).toBe("28.5px");
-          expect(typography.weight).toBe("600");
-          expect(typography.height).toBeLessThanOrEqual(58);
-          const header = dialog.locator(".joi-goal-detail-header");
-          expect((await header.boundingBox())?.height).toBeLessThanOrEqual(185);
-          const body = dialog.locator(".joi-goal-drawer-body");
-          expect((await body.boundingBox())?.height).toBeGreaterThan(450);
-          expect(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-        };
-        await checkHeader();
-        expect(await dialog.locator(".joi-goal-result .joi-md").evaluate(element => getComputedStyle(element).fontSize)).toBe("14px");
-        for (const label of ["查看详情", "关闭"]) {
-          const button = dialog.getByRole("button", { name: label, exact: true });
-          await expect(button).toBeInViewport({ ratio: 1 });
-          expect((await button.boundingBox())?.height).toBeLessThanOrEqual(40);
-          expect(await button.evaluate(element => getComputedStyle(element).whiteSpace)).toBe("nowrap");
+        await page.setViewportSize({width,height:900});
+        await page.locator(".home-report .flow-result").click();
+        const report=page.locator(".desk-report");
+        await expect(report.getByRole("heading",{name:"核对结果"})).toBeVisible();
+        expect(await report.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+        expect(await report.locator(".desk-native").evaluate(el=>getComputedStyle(el).fontSize)).toBe("15px");
+        const head=page.locator("#drawer .drawer-head");
+        for(const name of ["返回","关闭"]){
+          const button=head.getByRole("button",{name,exact:true});
+          await expect(button).toBeInViewport({ratio:1});
+          expect((await button.boundingBox())?.height).toBeLessThanOrEqual(44);
         }
-        await page.screenshot({ path: `test-results/e2e-result-header-${String(width)}-${colorScheme}.png`, animations: "disabled" });
-        await dialog.getByRole("button", { name: "查看详情", exact: true }).click();
-        await checkHeader();
+        await page.screenshot({path:`test-results/e2e-result-header-${String(width)}-${colorScheme}.png`,animations:"disabled"});
+        await page.getByRole("button",{name:"进入任务对话",exact:true}).click();
+        if(width<=1170)await page.getByRole("button",{name:"当前目标",exact:true}).click();
+        const objective = page.locator("#drawer .goal-summary");
+        await expect(objective.locator("h2")).toBeVisible();
+        await expect(page.getByRole("button",{name:"执行记录",exact:true})).toHaveCount(0);
+        expect(await objective.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
         await page.screenshot({ path: `test-results/e2e-task-header-${String(width)}-${colorScheme}.png`, animations: "disabled" });
-        await dialog.getByRole("button", { name: "关闭", exact: true }).click();
-        await expect(dialog).not.toBeVisible();
+        if(width<=1170)await page.locator("#drawer .group-tools button").first().click();
+        if(width<=810)await page.getByRole("button",{name:"聊天列表"}).click();
+        await page.locator("#rail .pinned").click();
       }
     }
   } finally { await application.close(); }

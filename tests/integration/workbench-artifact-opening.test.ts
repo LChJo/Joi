@@ -1,6 +1,7 @@
 import { mkdir, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { SqliteDesktopChat } from "../../src/main/infrastructure/persistence/sqlite-desktop-chat.js";
 import { normalizeAgentConversationEntries } from "../../src/main/application/partners/agent-conversation-presentation.js";
 import { SqliteWorkbenchAgentRepository } from "../../src/main/infrastructure/persistence/sqlite-workbench-agent-repository.js";
 import { createRuntimeFixture } from "../support/runtime-fixture.js";
@@ -109,6 +110,23 @@ describe("Workbench artifact opening", () => {
           (input_id, result_revision, disposition, completion_summary, completed_at, updated_at)
           VALUES ('goal-artifact', 1, 'COMPLETED', '报告已经生成。', ?, ?)`).run(now, now);
       });
+      const desktop = new SqliteDesktopChat(fixture.database);
+      const history = desktop.read().reports;
+      expect(history).toMatchObject([{goalId:"goal-artifact",version:1,
+        contributions:[{partnerId:partner.partnerId,name:"交付搭档",summary:"完成",workResultId:"result-artifact"}],
+        hasFiles:true}]);
+      expect(desktop.task("goal-artifact").assignments[0]?.workResultId).toBe("result-artifact");
+      expect(JSON.stringify(history)).not.toContain("report.md");
+      expect(JSON.stringify(history)).not.toContain(workspacePath);
+      const secondTime=new Date(Date.parse(now)+2000).toISOString();
+      fixture.database.transaction(db=> db.prepare(`INSERT INTO joi_goal_result_history
+        (result_id,goal_input_id,source_key,completed_at,status,body)
+        VALUES('independent-result','goal-artifact','turn:independent',?,'COMPLETED','A follow-up delivered directly')`).run(secondTime));
+      expect(desktop.read().reports).toMatchObject([history[0],{version:2,contributions:[]}]);
+      const first=await fixture.joiHomeFeed.listGoalArtifacts("goal-artifact",{resultId:history[0]?.resultId ?? "missing"});
+      expect(first?.items).toMatchObject([{artifactId:"work_result_artifact:result-artifact:0",name:"report.md"}]);
+      expect((await fixture.joiHomeFeed.listGoalArtifacts("goal-artifact",{resultId:"independent-result"}))?.items).toEqual([]);
+      expect(await fixture.joiHomeFeed.listGoalArtifacts("goal-artifact",{resultId:"foreign"})).toBeNull();
       const goal = (await fixture.joiHomeFeed.load()).goals.find((candidate) => candidate.goalId === "goal-artifact");
       expect(goal?.artifacts).toEqual([
         { artifactId: "work_result_artifact:result-artifact:0", directory: "reports", kind: "FILE", mimeType: "text/markdown", name: "report.md", size: 8 },

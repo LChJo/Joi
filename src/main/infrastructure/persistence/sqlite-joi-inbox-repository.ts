@@ -1,3 +1,5 @@
+import type { ChatDispatch } from "../../application/ports/desktop-chat.js";
+import {existing as chatReceipt,insertReceipt,receiptConflict} from "./sqlite-chat-receipts.js";
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
 import { enqueueBranchReview } from "./sqlite-joi-leader-store.js";
@@ -45,6 +47,8 @@ import { normalizeUserQuestion, normalizeUserQuestionPrompt } from "../../applic
 import { consumeObsoletePartnerAnswerReview, enqueuePartnerAnswerReview, pendingPartnerAnswers } from "./sqlite-partner-answer-review.js";
 import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL, UNSYNTHESIZED_PARTNER_RESULT_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
+import {bindFiles,matchesSourceFiles} from "./sqlite-chat-attachments.js";
+import type { GoalSupplementOptions,InterjectionTarget, JoiRetryOptions } from "../../../shared/joi.js";
 import { claimInterjectionReview, deferInterjectionTurn, findInterjection, listGoalInterjections, pendingInterjections, releaseIncompleteInterjectionDecision } from "./sqlite-goal-interjections.js";
 import type { UserQuestionRecord } from "../../application/ports/user-questions.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
@@ -484,30 +488,35 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     this.#clock = clock ?? { now: () => new Date() };
   }
 
-  async create(record: JoiInboxRecord): Promise<JoiInboxRecord> {
+  async create(record: JoiInboxRecord, dispatch?:ChatDispatch): Promise<JoiInboxRecord> {
     return this.database.transaction((connection) => {
       const existing = connection.prepare("SELECT * FROM joi_inbox_messages WHERE idempotency_key = ?").get(record.idempotencyKey) as Row | undefined;
-      if (existing !== undefined) return mapRow(existing);
+      if (existing !== undefined) {
+        if (dispatch && chatReceipt(connection,dispatch.command)?.goalId!==existing.input_id) throw receiptConflict();
+        return mapRow(existing);
+      }
       connection.prepare(`INSERT INTO joi_inbox_messages
         (input_id, idempotency_key, body, status, workbench_id, automation_routine_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
         record.inputId, record.idempotencyKey, record.body, record.status, record.workbenchId ?? null, record.automationRoutineId ?? null, record.createdAt, record.updatedAt,
       );
       if (record.automationRoutineId === undefined) appendGoalRequirementSource(connection, record.inputId, record.body);
-      for (const attachmentId of record.attachmentIds ?? []) {
-        const attachment = connection.prepare(`SELECT a.attachment_id,
-          (SELECT input_id FROM joi_inbox_attachments ia WHERE ia.attachment_id = a.attachment_id) AS input_id
-          FROM joi_attachments a WHERE a.attachment_id = ?`).get(attachmentId) as { attachment_id?: unknown; input_id?: unknown } | undefined;
-        if (typeof attachment?.attachment_id !== "string") throw new DomainError("joi_attachment_not_found", "Attachment was not found.");
-        if (typeof attachment.input_id === "string") throw new DomainError("joi_attachment_already_bound", "Attachment is already bound to another input.");
-        connection.prepare("INSERT INTO joi_inbox_attachments (input_id, attachment_id) VALUES (?, ?)").run(record.inputId, attachmentId);
+      bindFiles(connection,record.inputId,record.attachmentIds);
+      if(dispatch){
+        for(const sibling of dispatch.siblings??[]){
+          connection.prepare(`INSERT INTO joi_inbox_messages
+            (input_id,idempotency_key,body,status,workbench_id,created_at,updated_at) VALUES(?,?,?,'PENDING',?,?,?)`)
+            .run(sibling.goalId,"delivery:"+sibling.goalId,sibling.body,record.workbenchId??null,record.createdAt,record.updatedAt);
+          appendGoalRequirementSource(connection,sibling.goalId,sibling.body);
+        }
+        insertReceipt(connection,dispatch.command,{...dispatch.message,kind:"dispatched",goalId:record.inputId},dispatch.siblings);
       }
       return record;
     });
   }
 
-  async interject(input: { goalInputId: string; interjectionId: string; idempotencyKey: string; text: string }) {
+  async interject(input: GoalSupplementOptions & { goalInputId: string; interjectionId: string; idempotencyKey: string; text: string; target?: InterjectionTarget }) {
     return this.database.transaction(db => {
-      const existing=findInterjection(db,input.goalInputId,input.idempotencyKey,input.text);
+      const existing=findInterjection(db,input.goalInputId,input.idempotencyKey,input.text,input.target,input);
       if(existing!==undefined)return existing;
       const now=this.#clock.now().toISOString();
       const goal=db.prepare(`SELECT i.body,i.workbench_id,i.archived_at,i.dismissed_at,l.epoch,
@@ -515,17 +524,37 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         FROM joi_inbox_messages i JOIN joi_goal_liveness l ON l.goal_input_id=i.input_id WHERE i.input_id=? AND ${joiUserGoalRootSql('i')}`).get(input.goalInputId);
       if(goal===undefined)throw new DomainError('goal_not_found','Goal was not found.');
       const lifecycle=queryGoalLifecycle(db,input.goalInputId,now);
-      if(goal.bound!==1||goal.archived_at!==null||goal.dismissed_at!==null||lifecycle===undefined||['FINISHED','WAITING_USER','PAUSED'].includes(lifecycle.policyClass))
+      const paused=lifecycle?.policyClass==="PAUSED";
+      if(goal.bound!==1 || goal.archived_at!==null || goal.dismissed_at!==null || lifecycle===undefined
+        || ['FINISHED','WAITING_USER'].includes(lifecycle.policyClass) || paused!==!!input.whenPaused
+        || (paused && db.prepare(`SELECT 1 FROM joi_goal_execution_gates WHERE goal_input_id=? AND status<>'OPEN'
+             UNION ALL SELECT 1 FROM user_questions WHERE scope_id=? AND status='ACTIVE'`).get(input.goalInputId,input.goalInputId)))
         throw new DomainError('goal_interjection_unavailable','This goal is not accepting interjections.');
       if(db.prepare('SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id=? LIMIT 1').get(input.goalInputId)===undefined)
         appendGoalRequirementSource(db,input.goalInputId,String(goal.body),'LEGACY');
       appendGoalRequirementSource(db,input.goalInputId,input.text,'USER',`interjection:${input.interjectionId}`);
       const source=db.prepare('SELECT source_revision FROM joi_goal_requirement_sources WHERE goal_input_id=? AND source_key=?').get(input.goalInputId,`interjection:${input.interjectionId}`);
-      db.prepare(`INSERT INTO joi_goal_interjections(interjection_id,goal_input_id,accepted_epoch,source_revision,idempotency_key,accepted_at) VALUES (?,?,?,?,?,?)`)
-        .run(input.interjectionId,input.goalInputId,Number(goal.epoch),Number(source?.source_revision),input.idempotencyKey,now);
-      db.prepare(`UPDATE joi_goal_liveness SET fact_revision=fact_revision+1,next_check_at=COALESCE(next_check_at,?),updated_at=? WHERE goal_input_id=?`)
+      db.prepare(`INSERT INTO joi_goal_interjections(interjection_id,goal_input_id,accepted_epoch,source_revision,idempotency_key,accepted_at,on_resume) VALUES (?,?,?,?,?,?,?)`)
+        .run(input.interjectionId,input.goalInputId,Number(goal.epoch),Number(source?.source_revision),input.idempotencyKey,now,paused?1:0);
+      bindFiles(db,input.goalInputId,input.attachmentIds,Number(source?.source_revision));
+      if (input.target) {
+        const { partnerId, workId, runId } = input.target;
+        const belongs = workId ? db.prepare(`SELECT 1 FROM work_items w JOIN dispatch_attempts a USING(work_id)
+          JOIN partner_revisions r USING(partner_revision_id)
+          LEFT JOIN partner_runs p USING(dispatch_attempt_id)
+          WHERE w.input_id=? AND w.work_id=? AND r.partner_id=? AND (? IS NULL OR p.run_id=?)`)
+          .get(input.goalInputId,workId,partnerId,runId ?? null,runId ?? null)
+          : !runId && db.prepare(`SELECT 1 FROM desktop_groups d,json_each(d.partner_ids) p WHERE d.workbench_id=? AND p.value=?
+              UNION ALL SELECT 1 FROM workbench_agent_sessions WHERE workbench_id=? AND partner_id=? AND dismissed_at IS NULL
+              UNION ALL SELECT 1 FROM partner_instances WHERE workbench_id=? AND partner_id=? AND status<>'DISPOSED'`)
+            .get(String(goal.workbench_id),partnerId,String(goal.workbench_id),partnerId,String(goal.workbench_id),partnerId);
+        if (!belongs) throw new DomainError("chat_target_changed", "Choose the current member or work again.");
+        db.prepare("INSERT INTO desktop_interjection_targets(interjection_id,partner_id,work_id,run_id) VALUES(?,?,?,?)")
+          .run(input.interjectionId,partnerId,workId ?? null,runId ?? null);
+      }
+      if(!paused) db.prepare(`UPDATE joi_goal_liveness SET fact_revision=fact_revision+1,next_check_at=COALESCE(next_check_at,?),updated_at=? WHERE goal_input_id=?`)
         .run(new Date(Date.parse(now)+180_000).toISOString(),now,input.goalInputId);
-      const receipt=findInterjection(db,input.goalInputId,input.idempotencyKey,input.text);
+      const receipt=findInterjection(db,input.goalInputId,input.idempotencyKey,input.text,input.target,input);
       if(receipt===undefined)throw new Error('goal_interjection_receipt_missing');
       return receipt;
     });
@@ -700,12 +729,32 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     });
   }
 
-  async retry(inputId: string, patch: { text?: string }): Promise<JoiInboxRecord | null> {
+  async retry(inputId: string, patch: JoiRetryOptions): Promise<JoiInboxRecord | null> {
     return this.database.transaction((connection) => {
       const row = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
       if (row === undefined) return null;
       const current = mapRow(row);
       if (current.dismissedAt !== undefined) return null;
+      if(patch.requestId){
+        const previous=connection.prepare(`SELECT s.body,c.partner_id,c.source_revision FROM desktop_continuations c JOIN joi_goal_requirement_sources s
+          ON s.goal_input_id=c.goal_id AND s.source_revision=c.source_revision WHERE c.goal_id=? AND c.request_id=?`).get(inputId,patch.requestId);
+        if(previous){
+          if(previous.body!==patch.text || (previous.partner_id??undefined)!==patch.partnerId || !matchesSourceFiles(connection,inputId,Number(previous.source_revision),patch.attachmentIds)) throw receiptConflict();
+          return current;
+        }
+      }
+      const rememberContinuation=(text:string, now:string)=>{
+        if(patch.partnerId){
+          const group=connection.prepare("SELECT partner_ids FROM desktop_groups WHERE workbench_id=?").get(current.workbenchId??null);
+          if(typeof group?.partner_ids==="string" && !(JSON.parse(group.partner_ids) as string[]).includes(patch.partnerId))
+            throw new DomainError("chat_target_changed","The member is no longer in this group.");
+        }
+        appendGoalRequirementSource(connection,inputId,text);
+        const saved=connection.prepare(`INSERT INTO desktop_continuations(goal_id,source_revision,created_at,request_id,partner_id)
+          SELECT ?,MAX(source_revision),?,?,? FROM joi_goal_requirement_sources WHERE goal_input_id=? RETURNING source_revision`)
+          .get(inputId,now,patch.requestId??null,patch.partnerId??null,inputId);
+        bindFiles(connection,inputId,patch.attachmentIds,Number(saved?.source_revision));
+      };
       // Synthetic orchestration inputs (result synthesis, harness review, system
       // signals) are never user goals and must not be re-queued from the home feed.
       if (typeof row.goal_input_id === "string" || inputId.startsWith("joi_result_input:")
@@ -717,7 +766,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         if (patch.text!==undefined) {
           if (connection.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id=? LIMIT 1").get(inputId)===undefined)
             appendGoalRequirementSource(connection,inputId,current.body,"LEGACY");
-          appendGoalRequirementSource(connection,inputId,patch.text);
+          rememberContinuation(patch.text,now);
         }
         connection.prepare(`UPDATE joi_inbox_messages SET archived_at=NULL,updated_at=?,last_opened_at=? WHERE input_id=?`)
           .run(now,now,inputId);
@@ -808,7 +857,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           now, now, reopenAt, patch.text ?? "Continue from the established results and complete the remaining work for this goal.", inputId,
         );
       if (result.changes === 0) return null;
-      if (patch.text !== undefined) appendGoalRequirementSource(connection, inputId, patch.text);
+      if (patch.text !== undefined) rememberContinuation(patch.text,now);
       connection.prepare(`UPDATE joi_harness_maps
         SET status = 'ACTIVE', cleared_at = NULL, feedback_recorded_at = NULL,
           revision = revision + 1, updated_at = ?
@@ -824,45 +873,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
   }
 
   async dismiss(inputId: string): Promise<JoiInboxRecord | null> {
-    return this.database.transaction((connection) => {
-      const row = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
-      if (row === undefined) return null;
-      const current = mapRow(row);
-      if (current.status !== "CONSUMED" || current.dismissedAt !== undefined) return null;
-      if(pendingInterjections(connection,inputId)&&current.canceledAt===undefined&&queryGoalLifecycle(connection,inputId,this.#clock.now().toISOString())?.policyClass!=='PAUSED')return null;
-      const activeExecution = connection.prepare(`SELECT 1
-        FROM work_items w
-        LEFT JOIN partner_runs pr ON pr.work_id = w.work_id
-        WHERE w.input_id = ?
-          AND (w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED')
-            OR pr.status NOT IN ('COMPLETED', 'FAILED', 'UNKNOWN'))
-        LIMIT 1`).get(inputId);
-      if (activeExecution !== undefined) return null;
-      const hasWork = connection.prepare("SELECT 1 FROM work_items WHERE input_id = ? LIMIT 1").get(inputId);
-      if (hasWork !== undefined && current.canceledAt === undefined) {
-        const currentOutcome = connection.prepare(`SELECT 1 FROM joi_goal_result_sets s
-          JOIN joi_current_goal_outcomes o ON o.input_id = s.original_input_id AND o.result_revision = s.revision
-          WHERE s.original_input_id = ? AND s.revision > 0`).get(inputId);
-        if (currentOutcome === undefined) return null;
-      }
-      const now = this.#clock.now().toISOString();
-      const result = connection.prepare(`UPDATE joi_inbox_messages
-        SET dismissed_at = ?, updated_at = ?
-        WHERE input_id = ? AND status = 'CONSUMED' AND dismissed_at IS NULL`).run(now, now, inputId);
-      if (result.changes === 0) return null;
-      // A dismissed goal cannot be retried, so this is the last chance to close its map: review and
-      // AUTO_CLEAR both need a COMPLETED disposition it will never reach.
-      clearRevokedGoalMap(connection, inputId, now);
-      connection.prepare(`UPDATE joi_automation_runs SET status = 'CANCELED', result = 'CANCELED', completed_at = ?, reason_code = 'goal_removed'
-        WHERE input_id IS NULL AND status IN ('PENDING', 'RUNNING', 'BLOCKED') AND routine_id IN (
-          SELECT routine_id FROM joi_automations
-          WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL
-        )`).run(now, inputId);
-      connection.prepare(`UPDATE joi_automations SET enabled = 0, deleted_at = ?, updated_at = ?
-        WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL`).run(now, now, inputId);
-      const updated = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
-      return updated === undefined ? null : mapRow(updated);
-    });
+    return this.database.transaction(connection => dismissGoal(connection, inputId, this.#clock.now().toISOString()));
   }
 
   async moveReplyToExecution(inputId: string, sequence: number): Promise<void> {
@@ -941,6 +952,16 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     });
   }
 
+  async reviewFiles(goalId: string,turnId:string) {
+    return this.database.transaction(db=>db.prepare(`SELECT a.attachment_id,a.filename,a.mime_type,a.size
+      FROM joi_goal_interjection_reviews r JOIN joi_goal_liveness l ON l.goal_input_id=r.goal_input_id AND l.epoch=r.epoch
+      JOIN joi_goal_interjections j ON j.goal_input_id=r.goal_input_id AND j.source_revision<=r.cutoff_source_revision
+      JOIN joi_inbox_attachments ia ON ia.input_id=j.goal_input_id AND ia.source_revision=j.source_revision
+      JOIN joi_attachments a USING(attachment_id)
+      WHERE r.goal_input_id=? AND r.turn_id=? AND r.reviewed_at IS NULL AND j.reviewed_at IS NULL ORDER BY ia.source_revision,ia.rowid`)
+      .all(goalId,turnId).map(row=>({attachmentId:String(row.attachment_id),filename:String(row.filename),mimeType:String(row.mime_type),size:Number(row.size)})));
+  }
+
   async loadInput(inputId: string): Promise<JoiPendingInput | null> {
     const row = this.database.transaction((connection) => connection.prepare(
       `SELECT i.input_id, CASE WHEN i.goal_input_id IS NOT NULL AND
@@ -976,14 +997,12 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     if (row.resolved_decision !== null && row.resolved_decision !== undefined && row.resolved_decision !== "RESUME") throw new Error("joi_user_action_invalid");
     const attachments = this.database.transaction((connection) => {
       const boundTo = (forInputId: string) => connection.prepare(`SELECT a.attachment_id, a.filename, a.mime_type, a.size
-        FROM joi_inbox_attachments ia JOIN joi_attachments a ON a.attachment_id = ia.attachment_id
-        WHERE ia.input_id = ? ORDER BY a.created_at, a.attachment_id`).all(forInputId) as Record<string, unknown>[];
+        FROM joi_task_attachments ia JOIN joi_attachments a ON a.attachment_id = ia.attachment_id
+        WHERE ia.input_id = ? AND NOT EXISTS(SELECT 1 FROM joi_goal_interjections j WHERE j.goal_input_id=ia.input_id
+          AND j.source_revision=ia.source_revision AND j.reviewed_at IS NULL) ORDER BY a.created_at, a.attachment_id`).all(forInputId) as Record<string, unknown>[];
       const own = boundTo(inputId);
-      // Attachment bindings are UNIQUEly owned by their original input, but a
-      // goal-resume input is a fresh row created after a clarification. The
-      // resumed Turn must still receive the goal's attachments (image parts,
-      // inlined text, staged workspace files), so inherit the goal's bindings
-      // when the resume row has none of its own.
+      // A review reads its own supplemental files after claiming the immutable cutoff.
+      // A clarification can additionally refer to files on the original request.
       if (own.length === 0 && inputId.startsWith("joi_goal_resume:goal:") && typeof row.goal_input_id === "string") {
         return boundTo(row.goal_input_id);
       }
@@ -1094,6 +1113,15 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         connection.prepare(`UPDATE joi_goal_result_members SET revision = ?
           WHERE original_input_id = ? AND event_id = ?`).run(revisionRow.revision, goalInputId, event.eventId);
         if (event.status === "FAILED" || event.status === "UNKNOWN") enqueueBranchReview(connection,goalInputId,event.workbenchId,event.resultId,source.created_at);
+        // A final delivery is a settlement boundary. Let the existing owner inspect pending
+        // inputs before synthesis, without waking the goal for every note or duplicate event.
+        const now = this.#clock.now().toISOString();
+        connection.prepare(`UPDATE joi_goal_liveness AS l SET next_check_at=?,check_version=check_version+1
+          WHERE l.goal_input_id=? AND l.next_check_at>? AND l.user_paused=0 AND l.paused_reason IS NULL
+            AND EXISTS (SELECT 1 FROM joi_goal_interjections j WHERE j.goal_input_id=l.goal_input_id
+              AND j.accepted_epoch=l.epoch AND j.reviewed_at IS NULL AND j.on_resume=0)
+            AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.input_id=l.goal_input_id
+              AND w.status NOT IN ('COMPLETED','FAILED','CANCELED'))`).run(now,goalInputId,now);
       }
       return enqueueGoalResultSynthesis(connection, goalInputId, event.workbenchId, source.created_at);
     });
@@ -2336,5 +2364,44 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
   const updated = connection.prepare(`SELECT i.*, gate.question_id, gate.question_version
     FROM joi_inbox_messages i LEFT JOIN joi_goal_execution_gates gate ON gate.goal_input_id = i.input_id
     WHERE i.input_id = ?`).get(goalInputId) as Row | undefined;
+  return updated === undefined ? null : mapRow(updated);
+}
+
+export function dismissGoal(connection: DatabaseSync, inputId: string, now: string, keepSchedule = false): JoiInboxRecord | null {
+  const row = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
+  if (row === undefined) return null;
+  const current = mapRow(row);
+  if (current.status !== "CONSUMED" || current.dismissedAt !== undefined) return null;
+  if(pendingInterjections(connection,inputId)&&current.canceledAt===undefined&&queryGoalLifecycle(connection,inputId,now)?.policyClass!=='PAUSED')return null;
+  const activeExecution = connection.prepare(`SELECT 1
+    FROM work_items w
+    LEFT JOIN partner_runs pr ON pr.work_id = w.work_id
+    WHERE w.input_id = ?
+      AND (w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED')
+        OR pr.status NOT IN ('COMPLETED', 'FAILED', 'UNKNOWN'))
+    LIMIT 1`).get(inputId);
+  if (activeExecution !== undefined) return null;
+  const hasWork = connection.prepare("SELECT 1 FROM work_items WHERE input_id = ? LIMIT 1").get(inputId);
+  if (hasWork !== undefined && current.canceledAt === undefined) {
+    const currentOutcome = connection.prepare(`SELECT 1 FROM joi_goal_result_sets s
+      JOIN joi_current_goal_outcomes o ON o.input_id = s.original_input_id AND o.result_revision = s.revision
+      WHERE s.original_input_id = ? AND s.revision > 0`).get(inputId);
+    if (currentOutcome === undefined) return null;
+  }
+  const result = connection.prepare(`UPDATE joi_inbox_messages
+    SET dismissed_at = ?, updated_at = ?
+    WHERE input_id = ? AND status = 'CONSUMED' AND dismissed_at IS NULL`).run(now, now, inputId);
+  if (result.changes === 0) return null;
+  // A dismissed goal cannot be retried, so this is the last chance to close its map: review and
+  // AUTO_CLEAR both need a COMPLETED disposition it will never reach.
+  clearRevokedGoalMap(connection, inputId, now);
+  connection.prepare(`UPDATE joi_automation_runs SET status = 'CANCELED', result = 'CANCELED', completed_at = ?, reason_code = 'goal_removed'
+    WHERE input_id IS NULL AND status IN ('PENDING', 'RUNNING', 'BLOCKED') AND routine_id IN (
+      SELECT routine_id FROM joi_automations
+      WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL
+    )`).run(now, inputId);
+  connection.prepare(`UPDATE joi_automations SET enabled = 0, deleted_at = ?, updated_at = ?
+    WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL`).run(keepSchedule ? null : now, now, inputId);
+  const updated = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
   return updated === undefined ? null : mapRow(updated);
 }

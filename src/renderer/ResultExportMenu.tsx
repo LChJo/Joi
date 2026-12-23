@@ -6,13 +6,13 @@ import type { ResultExportDto, ResultExportFormat } from '../shared/result-expor
 import { randomUuid } from './random-uuid';
 
 export function ResultExportMenu(props: {
-  api: DigitalLifeApi; goalId: string; resultId?: string; body: string; expanded: boolean; onExpanded: (value: boolean) => void;
+  api: DigitalLifeApi; goalId: string; resultId?: string; body: string; label?: string; expanded: boolean; onExpanded: (value: boolean) => void;
 }) {
   return <SnapshotExportMenu key={JSON.stringify([props.goalId, props.resultId, props.body])} {...props} />;
 }
 
-function SnapshotExportMenu({ api, goalId, resultId, body, expanded, onExpanded }: {
-  api: DigitalLifeApi; goalId: string; resultId?: string; body: string; expanded: boolean; onExpanded: (value: boolean) => void;
+function SnapshotExportMenu({ api, goalId, resultId, body, expanded, onExpanded, label }: {
+  api: DigitalLifeApi; goalId: string; resultId?: string; body: string; label?: string; expanded: boolean; onExpanded: (value: boolean) => void;
 }) {
   useI18n();
   const [busy, setBusy] = useState(false);
@@ -64,6 +64,6 @@ function SnapshotExportMenu({ api, goalId, resultId, body, expanded, onExpanded 
       <button className="button ghost" role="menuitem" disabled={busy || !body.trim()} onClick={() => { void perform('copy'); }}>{t("export.copyFullText")}</button>
       {api.desktop ? <><button className="button ghost" role="menuitem" disabled={busy || !body.trim()} onClick={() => { void perform('pdf'); }}>{t("export.exportPdf")}</button><button className="button ghost" role="menuitem" disabled={busy || !body.trim()} onClick={() => { void perform('png'); }}>{t("export.exportPng")}</button></> : null}
     </div> : null}
-    <button className="button ghost icon-button" aria-label={t("export.exportFullText")} aria-expanded={expanded} disabled={busy || !body.trim()} onClick={() => onExpanded(!expanded)}><DownloadSimpleIcon aria-hidden /></button>
+    <button type="button" className={label ? "pill" : "button ghost icon-button"} aria-label={t("export.exportFullText")} aria-expanded={expanded} disabled={busy || !body.trim()} onClick={() => onExpanded(!expanded)}>{label ?? <DownloadSimpleIcon aria-hidden />}</button>
   </div>;
 }

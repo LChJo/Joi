@@ -1,0 +1,656 @@
+{
+  "chat": "Chats",
+  "talk": "Chat with Joi",
+  "tap": "Chat with me",
+  "groups": "Groups",
+  "search": "Search groups",
+  "newGroup": "New group",
+  "noGroups": "Groups will appear here when Joi hands off your work.",
+  "noMatch": "No matching groups",
+  "clear": "Clear search",
+  "menu": "All features",
+  "agentDirectory": "Agents",
+  "automations": "Schedules",
+  "statistics": "Usage",
+  "archive": "Archive",
+  "settings": "Settings",
+  "activity": "Activity",
+  "emptyActivity": "No activity yet",
+  "emptyActivityHint": "Group updates will appear here.",
+  "waitForYou": "Needs your input",
+  "pending": {
+    "message": "{n} pending",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "progress": {
+    "message": "{n} active",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "recent": "Recently completed",
+  "running": "In progress",
+  "queued": "Queued",
+  "preparing": "Preparing",
+  "wait": "Awaiting reply",
+  "paused": "Paused",
+  "done": "Completed",
+  "gaps": "With gaps",
+  "failed": "Failed",
+  "stopped": "Stopped",
+  "unknown": "Check status",
+  "groupCount": {
+    "message": "{n, plural, one {{n} agent} other {{n} agents}}",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "drawer": "Details",
+  "list": "Chat list",
+  "resizeRail": "Resize chat list",
+  "resizeDrawer": "Resize details",
+  "resizeJourney": "Resize introduction",
+  "resizeSettings": "Resize settings navigation",
+  "groupTools": "Group tools",
+  "goal": "Goal",
+  "goals": "All tasks",
+  "workspace": "Workspace",
+  "info": "Group info",
+  "tasks": "Tasks",
+  "taskTabs": "Task threads",
+  "taskEmpty": "No tasks yet",
+  "currentGoal": "Current goal",
+  "enter": "Open group",
+  "report": "View report",
+  "reportTitle": {
+    "message": "Report · v{version}",
+    "placeholders": {
+      "version": "number"
+    }
+  },
+  "reportName": "Report",
+  "file": "Files",
+  "back": "Back",
+  "close": "Close",
+  "cancel": "Cancel",
+  "edit": "Edit",
+  "delete": "Delete",
+  "save": "Save",
+  "restore": "Restore",
+  "more": {
+    "message": "More actions for {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "deleteTitle": {
+    "message": "Delete “{name}”?",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "deleteGroup": {
+    "message": "This removes {n} tasks including archived tasks and their reports, and pauses linked schedules. Workspace files are kept.",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "deleteTask": "This removes the task and its reports and pauses linked schedules. Workspace files are kept.",
+  "deleteBusy": "Check and stop active tasks before deleting.",
+  "archived": "Archived",
+  "viewArchive": "View archive",
+  "archivedEmpty": "Nothing archived yet",
+  "busy": "Working…",
+  "messages": "Messages",
+  "input": "Message",
+  "send": "Send message",
+  "attachment": "Add attachment",
+  "mention": "Mention a member",
+  "options": "Conversation settings",
+  "onlyChat": "Chat with Joi only",
+  "auto": "Let Joi decide",
+  "toGroup": "Choose group",
+  "homeHint": "Ask Joi a question or give her something to arrange…",
+  "firstTask": "Start a task",
+  "firstHint": "Say what you need or @ a member…",
+  "continue": "Continue",
+  "newTask": "New task",
+  "addHint": {
+    "message": "Add a note to “{title}”…",
+    "placeholders": {
+      "title": "string"
+    }
+  },
+  "followHint": {
+    "message": "What should happen next for “{title}”?",
+    "placeholders": {
+      "title": "string"
+    }
+  },
+  "newHint": "Send to start a separate thread. The current task stays as it is.",
+  "newRound": "Start another round",
+  "supplement": "Add to current work",
+  "leaveNote": "Leave a note",
+  "stop": "Stop task",
+  "resume": "Resume task",
+  "retry": "Retry",
+  "failedSend": "Couldn’t send. Your draft is saved. Try again.",
+  "disconnected": "Updates disconnected. Showing the last available state.",
+  "reconnect": "Reconnect",
+  "noModel": "Connect a model before sending.",
+  "connect": "Connect a model",
+  "welcome": "What would you like to do today?",
+  "welcomeHint": "Ask me anything. I’ll bring in the right people when we need a team.",
+  "ask": "What can you do?",
+  "askExample": "What can you do?",
+  "scenes": "All scenarios",
+  "try": "Try it",
+  "groupDescribe": "Describe your group",
+  "groupPrompt": "What would you like to do together?",
+  "groupHint": "Describe the folder and your plans. Joi can name the group and choose members.",
+  "groupExample": "For example, organize weekly meeting notes in D:\\Projects\\Launch with owners and due dates.",
+  "localGroup": "Create locally",
+  "localHint": "No available model. Enter a group name to create locally.",
+  "groupName": "Group name",
+  "directory": "Project folder",
+  "moreGroups": "More preset groups",
+  "clearDirectory": "Remove working folder",
+  "bindOnCreate": "This folder will be linked when you create the group. Click to change it.",
+  "chooseDirectoryAgain": "This working folder is unavailable. Select it again or remove it before creating the group.",
+  "chooseMembers": "Choose members",
+  "create": "Create group",
+  "created": "Group created",
+  "invite": "Invite agents",
+  "members": "Members",
+  "choose": "Choose a group",
+  "received": "Joi recorded this and will check it against the result.",
+  "reviewed": "Joi reviewed this note.",
+  "reviewing": "Joi is reviewing this.",
+  "unreviewed": "Not reviewed",
+  "assigned": "Started for you",
+  "answer": "Answer and continue",
+  "answered": "Answered",
+  "answerHint": "Write your answer or add details…",
+  "answerLabel": "Your answer",
+  "stale": "The question has changed. Check the latest version.",
+  "locate": "View question",
+  "question": "Needs confirmation",
+  "viewResult": "View result",
+  "arrangement": "Assignments",
+  "basis": "Why these assignments",
+  "latest": "Jump to latest",
+  "memberChat": "Member chat",
+  "notes": {
+    "message": "{n} exchanges",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "fold": "Collapse",
+  "conclusionError": "Couldn’t load the full response.",
+  "conclusionPreview": "Summary only",
+  "conclusionEmpty": "No text was included in this delivery.",
+  "tableSize": {
+    "message": "{rows} rows · {columns} columns",
+    "placeholders": {
+      "rows": "number",
+      "columns": "number"
+    }
+  },
+  "tableExpand": "Expand table",
+  "tableRows": "Read by row",
+  "tableGrid": "Table view",
+  "tableField": {
+    "message": "Column {n}",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "tableRow": {
+    "message": "Row {n}",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "tableLeft": "Show columns to the left",
+  "tableRight": "Show columns to the right",
+  "tableScroll": "Scroll horizontally to see more columns",
+  "actionCommand": "Run command",
+  "actionRead": "Read file",
+  "actionWrite": "Write file",
+  "actionEdit": "Edit file",
+  "actionFind": "Find files",
+  "actionSearch": "Search",
+  "actionBrowse": "Browse web",
+  "actionHandoff": "Submit handoff",
+  "actionTools": "Use tools",
+  "actionCount": {
+    "message": "× {n}",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "actionFailures": {
+    "message": "{n} failed",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "actionUnconfirmed": "Result unconfirmed",
+  "privateNote": "No visible messages yet",
+  "context": "Group context",
+  "evolution": "Self-improvement",
+  "bind": "Link folder",
+  "managed": "Managed workspace",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "readOnly": "Read only",
+  "chooseTarget": "Who should handle this?",
+  "oldHost": "This host does not support the action yet. Update or reconnect.",
+  "loading": "Loading…",
+  "history": "Earlier reports",
+  "mainModel": "Model and permissions",
+  "emptyReport": "This report is temporarily unavailable. Try again.",
+  "attachNote": "This host cannot attach files to follow-ups. Your draft is saved.",
+  "groupIntro": "Describe what you need or choose a member by name.",
+  "other": "Other options",
+  "returnChat": "Back to chat",
+  "version": "Version and appearance",
+  "noSource": "Model currently unavailable. Draft saved.",
+  "light": "Light",
+  "dark": "Dark",
+  "system": "System",
+  "appearance": "Appearance",
+  "localPrompt": "Create a group locally",
+  "seeScenes": {
+    "message": "See all {n} scenarios",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "sampleMeeting": "Organize meeting notes",
+  "sampleTravel": "Plan a weekend trip",
+  "tryThese": "Try one of these",
+  "tabs": "Send mode",
+  "newRoundHint": "Start a separate task…",
+  "clearMention": "Remove mention",
+  "archiveHistory": "View archived tasks",
+  "intro": "Scenarios",
+  "selected": "Selected",
+  "newChat": "Direct conversation",
+  "confirmOptions": "Done",
+  "awaitSend": "Return to your original message after creation and decide whether to send it.",
+  "directorySafe": "Directory access requires confirmation in the group workspace.",
+  "joiMembers": "Let Joi choose if you leave this empty",
+  "localMembers": "An available member joins if no one is selected",
+  "suggested": "Recommended",
+  "useDefault": "Continue with the default",
+  "resolving": "Joi is working on it…",
+  "loadWork": "Load progress",
+  "fromGroup": {
+    "message": "From {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "reportBasis": "How I decided",
+  "attachmentList": "Attachments",
+  "timeline": "Task messages",
+  "agentTurn": {
+    "message": "View chat with {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "mergeGroups": "Joi suggests merging groups",
+  "archiveGroup": "Joi suggests archiving a group",
+  "sendToMember": {
+    "message": "Send to {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "contextHint": "Project, scope and outcomes",
+  "workspaceHint": "Files, changes, Git and browser",
+  "project": "Project",
+  "responsibility": "Scope",
+  "persona": "Group instructions",
+  "personaHint": "Leave blank to keep existing instructions",
+  "recentWork": "Current work and recent results",
+  "chatHint": "Use chat models, skills and workspace tools",
+  "assignedTo": {
+    "message": "{name} is handling {title}.",
+    "placeholders": {
+      "name": "string",
+      "title": "string"
+    }
+  },
+  "introduce": "Hi, I’m Joi",
+  "introduceHint": "Talk to me. When you need a hand, I’ll find someone to help.",
+  "starting": "Opening Joi",
+  "startingHint": "Reading your local settings and groups.",
+  "pickUp": "Let’s pick up where we left off",
+  "pickUpHint": "Go back to your groups to continue work in progress.",
+  "welcomeBack": "Welcome back",
+  "localSetup": "Local setup",
+  "passTitle": "Set an admin password",
+  "passSaved": "Admin password set",
+  "passHint": {
+    "message": "You’ll use this to manage Joi on this computer. Use at least {n} characters.",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "localOnly": "Only this computer has access",
+  "deviceHelp": "You can pair other devices later in Settings → Device connections.",
+  "later": "Connect later",
+  "modelTitle": "Use a model you know",
+  "modelHint": "One is enough. Add more or switch models later in Settings.",
+  "chooseModel": "Connect a model",
+  "chooseModelHint": "Joi and your team use it to understand and answer requests. You can explore first and connect later.",
+  "switchProvider": "Choose another option",
+  "checkUsage": "Checking your connection may use a small amount of model credit.",
+  "subscription": "Sign in with your subscription",
+  "apiPlan": "Use an API or plan",
+  "ready": "All set",
+  "readyHint": "Ask me anything. For bigger projects, we can work together in a group.",
+  "canTalk": "Let’s start chatting",
+  "modelConnected": "Model connected",
+  "installed": {
+    "message": "{n} scenarios and {people} agents are installed. Tell Joi what you need and she’ll bring in the right people.",
+    "placeholders": {
+      "n": "number",
+      "people": "number"
+    }
+  },
+  "installHint": "Some members aren’t ready. Retry or continue to Joi.",
+  "retryInstall": "Retry installation",
+  "openExample": "Start with this example",
+  "startBlank": "Start with a blank chat",
+  "next": "Continue",
+  "agent": "Member",
+  "replyTo": {
+    "message": "Reply to {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "autoAnswered": "Default choice used",
+  "currentTarget": {
+    "message": "Send to {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "join": "Add to group",
+  "joinTitle": {
+    "message": "Add {name} to a group",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "alreadyMember": "Already a member. Open group",
+  "allAgents": "All agents",
+  "newAgent": "Create agent",
+  "enableAgent": "Enable agent",
+  "disableAgent": "Disable agent",
+  "sceneSets": "Teams by use case",
+  "noAgent": "No agents yet",
+  "noAgentHint": "Create your own agent or enable an existing one.",
+  "canJoin": "Available",
+  "answerTo": {
+    "message": "Reply to “{prompt}”",
+    "placeholders": {
+      "prompt": "string"
+    }
+  },
+  "askRoute": {
+    "message": "Once you confirm, I’ll send your request and answer to {name}.",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "askRouteMissing": "Confirm your answer, then choose a group.",
+  "answerInTask": {
+    "message": "Once you confirm, I’ll continue “{name}” with your answer.",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "answerForAgent": {
+    "message": "Your answer will go to {name} for this assignment.",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "answerHandoff": {
+    "message": "Once you confirm, {name} will prepare the next step.",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "answerAtCard": "Add a note, or answer the question on its card…",
+  "answerWhere": {
+    "message": "Answer {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "dispatchQueued": {
+    "message": "I sent this to {name}.",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "dispatchWithTeam": {
+    "message": "I sent this to {name}. {team} are working on it.",
+    "placeholders": {
+      "name": "string",
+      "team": "string"
+    }
+  },
+  "dispatchWithMember": {
+    "message": "I sent this to {name}. {team} is working on it.",
+    "placeholders": {
+      "name": "string",
+      "team": "string"
+    }
+  },
+  "answerReading": "Your answer continues this task. Other tasks won’t change.",
+  "modelConnections": "Model connections",
+  "runsLocally": "Runs in local time",
+  "byGroup": "Tasks by group",
+  "modelUsage": "Usage by model",
+  "usageRange": "Last 7 days · Recorded on this device",
+  "usageMore": "View details",
+  "groupTasks": {
+    "message": "{n} tasks",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "weeklyUsage": "Daily usage",
+  "localRecords": "Usage overview",
+  "reviewTask": "Show runs and actions",
+  "noModelUsage": "Usage appears after you connect and use a model.",
+  "groupFiles": "Group files",
+  "taskDeliveries": "Task deliverables",
+  "installMacTitle": "Install Joi in Applications",
+  "installMacDetail": "Copy Joi to Applications so you can open it later. You can also drag it there in Finder.",
+  "installMacCopy": "Copy to Applications",
+  "installMacOpen": "Open here",
+  "installMacFailed": "Couldn’t copy Joi to Applications",
+  "installMacRetry": "Check for an existing copy of Joi or drag it into Applications in Finder. You can still use Joi here.",
+  "enterTask": "Open task chat",
+  "workspaceOpen": {
+    "message": "Open {name} in the workspace",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "fileUnavailable": "Couldn’t open this file. Check that it’s still in the workspace.",
+  "onResume": "Pending · Joi will review this note when the task resumes.",
+  "holdHint": {
+    "message": "Leave a note for “{title}” to review after resuming…",
+    "placeholders": {
+      "title": "string"
+    }
+  },
+  "fileReview": "The member gets the message. Joi reviews attached files.",
+  "addConnection": "Add connection",
+  "editAgent": "Edit agent",
+  "chooseEngine": "Choose where this agent runs.",
+  "localAgent": "Local agent",
+  "localAgentHint": "Works on group tasks on this computer.",
+  "remoteAgentHint": "Connect a remote service using its Agent Card.",
+  "desktopFiles": "Open Joi on your desktop to view workspace files.",
+  "archiveSearch": "Search archive",
+  "invalidTitle": "Enter a name between 1 and 80 characters.",
+  "archivedPreview": "This task is read-only. Restore it to continue.",
+  "noMessages": "No messages yet",
+  "sendToRoom": "Send to this group",
+  "suggestedRoom": {
+    "message": "{name} is ready. Your request hasn’t been sent yet.",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "archiveFailed": "Couldn’t read this archived task.",
+  "reportBody": "Full conclusion",
+  "reportFiles": "Delivered files",
+  "reportTeam": "Contributions",
+  "reportExport": "Export report",
+  "reportBack": "Back to chat",
+  "reportSource": {
+    "message": "{name} · Version {version}",
+    "placeholders": {
+      "name": "string",
+      "version": "number"
+    }
+  },
+  "compactCustom": "Add details",
+  "dispatchMany": {
+    "message": "I sent {n} separate tasks to {name}.",
+    "placeholders": {
+      "n": "number",
+      "name": "string"
+    }
+  },
+  "preparingCount": {
+    "message": "{n} preparing",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "queuedCount": {
+    "message": "{n} queued",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "handoff": "Handoff",
+  "handoffSource": {
+    "message": "{name} delivered “{title}”",
+    "placeholders": {
+      "name": "string",
+      "title": "string"
+    }
+  },
+  "handoffSeparator": ", ",
+  "handoffTo": {
+    "message": "{from}. {name} took over “{title}”.",
+    "placeholders": {
+      "from": "string",
+      "name": "string",
+      "title": "string"
+    }
+  },
+  "afterRelease": "Work will continue when the workspace is available.",
+  "awaitOutput": "Waiting for the first update…",
+  "removeUpload": {
+    "message": "Remove {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "retryUpload": {
+    "message": "Upload {name} again",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "uploading": "Uploading",
+  "uploadFailed": "Not attached · Retry",
+  "removedMember": "Member unavailable",
+  "clearUnavailable": "Remove unavailable mention",
+  "mentionUnavailable": "This member is unavailable. Choose another member or remove the mention. Your draft is safe.",
+  "roomUnavailable": "Group unavailable · Clear destination",
+  "removeMembers": {
+    "message": "Remove {names} from this group",
+    "placeholders": {
+      "names": "string"
+    }
+  },
+  "removeMembersHint": "Assigned work continues. Messages and past deliveries remain available.",
+  "confirmDirectory": {
+    "message": "Suggested folder · {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "unstaffed": "Start a task or invite a member first.",
+  "foldNow": "Move into task now",
+  "foldLater": "Moving into task soon",
+  "foldHint": "Move into task now. Reading pauses automatic collapse.",
+  "discussionLabel": "Follow-ups and replies",
+  "myName": "Me",
+  "replyKind": "Reply",
+  "noteKind": "Follow-up",
+  "foldNotice": {
+    "message": "{n} exchanges collapsed. Expand to review.",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "notesSummary": {
+    "message": "Current follow-ups · {n}",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "noteFor": {
+    "message": "Follow-up · {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "scenesInstalled": {
+    "message": "{n} starter scenarios and {people} agents are installed. Create a group when you need it.",
+    "placeholders": {
+      "n": "number",
+      "people": "string"
+    }
+  },
+  "sceneAvailable": {
+    "message": "{people} starter agents available. Only those who can join a group are shown.",
+    "placeholders": {
+      "people": "string"
+    }
+  },
+  "receiptMember": {
+    "message": "Received by {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "receiptUnknown": {
+    "message": "Delivery to {name} unconfirmed",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "browserTool": "Agent Browser",
+  "agentTab": "Agents"
+}

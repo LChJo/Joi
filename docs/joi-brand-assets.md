@@ -1,15 +1,21 @@
 # Joi 品牌素材
 
-用户确认采用 G3「肩侧回眸」微调版（`exec-cc667043-66bf-474e-9829-1557eeec5c6e`）：象牙肤色、低饱和香槟金短发与深绿版画刻线。桌面、Web 与 Android 品牌资源已统一替换；搭配既有定制小写艺术字标，保留“思考、安排、派发”。
+## 桌面与浏览器
 
-- 头像：`src/renderer/joi-avatar.png`，256×256 PNG，以 44px 圆形显示。
-- 字标：`src/renderer/joi-wordmark.svg`，定制弧线笔画，CSS mask 使用当前主题的森林绿。
-- 展示组件：`src/renderer/JoiBrand.tsx`；窄侧栏沿用既有折叠规则。
-- 选定原图：[G3 微调版](design/joi-avatar-g3-refined.png)；选型、原版对比与完整提示词见 [设计记录](design/joi-portrait-selection.md)。
-- 应用图标源：`resources/branding/icon.svg`，嵌入同一张头像，1024×1024，圆角外透明；`npm run assets:icons` 生成 `resources/branding/icon.png` 与 `public/icon.png` 并同步渲染缓存。
-- 窗口、托盘、favicon 与桌面安装包使用同一图标；侧栏使用原图的 256×256 缩小版本。
-- 生图方式：内置 `imagegen`；原始生成图保留在工具默认输出目录，项目素材使用 Electron nativeImage 等比例缩小。
-- 设计范围：侧栏品牌区与应用图标，业务交互保持原样。
+桌面品牌按 [J12 角色规格](../design/ui-redesign/spec.md#joi-的形象) 实施。Joi 用金色短发和深绿侧脸保留回眸方向。大头像、消息署名和安装页使用同一轮廓。小尺寸加宽眼睛，密码录入时闭眼，完成设置时微笑。成员另有各自的形状、配色与标志物。
+
+| 使用位置 | 素材与复验方式 |
+| --- | --- |
+| 首页、群聊、首启 | [ChatIdentity](../src/renderer/ChatIdentity.tsx) 渲染内联 SVG。对照 [首页](../design/ui-redesign/prototypes/index.html#joi) 与 [密码页](../design/ui-redesign/prototypes/index.html#setup) 检查头发、目光、字标及深浅主题。 |
+| 窗口、托盘、安装包和 favicon | [应用图标源文件](../resources/branding/icon.svg) 由 [渲染脚本](../scripts/render-app-icon.cjs) 输出为两份 1024 × 1024 PNG。`resources/branding/icon.png` 与 `public/icon.png` 字节一致。 |
+| Windows 安装 | [安装页绘制](../scripts/installer-art.cjs) 输出 `packaging/installer-sidebar.bmp`，164 × 314，24 位位图。欢迎页和安装完成页使用系统安装控件。 |
+| macOS 安装 | 同一脚本输出 `packaging/dmg.png`，660 × 410。Finder 里应用与 Applications 的图标位置跟随打包配置。 |
+
+执行 `npm run assets:icons` 可复现桌面资源。渲染缓存记录 SVG、安装页绘制脚本和产物的摘要。复验步骤和平台覆盖范围见[桌面复验](../design/ui-redesign/verification.md)。
+
+## G3 人像与字标的保留用途
+
+原 G3「肩侧回眸」见[选定原图](design/joi-avatar-g3-refined.png)和[设计记录](design/joi-portrait-selection.md)。`src/renderer/joi-avatar.png`、`src/renderer/joi-wordmark.svg` 和 `JoiBrand.tsx` 保留给既有入口和移动资源生成。桌面主界面使用上表的 Joi 矢量形象。
 
 ## Android 品牌同步
 
@@ -20,11 +26,9 @@
 
 ## 素材验收
 
-- BRAND-01：项目原图与用户确认的生成文件一致；256×256 头像及 SVG 内嵌的 1024×1024 人像均从该原图等比例缩小。
-- BRAND-02：桌面图标保持 1024×1024、圆角外透明；Android 五档密度保留 72dp 人像、108dp 图层与四周 18dp 安全留白。
-- BRAND-03：桌面图标与 Web favicon 字节一致，桌面头像与 Flutter 人像字节一致；Android launcher 使用同源图标派生，字标保持原样。
-
-本次更新源素材并验证前端构建，未重新生成桌面安装包或 Android APK。
+- BRAND-01　Joi 的矢量轮廓在安装、密码、连接、首页与群聊中保持一致。用图形和署名同时识别成员，状态变化不改变成员身份。
+- BRAND-02　桌面图标边缘透明，两份 PNG 摘要一致。Windows 侧图和 macOS 背景的尺寸符合上表。
+- BRAND-03　Android 构建时生成器使用桌面图标作为启动图标源，应用内人像与字标仍取 G3 素材。独立检查五档密度、72dp 人像、108dp 图层与四周 18dp 安全留白。桌面验证不覆盖 APK。
 
 ## 初始人像参考生成提示词（历史记录）
 

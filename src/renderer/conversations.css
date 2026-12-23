@@ -218,7 +218,7 @@ html:has(.archive-page),body:has(.archive-page) { min-width:0; }
 .chat-link-button,.chat-back { background:transparent;border:0;display:flex;gap:8px;align-items:center;padding:10px 0;color:var(--forest)!important;font-size:11px!important; }
 .chat-workspace-body h3 { font-size:11px;font-weight:600;overflow-wrap:anywhere;margin:20px 0 10px; }
 .chat-workspace-body input,.chat-workspace-body select,.chat-workspace-body textarea { background:#fff;border:1px solid var(--line-strong);border-radius:7px;padding:8px;width:100%; }
-.chat-workspace-body button { font-size:11px; }
+.chat-workspace-body button:where(:not(.result-file)) { font-size:11px; }
 .chat-branch-label { display:flex;gap:7px;align-items:center; }
 .chat-branch-label select { border:0!important;background:transparent!important;padding-left:0!important; }
 .chat-branch-label small { white-space:nowrap;color:var(--muted);font-size:10px; }
@@ -247,7 +247,7 @@ html:has(.archive-page),body:has(.archive-page) { min-width:0; }
 .chat-browser-form button { border:1px solid var(--line);border-radius:5px;background:white;padding:7px; }
 .chat-browser-frame { width:100%;height:520px;background:white;border:1px solid var(--line);border-radius:8px; }
 .chat-file-tree { margin:12px 0; }
-.chat-file-tree button { width:100%;display:flex;align-items:center;gap:9px;border:0;background:transparent;padding:10px 4px;text-align:left; }
+.chat-file-tree button:where(:not(.result-file)) { width:100%;display:flex;align-items:center;gap:9px;border:0;background:transparent;padding:10px 4px;text-align:left; }
 .chat-file-tree button:hover { background:#e6eee0; }
 .chat-file-preview { white-space:pre;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:7px;padding:12px;font-size:11px;line-height:1.6; }
 .chat-view-switch { display:flex;gap:6px; }

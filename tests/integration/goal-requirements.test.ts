@@ -147,6 +147,44 @@ describe("goal reply history", () => {
 });
 
 describe("effective goal requirements", () => {
+  it("AC-46/53 credits only the full initial prompt of its live turn, without accepting any requirement", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const wb = await fixture.workbenchRegistry.create({ name: "Lookup", personaSummary: "test", projectLabel: "test", scopeSummary: "test" });
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      const store = new SqliteGoalRequirementsRepository(fixture.database);
+      const now = fixture.clock.now().toISOString();
+      for (const [id, body] of [["short", "检查我的飞书待办"], ["long", "A".repeat(4001)], ["changed", "检查待办"]] as const) {
+        const scope = { goalInputId: id, workbenchId: wb.workbenchId };
+        await inbox.create({ inputId: id, idempotencyKey: id, body, status: "PENDING", workbenchId: wb.workbenchId, createdAt: now, updatedAt: now });
+        await store.ensure(scope);
+        fixture.database.transaction(db => {
+          db.prepare("INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at) VALUES (?,?,?,?,'RUNNING',?,?)")
+            .run(id, id, wb.workbenchId, id, now, now);
+          if (id === "changed") appendGoalRequirementSource(db, id, "补充要求", "USER");
+        });
+        const present = (text: string, turnId: string = id) => store.presentInitialSource({ ...scope, turnId, text });
+        expect(await present(body.slice(1))).toBe(false);
+        expect(await present(body, "other")).toBe(false);
+        expect((await store.load(id))?.nextUnreadSource?.offset).toBe(0);
+        expect(await present(body)).toBe(id === "short");
+        const current = await store.load(id);
+        expect(current).toMatchObject({ status: "DIRTY", revision: 0, processedSourceRevision: 0, requirements: [] });
+        if (id !== "short") {
+          expect(current?.nextUnreadSource?.offset).toBe(0);
+          continue;
+        }
+        expect(current?.nextUnreadSource).toBeUndefined();
+        await expect(store.assertReady(id, 0)).rejects.toMatchObject({ code: "goal_requirements_pending" });
+        const source = await store.resolveSource({ ...scope, sourceRevision: 1, quote: body });
+        const ready = await store.update({ ...scope, turnId: id, expectedRevision: 0, processedSourceRevision: 1, retirements: [],
+          upserts: [{ id: "items", kind: "DELIVERABLE", mandatory: true, scope: "GLOBAL", acceptanceReview: "SYNTHESIS", text: body, source }] });
+        expect(ready).toMatchObject({ status: "READY", revision: 1 });
+        expect(await present(body)).toBe(false);
+      }
+    } finally { await fixture.close(); }
+  });
+
   it("does not reactivate delayed extraction of a previous occurrence's temporary correction", async () => {
     const fixture = await createRuntimeFixture();
     try {

@@ -1,3 +1,4 @@
+import { feature } from "./desktop-helpers";
 import { _electron as electron, expect, test, type Locator } from "@playwright/test";
 import type { PartnerDto, WorkbenchDto } from "../../src/shared/joi";
 import { setDesktopTestLocale } from "./locale";
@@ -17,8 +18,8 @@ const partners: PartnerDto[] = names.map((displayName, index) => ({ ...partnerBa
 async function cardStyle(card: Locator) {
   return card.evaluate(element => {
     const style = getComputedStyle(element);
-    const main = element.querySelector("button");
-    const footer = element.querySelector("footer");
+    const main = element.querySelector("h2");
+    const footer = element.querySelector(".actions");
     if (main === null || footer === null) throw new Error("Catalog card requires an independent body and footer.");
     return { radius: style.borderRadius, background: style.backgroundColor, shadow: style.boxShadow,
       bodyPadding: getComputedStyle(main).padding, footerPadding: getComputedStyle(footer).padding,
@@ -26,7 +27,7 @@ async function cardStyle(card: Locator) {
   });
 }
 
-test("Workbench and partner catalogs share card geometry, responsive grids and independent controls", async () => {
+test("Group navigation and agent catalog keep consistent geometry, responsive grids and independent controls", async () => {
   test.setTimeout(120_000);
   const application = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } });
   try {
@@ -38,6 +39,7 @@ test("Workbench and partner catalogs share card geometry, responsive grids and i
       if (url.pathname === "/api/v1/auth/status") body = { configured: true };
       else if (url.pathname === "/api/v1/auth/bootstrap") body = { csrfToken: "disposable-catalog-fixture" };
       else if (url.pathname === "/api/v1/diagnostics") body = {};
+      else if (url.pathname === "/api/v1/desktop-chat") body={groups:workbenches.map(room=>({...room,partnerIds:[],archived:false})),goals:[],messages:[],reports:[]};
       else if (url.pathname === "/api/v1/joi") body = { workbenchChanges: [], workbenches, partners, modelSources: [], work: [], runtime: { configured: true, status: "READY" } };
       else if (url.pathname === "/api/v1/joi/home-feed") body = { goals: [], thinking: [], unassignedActions: [] };
       else if (url.pathname === "/api/v1/workbenches") body = { items: workbenches };
@@ -45,31 +47,29 @@ test("Workbench and partner catalogs share card geometry, responsive grids and i
       await route.fulfill({ json: body });
     });
     await page.reload();
-    const nav = page.getByRole("navigation", { name: "主导航" });
-    for (const width of [1280, 960, 768]) {
+    const widths = [1280, 960, 768];
+    await expect(page.locator("#rail .group")).toHaveCount(3);
+    await feature(page,"查看伙伴");
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-        await nav.getByRole("button", { name: "工作台", exact: true }).click();
-        const workbenchGrid = page.locator(".workbench-catalog");
-        await expect(workbenchGrid.locator("article")).toHaveCount(3);
+        const partnerGrid = page.locator(".directory");
+        const cards=partnerGrid.locator("article");
+        await expect(cards).toHaveCount(3);
         await page.mouse.move(0, 0);
-        const expectedStyle = await cardStyle(workbenchGrid.locator("article").first());
-        const expectedColumns = await workbenchGrid.evaluate(element => getComputedStyle(element).gridTemplateColumns);
-        if (width !== 960) await workbenchGrid.screenshot({ path: `test-results/workbench-catalog-${String(width)}-${colorScheme}.png` });
-
-        await nav.getByRole("button", { name: "搭档", exact: true }).click();
-        const partnerGrid = page.locator(".partner-grid");
-        await expect(partnerGrid.locator("article")).toHaveCount(3);
-        await page.mouse.move(0, 0);
-        expect(await cardStyle(partnerGrid.locator("article").first())).toEqual(expectedStyle);
-        expect(await partnerGrid.evaluate(element => getComputedStyle(element).gridTemplateColumns)).toBe(expectedColumns);
+        const expectedStyle = await cardStyle(cards.first());
+        expect(expectedStyle.radius).toBe("20px");
+        expect(await cardStyle(cards.nth(1))).toEqual(expectedStyle);
+        expect(await cardStyle(cards.last())).toEqual(expectedStyle);
+        const columns=await partnerGrid.evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(" ").length);
+        expect(columns).toBeGreaterThanOrEqual(width>960?3:2);
         expect(await partnerGrid.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         const cardsFit = await partnerGrid.locator("article").evaluateAll(cards => cards.every(card => card.scrollWidth <= card.clientWidth));
         expect(cardsFit).toBe(true);
         const footerAlignment = await partnerGrid.locator("article").evaluateAll(cards => {
-          const geometry = cards.map(card => ({ row: card.getBoundingClientRect().top, footer: card.querySelector("footer")?.getBoundingClientRect().top }));
+          const geometry = cards.map(card => ({ row: card.getBoundingClientRect().top, footer: card.querySelector(".actions")?.getBoundingClientRect().top }));
           return geometry.every(card => geometry.every(other => Math.abs(card.row - other.row) > 1 ||
             (card.footer !== undefined && other.footer !== undefined && Math.abs(card.footer - other.footer) < 1)));
         });
@@ -78,12 +78,12 @@ test("Workbench and partner catalogs share card geometry, responsive grids and i
         const first = partnerGrid.locator("article").first();
         await first.getByRole("button", { name: /更多操作$/u }).click();
         const menu = first.getByRole("menu");
-        await expect(menu.getByRole("menuitem", { name: "编辑", exact: true })).toBeVisible();
+        await expect(menu.getByRole("menuitem").last()).toBeVisible();
         const menuBox = await menu.boundingBox();
         if (menuBox === null) throw new Error("Expected a visible action menu.");
         expect(menuBox.x).toBeGreaterThanOrEqual(0);
         expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width);
-        expect(await menu.getByRole("menuitem", { name: "编辑", exact: true }).evaluate(element => {
+        expect(await menu.getByRole("menuitem").last().evaluate(element => {
           const bounds = element.getBoundingClientRect();
           return element.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
         })).toBe(true);
@@ -91,8 +91,8 @@ test("Workbench and partner catalogs share card geometry, responsive grids and i
         await expect(menu).toHaveCount(0);
       }
     }
-    await page.locator(".partner-card-open").first().focus();
+    await page.locator(".directory article").filter({hasText:names[0]}).getByRole("button",{name:"编辑",exact:true}).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("heading", { name: names[0], exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: names[0],level:1, exact: true })).toBeVisible();
   } finally { await application.close(); }
 });

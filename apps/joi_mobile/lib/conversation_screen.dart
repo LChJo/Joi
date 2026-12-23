@@ -756,7 +756,7 @@ class _ConversationScreenState extends State<ConversationScreen>
                     },
                   ),
                   for (final entry in {
-                    'agent-browser': 'Agent Browser',
+                    'agent-browser': tr(Msg.deskBrowserTool),
                     'cc-safety-net': 'CC Safety Net',
                   }.entries)
                     SwitchListTile(

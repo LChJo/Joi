@@ -1,6 +1,6 @@
 {
   "name": "joi",
-  "version": "0.1.23",
+  "version": "0.2.0",
   "private": true,
   "description": "joi is a continuously evolving, cross-platform Super Agent with multi-agent orchestration and multi-model support.",
   "author": "joi Contributors",
@@ -145,12 +145,23 @@
       "target": "nsis"
     },
     "nsis": {
+      "include": "packaging/installer.nsh",
+      "installerSidebar": "packaging/installer-sidebar.bmp",
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
       "oneClick": false,
       "perMachine": false
+    },
+    "dmg": {
+      "background": "packaging/dmg.png",
+      "window": { "width": 660, "height": 410 },
+      "iconSize": 102,
+      "contents": [
+        { "x": 168, "y": 210, "type": "file" },
+        { "x": 492, "y": 210, "type": "link", "path": "/Applications" }
+      ]
     },
     "mac": {
       "icon": "resources/branding/icon.png",

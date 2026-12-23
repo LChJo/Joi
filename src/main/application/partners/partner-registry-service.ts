@@ -1,3 +1,4 @@
+import { starterRoles } from "../../../shared/starter-scenes.js";
 import { localExecutionCapabilities } from "../../domain/work/work-execution-needs.js";
 import type { ModelSourceDto, PartnerConfigurationDto, PartnerDto, PartnerPromptDto } from "../../../shared/joi.js";
 import { DomainError } from "../../domain/errors.js";
@@ -57,6 +58,30 @@ export class PartnerRegistryService {
     repository: PartnerRegistryRepository;
     skills?: Pick<PartnerSkillCatalog, "listForEngine"> & Partial<Pick<PartnerSkillCatalog, "validateRefs">>;
   }) {}
+
+  #initializing?: Promise<string[]> | undefined;
+
+  ensureStarters(): Promise<string[]> {
+    this.#initializing ??= this.#installMissingStarters().finally(() => { this.#initializing = undefined; });
+    return this.#initializing;
+  }
+
+  async #installMissingStarters(): Promise<string[]> {
+    const failed: string[] = [];
+    for (const [role, [displayName, duty, task]] of Object.entries(starterRoles)) {
+      const partnerId = "scenario_starter_" + role;
+      try {
+        // The current revision includes disabled and deleted identities. Both are user choices.
+        if (await this.dependencies.repository.getActive(partnerId) !== null) continue;
+        await this.add({
+          partnerId, displayName, createdBy: "joi", kind: "local-pi",
+          description: duty, capabilities: [duty], skills: [], tools: [], toolPolicyMode: "ALL",
+          prompt: `你是${displayName}，负责${duty}。${task}请遵循用户指定的范围与格式，用用户的语言交付可直接使用的成果。标明待确认的信息与未验证的部分。涉及对外发布、联系他人或实际预订时，先取得明确授权。`,
+        });
+      } catch { failed.push(role); }
+    }
+    return failed;
+  }
 
   async add(input: PartnerFields & { createdBy?: PartnerCreator; kind: PartnerKind; partnerId?: string }): Promise<PartnerDto> {
     assertNoWorkspace(input);

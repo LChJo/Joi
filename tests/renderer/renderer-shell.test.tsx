@@ -64,6 +64,14 @@ function first<T>(items: T[]): T {
 function mockApi() {
   const api = new DigitalLifeApi("");
   const runtimeRequest = vi.spyOn(api, "joiRuntime").mockResolvedValue({ configured: true, status: "READY" });
+  const group={workbenchId:"workbench_1",name:"产品工作",scopeSummary:"joi 工程",updatedAt:life.updatedAt,partnerIds:[partner.partnerId],archived:false};
+  vi.spyOn(api,"joiSnapshot").mockResolvedValue({work:[],workbenches:[group],partners:[partner],modelSources:[],workbenchChanges:[],runtime:{configured:true,status:"READY"}});
+  vi.spyOn(api,"desktopChat").mockResolvedValue({groups:[group],goals:[],messages:[],reports:[]});
+  vi.spyOn(api,"joiHomeFeed").mockResolvedValue({goals:[],thinking:[],unassignedActions:[]});
+  vi.spyOn(api,"listConversations").mockResolvedValue({items:[]});
+  const detail={...group,activeWork:[],instances:[],personaRevisionId:"base",projectLabel:"工程",responsibility:"协作",recentOutcomes:[],recentResults:[],workspace:{kind:"MANAGED" as const,status:"READY" as const,displayName:""}};
+  vi.spyOn(api,"getWorkbench").mockResolvedValue(detail);
+  const updateWorkbench=vi.spyOn(api,"updateWorkbench").mockResolvedValue(detail);
   const listLives = vi.spyOn(api, "listLives").mockResolvedValue({ items: [life] });
   vi.spyOn(api, "listWorkbenches").mockResolvedValue({ items: [{ workbenchId: "workbench_1", name: "产品工作", scopeSummary: "joi 工程", updatedAt: life.updatedAt }] });
   const createWorkbench = vi.spyOn(api, "createWorkbench").mockResolvedValue({ workbenchId: "workbench_2", name: "研究", scopeSummary: "研究范围", updatedAt: life.updatedAt });
@@ -118,11 +126,11 @@ function mockApi() {
   const deleteAgent = vi.spyOn(api, "deleteAgent").mockResolvedValue(undefined);
   vi.spyOn(api, "getAgentDeletionImpact").mockResolvedValue({ activeInvocations: 0, bindings: [] });
   const disablePartner = vi.spyOn(api, "disablePartner").mockResolvedValue({ ...partner, status: "DISABLED" });
-  return { addAgent, agentAction, answerInteraction, api, archiveLife, bindCollaborator, cancelAlarm, changePassword, changePrimaryAgent, correctMemory, createAlarm, createWorkbench, createBackup, createLife, createTodo, deleteAgent, deleteLife, diagnosticsRequest, disablePartner, emergencyStopAll, extendBudget, forgetMemory, interactionsRequest, listLives, logoutAllLan, remindTodo, restoreBackup, resumeAuthorization, rotateAgentToken, runtime, runtimeRequest, sendMessage, unbindCollaborator, updateLife, updateRhythm, updateSchedule, updateSettings, updateTodo, uploadAttachment };
+  return { updateWorkbench,addAgent, agentAction, answerInteraction, api, archiveLife, bindCollaborator, cancelAlarm, changePassword, changePrimaryAgent, correctMemory, createAlarm, createWorkbench, createBackup, createLife, createTodo, deleteAgent, deleteLife, diagnosticsRequest, disablePartner, emergencyStopAll, extendBudget, forgetMemory, interactionsRequest, listLives, logoutAllLan, remindTodo, restoreBackup, resumeAuthorization, rotateAgentToken, runtime, runtimeRequest, sendMessage, unbindCollaborator, updateLife, updateRhythm, updateSchedule, updateSettings, updateTodo, uploadAttachment };
 }
 
 describe("joi renderer console", () => {
-  it("keeps the build version in the footer when navigation collapses and a warning is active", async () => {
+  it("keeps the version in the footer next to features while a health warning is active", async () => {
     vi.stubEnv("JOI_VERSION", "0.1.99");
     try {
       const fixture = mockApi();
@@ -130,12 +138,13 @@ describe("joi renderer console", () => {
         modelHealth: { ready: 0, recovering: 2, unavailable: 2 } });
       const view = render(<ConsoleApp api={fixture.api} />);
       const warning = await screen.findByRole("button", { name: "模型暂不可用，正在自动恢复" });
-      const footer = view.container.querySelector(".sidebar footer");
+      const footer = view.container.querySelector(".rail-foot");
       expect(footer).toContainElement(screen.getByText("v0.1.99"));
-      fireEvent.click(screen.getByRole("button", { name: "收起主导航" }));
-      expect(screen.getByText("v0.1.99")).toBeVisible();
-      expect(footer).toContainElement(warning);
-      expect(footer).toContainElement(screen.getByRole("button", { name: "退出登录" }));
+      expect(view.container.querySelector("#rail")).toContainElement(warning);
+      expect(footer).toContainElement(screen.getByRole("button",{name:"全部功能"}));
+      expect(screen.queryByRole("button",{name:"设置"})).toBeNull();
+      fireEvent.click(screen.getByRole("button",{name:"全部功能"}));
+      expect(screen.getByRole("button", { name: "退出登录" })).toBeVisible();
     } finally {
       vi.unstubAllEnvs();
     }
@@ -147,7 +156,7 @@ describe("joi renderer console", () => {
       modelHealth: { ready: 0, recovering: 2, unavailable: 2 } });
     const view = render(<ConsoleApp api={fixture.api} />);
     const warning = await screen.findByRole("button", { name: "模型暂不可用，正在自动恢复" });
-    expect(view.container.querySelector(".sidebar footer")).toContainElement(warning);
+    expect(view.container.querySelector("#rail")).toContainElement(warning);
     expect(fixture.diagnosticsRequest).not.toHaveBeenCalled();
     fixture.runtimeRequest.mockResolvedValue({ configured: true, status: "READY",
       modelHealth: { ready: 2, recovering: 0, unavailable: 0 } });
@@ -160,7 +169,7 @@ describe("joi renderer console", () => {
       modelHealth: { ready: 1, recovering: 0, unavailable: 1 } });
     render(<ConsoleApp api={fixture.api} />);
     fireEvent.click(await screen.findByRole("button", { name: "部分模型需要检查" }));
-    expect(await screen.findByRole("heading", { name: "joi 的设置" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "设置" })).toBeInTheDocument();
   });
 
   it("returns the content viewport to the top when primary navigation changes", async () => {
@@ -168,29 +177,35 @@ describe("joi renderer console", () => {
     const view = render(<ConsoleApp api={fixture.api} />);
     await waitFor(() => expect(fixture.interactionsRequest).toHaveBeenCalledOnce());
     expect(fixture.diagnosticsRequest).not.toHaveBeenCalled();
-    const main = view.container.querySelector(".console-main");
+    fireEvent.click(screen.getByRole("button",{name:"全部功能"}));
+    fireEvent.click(screen.getByRole("button",{name:"设置"}));
+    const main = view.container.querySelector(".desk-scroll");
     if (!(main instanceof HTMLElement)) throw new Error("Expected the console content viewport.");
-    main.scrollTop = 240;
-    fireEvent.click(within(screen.getByRole("navigation", { name: "主导航" })).getByRole("button", { name: "工作台" }));
-    expect(await screen.findByRole("heading", { name: "工作台" })).toBeInTheDocument();
-    expect(main.scrollTop).toBe(0);
+    main.scrollTop=240;
+    fireEvent.click(screen.getByRole("button",{name:"全部功能"}));
+    fireEvent.click(screen.getByRole("button",{name:"归档"}));
+    expect(await screen.findByRole("heading",{name:"归档"})).toBeInTheDocument();
+    expect(view.container.querySelector(".desk-scroll")?.scrollTop).toBe(0);
+    expect(screen.queryByRole("button",{name:"对话"})).toBeNull();
   });
 
-  it("uses native Workbench records in the secondary context page", async () => {
-    const fixture = mockApi();
-    render(<ConsoleApp api={fixture.api} />);
-    fireEvent.click(within(await screen.findByRole("navigation", { name: "主导航" })).getByRole("button", { name: "工作台" }));
-    expect(await screen.findByRole("heading", { name: "工作台" })).toBeInTheDocument();
-    expect(await screen.findByText("产品工作")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "创建工作台" }));
-    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "研究" } });
-    fireEvent.change(screen.getByLabelText("工程名称"), { target: { value: "研究工程" } });
-    fireEvent.change(screen.getByLabelText("职责范围"), { target: { value: "研究范围" } });
-    fireEvent.change(screen.getByLabelText("人格摘要"), { target: { value: "严谨研究" } });
-    fireEvent.submit(formFor(screen.getByLabelText("名称")));
-    await waitFor(() => expect(fixture.createWorkbench).toHaveBeenCalledWith({
-      name: "研究", personaSummary: "严谨研究", projectLabel: "研究工程", scopeSummary: "研究范围",
+  it("uses native Workbench records from group info and saves context without creating another group", async () => {
+    const fixture=mockApi();
+    render(<ConsoleApp api={fixture.api}/>);
+    fireEvent.click(await screen.findByRole("button",{name:"产品工作"}));
+    fireEvent.click(screen.getByRole("button",{name:"群资料"}));
+    fireEvent.click(screen.getByRole("button",{name:/群上下文/u}));
+    const name=await screen.findByLabelText("群名称");
+    expect(name).toHaveValue("产品工作");
+    fireEvent.change(name,{target:{value:"研究"}});
+    fireEvent.change(screen.getByLabelText("项目"),{target:{value:"研究工程"}});
+    fireEvent.change(screen.getByLabelText("工作范围"),{target:{value:"研究范围"}});
+    fireEvent.change(screen.getByLabelText("群协作说明"),{target:{value:"严谨研究"}});
+    fireEvent.submit(formFor(name));
+    await waitFor(()=>expect(fixture.updateWorkbench).toHaveBeenCalledWith("workbench_1",{
+      name:"研究",persona:"严谨研究",projectLabel:"研究工程",responsibility:"研究范围"
     }));
+    expect(fixture.createWorkbench).not.toHaveBeenCalled();
   });
 
   it("recovers the lightweight console status and keeps every new management page reachable", async () => {
@@ -200,15 +215,18 @@ describe("joi renderer console", () => {
 
     expect(await screen.findByText("状态暂不可用")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "重新连接状态更新" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "再试一次" }));
+    fireEvent.click(screen.getByRole("button", { name: "重新连接状态更新" }));
     await waitFor(() => expect(fixture.interactionsRequest).toHaveBeenCalledTimes(2));
-    const navigation = screen.getByRole("navigation", { name: "主导航" });
-    fireEvent.click(within(navigation).getByRole("button", { name: "搭档" }));
-    expect(await screen.findByRole("heading", { name: "搭档" })).toBeInTheDocument();
-    fireEvent.click(within(navigation).getByRole("button", { name: "定时任务" }));
+    const open=(name:string)=>{
+      fireEvent.click(screen.getByRole("button",{name:"全部功能"}));
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button",{name}));
+    };
+    open("查看伙伴");
+    expect(await screen.findByRole("heading", { name: "查看伙伴" })).toBeInTheDocument();
+    open("定时任务");
     expect(await screen.findByRole("heading", { name: "定时任务" })).toBeInTheDocument();
-    fireEvent.click(within(navigation).getByRole("button", { name: "设置" }));
-    expect(await screen.findByRole("heading", { name: "joi 的设置" })).toBeInTheDocument();
+    open("设置");
+    expect(await screen.findByRole("heading", { name: "设置" })).toBeInTheDocument();
   });
 
   it("polls lightweight status globally without polling full diagnostics", async () => {
@@ -220,6 +238,7 @@ describe("joi renderer console", () => {
       await vi.waitFor(() => expect(fixture.interactionsRequest).toHaveBeenCalledOnce());
       expect(fixture.diagnosticsRequest).not.toHaveBeenCalled();
       expect(screen.queryByText("状态自动刷新")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button",{name:"全部功能"}));
       expect(screen.getByRole("button", { name: "退出登录" })).toBeInTheDocument();
 
       await vi.advanceTimersByTimeAsync(2_500);

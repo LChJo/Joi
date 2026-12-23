@@ -9,6 +9,7 @@ import { LegacyLifeStoreAdapter } from "../infrastructure/persistence/legacy-lif
 import { SqliteDispatchPolicyGate } from "../infrastructure/persistence/sqlite-dispatch-policy-gate.js";
 import { SqliteJoiHarnessRepository } from "../infrastructure/persistence/sqlite-joi-harness-repository.js";
 import { SqliteJoiHomeFeedRepository } from "../infrastructure/persistence/sqlite-joi-home-feed-repository.js";
+import { SqliteWorkMessageOutbox } from "../infrastructure/persistence/sqlite-work-message-outbox.js";
 import { SqliteJoiInboxRepository } from "../infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { SqliteGoalLivenessStore } from "../infrastructure/persistence/sqlite-goal-liveness-store.js";
 import type { GoalInspectionCapacityReader } from "../application/ports/goal-liveness.js";
@@ -21,7 +22,6 @@ import { SqlitePartnerKnowledgeStore } from "../infrastructure/persistence/sqlit
 import { SqliteConversationSubagentStore } from "../infrastructure/persistence/sqlite-conversation-subagent-store.js";
 import { SqlitePartnerPromptStore } from "../infrastructure/persistence/sqlite-partner-prompt-store.js";
 import { SqlitePartnerRegistryRepository } from "../infrastructure/persistence/sqlite-partner-registry-repository.js";
-import { SqliteScenarioPackRepository } from "../infrastructure/persistence/sqlite-scenario-pack-repository.js";
 import { SqlitePartnerWorkMemoryStore } from "../infrastructure/persistence/sqlite-partner-work-memory-store.js";
 import { SqlitePiCredentialRepository } from "../infrastructure/persistence/sqlite-pi-credential-repository.js";
 import { SqlitePiReasoningSessionStore } from "../infrastructure/persistence/sqlite-pi-reasoning-session-store.js";
@@ -55,6 +55,7 @@ export function wirePersistence(input: {
 }) {
   const { clock, database, pid, userDataDirectory } = input;
   return {
+    workMessageOutbox:new SqliteWorkMessageOutbox(database,clock),
     leader: new SqliteJoiLeaderStore(database,clock),
     conversationSubagents: new SqliteConversationSubagentStore(database),
     conversations: new SqliteConversationStore(database),
@@ -77,7 +78,6 @@ export function wirePersistence(input: {
     partnerKnowledgeStore: new SqlitePartnerKnowledgeStore(database),
     partnerPromptStore: new SqlitePartnerPromptStore(database),
     partnerRegistryRepository: new SqlitePartnerRegistryRepository(database),
-    scenarioPackRepository: new SqliteScenarioPackRepository(database),
     partnerWorkMemoryStore: new SqlitePartnerWorkMemoryStore(database),
     piCredentialRepository: new SqlitePiCredentialRepository(database),
     piReasoningSessionStore: new SqlitePiReasoningSessionStore(database),

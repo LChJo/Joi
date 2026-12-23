@@ -90,6 +90,11 @@
     "description": "automation: Create a new task",
     "placeholders": {}
   },
+  "automationNewGroupTaskHint": "Each run starts a new task in the selected group without continuing an existing conversation.",
+  "@automationNewGroupTaskHint": {
+    "description": "How a scheduled group task starts on each run",
+    "placeholders": {}
+  },
   "automationContinueAnExistingTask": "Continue an existing task",
   "@automationContinueAnExistingTask": {
     "description": "automation: Continue an existing task",
@@ -818,434 +823,9 @@
     "description": "Custom compatible API",
     "placeholders": {}
   },
-  "catalogBuildAPartnerTeamToClarifyAndPlanAn": "Build a partner team to clarify and plan an ambiguous goal",
-  "@catalogBuildAPartnerTeamToClarifyAndPlanAn": {
-    "description": "Build a partner team to clarify and plan an ambiguous goal",
-    "placeholders": {}
-  },
-  "catalogBreakAnAmbiguousGoalIntoOutcomesMilestonesAndNext": "Break an ambiguous goal into outcomes, milestones, and next steps",
-  "@catalogBreakAnAmbiguousGoalIntoOutcomesMilestonesAndNext": {
-    "description": "Break an ambiguous goal into outcomes, milestones, and next steps",
-    "placeholders": {}
-  },
-  "catalogGoalPlanningPartner": "Goal planning partner",
-  "@catalogGoalPlanningPartner": {
-    "description": "Goal planning partner",
-    "placeholders": {}
-  },
-  "catalogIdentifyKeyUncertaintiesExternalDependenciesAndFallbackOptions": "Identify key uncertainties, external dependencies, and fallback options",
-  "@catalogIdentifyKeyUncertaintiesExternalDependenciesAndFallbackOptions": {
-    "description": "Identify key uncertainties, external dependencies, and fallback options",
-    "placeholders": {}
-  },
-  "catalogRiskScoutingPartner": "Risk scouting partner",
-  "@catalogRiskScoutingPartner": {
-    "description": "Risk scouting partner",
-    "placeholders": {}
-  },
-  "catalogPlanABigGoal": "Plan a big goal",
-  "@catalogPlanABigGoal": {
-    "description": "Plan a big goal",
-    "placeholders": {}
-  },
-  "catalogBuildAPartnerTeamForTestDrivenFeatureDevelopment": "Build a partner team for test-driven feature development",
-  "@catalogBuildAPartnerTeamForTestDrivenFeatureDevelopment": {
-    "description": "Build a partner team for test-driven feature development",
-    "placeholders": {}
-  },
-  "catalogWriteFailingTestsFirstThenImplementInSmallVerifiable": "Write failing tests first, then implement in small verifiable steps",
-  "@catalogWriteFailingTestsFirstThenImplementInSmallVerifiable": {
-    "description": "Write failing tests first, then implement in small verifiable steps",
-    "placeholders": {}
-  },
-  "catalogCodingPartner": "Coding partner",
-  "@catalogCodingPartner": {
-    "description": "Coding partner",
-    "placeholders": {}
-  },
-  "catalogVerifyAcceptanceCriteriaAndRunRegressionChecks": "Verify acceptance criteria and run regression checks",
-  "@catalogVerifyAcceptanceCriteriaAndRunRegressionChecks": {
-    "description": "Verify acceptance criteria and run regression checks",
-    "placeholders": {}
-  },
-  "catalogAcceptanceAndRegressionPartner": "Acceptance and regression partner",
-  "@catalogAcceptanceAndRegressionPartner": {
-    "description": "Acceptance and regression partner",
-    "placeholders": {}
-  },
-  "catalogImplementAFeature": "Implement a feature",
-  "@catalogImplementAFeature": {
-    "description": "Implement a feature",
-    "placeholders": {}
-  },
-  "catalogBuildATeamForCodeReviewFromMultiplePerspectives": "Build a team for code review from multiple perspectives",
-  "@catalogBuildATeamForCodeReviewFromMultiplePerspectives": {
-    "description": "Build a team for code review from multiple perspectives",
-    "placeholders": {}
-  },
-  "catalogCheckLogicEdgeCasesConcurrencyAndResourceHandling": "Check logic, edge cases, concurrency, and resource handling",
-  "@catalogCheckLogicEdgeCasesConcurrencyAndResourceHandling": {
-    "description": "Check logic, edge cases, concurrency, and resource handling",
-    "placeholders": {}
-  },
-  "catalogCorrectnessReviewPartner": "Correctness review partner",
-  "@catalogCorrectnessReviewPartner": {
-    "description": "Correctness review partner",
-    "placeholders": {}
-  },
-  "catalogCheckStructureReadabilityTestabilityAndLongTermCost": "Check structure, readability, testability, and long-term cost",
-  "@catalogCheckStructureReadabilityTestabilityAndLongTermCost": {
-    "description": "Check structure, readability, testability, and long-term cost",
-    "placeholders": {}
-  },
-  "catalogMaintainabilityPartner": "Maintainability partner",
-  "@catalogMaintainabilityPartner": {
-    "description": "Maintainability partner",
-    "placeholders": {}
-  },
-  "catalogReviewCode": "Review code",
-  "@catalogReviewCode": {
-    "description": "Review code",
-    "placeholders": {}
-  },
-  "catalogBuildATeamToReproduceAndDiagnoseDefects": "Build a team to reproduce and diagnose defects",
-  "@catalogBuildATeamToReproduceAndDiagnoseDefects": {
-    "description": "Build a team to reproduce and diagnose defects",
-    "placeholders": {}
-  },
-  "catalogReproduceTheDefectAndProvideMinimalReproductionStepsWith": "Reproduce the defect and provide minimal reproduction steps with evidence",
-  "@catalogReproduceTheDefectAndProvideMinimalReproductionStepsWith": {
-    "description": "Reproduce the defect and provide minimal reproduction steps with evidence",
-    "placeholders": {}
-  },
-  "catalogReproductionPartner": "Reproduction partner",
-  "@catalogReproductionPartner": {
-    "description": "Reproduction partner",
-    "placeholders": {}
-  },
-  "catalogUseReproductionEvidenceToIdentifyCausesAndRepairOptions": "Use reproduction evidence to identify causes and repair options",
-  "@catalogUseReproductionEvidenceToIdentifyCausesAndRepairOptions": {
-    "description": "Use reproduction evidence to identify causes and repair options",
-    "placeholders": {}
-  },
-  "catalogRootCausePartner": "Root cause partner",
-  "@catalogRootCausePartner": {
-    "description": "Root cause partner",
-    "placeholders": {}
-  },
-  "catalogDiagnoseABug": "Diagnose a bug",
-  "@catalogDiagnoseABug": {
-    "description": "Diagnose a bug",
-    "placeholders": {}
-  },
-  "catalogBuildATeamForParallelResearchAndSynthesis": "Build a team for parallel research and synthesis",
-  "@catalogBuildATeamForParallelResearchAndSynthesis": {
-    "description": "Build a team for parallel research and synthesis",
-    "placeholders": {}
-  },
-  "catalogResearchAnIndependentPerspectiveWithSourcesAndCounterexamples": "Research an independent perspective with sources and counterexamples",
-  "@catalogResearchAnIndependentPerspectiveWithSourcesAndCounterexamples": {
-    "description": "Research an independent perspective with sources and counterexamples",
-    "placeholders": {}
-  },
-  "catalogResearchPerspectivePartner": "Research perspective partner",
-  "@catalogResearchPerspectivePartner": {
-    "description": "Research perspective partner",
-    "placeholders": {}
-  },
-  "catalogSynthesizeResearchPerspectivesIntoAClearConclusion": "Synthesize research perspectives into a clear conclusion",
-  "@catalogSynthesizeResearchPerspectivesIntoAClearConclusion": {
-    "description": "Synthesize research perspectives into a clear conclusion",
-    "placeholders": {}
-  },
-  "catalogResearchSynthesisPartner": "Research synthesis partner",
-  "@catalogResearchSynthesisPartner": {
-    "description": "Research synthesis partner",
-    "placeholders": {}
-  },
-  "catalogCreateAResearchReview": "Create a research review",
-  "@catalogCreateAResearchReview": {
-    "description": "Create a research review",
-    "placeholders": {}
-  },
-  "catalogBuildATeamToEvaluateAndImproveArchitecture": "Build a team to evaluate and improve architecture",
-  "@catalogBuildATeamToEvaluateAndImproveArchitecture": {
-    "description": "Build a team to evaluate and improve architecture",
-    "placeholders": {}
-  },
-  "catalogEvaluateArchitecturalProblemsAndTheirActualCosts": "Evaluate architectural problems and their actual costs",
-  "@catalogEvaluateArchitecturalProblemsAndTheirActualCosts": {
-    "description": "Evaluate architectural problems and their actual costs",
-    "placeholders": {}
-  },
-  "catalogArchitectureAssessmentPartner": "Architecture assessment partner",
-  "@catalogArchitectureAssessmentPartner": {
-    "description": "Architecture assessment partner",
-    "placeholders": {}
-  },
-  "catalogPlanImprovementsAsSmallVerifiableAndReversibleMigrations": "Plan improvements as small verifiable and reversible migrations",
-  "@catalogPlanImprovementsAsSmallVerifiableAndReversibleMigrations": {
-    "description": "Plan improvements as small verifiable and reversible migrations",
-    "placeholders": {}
-  },
-  "catalogMigrationPlanningPartner": "Migration planning partner",
-  "@catalogMigrationPlanningPartner": {
-    "description": "Migration planning partner",
-    "placeholders": {}
-  },
-  "catalogImproveCodebaseArchitecture": "Improve codebase architecture",
-  "@catalogImproveCodebaseArchitecture": {
-    "description": "Improve codebase architecture",
-    "placeholders": {}
-  },
   "catalogWorkspaceRoot": "(workspace root)",
   "@catalogWorkspaceRoot": {
     "description": "(workspace root)",
-    "placeholders": {}
-  },
-  "catalogAProgrammingCollaborationPackCoveringImplementationReviewDefectDiagnosis": "A programming collaboration pack covering implementation, review, defect diagnosis, and architecture.",
-  "@catalogAProgrammingCollaborationPackCoveringImplementationReviewDefectDiagnosis": {
-    "description": "A programming collaboration pack covering implementation, review, defect diagnosis, and architecture.",
-    "placeholders": {}
-  },
-  "catalogProgrammingPack": "Programming pack",
-  "@catalogProgrammingPack": {
-    "description": "Programming pack",
-    "placeholders": {}
-  },
-  "catalogAReusableAnalysisTeamForGoalPlanningRiskIdentification": "A reusable analysis team for goal planning, risk identification, research, and synthesis.",
-  "@catalogAReusableAnalysisTeamForGoalPlanningRiskIdentification": {
-    "description": "A reusable analysis team for goal planning, risk identification, research, and synthesis.",
-    "placeholders": {}
-  },
-  "catalogResearchAndAnalysisPack": "Research and analysis pack",
-  "@catalogResearchAndAnalysisPack": {
-    "description": "Research and analysis pack",
-    "placeholders": {}
-  },
-  "catalogBuiltInSkillsPack": "Built-in skills pack",
-  "@catalogBuiltInSkillsPack": {
-    "description": "Built-in skills pack",
-    "placeholders": {}
-  },
-  "catalogFilterLowValueOpportunitiesUsingQualityValuationAndVerifiability": "Filter low-value opportunities using quality, valuation, and verifiability thresholds.",
-  "@catalogFilterLowValueOpportunitiesUsingQualityValuationAndVerifiability": {
-    "description": "Filter low-value opportunities using quality, valuation, and verifiability thresholds.",
-    "placeholders": {}
-  },
-  "catalogQualityScreeningPartner": "Quality screening partner",
-  "@catalogQualityScreeningPartner": {
-    "description": "Quality screening partner",
-    "placeholders": {}
-  },
-  "catalogIdentifyIndustryProfitPoolsSupplyDemandShiftsAndKey": "Identify industry profit pools, supply-demand shifts, and key bottlenecks.",
-  "@catalogIdentifyIndustryProfitPoolsSupplyDemandShiftsAndKey": {
-    "description": "Identify industry profit pools, supply-demand shifts, and key bottlenecks.",
-    "placeholders": {}
-  },
-  "catalogIndustryAndBottleneckPartner": "Industry and bottleneck partner",
-  "@catalogIndustryAndBottleneckPartner": {
-    "description": "Industry and bottleneck partner",
-    "placeholders": {}
-  },
-  "catalogAnalyzeRevenueDriversUnitEconomicsAndGrowthQuality": "Analyze revenue drivers, unit economics, and growth quality.",
-  "@catalogAnalyzeRevenueDriversUnitEconomicsAndGrowthQuality": {
-    "description": "Analyze revenue drivers, unit economics, and growth quality.",
-    "placeholders": {}
-  },
-  "catalogBusinessModelPartner": "Business model partner",
-  "@catalogBusinessModelPartner": {
-    "description": "Business model partner",
-    "placeholders": {}
-  },
-  "catalogValidateFinancialDataConsistentlyAndProduceScenarioValuations": "Validate financial data consistently and produce scenario valuations.",
-  "@catalogValidateFinancialDataConsistentlyAndProduceScenarioValuations": {
-    "description": "Validate financial data consistently and produce scenario valuations.",
-    "placeholders": {}
-  },
-  "catalogFinancialValuationPartner": "Financial valuation partner",
-  "@catalogFinancialValuationPartner": {
-    "description": "Financial valuation partner",
-    "placeholders": {}
-  },
-  "catalogTraceFiguresAndCitationsToTheirSourcesMarkingConflicts": "Trace figures and citations to their sources, marking conflicts and gaps.",
-  "@catalogTraceFiguresAndCitationsToTheirSourcesMarkingConflicts": {
-    "description": "Trace figures and citations to their sources, marking conflicts and gaps.",
-    "placeholders": {}
-  },
-  "catalogDataAuditPartner": "Data audit partner",
-  "@catalogDataAuditPartner": {
-    "description": "Data audit partner",
-    "placeholders": {}
-  },
-  "catalogSeekOpposingEvidenceFailurePathsAndPermanentLossRisks": "Seek opposing evidence, failure paths, and permanent loss risks.",
-  "@catalogSeekOpposingEvidenceFailurePathsAndPermanentLossRisks": {
-    "description": "Seek opposing evidence, failure paths, and permanent loss risks.",
-    "placeholders": {}
-  },
-  "catalogContrarianRiskPartner": "Contrarian risk partner",
-  "@catalogContrarianRiskPartner": {
-    "description": "Contrarian risk partner",
-    "placeholders": {}
-  },
-  "catalogAssessCompetitionMoatStrengthAndErosionRates": "Assess competition, moat strength, and erosion rates.",
-  "@catalogAssessCompetitionMoatStrengthAndErosionRates": {
-    "description": "Assess competition, moat strength, and erosion rates.",
-    "placeholders": {}
-  },
-  "catalogMoatAndCompetitionPartner": "Moat and competition partner",
-  "@catalogMoatAndCompetitionPartner": {
-    "description": "Moat and competition partner",
-    "placeholders": {}
-  },
-  "catalogStudyManagementAbilityIncentivesGovernanceAndCapitalAllocation": "Study management ability, incentives, governance, and capital allocation.",
-  "@catalogStudyManagementAbilityIncentivesGovernanceAndCapitalAllocation": {
-    "description": "Study management ability, incentives, governance, and capital allocation.",
-    "placeholders": {}
-  },
-  "catalogManagementAndGovernancePartner": "Management and governance partner",
-  "@catalogManagementAndGovernancePartner": {
-    "description": "Management and governance partner",
-    "placeholders": {}
-  },
-  "catalogFindChangesAndAnomaliesInReportsEarningsCallsAnd": "Find changes and anomalies in reports, earnings calls, and notes.",
-  "@catalogFindChangesAndAnomaliesInReportsEarningsCallsAnd": {
-    "description": "Find changes and anomalies in reports, earnings calls, and notes.",
-    "placeholders": {}
-  },
-  "catalogFinancialReportingPartner": "Financial reporting partner",
-  "@catalogFinancialReportingPartner": {
-    "description": "Financial reporting partner",
-    "placeholders": {}
-  },
-  "catalogTrackNewsAnnouncementsAndCatalystsToAssessTheirActual": "Track news, announcements, and catalysts to assess their actual impact.",
-  "@catalogTrackNewsAnnouncementsAndCatalystsToAssessTheirActual": {
-    "description": "Track news, announcements, and catalysts to assess their actual impact.",
-    "placeholders": {}
-  },
-  "catalogEventIntelligencePartner": "Event intelligence partner",
-  "@catalogEventIntelligencePartner": {
-    "description": "Event intelligence partner",
-    "placeholders": {}
-  },
-  "catalogResearchPrivateCompaniesChannelSignalsAndAlternativeData": "Research private companies, channel signals, and alternative data.",
-  "@catalogResearchPrivateCompaniesChannelSignalsAndAlternativeData": {
-    "description": "Research private companies, channel signals, and alternative data.",
-    "placeholders": {}
-  },
-  "catalogPrivateCompanyAndAlternativeDataPartner": "Private company and alternative data partner",
-  "@catalogPrivateCompanyAndAlternativeDataPartner": {
-    "description": "Private company and alternative data partner",
-    "placeholders": {}
-  },
-  "catalogAssessPortfolioConcentrationIncomeQualityCorrelationsAndRebalancing": "Assess portfolio concentration, income quality, correlations, and rebalancing.",
-  "@catalogAssessPortfolioConcentrationIncomeQualityCorrelationsAndRebalancing": {
-    "description": "Assess portfolio concentration, income quality, correlations, and rebalancing.",
-    "placeholders": {}
-  },
-  "catalogPortfolioIncomePartner": "Portfolio income partner",
-  "@catalogPortfolioIncomePartner": {
-    "description": "Portfolio income partner",
-    "placeholders": {}
-  },
-  "catalogMaintainInvestmentThesesEvidenceChangesCatalystsAndFalsificationConditions": "Maintain investment theses, evidence changes, catalysts, and falsification conditions.",
-  "@catalogMaintainInvestmentThesesEvidenceChangesCatalystsAndFalsificationConditions": {
-    "description": "Maintain investment theses, evidence changes, catalysts, and falsification conditions.",
-    "placeholders": {}
-  },
-  "catalogInvestmentThesisSteward": "Investment thesis steward",
-  "@catalogInvestmentThesisSteward": {
-    "description": "Investment thesis steward",
-    "placeholders": {}
-  },
-  "catalogOrganizeResearchEvidenceIntoClearAndReviewableLongForm": "Organize research evidence into clear and reviewable long-form writing.",
-  "@catalogOrganizeResearchEvidenceIntoClearAndReviewableLongForm": {
-    "description": "Organize research evidence into clear and reviewable long-form writing.",
-    "placeholders": {}
-  },
-  "catalogLongFormResearchWriter": "Long-form research writer",
-  "@catalogLongFormResearchWriter": {
-    "description": "Long-form research writer",
-    "placeholders": {}
-  },
-  "catalogReviewCredibilityAndReadabilityFromEditorialAndReaderPerspectives": "Review credibility and readability from editorial and reader perspectives.",
-  "@catalogReviewCredibilityAndReadabilityFromEditorialAndReaderPerspectives": {
-    "description": "Review credibility and readability from editorial and reader perspectives.",
-    "placeholders": {}
-  },
-  "catalogEditorAndReaderReviewer": "Editor and reader reviewer",
-  "@catalogEditorAndReaderReviewer": {
-    "description": "Editor and reader reviewer",
-    "placeholders": {}
-  },
-  "catalogAValueInvestingCollaborationPackFromScreeningAndCompany": "A value investing collaboration pack from screening and company research to portfolio management and publishing.",
-  "@catalogAValueInvestingCollaborationPackFromScreeningAndCompany": {
-    "description": "A value investing collaboration pack from screening and company research to portfolio management and publishing.",
-    "placeholders": {}
-  },
-  "catalogScreenOpportunitiesAcrossQualityIndustryBusinessModelsValuationData": "Screen opportunities across quality, industry, business models, valuation, data, and risk.",
-  "@catalogScreenOpportunitiesAcrossQualityIndustryBusinessModelsValuationData": {
-    "description": "Screen opportunities across quality, industry, business models, valuation, data, and risk.",
-    "placeholders": {}
-  },
-  "catalogOpportunityScreening": "Opportunity screening",
-  "@catalogOpportunityScreening": {
-    "description": "Opportunity screening",
-    "placeholders": {}
-  },
-  "catalogResearchPublicCompaniesAcrossBusinessFinanceCompetitionManagementAnd": "Research public companies across business, finance, competition, management, and opposing evidence.",
-  "@catalogResearchPublicCompaniesAcrossBusinessFinanceCompetitionManagementAnd": {
-    "description": "Research public companies across business, finance, competition, management, and opposing evidence.",
-    "placeholders": {}
-  },
-  "catalogPublicCompanyResearch": "Public company research",
-  "@catalogPublicCompanyResearch": {
-    "description": "Public company research",
-    "placeholders": {}
-  },
-  "catalogReviewReportsAndTrackEventsAffectingEnterpriseValueAnd": "Review reports and track events affecting enterprise value and investment theses.",
-  "@catalogReviewReportsAndTrackEventsAffectingEnterpriseValueAnd": {
-    "description": "Review reports and track events affecting enterprise value and investment theses.",
-    "placeholders": {}
-  },
-  "catalogReportsAndEvents": "Reports and events",
-  "@catalogReportsAndEvents": {
-    "description": "Reports and events",
-    "placeholders": {}
-  },
-  "catalogResearchIndustriesPrivateCompaniesAndAlternativeDataWhenDisclosure": "Research industries, private companies, and alternative data when disclosure is limited.",
-  "@catalogResearchIndustriesPrivateCompaniesAndAlternativeDataWhenDisclosure": {
-    "description": "Research industries, private companies, and alternative data when disclosure is limited.",
-    "placeholders": {}
-  },
-  "catalogIndustriesAndPrivateCompanies": "Industries and private companies",
-  "@catalogIndustriesAndPrivateCompanies": {
-    "description": "Industries and private companies",
-    "placeholders": {}
-  },
-  "catalogMaintainPortfoliosIncomeTargetsThesisChangesCatalystsAndFalsification": "Maintain portfolios, income targets, thesis changes, catalysts, and falsification conditions.",
-  "@catalogMaintainPortfoliosIncomeTargetsThesisChangesCatalystsAndFalsification": {
-    "description": "Maintain portfolios, income targets, thesis changes, catalysts, and falsification conditions.",
-    "placeholders": {}
-  },
-  "catalogPortfolioAndInvestmentTheses": "Portfolio and investment theses",
-  "@catalogPortfolioAndInvestmentTheses": {
-    "description": "Portfolio and investment theses",
-    "placeholders": {}
-  },
-  "catalogCreateLongFormResearchFromEvidenceWithDataEditorial": "Create long-form research from evidence, with data, editorial, and reader reviews.",
-  "@catalogCreateLongFormResearchFromEvidenceWithDataEditorial": {
-    "description": "Create long-form research from evidence, with data, editorial, and reader reviews.",
-    "placeholders": {}
-  },
-  "catalogResearchPublishing": "Research publishing",
-  "@catalogResearchPublishing": {
-    "description": "Research publishing",
-    "placeholders": {}
-  },
-  "catalogAiBerkshireValueResearchPack": "AI Berkshire value research pack",
-  "@catalogAiBerkshireValueResearchPack": {
-    "description": "AI Berkshire value research pack",
     "placeholders": {}
   },
   "catalogVeryHigh": "Very high",
@@ -1266,21 +846,6 @@
   "catalogCompleteTheAssignedResponsibilitiesWithIndependentlyVerifiableResults": "Complete the assigned responsibilities with independently verifiable results.",
   "@catalogCompleteTheAssignedResponsibilitiesWithIndependentlyVerifiableResults": {
     "description": "Complete the assigned responsibilities with independently verifiable results.",
-    "placeholders": {}
-  },
-  "catalogBuiltinSkillsEmpty": "Automatically collects the 6 most recent local Pi core skills. No installable skills have been found yet.",
-  "@catalogBuiltinSkillsEmpty": {
-    "description": "Automatically collects the 6 most recent local Pi core skills. No installable skills have been found yet.",
-    "placeholders": {}
-  },
-  "catalogBuiltinSkillsDescription": "Build capability partners from the 6 most recent local Pi core skills, individually or as a full pack.",
-  "@catalogBuiltinSkillsDescription": {
-    "description": "Build capability partners from the 6 most recent local Pi core skills, individually or as a full pack.",
-    "placeholders": {}
-  },
-  "catalogSkillLicense": "As declared by each skill",
-  "@catalogSkillLicense": {
-    "description": "As declared by each skill",
     "placeholders": {}
   },
   "chatReadRecovering": "Progress will refresh automatically.",
@@ -1308,14 +873,9 @@
     "description": "chat.goalLesson",
     "placeholders": {}
   },
-  "chatMoveToExecutionHistory": "Move to execution history",
-  "@chatMoveToExecutionHistory": {
-    "description": "chat.moveToExecutionHistory",
-    "placeholders": {}
-  },
-  "chatGoalExecutionHistory": "Execution history",
-  "@chatGoalExecutionHistory": {
-    "description": "chat.goalExecutionHistory",
+  "chatMakeOneTime": "Apply to this turn only",
+  "@chatMakeOneTime": {
+    "description": "chat.makeOneTime",
     "placeholders": {}
   },
   "chatHistoryMoveFailed": "Could not move this entry. Try again.",
@@ -2645,6 +2205,2099 @@
   "commonNextPage": "Next page",
   "@commonNextPage": {
     "description": "common.nextPage",
+    "placeholders": {}
+  },
+  "deskChat": "Chats",
+  "@deskChat": {
+    "description": "desk.chat",
+    "placeholders": {}
+  },
+  "deskTalk": "Chat with Joi",
+  "@deskTalk": {
+    "description": "desk.talk",
+    "placeholders": {}
+  },
+  "deskTap": "Chat with me",
+  "@deskTap": {
+    "description": "desk.tap",
+    "placeholders": {}
+  },
+  "deskGroups": "Groups",
+  "@deskGroups": {
+    "description": "desk.groups",
+    "placeholders": {}
+  },
+  "deskSearch": "Search groups",
+  "@deskSearch": {
+    "description": "desk.search",
+    "placeholders": {}
+  },
+  "deskNewGroup": "New group",
+  "@deskNewGroup": {
+    "description": "desk.newGroup",
+    "placeholders": {}
+  },
+  "deskNoGroups": "Groups will appear here when Joi hands off your work.",
+  "@deskNoGroups": {
+    "description": "desk.noGroups",
+    "placeholders": {}
+  },
+  "deskNoMatch": "No matching groups",
+  "@deskNoMatch": {
+    "description": "desk.noMatch",
+    "placeholders": {}
+  },
+  "deskClear": "Clear search",
+  "@deskClear": {
+    "description": "desk.clear",
+    "placeholders": {}
+  },
+  "deskMenu": "All features",
+  "@deskMenu": {
+    "description": "desk.menu",
+    "placeholders": {}
+  },
+  "deskAgentDirectory": "Agents",
+  "@deskAgentDirectory": {
+    "description": "desk.agentDirectory",
+    "placeholders": {}
+  },
+  "deskAutomations": "Schedules",
+  "@deskAutomations": {
+    "description": "desk.automations",
+    "placeholders": {}
+  },
+  "deskStatistics": "Usage",
+  "@deskStatistics": {
+    "description": "desk.statistics",
+    "placeholders": {}
+  },
+  "deskArchive": "Archive",
+  "@deskArchive": {
+    "description": "desk.archive",
+    "placeholders": {}
+  },
+  "deskSettings": "Settings",
+  "@deskSettings": {
+    "description": "desk.settings",
+    "placeholders": {}
+  },
+  "deskActivity": "Activity",
+  "@deskActivity": {
+    "description": "desk.activity",
+    "placeholders": {}
+  },
+  "deskEmptyActivity": "No activity yet",
+  "@deskEmptyActivity": {
+    "description": "desk.emptyActivity",
+    "placeholders": {}
+  },
+  "deskEmptyActivityHint": "Group updates will appear here.",
+  "@deskEmptyActivityHint": {
+    "description": "desk.emptyActivityHint",
+    "placeholders": {}
+  },
+  "deskWaitForYou": "Needs your input",
+  "@deskWaitForYou": {
+    "description": "desk.waitForYou",
+    "placeholders": {}
+  },
+  "deskPending": "{n} pending",
+  "@deskPending": {
+    "description": "desk.pending",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskProgress": "{n} active",
+  "@deskProgress": {
+    "description": "desk.progress",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskRecent": "Recently completed",
+  "@deskRecent": {
+    "description": "desk.recent",
+    "placeholders": {}
+  },
+  "deskRunning": "In progress",
+  "@deskRunning": {
+    "description": "desk.running",
+    "placeholders": {}
+  },
+  "deskQueued": "Queued",
+  "@deskQueued": {
+    "description": "desk.queued",
+    "placeholders": {}
+  },
+  "deskPreparing": "Preparing",
+  "@deskPreparing": {
+    "description": "desk.preparing",
+    "placeholders": {}
+  },
+  "deskWait": "Awaiting reply",
+  "@deskWait": {
+    "description": "desk.wait",
+    "placeholders": {}
+  },
+  "deskPaused": "Paused",
+  "@deskPaused": {
+    "description": "desk.paused",
+    "placeholders": {}
+  },
+  "deskDone": "Completed",
+  "@deskDone": {
+    "description": "desk.done",
+    "placeholders": {}
+  },
+  "deskGaps": "With gaps",
+  "@deskGaps": {
+    "description": "desk.gaps",
+    "placeholders": {}
+  },
+  "deskFailed": "Failed",
+  "@deskFailed": {
+    "description": "desk.failed",
+    "placeholders": {}
+  },
+  "deskStopped": "Stopped",
+  "@deskStopped": {
+    "description": "desk.stopped",
+    "placeholders": {}
+  },
+  "deskUnknown": "Check status",
+  "@deskUnknown": {
+    "description": "desk.unknown",
+    "placeholders": {}
+  },
+  "deskGroupCount": "{n, plural, one {{n} agent} other {{n} agents}}",
+  "@deskGroupCount": {
+    "description": "desk.groupCount",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskDrawer": "Details",
+  "@deskDrawer": {
+    "description": "desk.drawer",
+    "placeholders": {}
+  },
+  "deskList": "Chat list",
+  "@deskList": {
+    "description": "desk.list",
+    "placeholders": {}
+  },
+  "deskResizeRail": "Resize chat list",
+  "@deskResizeRail": {
+    "description": "desk.resizeRail",
+    "placeholders": {}
+  },
+  "deskResizeDrawer": "Resize details",
+  "@deskResizeDrawer": {
+    "description": "desk.resizeDrawer",
+    "placeholders": {}
+  },
+  "deskResizeJourney": "Resize introduction",
+  "@deskResizeJourney": {
+    "description": "desk.resizeJourney",
+    "placeholders": {}
+  },
+  "deskResizeSettings": "Resize settings navigation",
+  "@deskResizeSettings": {
+    "description": "desk.resizeSettings",
+    "placeholders": {}
+  },
+  "deskGroupTools": "Group tools",
+  "@deskGroupTools": {
+    "description": "desk.groupTools",
+    "placeholders": {}
+  },
+  "deskGoal": "Goal",
+  "@deskGoal": {
+    "description": "desk.goal",
+    "placeholders": {}
+  },
+  "deskGoals": "All tasks",
+  "@deskGoals": {
+    "description": "desk.goals",
+    "placeholders": {}
+  },
+  "deskWorkspace": "Workspace",
+  "@deskWorkspace": {
+    "description": "desk.workspace",
+    "placeholders": {}
+  },
+  "deskInfo": "Group info",
+  "@deskInfo": {
+    "description": "desk.info",
+    "placeholders": {}
+  },
+  "deskTasks": "Tasks",
+  "@deskTasks": {
+    "description": "desk.tasks",
+    "placeholders": {}
+  },
+  "deskTaskTabs": "Task threads",
+  "@deskTaskTabs": {
+    "description": "desk.taskTabs",
+    "placeholders": {}
+  },
+  "deskTaskEmpty": "No tasks yet",
+  "@deskTaskEmpty": {
+    "description": "desk.taskEmpty",
+    "placeholders": {}
+  },
+  "deskCurrentGoal": "Current goal",
+  "@deskCurrentGoal": {
+    "description": "desk.currentGoal",
+    "placeholders": {}
+  },
+  "deskEnter": "Open group",
+  "@deskEnter": {
+    "description": "desk.enter",
+    "placeholders": {}
+  },
+  "deskReport": "View report",
+  "@deskReport": {
+    "description": "desk.report",
+    "placeholders": {}
+  },
+  "deskReportTitle": "Report · v{version}",
+  "@deskReportTitle": {
+    "description": "desk.reportTitle",
+    "placeholders": {
+      "version": {
+        "type": "num"
+      }
+    }
+  },
+  "deskReportName": "Report",
+  "@deskReportName": {
+    "description": "desk.reportName",
+    "placeholders": {}
+  },
+  "deskFile": "Files",
+  "@deskFile": {
+    "description": "desk.file",
+    "placeholders": {}
+  },
+  "deskBack": "Back",
+  "@deskBack": {
+    "description": "desk.back",
+    "placeholders": {}
+  },
+  "deskClose": "Close",
+  "@deskClose": {
+    "description": "desk.close",
+    "placeholders": {}
+  },
+  "deskCancel": "Cancel",
+  "@deskCancel": {
+    "description": "desk.cancel",
+    "placeholders": {}
+  },
+  "deskEdit": "Edit",
+  "@deskEdit": {
+    "description": "desk.edit",
+    "placeholders": {}
+  },
+  "deskDelete": "Delete",
+  "@deskDelete": {
+    "description": "desk.delete",
+    "placeholders": {}
+  },
+  "deskSave": "Save",
+  "@deskSave": {
+    "description": "desk.save",
+    "placeholders": {}
+  },
+  "deskRestore": "Restore",
+  "@deskRestore": {
+    "description": "desk.restore",
+    "placeholders": {}
+  },
+  "deskMore": "More actions for {name}",
+  "@deskMore": {
+    "description": "desk.more",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskDeleteTitle": "Delete “{name}”?",
+  "@deskDeleteTitle": {
+    "description": "desk.deleteTitle",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskDeleteGroup": "This removes {n} tasks including archived tasks and their reports, and pauses linked schedules. Workspace files are kept.",
+  "@deskDeleteGroup": {
+    "description": "desk.deleteGroup",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskDeleteTask": "This removes the task and its reports and pauses linked schedules. Workspace files are kept.",
+  "@deskDeleteTask": {
+    "description": "desk.deleteTask",
+    "placeholders": {}
+  },
+  "deskDeleteBusy": "Check and stop active tasks before deleting.",
+  "@deskDeleteBusy": {
+    "description": "desk.deleteBusy",
+    "placeholders": {}
+  },
+  "deskArchived": "Archived",
+  "@deskArchived": {
+    "description": "desk.archived",
+    "placeholders": {}
+  },
+  "deskViewArchive": "View archive",
+  "@deskViewArchive": {
+    "description": "desk.viewArchive",
+    "placeholders": {}
+  },
+  "deskArchivedEmpty": "Nothing archived yet",
+  "@deskArchivedEmpty": {
+    "description": "desk.archivedEmpty",
+    "placeholders": {}
+  },
+  "deskBusy": "Working…",
+  "@deskBusy": {
+    "description": "desk.busy",
+    "placeholders": {}
+  },
+  "deskMessages": "Messages",
+  "@deskMessages": {
+    "description": "desk.messages",
+    "placeholders": {}
+  },
+  "deskInput": "Message",
+  "@deskInput": {
+    "description": "desk.input",
+    "placeholders": {}
+  },
+  "deskSend": "Send message",
+  "@deskSend": {
+    "description": "desk.send",
+    "placeholders": {}
+  },
+  "deskAttachment": "Add attachment",
+  "@deskAttachment": {
+    "description": "desk.attachment",
+    "placeholders": {}
+  },
+  "deskMention": "Mention a member",
+  "@deskMention": {
+    "description": "desk.mention",
+    "placeholders": {}
+  },
+  "deskOptions": "Conversation settings",
+  "@deskOptions": {
+    "description": "desk.options",
+    "placeholders": {}
+  },
+  "deskOnlyChat": "Chat with Joi only",
+  "@deskOnlyChat": {
+    "description": "desk.onlyChat",
+    "placeholders": {}
+  },
+  "deskAuto": "Let Joi decide",
+  "@deskAuto": {
+    "description": "desk.auto",
+    "placeholders": {}
+  },
+  "deskToGroup": "Choose group",
+  "@deskToGroup": {
+    "description": "desk.toGroup",
+    "placeholders": {}
+  },
+  "deskHomeHint": "Ask Joi a question or give her something to arrange…",
+  "@deskHomeHint": {
+    "description": "desk.homeHint",
+    "placeholders": {}
+  },
+  "deskFirstTask": "Start a task",
+  "@deskFirstTask": {
+    "description": "desk.firstTask",
+    "placeholders": {}
+  },
+  "deskFirstHint": "Say what you need or @ a member…",
+  "@deskFirstHint": {
+    "description": "desk.firstHint",
+    "placeholders": {}
+  },
+  "deskContinue": "Continue",
+  "@deskContinue": {
+    "description": "desk.continue",
+    "placeholders": {}
+  },
+  "deskNewTask": "New task",
+  "@deskNewTask": {
+    "description": "desk.newTask",
+    "placeholders": {}
+  },
+  "deskAddHint": "Add a note to “{title}”…",
+  "@deskAddHint": {
+    "description": "desk.addHint",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deskFollowHint": "What should happen next for “{title}”?",
+  "@deskFollowHint": {
+    "description": "desk.followHint",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deskNewHint": "Send to start a separate thread. The current task stays as it is.",
+  "@deskNewHint": {
+    "description": "desk.newHint",
+    "placeholders": {}
+  },
+  "deskNewRound": "Start another round",
+  "@deskNewRound": {
+    "description": "desk.newRound",
+    "placeholders": {}
+  },
+  "deskSupplement": "Add to current work",
+  "@deskSupplement": {
+    "description": "desk.supplement",
+    "placeholders": {}
+  },
+  "deskLeaveNote": "Leave a note",
+  "@deskLeaveNote": {
+    "description": "desk.leaveNote",
+    "placeholders": {}
+  },
+  "deskStop": "Stop task",
+  "@deskStop": {
+    "description": "desk.stop",
+    "placeholders": {}
+  },
+  "deskResume": "Resume task",
+  "@deskResume": {
+    "description": "desk.resume",
+    "placeholders": {}
+  },
+  "deskRetry": "Retry",
+  "@deskRetry": {
+    "description": "desk.retry",
+    "placeholders": {}
+  },
+  "deskFailedSend": "Couldn’t send. Your draft is saved. Try again.",
+  "@deskFailedSend": {
+    "description": "desk.failedSend",
+    "placeholders": {}
+  },
+  "deskDisconnected": "Updates disconnected. Showing the last available state.",
+  "@deskDisconnected": {
+    "description": "desk.disconnected",
+    "placeholders": {}
+  },
+  "deskReconnect": "Reconnect",
+  "@deskReconnect": {
+    "description": "desk.reconnect",
+    "placeholders": {}
+  },
+  "deskNoModel": "Connect a model before sending.",
+  "@deskNoModel": {
+    "description": "desk.noModel",
+    "placeholders": {}
+  },
+  "deskConnect": "Connect a model",
+  "@deskConnect": {
+    "description": "desk.connect",
+    "placeholders": {}
+  },
+  "deskWelcome": "What would you like to do today?",
+  "@deskWelcome": {
+    "description": "desk.welcome",
+    "placeholders": {}
+  },
+  "deskWelcomeHint": "Ask me anything. I’ll bring in the right people when we need a team.",
+  "@deskWelcomeHint": {
+    "description": "desk.welcomeHint",
+    "placeholders": {}
+  },
+  "deskAsk": "What can you do?",
+  "@deskAsk": {
+    "description": "desk.ask",
+    "placeholders": {}
+  },
+  "deskAskExample": "What can you do?",
+  "@deskAskExample": {
+    "description": "desk.askExample",
+    "placeholders": {}
+  },
+  "deskScenes": "All scenarios",
+  "@deskScenes": {
+    "description": "desk.scenes",
+    "placeholders": {}
+  },
+  "deskTry": "Try it",
+  "@deskTry": {
+    "description": "desk.try",
+    "placeholders": {}
+  },
+  "deskGroupDescribe": "Describe your group",
+  "@deskGroupDescribe": {
+    "description": "desk.groupDescribe",
+    "placeholders": {}
+  },
+  "deskGroupPrompt": "What would you like to do together?",
+  "@deskGroupPrompt": {
+    "description": "desk.groupPrompt",
+    "placeholders": {}
+  },
+  "deskGroupHint": "Describe the folder and your plans. Joi can name the group and choose members.",
+  "@deskGroupHint": {
+    "description": "desk.groupHint",
+    "placeholders": {}
+  },
+  "deskGroupExample": "For example, organize weekly meeting notes in D:\\Projects\\Launch with owners and due dates.",
+  "@deskGroupExample": {
+    "description": "desk.groupExample",
+    "placeholders": {}
+  },
+  "deskLocalGroup": "Create locally",
+  "@deskLocalGroup": {
+    "description": "desk.localGroup",
+    "placeholders": {}
+  },
+  "deskLocalHint": "No available model. Enter a group name to create locally.",
+  "@deskLocalHint": {
+    "description": "desk.localHint",
+    "placeholders": {}
+  },
+  "deskGroupName": "Group name",
+  "@deskGroupName": {
+    "description": "desk.groupName",
+    "placeholders": {}
+  },
+  "deskDirectory": "Project folder",
+  "@deskDirectory": {
+    "description": "desk.directory",
+    "placeholders": {}
+  },
+  "deskMoreGroups": "More preset groups",
+  "@deskMoreGroups": {
+    "description": "desk.moreGroups",
+    "placeholders": {}
+  },
+  "deskClearDirectory": "Remove working folder",
+  "@deskClearDirectory": {
+    "description": "desk.clearDirectory",
+    "placeholders": {}
+  },
+  "deskBindOnCreate": "This folder will be linked when you create the group. Click to change it.",
+  "@deskBindOnCreate": {
+    "description": "desk.bindOnCreate",
+    "placeholders": {}
+  },
+  "deskChooseDirectoryAgain": "This working folder is unavailable. Select it again or remove it before creating the group.",
+  "@deskChooseDirectoryAgain": {
+    "description": "desk.chooseDirectoryAgain",
+    "placeholders": {}
+  },
+  "deskChooseMembers": "Choose members",
+  "@deskChooseMembers": {
+    "description": "desk.chooseMembers",
+    "placeholders": {}
+  },
+  "deskCreate": "Create group",
+  "@deskCreate": {
+    "description": "desk.create",
+    "placeholders": {}
+  },
+  "deskCreated": "Group created",
+  "@deskCreated": {
+    "description": "desk.created",
+    "placeholders": {}
+  },
+  "deskInvite": "Invite agents",
+  "@deskInvite": {
+    "description": "desk.invite",
+    "placeholders": {}
+  },
+  "deskMembers": "Members",
+  "@deskMembers": {
+    "description": "desk.members",
+    "placeholders": {}
+  },
+  "deskChoose": "Choose a group",
+  "@deskChoose": {
+    "description": "desk.choose",
+    "placeholders": {}
+  },
+  "deskReceived": "Joi recorded this and will check it against the result.",
+  "@deskReceived": {
+    "description": "desk.received",
+    "placeholders": {}
+  },
+  "deskReviewed": "Joi reviewed this note.",
+  "@deskReviewed": {
+    "description": "desk.reviewed",
+    "placeholders": {}
+  },
+  "deskReviewing": "Joi is reviewing this.",
+  "@deskReviewing": {
+    "description": "desk.reviewing",
+    "placeholders": {}
+  },
+  "deskUnreviewed": "Not reviewed",
+  "@deskUnreviewed": {
+    "description": "desk.unreviewed",
+    "placeholders": {}
+  },
+  "deskAssigned": "Started for you",
+  "@deskAssigned": {
+    "description": "desk.assigned",
+    "placeholders": {}
+  },
+  "deskAnswer": "Answer and continue",
+  "@deskAnswer": {
+    "description": "desk.answer",
+    "placeholders": {}
+  },
+  "deskAnswered": "Answered",
+  "@deskAnswered": {
+    "description": "desk.answered",
+    "placeholders": {}
+  },
+  "deskAnswerHint": "Write your answer or add details…",
+  "@deskAnswerHint": {
+    "description": "desk.answerHint",
+    "placeholders": {}
+  },
+  "deskAnswerLabel": "Your answer",
+  "@deskAnswerLabel": {
+    "description": "desk.answerLabel",
+    "placeholders": {}
+  },
+  "deskStale": "The question has changed. Check the latest version.",
+  "@deskStale": {
+    "description": "desk.stale",
+    "placeholders": {}
+  },
+  "deskLocate": "View question",
+  "@deskLocate": {
+    "description": "desk.locate",
+    "placeholders": {}
+  },
+  "deskQuestion": "Needs confirmation",
+  "@deskQuestion": {
+    "description": "desk.question",
+    "placeholders": {}
+  },
+  "deskViewResult": "View result",
+  "@deskViewResult": {
+    "description": "desk.viewResult",
+    "placeholders": {}
+  },
+  "deskArrangement": "Assignments",
+  "@deskArrangement": {
+    "description": "desk.arrangement",
+    "placeholders": {}
+  },
+  "deskBasis": "Why these assignments",
+  "@deskBasis": {
+    "description": "desk.basis",
+    "placeholders": {}
+  },
+  "deskLatest": "Jump to latest",
+  "@deskLatest": {
+    "description": "desk.latest",
+    "placeholders": {}
+  },
+  "deskMemberChat": "Member chat",
+  "@deskMemberChat": {
+    "description": "desk.memberChat",
+    "placeholders": {}
+  },
+  "deskNotes": "{n} exchanges",
+  "@deskNotes": {
+    "description": "desk.notes",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskFold": "Collapse",
+  "@deskFold": {
+    "description": "desk.fold",
+    "placeholders": {}
+  },
+  "deskConclusionError": "Couldn’t load the full response.",
+  "@deskConclusionError": {
+    "description": "desk.conclusionError",
+    "placeholders": {}
+  },
+  "deskConclusionPreview": "Summary only",
+  "@deskConclusionPreview": {
+    "description": "desk.conclusionPreview",
+    "placeholders": {}
+  },
+  "deskConclusionEmpty": "No text was included in this delivery.",
+  "@deskConclusionEmpty": {
+    "description": "desk.conclusionEmpty",
+    "placeholders": {}
+  },
+  "deskTableSize": "{rows} rows · {columns} columns",
+  "@deskTableSize": {
+    "description": "desk.tableSize",
+    "placeholders": {
+      "rows": {
+        "type": "num"
+      },
+      "columns": {
+        "type": "num"
+      }
+    }
+  },
+  "deskTableExpand": "Expand table",
+  "@deskTableExpand": {
+    "description": "desk.tableExpand",
+    "placeholders": {}
+  },
+  "deskTableRows": "Read by row",
+  "@deskTableRows": {
+    "description": "desk.tableRows",
+    "placeholders": {}
+  },
+  "deskTableGrid": "Table view",
+  "@deskTableGrid": {
+    "description": "desk.tableGrid",
+    "placeholders": {}
+  },
+  "deskTableField": "Column {n}",
+  "@deskTableField": {
+    "description": "desk.tableField",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskTableRow": "Row {n}",
+  "@deskTableRow": {
+    "description": "desk.tableRow",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskTableLeft": "Show columns to the left",
+  "@deskTableLeft": {
+    "description": "desk.tableLeft",
+    "placeholders": {}
+  },
+  "deskTableRight": "Show columns to the right",
+  "@deskTableRight": {
+    "description": "desk.tableRight",
+    "placeholders": {}
+  },
+  "deskTableScroll": "Scroll horizontally to see more columns",
+  "@deskTableScroll": {
+    "description": "desk.tableScroll",
+    "placeholders": {}
+  },
+  "deskActionCommand": "Run command",
+  "@deskActionCommand": {
+    "description": "desk.actionCommand",
+    "placeholders": {}
+  },
+  "deskActionRead": "Read file",
+  "@deskActionRead": {
+    "description": "desk.actionRead",
+    "placeholders": {}
+  },
+  "deskActionWrite": "Write file",
+  "@deskActionWrite": {
+    "description": "desk.actionWrite",
+    "placeholders": {}
+  },
+  "deskActionEdit": "Edit file",
+  "@deskActionEdit": {
+    "description": "desk.actionEdit",
+    "placeholders": {}
+  },
+  "deskActionFind": "Find files",
+  "@deskActionFind": {
+    "description": "desk.actionFind",
+    "placeholders": {}
+  },
+  "deskActionSearch": "Search",
+  "@deskActionSearch": {
+    "description": "desk.actionSearch",
+    "placeholders": {}
+  },
+  "deskActionBrowse": "Browse web",
+  "@deskActionBrowse": {
+    "description": "desk.actionBrowse",
+    "placeholders": {}
+  },
+  "deskActionHandoff": "Submit handoff",
+  "@deskActionHandoff": {
+    "description": "desk.actionHandoff",
+    "placeholders": {}
+  },
+  "deskActionTools": "Use tools",
+  "@deskActionTools": {
+    "description": "desk.actionTools",
+    "placeholders": {}
+  },
+  "deskActionCount": "× {n}",
+  "@deskActionCount": {
+    "description": "desk.actionCount",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskActionFailures": "{n} failed",
+  "@deskActionFailures": {
+    "description": "desk.actionFailures",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskActionUnconfirmed": "Result unconfirmed",
+  "@deskActionUnconfirmed": {
+    "description": "desk.actionUnconfirmed",
+    "placeholders": {}
+  },
+  "deskPrivateNote": "No visible messages yet",
+  "@deskPrivateNote": {
+    "description": "desk.privateNote",
+    "placeholders": {}
+  },
+  "deskContext": "Group context",
+  "@deskContext": {
+    "description": "desk.context",
+    "placeholders": {}
+  },
+  "deskEvolution": "Self-improvement",
+  "@deskEvolution": {
+    "description": "desk.evolution",
+    "placeholders": {}
+  },
+  "deskBind": "Link folder",
+  "@deskBind": {
+    "description": "desk.bind",
+    "placeholders": {}
+  },
+  "deskManaged": "Managed workspace",
+  "@deskManaged": {
+    "description": "desk.managed",
+    "placeholders": {}
+  },
+  "deskToday": "Today",
+  "@deskToday": {
+    "description": "desk.today",
+    "placeholders": {}
+  },
+  "deskYesterday": "Yesterday",
+  "@deskYesterday": {
+    "description": "desk.yesterday",
+    "placeholders": {}
+  },
+  "deskReadOnly": "Read only",
+  "@deskReadOnly": {
+    "description": "desk.readOnly",
+    "placeholders": {}
+  },
+  "deskChooseTarget": "Who should handle this?",
+  "@deskChooseTarget": {
+    "description": "desk.chooseTarget",
+    "placeholders": {}
+  },
+  "deskOldHost": "This host does not support the action yet. Update or reconnect.",
+  "@deskOldHost": {
+    "description": "desk.oldHost",
+    "placeholders": {}
+  },
+  "deskLoading": "Loading…",
+  "@deskLoading": {
+    "description": "desk.loading",
+    "placeholders": {}
+  },
+  "deskHistory": "Earlier reports",
+  "@deskHistory": {
+    "description": "desk.history",
+    "placeholders": {}
+  },
+  "deskMainModel": "Model and permissions",
+  "@deskMainModel": {
+    "description": "desk.mainModel",
+    "placeholders": {}
+  },
+  "deskEmptyReport": "This report is temporarily unavailable. Try again.",
+  "@deskEmptyReport": {
+    "description": "desk.emptyReport",
+    "placeholders": {}
+  },
+  "deskAttachNote": "This host cannot attach files to follow-ups. Your draft is saved.",
+  "@deskAttachNote": {
+    "description": "desk.attachNote",
+    "placeholders": {}
+  },
+  "deskGroupIntro": "Describe what you need or choose a member by name.",
+  "@deskGroupIntro": {
+    "description": "desk.groupIntro",
+    "placeholders": {}
+  },
+  "deskOther": "Other options",
+  "@deskOther": {
+    "description": "desk.other",
+    "placeholders": {}
+  },
+  "deskReturnChat": "Back to chat",
+  "@deskReturnChat": {
+    "description": "desk.returnChat",
+    "placeholders": {}
+  },
+  "deskVersion": "Version and appearance",
+  "@deskVersion": {
+    "description": "desk.version",
+    "placeholders": {}
+  },
+  "deskNoSource": "Model currently unavailable. Draft saved.",
+  "@deskNoSource": {
+    "description": "desk.noSource",
+    "placeholders": {}
+  },
+  "deskLight": "Light",
+  "@deskLight": {
+    "description": "desk.light",
+    "placeholders": {}
+  },
+  "deskDark": "Dark",
+  "@deskDark": {
+    "description": "desk.dark",
+    "placeholders": {}
+  },
+  "deskSystem": "System",
+  "@deskSystem": {
+    "description": "desk.system",
+    "placeholders": {}
+  },
+  "deskAppearance": "Appearance",
+  "@deskAppearance": {
+    "description": "desk.appearance",
+    "placeholders": {}
+  },
+  "deskLocalPrompt": "Create a group locally",
+  "@deskLocalPrompt": {
+    "description": "desk.localPrompt",
+    "placeholders": {}
+  },
+  "deskSeeScenes": "See all {n} scenarios",
+  "@deskSeeScenes": {
+    "description": "desk.seeScenes",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskSampleMeeting": "Organize meeting notes",
+  "@deskSampleMeeting": {
+    "description": "desk.sampleMeeting",
+    "placeholders": {}
+  },
+  "deskSampleTravel": "Plan a weekend trip",
+  "@deskSampleTravel": {
+    "description": "desk.sampleTravel",
+    "placeholders": {}
+  },
+  "deskTryThese": "Try one of these",
+  "@deskTryThese": {
+    "description": "desk.tryThese",
+    "placeholders": {}
+  },
+  "deskTabs": "Send mode",
+  "@deskTabs": {
+    "description": "desk.tabs",
+    "placeholders": {}
+  },
+  "deskNewRoundHint": "Start a separate task…",
+  "@deskNewRoundHint": {
+    "description": "desk.newRoundHint",
+    "placeholders": {}
+  },
+  "deskClearMention": "Remove mention",
+  "@deskClearMention": {
+    "description": "desk.clearMention",
+    "placeholders": {}
+  },
+  "deskArchiveHistory": "View archived tasks",
+  "@deskArchiveHistory": {
+    "description": "desk.archiveHistory",
+    "placeholders": {}
+  },
+  "deskIntro": "Scenarios",
+  "@deskIntro": {
+    "description": "desk.intro",
+    "placeholders": {}
+  },
+  "deskSelected": "Selected",
+  "@deskSelected": {
+    "description": "desk.selected",
+    "placeholders": {}
+  },
+  "deskNewChat": "Direct conversation",
+  "@deskNewChat": {
+    "description": "desk.newChat",
+    "placeholders": {}
+  },
+  "deskConfirmOptions": "Done",
+  "@deskConfirmOptions": {
+    "description": "desk.confirmOptions",
+    "placeholders": {}
+  },
+  "deskAwaitSend": "Return to your original message after creation and decide whether to send it.",
+  "@deskAwaitSend": {
+    "description": "desk.awaitSend",
+    "placeholders": {}
+  },
+  "deskDirectorySafe": "Directory access requires confirmation in the group workspace.",
+  "@deskDirectorySafe": {
+    "description": "desk.directorySafe",
+    "placeholders": {}
+  },
+  "deskJoiMembers": "Let Joi choose if you leave this empty",
+  "@deskJoiMembers": {
+    "description": "desk.joiMembers",
+    "placeholders": {}
+  },
+  "deskLocalMembers": "An available member joins if no one is selected",
+  "@deskLocalMembers": {
+    "description": "desk.localMembers",
+    "placeholders": {}
+  },
+  "deskSuggested": "Recommended",
+  "@deskSuggested": {
+    "description": "desk.suggested",
+    "placeholders": {}
+  },
+  "deskUseDefault": "Continue with the default",
+  "@deskUseDefault": {
+    "description": "desk.useDefault",
+    "placeholders": {}
+  },
+  "deskResolving": "Joi is working on it…",
+  "@deskResolving": {
+    "description": "desk.resolving",
+    "placeholders": {}
+  },
+  "deskLoadWork": "Load progress",
+  "@deskLoadWork": {
+    "description": "desk.loadWork",
+    "placeholders": {}
+  },
+  "deskFromGroup": "From {name}",
+  "@deskFromGroup": {
+    "description": "desk.fromGroup",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskReportBasis": "How I decided",
+  "@deskReportBasis": {
+    "description": "desk.reportBasis",
+    "placeholders": {}
+  },
+  "deskAttachmentList": "Attachments",
+  "@deskAttachmentList": {
+    "description": "desk.attachmentList",
+    "placeholders": {}
+  },
+  "deskTimeline": "Task messages",
+  "@deskTimeline": {
+    "description": "desk.timeline",
+    "placeholders": {}
+  },
+  "deskAgentTurn": "View chat with {name}",
+  "@deskAgentTurn": {
+    "description": "desk.agentTurn",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskMergeGroups": "Joi suggests merging groups",
+  "@deskMergeGroups": {
+    "description": "desk.mergeGroups",
+    "placeholders": {}
+  },
+  "deskArchiveGroup": "Joi suggests archiving a group",
+  "@deskArchiveGroup": {
+    "description": "desk.archiveGroup",
+    "placeholders": {}
+  },
+  "deskSendToMember": "Send to {name}",
+  "@deskSendToMember": {
+    "description": "desk.sendToMember",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskContextHint": "Project, scope and outcomes",
+  "@deskContextHint": {
+    "description": "desk.contextHint",
+    "placeholders": {}
+  },
+  "deskWorkspaceHint": "Files, changes, Git and browser",
+  "@deskWorkspaceHint": {
+    "description": "desk.workspaceHint",
+    "placeholders": {}
+  },
+  "deskProject": "Project",
+  "@deskProject": {
+    "description": "desk.project",
+    "placeholders": {}
+  },
+  "deskResponsibility": "Scope",
+  "@deskResponsibility": {
+    "description": "desk.responsibility",
+    "placeholders": {}
+  },
+  "deskPersona": "Group instructions",
+  "@deskPersona": {
+    "description": "desk.persona",
+    "placeholders": {}
+  },
+  "deskPersonaHint": "Leave blank to keep existing instructions",
+  "@deskPersonaHint": {
+    "description": "desk.personaHint",
+    "placeholders": {}
+  },
+  "deskRecentWork": "Current work and recent results",
+  "@deskRecentWork": {
+    "description": "desk.recentWork",
+    "placeholders": {}
+  },
+  "deskChatHint": "Use chat models, skills and workspace tools",
+  "@deskChatHint": {
+    "description": "desk.chatHint",
+    "placeholders": {}
+  },
+  "deskAssignedTo": "{name} is handling {title}.",
+  "@deskAssignedTo": {
+    "description": "desk.assignedTo",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deskIntroduce": "Hi, I’m Joi",
+  "@deskIntroduce": {
+    "description": "desk.introduce",
+    "placeholders": {}
+  },
+  "deskIntroduceHint": "Talk to me. When you need a hand, I’ll find someone to help.",
+  "@deskIntroduceHint": {
+    "description": "desk.introduceHint",
+    "placeholders": {}
+  },
+  "deskStarting": "Opening Joi",
+  "@deskStarting": {
+    "description": "desk.starting",
+    "placeholders": {}
+  },
+  "deskStartingHint": "Reading your local settings and groups.",
+  "@deskStartingHint": {
+    "description": "desk.startingHint",
+    "placeholders": {}
+  },
+  "deskPickUp": "Let’s pick up where we left off",
+  "@deskPickUp": {
+    "description": "desk.pickUp",
+    "placeholders": {}
+  },
+  "deskPickUpHint": "Go back to your groups to continue work in progress.",
+  "@deskPickUpHint": {
+    "description": "desk.pickUpHint",
+    "placeholders": {}
+  },
+  "deskWelcomeBack": "Welcome back",
+  "@deskWelcomeBack": {
+    "description": "desk.welcomeBack",
+    "placeholders": {}
+  },
+  "deskLocalSetup": "Local setup",
+  "@deskLocalSetup": {
+    "description": "desk.localSetup",
+    "placeholders": {}
+  },
+  "deskPassTitle": "Set an admin password",
+  "@deskPassTitle": {
+    "description": "desk.passTitle",
+    "placeholders": {}
+  },
+  "deskPassSaved": "Admin password set",
+  "@deskPassSaved": {
+    "description": "desk.passSaved",
+    "placeholders": {}
+  },
+  "deskPassHint": "You’ll use this to manage Joi on this computer. Use at least {n} characters.",
+  "@deskPassHint": {
+    "description": "desk.passHint",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskLocalOnly": "Only this computer has access",
+  "@deskLocalOnly": {
+    "description": "desk.localOnly",
+    "placeholders": {}
+  },
+  "deskDeviceHelp": "You can pair other devices later in Settings → Device connections.",
+  "@deskDeviceHelp": {
+    "description": "desk.deviceHelp",
+    "placeholders": {}
+  },
+  "deskLater": "Connect later",
+  "@deskLater": {
+    "description": "desk.later",
+    "placeholders": {}
+  },
+  "deskModelTitle": "Use a model you know",
+  "@deskModelTitle": {
+    "description": "desk.modelTitle",
+    "placeholders": {}
+  },
+  "deskModelHint": "One is enough. Add more or switch models later in Settings.",
+  "@deskModelHint": {
+    "description": "desk.modelHint",
+    "placeholders": {}
+  },
+  "deskChooseModel": "Connect a model",
+  "@deskChooseModel": {
+    "description": "desk.chooseModel",
+    "placeholders": {}
+  },
+  "deskChooseModelHint": "Joi and your team use it to understand and answer requests. You can explore first and connect later.",
+  "@deskChooseModelHint": {
+    "description": "desk.chooseModelHint",
+    "placeholders": {}
+  },
+  "deskSwitchProvider": "Choose another option",
+  "@deskSwitchProvider": {
+    "description": "desk.switchProvider",
+    "placeholders": {}
+  },
+  "deskCheckUsage": "Checking your connection may use a small amount of model credit.",
+  "@deskCheckUsage": {
+    "description": "desk.checkUsage",
+    "placeholders": {}
+  },
+  "deskSubscription": "Sign in with your subscription",
+  "@deskSubscription": {
+    "description": "desk.subscription",
+    "placeholders": {}
+  },
+  "deskApiPlan": "Use an API or plan",
+  "@deskApiPlan": {
+    "description": "desk.apiPlan",
+    "placeholders": {}
+  },
+  "deskReady": "All set",
+  "@deskReady": {
+    "description": "desk.ready",
+    "placeholders": {}
+  },
+  "deskReadyHint": "Ask me anything. For bigger projects, we can work together in a group.",
+  "@deskReadyHint": {
+    "description": "desk.readyHint",
+    "placeholders": {}
+  },
+  "deskCanTalk": "Let’s start chatting",
+  "@deskCanTalk": {
+    "description": "desk.canTalk",
+    "placeholders": {}
+  },
+  "deskModelConnected": "Model connected",
+  "@deskModelConnected": {
+    "description": "desk.modelConnected",
+    "placeholders": {}
+  },
+  "deskInstalled": "{n} scenarios and {people} agents are installed. Tell Joi what you need and she’ll bring in the right people.",
+  "@deskInstalled": {
+    "description": "desk.installed",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      },
+      "people": {
+        "type": "num"
+      }
+    }
+  },
+  "deskInstallHint": "Some members aren’t ready. Retry or continue to Joi.",
+  "@deskInstallHint": {
+    "description": "desk.installHint",
+    "placeholders": {}
+  },
+  "deskRetryInstall": "Retry installation",
+  "@deskRetryInstall": {
+    "description": "desk.retryInstall",
+    "placeholders": {}
+  },
+  "deskOpenExample": "Start with this example",
+  "@deskOpenExample": {
+    "description": "desk.openExample",
+    "placeholders": {}
+  },
+  "deskStartBlank": "Start with a blank chat",
+  "@deskStartBlank": {
+    "description": "desk.startBlank",
+    "placeholders": {}
+  },
+  "deskNext": "Continue",
+  "@deskNext": {
+    "description": "desk.next",
+    "placeholders": {}
+  },
+  "deskAgent": "Member",
+  "@deskAgent": {
+    "description": "desk.agent",
+    "placeholders": {}
+  },
+  "deskReplyTo": "Reply to {name}",
+  "@deskReplyTo": {
+    "description": "desk.replyTo",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAutoAnswered": "Default choice used",
+  "@deskAutoAnswered": {
+    "description": "desk.autoAnswered",
+    "placeholders": {}
+  },
+  "deskCurrentTarget": "Send to {name}",
+  "@deskCurrentTarget": {
+    "description": "desk.currentTarget",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskJoin": "Add to group",
+  "@deskJoin": {
+    "description": "desk.join",
+    "placeholders": {}
+  },
+  "deskJoinTitle": "Add {name} to a group",
+  "@deskJoinTitle": {
+    "description": "desk.joinTitle",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAlreadyMember": "Already a member. Open group",
+  "@deskAlreadyMember": {
+    "description": "desk.alreadyMember",
+    "placeholders": {}
+  },
+  "deskAllAgents": "All agents",
+  "@deskAllAgents": {
+    "description": "desk.allAgents",
+    "placeholders": {}
+  },
+  "deskNewAgent": "Create agent",
+  "@deskNewAgent": {
+    "description": "desk.newAgent",
+    "placeholders": {}
+  },
+  "deskEnableAgent": "Enable agent",
+  "@deskEnableAgent": {
+    "description": "desk.enableAgent",
+    "placeholders": {}
+  },
+  "deskDisableAgent": "Disable agent",
+  "@deskDisableAgent": {
+    "description": "desk.disableAgent",
+    "placeholders": {}
+  },
+  "deskSceneSets": "Teams by use case",
+  "@deskSceneSets": {
+    "description": "desk.sceneSets",
+    "placeholders": {}
+  },
+  "deskNoAgent": "No agents yet",
+  "@deskNoAgent": {
+    "description": "desk.noAgent",
+    "placeholders": {}
+  },
+  "deskNoAgentHint": "Create your own agent or enable an existing one.",
+  "@deskNoAgentHint": {
+    "description": "desk.noAgentHint",
+    "placeholders": {}
+  },
+  "deskCanJoin": "Available",
+  "@deskCanJoin": {
+    "description": "desk.canJoin",
+    "placeholders": {}
+  },
+  "deskAnswerTo": "Reply to “{prompt}”",
+  "@deskAnswerTo": {
+    "description": "desk.answerTo",
+    "placeholders": {
+      "prompt": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAskRoute": "Once you confirm, I’ll send your request and answer to {name}.",
+  "@deskAskRoute": {
+    "description": "desk.askRoute",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAskRouteMissing": "Confirm your answer, then choose a group.",
+  "@deskAskRouteMissing": {
+    "description": "desk.askRouteMissing",
+    "placeholders": {}
+  },
+  "deskAnswerInTask": "Once you confirm, I’ll continue “{name}” with your answer.",
+  "@deskAnswerInTask": {
+    "description": "desk.answerInTask",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAnswerForAgent": "Your answer will go to {name} for this assignment.",
+  "@deskAnswerForAgent": {
+    "description": "desk.answerForAgent",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAnswerHandoff": "Once you confirm, {name} will prepare the next step.",
+  "@deskAnswerHandoff": {
+    "description": "desk.answerHandoff",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAnswerAtCard": "Add a note, or answer the question on its card…",
+  "@deskAnswerAtCard": {
+    "description": "desk.answerAtCard",
+    "placeholders": {}
+  },
+  "deskAnswerWhere": "Answer {name}",
+  "@deskAnswerWhere": {
+    "description": "desk.answerWhere",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskDispatchQueued": "I sent this to {name}.",
+  "@deskDispatchQueued": {
+    "description": "desk.dispatchQueued",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskDispatchWithTeam": "I sent this to {name}. {team} are working on it.",
+  "@deskDispatchWithTeam": {
+    "description": "desk.dispatchWithTeam",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "deskDispatchWithMember": "I sent this to {name}. {team} is working on it.",
+  "@deskDispatchWithMember": {
+    "description": "desk.dispatchWithMember",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "team": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAnswerReading": "Your answer continues this task. Other tasks won’t change.",
+  "@deskAnswerReading": {
+    "description": "desk.answerReading",
+    "placeholders": {}
+  },
+  "deskModelConnections": "Model connections",
+  "@deskModelConnections": {
+    "description": "desk.modelConnections",
+    "placeholders": {}
+  },
+  "deskRunsLocally": "Runs in local time",
+  "@deskRunsLocally": {
+    "description": "desk.runsLocally",
+    "placeholders": {}
+  },
+  "deskByGroup": "Tasks by group",
+  "@deskByGroup": {
+    "description": "desk.byGroup",
+    "placeholders": {}
+  },
+  "deskModelUsage": "Usage by model",
+  "@deskModelUsage": {
+    "description": "desk.modelUsage",
+    "placeholders": {}
+  },
+  "deskUsageRange": "Last 7 days · Recorded on this device",
+  "@deskUsageRange": {
+    "description": "desk.usageRange",
+    "placeholders": {}
+  },
+  "deskUsageMore": "View details",
+  "@deskUsageMore": {
+    "description": "desk.usageMore",
+    "placeholders": {}
+  },
+  "deskGroupTasks": "{n} tasks",
+  "@deskGroupTasks": {
+    "description": "desk.groupTasks",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskWeeklyUsage": "Daily usage",
+  "@deskWeeklyUsage": {
+    "description": "desk.weeklyUsage",
+    "placeholders": {}
+  },
+  "deskLocalRecords": "Usage overview",
+  "@deskLocalRecords": {
+    "description": "desk.localRecords",
+    "placeholders": {}
+  },
+  "deskReviewTask": "Show runs and actions",
+  "@deskReviewTask": {
+    "description": "desk.reviewTask",
+    "placeholders": {}
+  },
+  "deskNoModelUsage": "Usage appears after you connect and use a model.",
+  "@deskNoModelUsage": {
+    "description": "desk.noModelUsage",
+    "placeholders": {}
+  },
+  "deskGroupFiles": "Group files",
+  "@deskGroupFiles": {
+    "description": "desk.groupFiles",
+    "placeholders": {}
+  },
+  "deskTaskDeliveries": "Task deliverables",
+  "@deskTaskDeliveries": {
+    "description": "desk.taskDeliveries",
+    "placeholders": {}
+  },
+  "deskInstallMacTitle": "Install Joi in Applications",
+  "@deskInstallMacTitle": {
+    "description": "desk.installMacTitle",
+    "placeholders": {}
+  },
+  "deskInstallMacDetail": "Copy Joi to Applications so you can open it later. You can also drag it there in Finder.",
+  "@deskInstallMacDetail": {
+    "description": "desk.installMacDetail",
+    "placeholders": {}
+  },
+  "deskInstallMacCopy": "Copy to Applications",
+  "@deskInstallMacCopy": {
+    "description": "desk.installMacCopy",
+    "placeholders": {}
+  },
+  "deskInstallMacOpen": "Open here",
+  "@deskInstallMacOpen": {
+    "description": "desk.installMacOpen",
+    "placeholders": {}
+  },
+  "deskInstallMacFailed": "Couldn’t copy Joi to Applications",
+  "@deskInstallMacFailed": {
+    "description": "desk.installMacFailed",
+    "placeholders": {}
+  },
+  "deskInstallMacRetry": "Check for an existing copy of Joi or drag it into Applications in Finder. You can still use Joi here.",
+  "@deskInstallMacRetry": {
+    "description": "desk.installMacRetry",
+    "placeholders": {}
+  },
+  "deskEnterTask": "Open task chat",
+  "@deskEnterTask": {
+    "description": "desk.enterTask",
+    "placeholders": {}
+  },
+  "deskWorkspaceOpen": "Open {name} in the workspace",
+  "@deskWorkspaceOpen": {
+    "description": "desk.workspaceOpen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskFileUnavailable": "Couldn’t open this file. Check that it’s still in the workspace.",
+  "@deskFileUnavailable": {
+    "description": "desk.fileUnavailable",
+    "placeholders": {}
+  },
+  "deskOnResume": "Pending · Joi will review this note when the task resumes.",
+  "@deskOnResume": {
+    "description": "desk.onResume",
+    "placeholders": {}
+  },
+  "deskHoldHint": "Leave a note for “{title}” to review after resuming…",
+  "@deskHoldHint": {
+    "description": "desk.holdHint",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deskFileReview": "The member gets the message. Joi reviews attached files.",
+  "@deskFileReview": {
+    "description": "desk.fileReview",
+    "placeholders": {}
+  },
+  "deskAddConnection": "Add connection",
+  "@deskAddConnection": {
+    "description": "desk.addConnection",
+    "placeholders": {}
+  },
+  "deskEditAgent": "Edit agent",
+  "@deskEditAgent": {
+    "description": "desk.editAgent",
+    "placeholders": {}
+  },
+  "deskChooseEngine": "Choose where this agent runs.",
+  "@deskChooseEngine": {
+    "description": "desk.chooseEngine",
+    "placeholders": {}
+  },
+  "deskLocalAgent": "Local agent",
+  "@deskLocalAgent": {
+    "description": "desk.localAgent",
+    "placeholders": {}
+  },
+  "deskLocalAgentHint": "Works on group tasks on this computer.",
+  "@deskLocalAgentHint": {
+    "description": "desk.localAgentHint",
+    "placeholders": {}
+  },
+  "deskRemoteAgentHint": "Connect a remote service using its Agent Card.",
+  "@deskRemoteAgentHint": {
+    "description": "desk.remoteAgentHint",
+    "placeholders": {}
+  },
+  "deskDesktopFiles": "Open Joi on your desktop to view workspace files.",
+  "@deskDesktopFiles": {
+    "description": "desk.desktopFiles",
+    "placeholders": {}
+  },
+  "deskArchiveSearch": "Search archive",
+  "@deskArchiveSearch": {
+    "description": "desk.archiveSearch",
+    "placeholders": {}
+  },
+  "deskInvalidTitle": "Enter a name between 1 and 80 characters.",
+  "@deskInvalidTitle": {
+    "description": "desk.invalidTitle",
+    "placeholders": {}
+  },
+  "deskArchivedPreview": "This task is read-only. Restore it to continue.",
+  "@deskArchivedPreview": {
+    "description": "desk.archivedPreview",
+    "placeholders": {}
+  },
+  "deskNoMessages": "No messages yet",
+  "@deskNoMessages": {
+    "description": "desk.noMessages",
+    "placeholders": {}
+  },
+  "deskSendToRoom": "Send to this group",
+  "@deskSendToRoom": {
+    "description": "desk.sendToRoom",
+    "placeholders": {}
+  },
+  "deskSuggestedRoom": "{name} is ready. Your request hasn’t been sent yet.",
+  "@deskSuggestedRoom": {
+    "description": "desk.suggestedRoom",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskArchiveFailed": "Couldn’t read this archived task.",
+  "@deskArchiveFailed": {
+    "description": "desk.archiveFailed",
+    "placeholders": {}
+  },
+  "deskReportBody": "Full conclusion",
+  "@deskReportBody": {
+    "description": "desk.reportBody",
+    "placeholders": {}
+  },
+  "deskReportFiles": "Delivered files",
+  "@deskReportFiles": {
+    "description": "desk.reportFiles",
+    "placeholders": {}
+  },
+  "deskReportTeam": "Contributions",
+  "@deskReportTeam": {
+    "description": "desk.reportTeam",
+    "placeholders": {}
+  },
+  "deskReportExport": "Export report",
+  "@deskReportExport": {
+    "description": "desk.reportExport",
+    "placeholders": {}
+  },
+  "deskReportBack": "Back to chat",
+  "@deskReportBack": {
+    "description": "desk.reportBack",
+    "placeholders": {}
+  },
+  "deskReportSource": "{name} · Version {version}",
+  "@deskReportSource": {
+    "description": "desk.reportSource",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "num"
+      }
+    }
+  },
+  "deskCompactCustom": "Add details",
+  "@deskCompactCustom": {
+    "description": "desk.compactCustom",
+    "placeholders": {}
+  },
+  "deskDispatchMany": "I sent {n} separate tasks to {name}.",
+  "@deskDispatchMany": {
+    "description": "desk.dispatchMany",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskPreparingCount": "{n} preparing",
+  "@deskPreparingCount": {
+    "description": "desk.preparingCount",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskQueuedCount": "{n} queued",
+  "@deskQueuedCount": {
+    "description": "desk.queuedCount",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskHandoff": "Handoff",
+  "@deskHandoff": {
+    "description": "desk.handoff",
+    "placeholders": {}
+  },
+  "deskHandoffSource": "{name} delivered “{title}”",
+  "@deskHandoffSource": {
+    "description": "desk.handoffSource",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deskHandoffSeparator": ", ",
+  "@deskHandoffSeparator": {
+    "description": "desk.handoffSeparator",
+    "placeholders": {}
+  },
+  "deskHandoffTo": "{from}. {name} took over “{title}”.",
+  "@deskHandoffTo": {
+    "description": "desk.handoffTo",
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deskAfterRelease": "Work will continue when the workspace is available.",
+  "@deskAfterRelease": {
+    "description": "desk.afterRelease",
+    "placeholders": {}
+  },
+  "deskAwaitOutput": "Waiting for the first update…",
+  "@deskAwaitOutput": {
+    "description": "desk.awaitOutput",
+    "placeholders": {}
+  },
+  "deskRemoveUpload": "Remove {name}",
+  "@deskRemoveUpload": {
+    "description": "desk.removeUpload",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskRetryUpload": "Upload {name} again",
+  "@deskRetryUpload": {
+    "description": "desk.retryUpload",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskUploading": "Uploading",
+  "@deskUploading": {
+    "description": "desk.uploading",
+    "placeholders": {}
+  },
+  "deskUploadFailed": "Not attached · Retry",
+  "@deskUploadFailed": {
+    "description": "desk.uploadFailed",
+    "placeholders": {}
+  },
+  "deskRemovedMember": "Member unavailable",
+  "@deskRemovedMember": {
+    "description": "desk.removedMember",
+    "placeholders": {}
+  },
+  "deskClearUnavailable": "Remove unavailable mention",
+  "@deskClearUnavailable": {
+    "description": "desk.clearUnavailable",
+    "placeholders": {}
+  },
+  "deskMentionUnavailable": "This member is unavailable. Choose another member or remove the mention. Your draft is safe.",
+  "@deskMentionUnavailable": {
+    "description": "desk.mentionUnavailable",
+    "placeholders": {}
+  },
+  "deskRoomUnavailable": "Group unavailable · Clear destination",
+  "@deskRoomUnavailable": {
+    "description": "desk.roomUnavailable",
+    "placeholders": {}
+  },
+  "deskRemoveMembers": "Remove {names} from this group",
+  "@deskRemoveMembers": {
+    "description": "desk.removeMembers",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "deskRemoveMembersHint": "Assigned work continues. Messages and past deliveries remain available.",
+  "@deskRemoveMembersHint": {
+    "description": "desk.removeMembersHint",
+    "placeholders": {}
+  },
+  "deskConfirmDirectory": "Suggested folder · {name}",
+  "@deskConfirmDirectory": {
+    "description": "desk.confirmDirectory",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskUnstaffed": "Start a task or invite a member first.",
+  "@deskUnstaffed": {
+    "description": "desk.unstaffed",
+    "placeholders": {}
+  },
+  "deskFoldNow": "Move into task now",
+  "@deskFoldNow": {
+    "description": "desk.foldNow",
+    "placeholders": {}
+  },
+  "deskFoldLater": "Moving into task soon",
+  "@deskFoldLater": {
+    "description": "desk.foldLater",
+    "placeholders": {}
+  },
+  "deskFoldHint": "Move into task now. Reading pauses automatic collapse.",
+  "@deskFoldHint": {
+    "description": "desk.foldHint",
+    "placeholders": {}
+  },
+  "deskDiscussionLabel": "Follow-ups and replies",
+  "@deskDiscussionLabel": {
+    "description": "desk.discussionLabel",
+    "placeholders": {}
+  },
+  "deskMyName": "Me",
+  "@deskMyName": {
+    "description": "desk.myName",
+    "placeholders": {}
+  },
+  "deskReplyKind": "Reply",
+  "@deskReplyKind": {
+    "description": "desk.replyKind",
+    "placeholders": {}
+  },
+  "deskNoteKind": "Follow-up",
+  "@deskNoteKind": {
+    "description": "desk.noteKind",
+    "placeholders": {}
+  },
+  "deskFoldNotice": "{n} exchanges collapsed. Expand to review.",
+  "@deskFoldNotice": {
+    "description": "desk.foldNotice",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskNotesSummary": "Current follow-ups · {n}",
+  "@deskNotesSummary": {
+    "description": "desk.notesSummary",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskNoteFor": "Follow-up · {name}",
+  "@deskNoteFor": {
+    "description": "desk.noteFor",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskScenesInstalled": "{n} starter scenarios and {people} agents are installed. Create a group when you need it.",
+  "@deskScenesInstalled": {
+    "description": "desk.scenesInstalled",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      },
+      "people": {
+        "type": "String"
+      }
+    }
+  },
+  "deskSceneAvailable": "{people} starter agents available. Only those who can join a group are shown.",
+  "@deskSceneAvailable": {
+    "description": "desk.sceneAvailable",
+    "placeholders": {
+      "people": {
+        "type": "String"
+      }
+    }
+  },
+  "deskReceiptMember": "Received by {name}",
+  "@deskReceiptMember": {
+    "description": "desk.receiptMember",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskReceiptUnknown": "Delivery to {name} unconfirmed",
+  "@deskReceiptUnknown": {
+    "description": "desk.receiptUnknown",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskBrowserTool": "Agent Browser",
+  "@deskBrowserTool": {
+    "description": "desk.browserTool",
+    "placeholders": {}
+  },
+  "deskAgentTab": "Agents",
+  "@deskAgentTab": {
+    "description": "desk.agentTab",
     "placeholders": {}
   },
   "errorsWorkspaceFileNotFound": "The file is no longer available in this workspace.",
@@ -6938,16 +8591,6 @@
       }
     }
   },
-  "homeBuildATeamFromAScenarioPresetOrCreate": "Build a team from a scenario preset, or create 2–3 partners on the Partners page.",
-  "@homeBuildATeamFromAScenarioPresetOrCreate": {
-    "description": "home: Build a team from a scenario preset, or create 2–3 partners on the Partners page.",
-    "placeholders": {}
-  },
-  "homeViewScenarioPresets": "View scenario presets",
-  "@homeViewScenarioPresets": {
-    "description": "home: View scenario presets",
-    "placeholders": {}
-  },
   "homeCreatePartners": "Create partners",
   "@homeCreatePartners": {
     "description": "home: Create partners",
@@ -9479,153 +11122,9 @@
     "description": "partners: Skills are selected with restricted tools. Enable read before saving.",
     "placeholders": {}
   },
-  "partnersPresetPackProcessedValueCreatedValueReusedValue": "Preset pack processed: {p0} created, {p1} reused{p2}.",
-  "@partnersPresetPackProcessedValueCreatedValueReusedValue": {
-    "description": "partners: Preset pack processed: {p0} created, {p1} reused{p2}.",
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      },
-      "p1": {
-        "type": "String"
-      },
-      "p2": {
-        "type": "String"
-      }
-    }
-  },
-  "partnersValueNeedAttention": ", {p0} need attention",
-  "@partnersValueNeedAttention": {
-    "description": "partners: , {p0} need attention",
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
-  "partnersCouldNotInstallThePresetPackTryAgainLater": "Could not install the preset pack. Try again later.",
-  "@partnersCouldNotInstallThePresetPackTryAgainLater": {
-    "description": "partners: Could not install the preset pack. Try again later.",
-    "placeholders": {}
-  },
-  "partnersLoadingScenarioPacks": "Loading scenario packs",
-  "@partnersLoadingScenarioPacks": {
-    "description": "partners: Loading scenario packs",
-    "placeholders": {}
-  },
-  "partnersCouldNotLoadScenarioPacksTryAgainLater": "Could not load scenario packs. Try again later.",
-  "@partnersCouldNotLoadScenarioPacksTryAgainLater": {
-    "description": "partners: Could not load scenario packs. Try again later.",
-    "placeholders": {}
-  },
-  "partnersNoScenarioPacksYet": "No scenario packs yet",
-  "@partnersNoScenarioPacksYet": {
-    "description": "partners: No scenario packs yet",
-    "placeholders": {}
-  },
-  "partnersYouCanStillAddPartnersManuallyPacksAppearHere": "You can still add partners manually. Packs appear here when the catalog is available.",
-  "@partnersYouCanStillAddPartnersManuallyPacksAppearHere": {
-    "description": "partners: You can still add partners manually. Packs appear here when the catalog is available.",
-    "placeholders": {}
-  },
-  "partnersScenarioPacks": "Scenario packs",
-  "@partnersScenarioPacks": {
-    "description": "partners: Scenario packs",
-    "placeholders": {}
-  },
-  "partnersNothingAvailable": "Nothing available",
-  "@partnersNothingAvailable": {
-    "description": "partners: Nothing available",
-    "placeholders": {}
-  },
-  "partnersValueValuePartners": "{p0}/{p1} partners",
-  "@partnersValueValuePartners": {
-    "description": "partners: {p0}/{p1} partners",
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      },
-      "p1": {
-        "type": "String"
-      }
-    }
-  },
-  "partnersSource": "Source",
-  "@partnersSource": {
-    "description": "partners: Source",
-    "placeholders": {}
-  },
-  "partnersNoInstallableSkillsYet": "No installable skills yet",
-  "@partnersNoInstallableSkillsYet": {
-    "description": "partners: No installable skills yet",
-    "placeholders": {}
-  },
-  "partnersInstallSkillsLocallyAndReopenThisPageRecentlyUsed": "Install skills locally and reopen this page. Recently used capabilities appear here automatically.",
-  "@partnersInstallSkillsLocallyAndReopenThisPageRecentlyUsed": {
-    "description": "partners: Install skills locally and reopen this page. Recently used capabilities appear here automatically.",
-    "placeholders": {}
-  },
-  "partnersValuePartner": "{p0} partner",
-  "@partnersValuePartner": {
-    "description": "partners: {p0} partner",
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
-  "partnersInstalling": "Installing…",
-  "@partnersInstalling": {
-    "description": "partners: Installing…",
-    "placeholders": {}
-  },
-  "partnersInstallValue": "Install {p0}",
-  "@partnersInstallValue": {
-    "description": "partners: Install {p0}",
-    "placeholders": {
-      "p0": {
-        "type": "String"
-      }
-    }
-  },
-  "partnersNothingToInstall": "Nothing to install",
-  "@partnersNothingToInstall": {
-    "description": "partners: Nothing to install",
-    "placeholders": {}
-  },
-  "partnersInstallFullPack": "Install full pack",
-  "@partnersInstallFullPack": {
-    "description": "partners: Install full pack",
-    "placeholders": {}
-  },
-  "partnersNotInstalled": "Not installed",
-  "@partnersNotInstalled": {
-    "description": "partners: Not installed",
-    "placeholders": {}
-  },
-  "partnersUpdateAvailable": "Update available",
-  "@partnersUpdateAvailable": {
-    "description": "partners: Update available",
-    "placeholders": {}
-  },
   "partnersCouldNotLoadThePartnerCatalog": "Could not load the partner catalog.",
   "@partnersCouldNotLoadThePartnerCatalog": {
     "description": "partners: Could not load the partner catalog.",
-    "placeholders": {}
-  },
-  "partnersJoiPartnerCatalog": "joi partner catalog",
-  "@partnersJoiPartnerCatalog": {
-    "description": "partners: joi partner catalog",
-    "placeholders": {}
-  },
-  "partnersBuildAReusableTeamFromPacksOrRegisterPartner": "Build a reusable team from packs, or register partner descriptions, prompts, and knowledge documents manually.",
-  "@partnersBuildAReusableTeamFromPacksOrRegisterPartner": {
-    "description": "partners: Build a reusable team from packs, or register partner descriptions, prompts, and knowledge documents manually.",
-    "placeholders": {}
-  },
-  "partnersScenarioPresets": "Scenario presets",
-  "@partnersScenarioPresets": {
-    "description": "partners: Scenario presets",
     "placeholders": {}
   },
   "partnersPartnerCatalog": "Partner catalog",
@@ -9633,19 +11132,14 @@
     "description": "partners: Partner catalog",
     "placeholders": {}
   },
-  "partnersExpandAPackToInstallASubteamOrThe": "Expand a pack to install a subteam or the full pack. Reinstalling reuses partners without overwriting your changes.",
-  "@partnersExpandAPackToInstallASubteamOrThe": {
-    "description": "partners: Expand a pack to install a subteam or the full pack. Reinstalling reuses partners without overwriting your changes.",
-    "placeholders": {}
-  },
   "partnersNoPartnersYet": "No partners yet",
   "@partnersNoPartnersYet": {
     "description": "partners: No partners yet",
     "placeholders": {}
   },
-  "partnersCreate23LocalOrRemoteA2aPartnersSo": "Create 2–3 local or remote A2A partners so joi can delegate your ideas, or build a team from Scenario presets above.",
+  "partnersCreate23LocalOrRemoteA2aPartnersSo": "Add a local or remote A2A partner to get started.",
   "@partnersCreate23LocalOrRemoteA2aPartnersSo": {
-    "description": "partners: Create 2–3 local or remote A2A partners so joi can delegate your ideas, or build a team from Scenario presets above.",
+    "description": "partners.create23LocalOrRemoteA2aPartnersSo",
     "placeholders": {}
   },
   "partnersAddYourFirstPartner": "Add your first partner",
@@ -9653,9 +11147,9 @@
     "description": "partners: Add your first partner",
     "placeholders": {}
   },
-  "partnersStartWith23PartnersSoJoiHasAlternatives": "Start with 2–3 partners so joi has alternatives, or build a team from Scenario presets.",
+  "partnersStartWith23PartnersSoJoiHasAlternatives": "You can add more partners so Joi can share the work.",
   "@partnersStartWith23PartnersSoJoiHasAlternatives": {
-    "description": "partners: Start with 2–3 partners so joi has alternatives, or build a team from Scenario presets.",
+    "description": "partners.startWith23PartnersSoJoiHasAlternatives",
     "placeholders": {}
   },
   "partnersCreatedByJoi": "Created by joi",

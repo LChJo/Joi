@@ -1,5 +1,15 @@
 # SQLite migrations
 
+Migration 146 lets a single desktop receipt refer to multiple same-group goals. The file projection shares only initial attachments within that receipt. Supplements, answers, lifecycle and published work remain goal-specific. See [J02 and J04](../../design/ui-redesign/spec.md).
+
+Migration 145 binds each generated group label to its original name and creation receipt. Task and group naming resumes only for a pending desktop receipt, without redispatching work or relabeling a manual edit. See [J24](../../design/ui-redesign/spec.md).
+
+Migration 144 links a file to the exact supplementary input that introduced it. Existing attachments remain on the original request. A deferred note cannot wake a paused goal. See J04, J05, J08 and J16.
+
+Migration 143 keeps a pending mandatory approval or independent review out of published results until the existing review is settled. It preserves the immutable result journal and all prior rounds. See J18, J28 and CLOSE-01–12.
+
+Migration 142 adds the desktop group and task presentation, plus an idempotent chat receipt journal. It preserves all existing workbench, goal, conversation and execution identities. No model, dispatch or directory access is triggered by migration.
+
 Migration 131 retains child artifact references alongside the canonical private result body. Existing child identities, outcomes, and outbox entries are unchanged; no historical results are inferred or replayed.
 
 Migration 130 permits one RUNNING turn and a bounded FIFO of QUEUED turns per conversation. A nullable parent reference reserves live steering delivery and records its receipt; existing turns and outbox identities are preserved, with no new execution or historical replay during upgrade.

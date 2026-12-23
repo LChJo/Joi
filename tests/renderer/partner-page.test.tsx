@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 
 import { ApiError, DigitalLifeApi } from "../../src/renderer/api.js";
 import { PartnerPage } from "../../src/renderer/PartnerPage.js";
-import type { PartnerDto, ScenarioPackDto } from "../../src/shared/joi.js";
+import type { PartnerDto } from "../../src/shared/joi.js";
 
 const coder: PartnerDto = {
   capabilities: ["code"], createdBy: "user", description: "写代码的搭档", displayName: "Local Coder",
@@ -71,7 +71,7 @@ describe("partner page", () => {
     fireEvent.click(screen.getByRole("tab",{ name: "高级" }));
     const tools = await screen.findByRole("group",{ name: "工具白名单" });
     expect(within(tools).getByRole("checkbox",{ name: "read" })).toBeChecked();
-    const browser = within(tools).getByRole("switch",{ name: "Agent Browser" });
+    const browser = within(tools).getByRole("switch",{ name: "伙伴浏览器" });
     expect(browser).not.toBeChecked();
     expect(within(tools).getAllByRole("switch")).toHaveLength(1);
     expect(within(tools).queryByRole("checkbox",{ name: /^browser_/ })).not.toBeInTheDocument();
@@ -97,7 +97,7 @@ describe("partner page", () => {
     render(<PartnerPage api={api} />);
     fireEvent.click(await partnerAction("编辑"));
     fireEvent.click(screen.getByRole("tab",{ name: "高级" }));
-    const browser = await screen.findByRole("switch",{ name: "Agent Browser" });
+    const browser = await screen.findByRole("switch",{ name: "伙伴浏览器" });
     expect(browser).toHaveProperty("checked",selection === "on");
     if (selection === "on") fireEvent.click(browser);
     fireEvent.click(screen.getByRole("button",{ name: "保存修改" }));
@@ -405,7 +405,7 @@ describe("partner page", () => {
     render(<PartnerPage api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "添加搭档" }));
     fireEvent.click(screen.getByRole("button", { name: /远端 A2A/u }));
-    fireEvent.change(screen.getByLabelText("远端 Agent Card URL"), { target: { value: "https://agent.test/card.json" } });
+    fireEvent.change(screen.getByLabelText("远端伙伴名片 URL"), { target: { value: "https://agent.test/card.json" } });
     fireEvent.change(screen.getByLabelText("远端 Bearer Token"), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: "登记远端搭档" }));
     await waitFor(() => expect(addAgent).toHaveBeenCalledWith("https://agent.test/card.json", "secret"));
@@ -460,7 +460,7 @@ describe("partner page", () => {
 
     vi.spyOn(api, "addAgent").mockRejectedValue(new Error("card unreachable"));
     fireEvent.click(screen.getByRole("button", { name: /远端 A2A/u }));
-    fireEvent.change(screen.getByLabelText("远端 Agent Card URL"), { target: { value: "https://agent.test/card.json" } });
+    fireEvent.change(screen.getByLabelText("远端伙伴名片 URL"), { target: { value: "https://agent.test/card.json" } });
     fireEvent.click(screen.getByRole("button", { name: "登记远端搭档" }));
     expect(await screen.findByText("远端搭档没登记成功。")).toBeInTheDocument();
   });
@@ -510,7 +510,7 @@ describe("partner page", () => {
     render(<PartnerPage api={api} />);
     expect(await screen.findByText("远端 A2A · Pi core")).toBeInTheDocument();
     fireEvent.click(await partnerAction("编辑"));
-    expect(screen.getByText(/远端搭档的能力来自 Agent Card/u)).toBeInTheDocument();
+    expect(screen.getByText(/远端伙伴的能力来自伙伴名片/u)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("描述（给 joi 做参考）"), { target: { value: "远端研究员" } });
     fireEvent.click(screen.getByRole("button", { name: "保存修改" }));
     await waitFor(() => expect(update).toHaveBeenCalledWith("partner-1", expect.objectContaining({ description: "远端研究员" })));
@@ -631,7 +631,7 @@ describe("partner page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "添加第一个搭档" }));
     expect(await screen.findByRole("heading", { name: "这位搭档从哪里来？" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /远端 A2A/u }));
-    expect(screen.getByLabelText("远端 Agent Card URL")).toBeInTheDocument();
+    expect(screen.getByLabelText("远端伙伴名片 URL")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /本地搭档/u }));
     expect(screen.getByLabelText("名称")).toBeInTheDocument();
   });
@@ -685,98 +685,6 @@ describe("partner page", () => {
     fireEvent.click(within(toolChoices).getByText("read"));
     fireEvent.click(screen.getByRole("button", { name: "管理大模型网络" }));
     expect(manage).toHaveBeenCalledOnce();
-  });
-
-  it("expands the AI Berkshire package and installs a team without manual role input", async () => {
-    const api = new DigitalLifeApi("");
-    mockCatalog(api, []);
-    vi.spyOn(api, "scenarios").mockResolvedValue({ items: [] });
-    const initial: ScenarioPackDto = {
-      blurb: "完整价值投资协作套件", definitionVersion: 1, id: "ai-berkshire-value-research",
-      installedRoleCount: 0, source: { license: "MIT", repository: "xbtlin/ai-berkshire", revision: "2760dc48" },
-      status: "NOT_INSTALLED", title: "AI Berkshire 价值研究套件", totalRoleCount: 15,
-      teams: [{
-        blurb: "把证据整理为长篇研究", id: "research-publishing", title: "研究发布",
-        roles: [
-          { blurb: "写作", id: "longform-writer", roleId: "longform-writer", status: "NOT_INSTALLED", title: "长篇研究作者" },
-          { blurb: "审校", id: "editorial-reviewer", roleId: "editorial-reviewer", status: "NOT_INSTALLED", title: "编辑与读者评审" },
-        ],
-      }],
-    };
-    const active: ScenarioPackDto = {
-      ...initial, installedRoleCount: 2, status: "ACTIVE",
-      teams: initial.teams.map((team) => ({ ...team, roles: team.roles.map((role) => ({ ...role, partnerId: `partner-${role.id}`, status: "ACTIVE" as const })) })),
-    };
-    vi.spyOn(api, "scenarioPacks").mockResolvedValueOnce({ items: [initial] }).mockResolvedValue({ items: [active] });
-    const install = vi.spyOn(api, "installScenarioPack").mockResolvedValueOnce({
-      installedRoleCount: 2,
-      outcomes: [
-        { outcome: "CREATED", partnerId: "partner-longform", roleId: "longform-writer" },
-        { outcome: "REUSED", partnerId: "partner-editor", roleId: "editorial-reviewer" },
-      ],
-      packId: initial.id, status: "ACTIVE",
-    }).mockRejectedValueOnce(new ApiError("scenario_pack_action_required", "套件配置需要处理。", 400));
-
-    render(<PartnerPage api={api} onTabChange={() => undefined} tab="scenarios" />);
-    fireEvent.click(await screen.findByRole("button", { name: /AI Berkshire 价值研究套件/u }));
-    expect(screen.getByText("长篇研究作者")).toBeInTheDocument();
-    expect(screen.getAllByText("未安装").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "安装研究发布" }));
-    await waitFor(() => expect(install).toHaveBeenCalledWith(initial.id, ["research-publishing"]));
-    expect(await screen.findByText(/新建 1 位，复用 1 位/u)).toBeInTheDocument();
-    expect((await screen.findAllByText("已启用")).length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "安装完整套件" }));
-    await waitFor(() => expect(install).toHaveBeenLastCalledWith(initial.id, undefined));
-    expect(await screen.findByText("套件配置需要处理。")).toBeInTheDocument();
-  });
-
-  it("renders programming, research and built-in Skills as suites without flat scenario cards", async () => {
-    const api = new DigitalLifeApi("");
-    mockCatalog(api, []);
-    vi.spyOn(api, "scenarios").mockResolvedValue({ items: [{
-      blurb: "旧平铺入口", id: "implement-feature", prompt: "旧提示词",
-      roles: [{ id: "coder", prompt: "编码", title: "编码搭档" }], source: "builtin", title: "旧平铺功能卡",
-    }] });
-    const suite = (id: string, title: string): ScenarioPackDto => ({
-      blurb: `${title}说明`, definitionVersion: 1, id, installedRoleCount: 0,
-      source: { license: "内置", repository: "joi/builtin", revision: "builtin1" },
-      status: "NOT_INSTALLED", teams: [], title, totalRoleCount: 0,
-    });
-    vi.spyOn(api, "scenarioPacks").mockResolvedValue({ items: [
-      suite("programming", "编程套件"),
-      suite("research-analysis", "调研分析套件"),
-      suite("builtin-skills", "内置 Skills 套件"),
-    ] });
-
-    render(<PartnerPage api={api} onTabChange={() => undefined} tab="scenarios" />);
-
-    expect(await screen.findByRole("button", { name: /编程套件/u })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /调研分析套件/u })).toBeInTheDocument();
-    const skillsSuite = screen.getByRole("button", { name: /内置 Skills 套件/u });
-    expect(skillsSuite).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /旧平铺功能卡/u })).not.toBeInTheDocument();
-    fireEvent.click(skillsSuite);
-    expect(screen.getByRole("button", { name: "暂无可安装项" })).toBeDisabled();
-  });
-
-  it("reports a safe failure when the suite catalog cannot be loaded", async () => {
-    const api = new DigitalLifeApi("");
-    mockCatalog(api, []);
-    vi.spyOn(api, "scenarioPacks").mockRejectedValue(new Error("private catalog failure"));
-    render(<PartnerPage api={api} onTabChange={() => undefined} tab="scenarios" />);
-    expect(await screen.findByText("场景套件没能读取，请稍后重试。")).toBeInTheDocument();
-    expect(screen.queryByText("private catalog failure")).not.toBeInTheDocument();
-  });
-
-  it("switches between the scenarios and partners tabs", async () => {
-    const api = new DigitalLifeApi("");
-    mockCatalog(api, [coder]);
-    const setTab = vi.fn();
-    render(<PartnerPage api={api} onTabChange={setTab} tab="partners" />);
-    fireEvent.click(await screen.findByRole("tab", { name: "场景预设" }));
-    expect(setTab).toHaveBeenCalledWith("scenarios");
-    fireEvent.click(screen.getByRole("tab", { name: "搭档目录" }));
-    expect(setTab).toHaveBeenCalledWith("partners");
   });
 
   it("replaces a missing network binding and clears a legacy model name on save", async () => {

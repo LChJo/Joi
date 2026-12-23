@@ -18,6 +18,9 @@ test("a browser without the desktop bridge can read and send conversations at de
       let body: unknown = {};
       if (path === "/api/v1/auth/status") body = { configured: true };
       else if (path === "/api/v1/auth/login") body = { csrfToken: "synthetic-browser-grant" };
+      else if(path==="/api/v1/joi")body={runtime:{configured:true,status:"READY"},workbenches:[],workbenchChanges:[],work:[],partners:[],modelSources:[]};
+      else if(path==="/api/v1/joi/home-feed")body={goals:[],thinking:[],unassignedActions:[]};
+      else if(path==="/api/v1/desktop-chat")body={groups:[{workbenchId:"wb",name:"跨端项目",archived:false,partnerIds:[],updatedAt:chat.updatedAt,scopeSummary:""}],goals:[],messages:[],reports:[]};
       else if (path === "/api/v1/workbenches") body = { items: [{ workbenchId: "wb",name: "跨端项目" }] };
       else if (path === "/api/v1/model-sources") body = { items: [{ sourceId: "network",displayName: "网络",status: "READY",activeModel: { id: "Model" } }] };
       else if (path === "/api/v1/partners" || path.endsWith("/skills") || path === "/api/v1/interactions") body = { items: [] };
@@ -36,12 +39,13 @@ test("a browser without the desktop bridge can read and send conversations at de
     const browser = await pending;
     const errors: string[] = [];
     browser.on("pageerror",error => errors.push(error.name));
+    await browser.setViewportSize({width:1440,height:900});
     await browser.getByLabel("管理密码").fill("synthetic browser password");
-    await browser.locator(".access-form button[type=submit]").click();
-    await expect(browser.locator(".console-main")).toBeVisible();
+    await browser.locator(".journey-password button[type=submit]").click();
+    await expect(browser.locator(".desktop-ui #shell")).toBeVisible();
     expect(await browser.evaluate(() => window.digitalLifeDesktop === undefined)).toBe(true);
-    await browser.getByRole("navigation").getByRole("button",{ name: "对话",exact: true }).click();
-    await browser.getByText("已有跨端对话",{ exact: true }).click();
+    await browser.getByRole("button",{name:"跨端项目",exact:true}).click();
+    await expect(browser.getByRole("tab",{name:/已有跨端对话/})).toHaveAttribute("aria-selected","true");
     await expect(browser.getByText("浏览器可以继续这条对话。")).toBeVisible();
     await expect(browser.getByRole("button",{ name: "显示或收起工作区" })).toHaveCount(0);
     for (const [width,height] of [[1440,900],[390,844],[320,640],[640,390]]) {
@@ -56,9 +60,12 @@ test("a browser without the desktop bridge can read and send conversations at de
       expect(await browser.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth+1)).toBe(true);
     }
     await browser.setViewportSize({ width: 1440,height: 900 });
-    await expect(browser.locator(".conversation-history")).toBeVisible();
+    await expect(browser.locator("#rail")).toBeInViewport();
     await browser.setViewportSize({ width: 390,height: 844 });
-    await expect(browser.locator(".conversation-history")).toBeHidden();
+    await expect(browser.locator("#rail")).not.toBeInViewport();
+    await browser.getByRole("button",{name:"工作区",exact:true}).click();
+    await expect(browser.getByText("请在桌面端查看工作区文件。")).toBeVisible();
+    await browser.getByRole("button",{name:"工作区",exact:true}).click();
     await browser.getByRole("textbox",{ name: "消息",exact: true }).fill("手机浏览器继续");
     await browser.getByRole("button",{ name: "发送消息",exact: true }).click();
     await expect(browser.getByText("手机浏览器发送成功。")).toBeVisible();

@@ -31,6 +31,23 @@ function mapRow(row: Row | undefined): WorkbenchWorkspaceSummary | null {
   };
 }
 
+export function bindWorkspaceRoot(connection: DatabaseSync, input: {
+  workbenchId: string; displayName: string; rootPath: string; updatedAt: string;
+}): void {
+  const ref = `workbench_workspace:${input.workbenchId}`;
+  assertNoLeaderLease(connection,ref,input.updatedAt);
+  connection.prepare(`INSERT INTO workbench_workspace_bindings
+    (workbench_id, workspace_ref, kind, status, display_name, created_at, updated_at)
+    VALUES (?, ?, 'BOUND', 'READY', ?, ?, ?)
+    ON CONFLICT(workbench_id) DO UPDATE SET kind = 'BOUND', status = 'READY', display_name = excluded.display_name,
+      failure_reason_code = NULL, updated_at = excluded.updated_at`).run(
+    input.workbenchId, ref, input.displayName, input.updatedAt, input.updatedAt,
+  );
+  connection.prepare(`INSERT INTO workbench_workspace_roots (workspace_ref, root_path, created_at, updated_at)
+    VALUES (?, ?, ?, ?) ON CONFLICT(workspace_ref) DO UPDATE SET root_path = excluded.root_path, updated_at = excluded.updated_at`
+  ).run(ref, input.rootPath, input.updatedAt, input.updatedAt);
+}
+
 export class SqliteWorkbenchWorkspaceRepository implements WorkbenchWorkspaceRepository {
   constructor(private readonly database: TransactionalDatabase) {}
 
@@ -48,20 +65,7 @@ export class SqliteWorkbenchWorkspaceRepository implements WorkbenchWorkspaceRep
   }
 
   async bindExisting(input: { workbenchId: string; displayName: string; rootPath: string; updatedAt: string }): Promise<WorkbenchWorkspaceSummary> {
-    const ref = `workbench_workspace:${input.workbenchId}`;
-    this.database.transaction((connection) => {
-      assertNoLeaderLease(connection,ref,input.updatedAt);
-      connection.prepare(`INSERT INTO workbench_workspace_bindings
-        (workbench_id, workspace_ref, kind, status, display_name, created_at, updated_at)
-        VALUES (?, ?, 'BOUND', 'READY', ?, ?, ?)
-        ON CONFLICT(workbench_id) DO UPDATE SET kind = 'BOUND', status = 'READY', display_name = excluded.display_name,
-          failure_reason_code = NULL, updated_at = excluded.updated_at`).run(
-        input.workbenchId, ref, input.displayName, input.updatedAt, input.updatedAt,
-      );
-      connection.prepare(`INSERT INTO workbench_workspace_roots (workspace_ref, root_path, created_at, updated_at)
-        VALUES (?, ?, ?, ?) ON CONFLICT(workspace_ref) DO UPDATE SET root_path = excluded.root_path, updated_at = excluded.updated_at`
-      ).run(ref, input.rootPath, input.updatedAt, input.updatedAt);
-    });
+    this.database.transaction((connection) => bindWorkspaceRoot(connection, input));
     const result = await this.getWorkspace(input.workbenchId);
     if (result === null) throw new Error("workbench_workspace_bind_failed");
     return result;

@@ -1,0 +1,255 @@
+import { conclusionPreview } from "../shared/desktop-chat";
+import type { ChatAssignment, ChatGroup, ChatReport, DesktopChatDto } from "../shared/desktop-chat";
+import type { ConversationSummaryDto } from "../shared/conversations";
+import type { JoiAttachmentDto, JoiGoalCardDto, JoiHomeFeedDto, JoiSnapshotDto, PartnerDto } from "../shared/joi";
+import type { UserQuestionDto } from "../shared/user-questions";
+import { currentLocale, t } from "./i18n";
+
+export type ChatStatus =
+  | "wait"
+  | "done"
+  | "running"
+  | "preparing"
+  | "stopped"
+  | "failed"
+  | "queued"
+  | "unknown"
+  | "gaps"
+  | "paused";
+export type GroupTool = "goal" | "goals" | "workspace" | "info";
+export type DeskPage =
+  | "connect"
+  | "chat"
+  | "create"
+  | "agents"
+  | "models"
+  | "automations"
+  | "statistics"
+  | "archive"
+  | "settings"
+  | "version";
+export type Drawer =
+  | { type: "default" | "closed" | "activity" | GroupTool | "context" | "evolution" | "invite" }
+  | { type: "member" | "conclusion"; assignment: ChatAssignment }
+  | { type: "report"; task: DeskTask; report: ChatReport };
+export interface DeskTask {
+  key: string;
+  group: ChatGroup;
+  title: string;
+  summary: string;
+  state: ChatStatus;
+  updatedAt: string;
+  createdAt: string;
+  archived: boolean;
+  participantIds: string[];
+  reports: ChatReport[];
+  goal?: JoiGoalCardDto;
+  conversation?: ConversationSummaryDto;
+}
+export interface DeskData {
+  chat: DesktopChatDto;
+  feed: JoiHomeFeedDto;
+  snapshot: JoiSnapshotDto;
+  conversations: ConversationSummaryDto[];
+  legacy: boolean;
+}
+export interface DraftUpload {
+  key: string;
+  source: File | string;
+  filename: string;
+  uploading: boolean;
+}
+export interface Draft {
+  text: string;
+  files: ((JoiAttachmentDto & { key: string }) | DraftUpload)[];
+  mention?: string;
+  mentionWork?: string;
+  to?: string;
+  onlyChat?: boolean;
+  scene?: string;
+  newTask?: boolean;
+}
+export const emptyDraft: Draft = { text: "", files: [] };
+const workingStates = ["running", "preparing", "queued"] as const;
+export const activeTask = (task: DeskTask) => workingStates.some((state) => state === task.state);
+export function activeSections(tasks: DeskTask[]) {
+  return workingStates
+    .map((state) => ({
+      state,
+      title: t(`desk.${state}`),
+      countLabel: ({ running: "desk.progress", preparing: "desk.preparingCount", queued: "desk.queuedCount" } as const)[state],
+      items: tasks.filter((task) => task.state === state),
+    }))
+    .filter((section) => section.items.length > 0);
+}
+export const completedTask = (task: DeskTask) => task.state === "done" || task.state === "gaps";
+export const hasQuestion = (task: DeskTask) => task.state === "wait";
+export function goalState(goal: JoiGoalCardDto): ChatStatus {
+  if (goal.questions?.some((q) => q.status === "ACTIVE")) return "wait";
+  if (goal.lifecycle?.policyClass === "PAUSED") return "paused";
+  switch (goal.status) {
+    case "COMPLETED":
+      return "done";
+    case "COMPLETED_WITH_GAPS":
+      return "gaps";
+    case "NEEDS_ATTENTION":
+      return "wait";
+    case "FAILED":
+      return "failed";
+    case "CANCELED":
+      return "stopped";
+    default:
+      if (goal.lifecycle?.executionState === "QUEUED" || goal.lifecycle?.executionState === "SCHEDULED") return "queued";
+      // A planned dependency counts as resourceWaiting even before a worker requests resources.
+      if (!goal.work.executing && goal.work.resourceWaiting && (goal.status === "RUNNING" || goal.work.waitingReasons?.length))
+        return "queued";
+      if (!goal.work.executing && (goal.status === "ARRANGING" || goal.status === "ARRANGED")) return "preparing";
+      return "running";
+  }
+}
+
+export function showsProgress(work: ChatAssignment) {
+  return work.status !== "PLANNED" && work.status !== "READY" && !!(work.partnerId ?? work.agentId);
+}
+
+export function memberQuestionOwner(goalId: string, jobs: ChatAssignment[], question: UserQuestionDto) {
+  if (
+    question.scope.kind !== "GOAL" ||
+    question.scope.id !== goalId ||
+    question.status !== "ACTIVE" ||
+    question.kind === "CONFIRM" ||
+    question.explicitApproval ||
+    question.delivery === "INTERRUPTED"
+  )
+    return;
+  return jobs.find(
+    (work) =>
+      showsProgress(work) &&
+      work.pendingQuestion?.id === question.questionId &&
+      work.pendingQuestion.version === question.version,
+  );
+}
+
+export function assignmentState(work: ChatAssignment): ChatStatus {
+  if (work.phase?.endsWith("QUEUED")) return "queued";
+  switch (work.status) {
+    case "COMPLETED":
+      return "done";
+    case "CANCELED":
+      return "stopped";
+    case "FAILED":
+      return "failed";
+    case "RUNNING":
+      return "running";
+    case "PLANNED":
+    case "READY":
+      return "preparing";
+    case "WAITING":
+    case "WAITING_AUTH":
+    case "WAITING_INPUT":
+      return "wait";
+    default:
+      return "unknown";
+  }
+}
+
+export function concise(text: string) {
+  return text
+    .replace(/^[\s#>*_~-]+/u, "")
+    .replace(/[\r\n]+/gu, " ")
+    .trim();
+}
+export function deskTime(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const now = new Date();
+  const today = now.toDateString() === date.toDateString();
+  now.setDate(now.getDate() - 1);
+  if (date.toDateString() === now.toDateString()) return t("desk.yesterday");
+  return date.toLocaleString(
+    currentLocale(),
+    today ? { hour: "2-digit", minute: "2-digit", hour12: false } : { month: "numeric", day: "numeric" },
+  );
+}
+
+export function groupPurpose(group: ChatGroup) {
+  const scope = group.scopeSummary.trim();
+  return scope === group.name.trim() || scope === group.fullName?.trim() ? "" : scope;
+}
+export function suggestedDirectory(group: ChatGroup) {
+  if (group.workspace?.kind !== "BOUND" && group.directoryHint) return t("desk.confirmDirectory", { name: group.directoryHint });
+  return undefined;
+}
+
+export function groupMembers(group: ChatGroup, partners: PartnerDto[]) {
+  return group.partnerIds.flatMap((id) => partners.find((p) => p.partnerId === id) ?? []);
+}
+
+export function taskList(data: DeskData, locale = currentLocale()): DeskTask[] {
+  const groups = new Map(data.chat.groups.map((item) => [item.workbenchId, item]));
+  const meta = new Map(data.chat.goals.map((item) => [item.goalId, item]));
+  const results = new Map<string, ChatReport[]>();
+  for (const report of data.chat.reports) {
+    const bucket = results.get(report.goalId) ?? [];
+    bucket.push(report);
+    results.set(report.goalId, bucket);
+  }
+  const tasks: DeskTask[] = [];
+  for (const goal of data.feed.goals) {
+    const group = groups.get(goal.workbench.workbenchId);
+    if (!group) continue;
+    const info = meta.get(goal.goalId);
+    const reports = results.get(goal.goalId) ?? [];
+    const state = goalState(goal);
+    if (!reports.length && (state === "done" || state === "gaps") && goal.completionSummary) {
+      reports.push({
+        goalId: goal.goalId,
+        resultId: goal.resultId ?? "",
+        summary: conclusionPreview(goal.completionSummary),
+        completedAt: goal.completedAt ?? goal.updatedAt,
+        status: state === "done" ? "COMPLETED" : "COMPLETED_WITH_GAPS",
+        version: 1,
+      });
+    }
+    tasks.push({
+      key: "goal:" + goal.goalId,
+      goal,
+      group,
+      reports,
+      state,
+      participantIds: info?.partnerIds ?? [],
+      title:
+        info?.title ??
+        (info?.titlePending || goal.title.trim().length > 32 ? t("desk.newTask") : goal.title.trim() || t("desk.newTask")),
+      summary: conclusionPreview(goal.completionSummary ?? goal.clarification?.prompt ?? ""),
+      updatedAt: goal.updatedAt,
+      createdAt: info?.createdAt ?? goal.updatedAt,
+      archived: !!goal.archivedAt || !!info?.archived,
+    });
+  }
+  for (const conversation of data.conversations) {
+    const group = groups.get(conversation.workbenchId);
+    if (!group) continue;
+    tasks.push({
+      key: "conversation:" + conversation.conversationId,
+      conversation,
+      group,
+      reports: [],
+      state: conversation.canArchive === false ? "running" : "done",
+      title: conversation.title || t("desk.newChat"),
+      summary: "",
+      createdAt: conversation.updatedAt,
+      updatedAt: conversation.updatedAt,
+      archived: !!conversation.archivedAt,
+      participantIds: [],
+    });
+  }
+  const counts = new Map<string, number>();
+  for (const task of tasks.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.key.localeCompare(b.key))) {
+    const key = JSON.stringify([task.group.workbenchId, task.title]);
+    const count = (counts.get(key) ?? 0) + 1;
+    counts.set(key, count);
+    if (count > 1) task.title += " · " + count.toLocaleString(locale);
+  }
+  return tasks;
+}

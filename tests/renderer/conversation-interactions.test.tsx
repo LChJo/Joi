@@ -508,13 +508,13 @@ it("CHAT-30 restores independent extension switches from history and keeps them 
   fireEvent.click(screen.getByRole("button",{ name: /^项目说明$/ }));await screen.findByRole("heading",{ name: "Formatted answer" });
   fireEvent.click(screen.getByRole("button",{ name: "扩展" }));
   expect(screen.getByRole("switch",{ name: "子代理" })).not.toBeChecked();expect(screen.getByRole("switch",{ name: "CC Safety Net" })).toBeChecked();
-  fireEvent.click(screen.getByRole("switch",{ name: "Agent Browser" }));
+  fireEvent.click(screen.getByRole("switch",{ name: "伙伴浏览器" }));
   await act(async () => { fireEvent.click(screen.getByRole("button",{ name: /^设计讨论$/ }));await Promise.resolve(); });
   await waitFor(() => expect(get).toHaveBeenLastCalledWith("second",expect.anything()));
   fireEvent.click(screen.getByRole("button",{ name: "扩展" }));
   expect(screen.getByRole("switch",{ name: "CC Safety Net" })).not.toBeChecked();expect(screen.getByRole("switch",{ name: "子代理" })).toBeChecked();
   await act(async () => { fireEvent.click(screen.getByRole("button",{ name: /^项目说明$/ }));await Promise.resolve(); });await waitFor(() => expect(get).toHaveBeenLastCalledWith("first",expect.anything()));
-  fireEvent.click(screen.getByRole("button",{ name: "扩展" }));expect(screen.getByRole("switch",{ name: "Agent Browser" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button",{ name: "扩展" }));expect(screen.getByRole("switch",{ name: "伙伴浏览器" })).toBeChecked();
   fireEvent.click(screen.getByRole("button",{ name: "搭档" }));
   await act(async () => { fireEvent.click(screen.getByRole("option",{ name: /Native partner/ }));await Promise.resolve(); });
   expect(screen.queryByRole("button",{ name: "扩展" })).not.toBeInTheDocument();
@@ -523,7 +523,7 @@ it("CHAT-30 restores independent extension switches from history and keeps them 
   await waitFor(() => expect(send).toHaveBeenCalledWith(expect.objectContaining({ partnerId: "native",piExtensions: [] })));
   fireEvent.click(screen.getByRole("button",{ name: "搭档" }));
   await act(async () => { fireEvent.click(screen.getByRole("option",{ name: /joi/ }));await Promise.resolve(); });
-  fireEvent.click(screen.getByRole("button",{ name: "扩展" }));expect(screen.getByRole("switch",{ name: "CC Safety Net" })).toBeChecked();expect(screen.getByRole("switch",{ name: "Agent Browser" })).toBeChecked();
+  fireEvent.click(screen.getByRole("button",{ name: "扩展" }));expect(screen.getByRole("switch",{ name: "CC Safety Net" })).toBeChecked();expect(screen.getByRole("switch",{ name: "伙伴浏览器" })).toBeChecked();
 });
 
 it.each(["browser-loop","openwiki"])("CHAT-33/41 reads retired %s history without enabling tools or replaying a turn",async retired => {
@@ -536,7 +536,7 @@ it.each(["browser-loop","openwiki"])("CHAT-33/41 reads retired %s history withou
   render(<ConversationPage api={api} onSettings={vi.fn()} />);await ready();
   fireEvent.click(screen.getByRole("button",{ name: /^项目说明$/ }));await screen.findByRole("heading",{ name: "Formatted answer" });
   fireEvent.click(screen.getByRole("button",{ name: "扩展" }));
-  expect(screen.getByRole("switch",{ name: "Agent Browser" })).not.toBeChecked();expect(screen.queryByRole("switch",{ name: "Browser Loop" })).not.toBeInTheDocument();
+  expect(screen.getByRole("switch",{ name: "伙伴浏览器" })).not.toBeChecked();expect(screen.queryByRole("switch",{ name: "Browser Loop" })).not.toBeInTheDocument();
   expect(screen.queryByRole("switch",{ name: "OpenWiki" })).not.toBeInTheDocument();
   expect(screen.getByRole("button",{ name: "扩展" })).toHaveTextContent("扩展 · 1");expect(send).not.toHaveBeenCalled();
   fireEvent.keyDown(document,{ key: "Escape" });
