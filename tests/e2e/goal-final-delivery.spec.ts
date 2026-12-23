@@ -221,8 +221,14 @@ test("the default desktop exposes the current result and requires an explicit ap
       expect(database.prepare("SELECT COUNT(*) AS n FROM work_items WHERE input_id=?").get(shadowId)?.n).toBe(1);
       expect(database.prepare("SELECT COUNT(*) AS n FROM joi_goal_result_history WHERE goal_input_id=?").get(shadowId)?.n).toBe(1);
       await expect(page.locator(".group-turn .flow-result")).toHaveCount(1);
+      await page.setViewportSize({ width: 1040, height: 780 });
       await page.locator(".group-turn .flow-result").click();
       await expect(page.locator(".desk-report")).toContainText(shadowAnswer);
+      const backdrop = page.locator("#shell .backdrop");
+      await expect(backdrop).toBeVisible();
+      await page.locator("#drawer .drawer-head").getByRole("button", { name: /^(关闭|Close)$/u }).click();
+      await expect(backdrop).toBeHidden();
+      await expect(page.locator(".desk-report")).toHaveCount(0);
       await page.locator(".pinned").click();
       await expect(page.locator(".home-report")).toHaveCount(1);
       await page.locator(".home-report .flow-result").click();
