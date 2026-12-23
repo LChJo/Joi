@@ -70,7 +70,7 @@ function associateDeliveries(db: DatabaseSync, reports: ChatReport[]) {
   }
 }
 
-function overview(db: DatabaseSync): DesktopChatDto {
+function overview(db: DatabaseSync, view?: "groups"): DesktopChatDto {
   const members = new Map<string, Set<string>>();
   const participants = new Map<string, Set<string>>();
   const include = (map: Map<string, Set<string>>, key: string, id: string) => {
@@ -85,15 +85,6 @@ function overview(db: DatabaseSync): DesktopChatDto {
     )
     .all()) {
     include(members, String(row.workbench_id), String(row.partner_id));
-  }
-  for (const row of db
-    .prepare(
-      `SELECT DISTINCT w.input_id,w.workbench_id,r.partner_id FROM work_items w
-    JOIN dispatch_attempts a ON a.work_id=w.work_id JOIN partner_revisions r ON r.partner_revision_id=a.partner_revision_id
-    JOIN joi_inbox_messages i ON i.input_id=w.input_id WHERE i.dismissed_at IS NULL AND ${root} ORDER BY w.created_at`,
-    )
-    .all()) {
-    include(participants, String(row.input_id), String(row.partner_id));
   }
   const groups: ChatGroup[] = db
     .prepare(
@@ -127,6 +118,16 @@ function overview(db: DatabaseSync): DesktopChatDto {
           }
         : {}),
     }));
+  if (view === "groups") return { groups, goals: [], reports: [], messages: [] };
+  for (const row of db
+    .prepare(
+      `SELECT DISTINCT w.input_id,w.workbench_id,r.partner_id FROM work_items w
+    JOIN dispatch_attempts a ON a.work_id=w.work_id JOIN partner_revisions r ON r.partner_revision_id=a.partner_revision_id
+    JOIN joi_inbox_messages i ON i.input_id=w.input_id WHERE i.dismissed_at IS NULL AND ${root} ORDER BY w.created_at`,
+    )
+    .all()) {
+    include(participants, String(row.input_id), String(row.partner_id));
+  }
   const goals: ChatGoal[] = db
     .prepare(
       `SELECT i.input_id,i.workbench_id,i.created_at,i.archived_at,t.title,t.archived,
@@ -440,8 +441,8 @@ function saveTitle(db: DatabaseSync, source: PendingTitle, title: string) {
 
 export class SqliteDesktopChat implements DesktopChatStore {
   constructor(private readonly database: { transaction<T>(operation: (db: DatabaseSync) => T): T }) {}
-  read() {
-    return this.database.transaction(overview);
+  read(view?: "groups") {
+    return this.database.transaction((db) => overview(db, view));
   }
   draftFiles(ids: string[]) {
     return this.database.transaction((db) => draftFiles(db, ids));

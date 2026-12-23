@@ -69,23 +69,39 @@ function chatFailure(error: unknown): string {
   return t("desk.failedSend");
 }
 
-async function fetchDesktop(api: DigitalLifeApi): Promise<DeskData> {
-  const [snapshot, feed, chat, conversations] = await Promise.all([
+async function fetchDesktop(api: DigitalLifeApi, previous: DeskData | null, showGroups: (groups: ChatGroup[]) => void) {
+  // An upgraded workbench list can render independently of activity and result history.
+  const navigation = previous ? undefined : api.desktopChat("groups").then(({ groups }) => {
+    showGroups(groups);
+    return groups;
+  }).catch(() => undefined);
+  const [chat, snapshot, feed, conversations] = await Promise.allSettled([
+    api.desktopChat(),
     api.joiSnapshot(),
     api.joiHomeFeed(),
-    api.desktopChat().catch((error: unknown) => {
-      if (error instanceof ApiError && (error.status === 404 || error.code === "chat_unavailable")) return null;
-      throw error;
-    }),
     api.listConversations(),
   ]);
-  return {
-    snapshot,
-    feed,
-    legacy: !chat,
-    conversations: conversations.items,
-    chat: chat ?? { ...emptyData, groups: snapshot.workbenches.map((group) => ({ ...group, archived: false, partnerIds: [] })) },
+  const legacy = chat.status === "rejected" && chat.reason instanceof ApiError &&
+    (chat.reason.status === 404 || chat.reason.code === "chat_unavailable");
+  const profile = snapshot.status === "fulfilled" ? snapshot.value : previous?.snapshot;
+  const groups = chat.status === "fulfilled" ? chat.value.groups : previous?.chat.groups ?? await navigation;
+  if (!groups && !(legacy && profile)) return null;
+  const data: DeskData = {
+    snapshot: profile ?? {
+      partners: [], workbenches: groups ?? [], modelSources: [], work: [], workbenchChanges: [],
+      runtime: { configured: false, status: "NOT_CONFIGURED" },
+    },
+    feed: feed.status === "fulfilled" ? feed.value : previous?.feed ?? { goals: [], thinking: [], unassignedActions: [] },
+    conversations: conversations.status === "fulfilled" ? conversations.value.items : previous?.conversations ?? [],
+    legacy: legacy || (chat.status === "rejected" && previous?.legacy === true),
+    chat: chat.status === "fulfilled" ? chat.value : previous?.chat ?? {
+      ...emptyData,
+      groups: groups ?? profile?.workbenches.map((room) => ({ ...room, archived: false, partnerIds: [] })) ?? [],
+    },
   };
+  const offline = !profile || snapshot.status === "rejected" || feed.status === "rejected" ||
+    conversations.status === "rejected" || (chat.status === "rejected" && !legacy);
+  return { data, offline };
 }
 
 async function readWork(api: DigitalLifeApi, goalId: string): Promise<SelectedWork> {
@@ -163,23 +179,25 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const offsets = useRef(new Map<string, number>());
   const requestIds = useRef(new Map<string, { data: string; key: string }>());
   const fetchId = useRef(0);
+  const lastRead = useRef<DeskData | null>(null);
+  const [initialGroups, setInitialGroups] = useState<ChatGroup[]>([]);
   const { order, sortable } = useConversationHistoryOrder();
   const reload = useCallback(async () => {
     const version = ++fetchId.current;
-    try {
-      const next = await fetchDesktop(api);
-      if (fetchId.current === version) {
-        setData(next);
-        setOffline(false);
+    const next = await fetchDesktop(api, lastRead.current, (rooms) => {
+      if (fetchId.current === version && !lastRead.current) setInitialGroups(rooms);
+    });
+    if (fetchId.current === version) {
+      setOffline(next?.offline ?? true);
+      if (next) {
+        lastRead.current = next.data;
+        setData(next.data);
       }
-      return next;
-    } catch {
-      if (fetchId.current === version) setOffline(true);
-      return null;
     }
+    return next?.data ?? null;
   }, [api]);
 
-  const groups = data?.chat.groups ?? [];
+  const groups = data?.chat.groups ?? initialGroups;
   const group = groups.find((g) => !g.archived && g.workbenchId === groupId);
   const all = useMemo(() => (data ? taskList(data, locale) : []), [data, locale]);
   const active = all.filter((item) => !item.group.archived && !item.archived);
@@ -210,7 +228,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     });
   const taskId = current?.goal?.goalId;
   const scoped = taskId && work?.task.goalId === taskId ? work : null;
-  const needsPolling = active.some(activeTask) || !!data?.feed.thinking.length || !data;
+  const needsPolling = active.some(activeTask) || !!data?.feed.thinking.length || !data || offline;
   const status = runtime ?? data?.snapshot.runtime;
   const configured = status?.configured === true;
   const readyForCreation = configured && status.modelHealth?.ready !== 0;

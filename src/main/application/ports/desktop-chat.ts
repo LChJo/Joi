@@ -60,7 +60,7 @@ export interface PendingTitle {
   message: string;
 }
 export interface DesktopChatStore {
-  read(): DesktopChatDto;
+  read(view?: "groups"): DesktopChatDto;
   task(goalId: string): ChatTaskDetail;
   conclusion(goalId: string, workResultId: string): ChatConclusionDto;
   draftFiles(ids: string[]): JoiAttachmentSummary[];

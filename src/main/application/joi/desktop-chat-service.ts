@@ -83,8 +83,8 @@ export class DesktopChatService {
     return new DomainError("chat_directory_unavailable", "Choose the working folder again.");
   }
 
-  read(): DesktopChatDto {
-    return this.deps.store.read();
+  read(view?: "groups"): DesktopChatDto {
+    return this.deps.store.read(view);
   }
   conclusion(goalId: string, workResultId: string) {
     return this.deps.store.conclusion(goalId, workResultId);
