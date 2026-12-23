@@ -2,6 +2,7 @@ import { copyFile, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { SqliteDesktopChat } from "../../src/main/infrastructure/persistence/sqlite-desktop-chat.js";
 import { AgentService } from "../../src/main/application/agents/agent-service.js";
 import { LifeService } from "../../src/main/application/lives/life-service.js";
 import { WorkbenchRegistryService } from "../../src/main/application/joi/workbench-registry-service.js";
@@ -35,6 +36,45 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("J03 J07 projects 0.1.23 workbenches as distinct groups without copying history or reviving archives", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-group-upgrade-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const old = path.join(root, "previous");
+    try {
+      await copyMigrationsThrough(old, 141);
+      const previous = await openRuntimeDatabase({ databasePath, migrationsDirectory: old });
+      try {
+        expect(previous.inspect().schemaVersion).toBe(141);
+        previous.transaction(db => {
+          for (const id of ["first", "second", "filed"]) {
+            db.prepare("INSERT INTO workbenches(workbench_id,name,persona_revision_id,persona_summary,scope_summary,project_label,memory_namespace_id,status,created_at,updated_at) VALUES (?, '周刊', ?, '', '编辑部', '', ?, ?, '2026-11-01', '2026-11-01')")
+              .run(id, "profile-" + id, "scope-" + id, id === "filed" ? "ARCHIVED" : "ACTIVE");
+          }
+          db.exec("INSERT INTO conversations(conversation_id, workbench_id, title, updated_at) VALUES ('past','first','旧任务','2026-11-02')");
+          db.exec("INSERT INTO joi_inbox_messages(input_id,idempotency_key,workbench_id,body,status,created_at,updated_at) VALUES ('goal','goal','first','test','CONSUMED','2026-11-01','2026-11-01')");
+        });
+      } finally { previous.close(); }
+      const db = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve("resources/migrations") });
+      try {
+        expect(db.inspect().schemaVersion).toBe(await expectedSchemaVersion());
+        const store = new SqliteDesktopChat(db);
+        const full = store.read();
+        expect(full.groups).toEqual(expect.arrayContaining([
+          expect.objectContaining({ workbenchId: "first", name: "周刊", taskCount: 2, archived: false }),
+          expect.objectContaining({ workbenchId: "second", name: "周刊", taskCount: 0, partnerIds: [], archived: false }),
+          expect.objectContaining({ workbenchId: "filed", archived: true }),
+        ]));
+        expect(full.goals).toContainEqual(expect.objectContaining({ goalId: "goal", workbenchId: "first" }));
+        expect(db.transaction(c => c.prepare("SELECT COUNT(*) AS n FROM desktop_groups").get()?.n)).toBe(0);
+        expect(store.read("groups")).toEqual({ groups: full.groups.map(group => {
+          const copy = { ...group };
+          delete copy.taskCount;
+          return copy;
+        }), messages: [], goals: [], reports: [] });
+      } finally { db.close(); }
+    } finally { await rm(root, { force: true, recursive: true }); }
+  });
+
   it("adds completion receipts without declaring legacy delivery or changing settled goals", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-closure-upgrade-"));
     const databasePath = path.join(root, "runtime.sqlite");

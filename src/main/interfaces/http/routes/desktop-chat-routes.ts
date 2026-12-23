@@ -36,7 +36,7 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
     id: "GET /api/v1/desktop-chat",
     match: exact("GET", "/api/v1/desktop-chat"),
     handle(ctx) {
-      sendJson(ctx.response, 200, chat(ctx).read());
+      sendJson(ctx.response, 200, chat(ctx).read(ctx.url.searchParams.get("view") === "groups" ? "groups" : undefined));
     },
   },
   {

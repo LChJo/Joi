@@ -231,7 +231,7 @@ export class DigitalLifeApi {
   chooseGroupDirectory(previous?: string, clear = false) {
     return this.request<GroupDirectoryChoice | null>("/api/v1/desktop-chat/directory", { method: "POST", body: { previous, clear } });
   }
-  desktopChat() { return this.request<DesktopChatDto>("/api/v1/desktop-chat"); }
+  desktopChat(view?: "groups") { return this.request<DesktopChatDto>(view ? "/api/v1/desktop-chat?view=groups" : "/api/v1/desktop-chat"); }
   chatTask(goalId: string) { return this.request<ChatTaskDetail>(`/api/v1/desktop-chat/tasks/${encodeURIComponent(goalId)}`); }
   chatConclusion(goalId: string, workResultId: string) {
     return this.request<ChatConclusionDto>(`/api/v1/desktop-chat/tasks/${encodeURIComponent(goalId)}/conclusions/${encodeURIComponent(workResultId)}`);

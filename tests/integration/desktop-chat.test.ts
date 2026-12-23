@@ -72,6 +72,64 @@ describe("J02–08, J13–15, J18, J23–28 desktop chat", () => {
     await fixture.close();
   });
 
+  it("J03 J07 rejects references to retired workbenches without redirecting them to a same-name group", async () => {
+    const { chat } = host();
+    const room = (await chat.send(create)).workbenchId;
+    if (!room) throw Error("Missing group");
+    expect(chat.read("groups").groups).toHaveLength(1);
+    expect(chat.read("groups").messages).toEqual([]);
+    const task = { intent: "TASK" as const, workbenchId: room, requestId: "continue", text: "More notes" };
+    await expect(chat.send({ ...task, fromGroup: room, fromGoal: "missing" })).rejects.toMatchObject({ code: "goal_not_found" });
+    await expect(chat.manage({ workbenchId: room, action: "rename", name: " " })).rejects.toMatchObject({ code: "workbench_name_invalid" });
+    await expect(chat.manage({ workbenchId: room, action: "archive", goalId: "missing" })).rejects.toMatchObject({ code: "goal_not_found" });
+    await chat.manage({ workbenchId: room, action: "archive" });
+    await expect(chat.send({ ...task, fromGroup: room })).rejects.toMatchObject({ code: "workbench_not_found" });
+    expect(chat.read().goals).toHaveLength(0);
+    await chat.manage({ workbenchId: room, action: "restore" });
+    expect(chat.read("groups").groups[0]).toMatchObject({ workbenchId: room, archived: false });
+  });
+
+  it("J13 rejects changed requests while a submission is pending and deduplicates identical ones", async () => {
+    const { chat } = host();
+    await expect(chat.send({ ...create, text: " " })).rejects.toMatchObject({ code: "joi_message_invalid" });
+    await expect(chat.send({ ...create, requestId: "" })).rejects.toMatchObject({ code: "joi_message_invalid" });
+    model.mockResolvedValue(proposal);
+    const first = chat.send(create);
+    const same = chat.send(create);
+    await expect(chat.send({ ...create, text: "different" })).rejects.toMatchObject({ code: "chat_request_conflict" });
+    expect(await same).toEqual(await first);
+    expect(model).toHaveBeenCalledTimes(1);
+    expect(chat.read().groups).toHaveLength(1);
+    const picker = vi.fn().mockResolvedValue(null);
+    expect(await chat.chooseDirectory("owner", picker, "stale", true)).toBeNull();
+    await expect(chat.chooseDirectory("owner", picker)).rejects.toMatchObject({ code: "chat_directory_unavailable" });
+    expect(picker).not.toHaveBeenCalled();
+  });
+
+  it("J14 J28 keeps unassigned deliverables intact after a failed chat-only answer", async () => {
+    const { chat } = host();
+    const parts = [{ taskTitle: "Story", excerpt: "Write a story" }, { taskTitle: "Cover", excerpt: "Draw a cover" }];
+    model.mockResolvedValueOnce({ kind: "task", taskTitle: "Issue", deliverables: parts });
+    const choice = await chat.send({ intent: "AUTO", requestId: "choice", text: "Deliver separately: Write a story, Draw a cover." });
+    expect(choice).toMatchObject({ kind: "choose", deliverables: parts, version: 1 });
+    const answer = { requestId: "answer", text: "Discuss", intent: "ANSWER" as const, onlyChat: true, version: 1 };
+    await expect(chat.send(answer)).rejects.toMatchObject({ code: "chat_question_stale" });
+    const addressed = { ...answer, questionId: choice.requestId };
+    await expect(chat.send(addressed)).rejects.toMatchObject({ code: "model_source_not_ready" });
+    model.mockResolvedValueOnce({ kind: "reply", text: "Discuss the two parts" });
+    expect(await chat.send(addressed)).toMatchObject({ kind: "reply", questionId: "choice" });
+    expect(chat.read().goals).toHaveLength(0);
+  });
+
+  it("J14 preserves the requested intent when the model returns an incompatible decision", async () => {
+    const { chat } = host();
+    model.mockResolvedValueOnce({ kind: "reply", text: "No room" });
+    await expect(chat.send(create)).rejects.toMatchObject({ code: "chat_invalid_proposal" });
+    model.mockResolvedValueOnce(proposal);
+    await expect(chat.send({ ...create, intent: "CHAT" })).rejects.toMatchObject({ code: "chat_invalid_proposal" });
+    expect(chat.read().groups).toHaveLength(0);
+  });
+
   const create = { intent: "CREATE" as const, requestId: "stable-create", text: "Organize meeting notes" };
   const proposal = {
     kind: "createGroup" as const,

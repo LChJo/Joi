@@ -41,7 +41,7 @@ export function JoiArt({ size, mood = "idle" }: { size: number; mood?: string })
   );
 }
 
-// Keep custom avatars stable when the starter catalog grows.
+// Keep custom portraits stable when the starter catalog grows.
 const customFaces = ["lime", "tangerine", "rose", "violet", "mint", "blue", "note", "action", "route", "budget"] as const satisfies readonly StarterRole[];
 
 export function Face({ id, size = 34, state = "idle" }: { id: string; size?: number; state?: string }) {
