@@ -18,6 +18,7 @@ npm run dev
 
 - `npm run dev`：开发模式，启动 Vite、Electron TypeScript watch 与 Electron 窗口。
 - `npm run app:run`：先构建生产资源，再用 Electron 本地运行生产形态。
+- `npm run release:debug` 直接启动已安装的正式版，使用正式数据并开放本机 Playwright 调试端口。详见[开发运行](commands/dev.md)。
 - `npm start`：`npm run dev` 的别名。
 
 ## 验证
