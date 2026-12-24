@@ -1,9 +1,22 @@
 import { conclusionPreview } from "../shared/desktop-chat";
-import type { ChatAssignment, ChatGroup, ChatReport, DesktopChatDto } from "../shared/desktop-chat";
+import type { ChatAssignment, ChatGoal, ChatGroup, ChatReport, DesktopChatDto } from "../shared/desktop-chat";
 import type { ConversationSummaryDto } from "../shared/conversations";
 import type { JoiAttachmentDto, JoiGoalCardDto, JoiHomeFeedDto, JoiSnapshotDto, PartnerDto } from "../shared/joi";
 import type { UserQuestionDto } from "../shared/user-questions";
 import { currentLocale, t } from "./i18n";
+
+// Keep joiners and other formatting characters intact when they accompany visible text.
+export function visibleMessageText(text: string | undefined) {
+  return text && /[^\s\p{Default_Ignorable_Code_Point}]/u.test(text) ? text : "";
+}
+
+export function workTitlePreview(title: string) {
+  const line = title.trim().replace(/\s+/gu, " ");
+  if (line.length <= 36) return line;
+  const topic = /「[^」]+」|“[^”]+”|《[^》]+》/u.exec(line)?.[0];
+  const excerpt = topic ?? line;
+  return excerpt.length <= 36 ? excerpt : Array.from(excerpt).slice(0, 35).join("") + "…";
+}
 
 export type ChatStatus =
   | "wait"
@@ -43,6 +56,7 @@ export interface DeskTask {
   archived: boolean;
   participantIds: string[];
   reports: ChatReport[];
+  routine?: ChatGoal["routine"];
   goal?: JoiGoalCardDto;
   conversation?: ConversationSummaryDto;
 }
@@ -185,6 +199,13 @@ export function groupMembers(group: ChatGroup, partners: PartnerDto[]) {
   return group.partnerIds.flatMap((id) => partners.find((p) => p.partnerId === id) ?? []);
 }
 
+export const taskOrderKey = (item: DeskTask) => item.conversation?.conversationId ?? item.key;
+
+export function taskRequestText(task: DeskTask, original: string) {
+  const name = task.routine?.name;
+  return name && original.startsWith(name + "：") ? original.slice(name.length + 1) : original;
+}
+
 export function taskList(data: DeskData, locale = currentLocale()): DeskTask[] {
   const groups = new Map(data.chat.groups.map((item) => [item.workbenchId, item]));
   const meta = new Map(data.chat.goals.map((item) => [item.goalId, item]));
@@ -218,9 +239,10 @@ export function taskList(data: DeskData, locale = currentLocale()): DeskTask[] {
       reports,
       state,
       participantIds: info?.partnerIds ?? [],
-      title:
-        info?.title ??
-        (info?.titlePending || goal.title.trim().length > 32 ? t("desk.newTask") : goal.title.trim() || t("desk.newTask")),
+      ...(info?.routine ? { routine: info.routine } : {}),
+      title: info?.title ?? (info?.routine
+        ? info.routine.name ?? t("desk.scheduledTask")
+        : info?.titlePending || goal.title.trim().length > 32 ? t("desk.newTask") : goal.title.trim() || t("desk.newTask")),
       summary: conclusionPreview(goal.completionSummary ?? goal.clarification?.prompt ?? ""),
       updatedAt: goal.updatedAt,
       createdAt: info?.createdAt ?? goal.updatedAt,

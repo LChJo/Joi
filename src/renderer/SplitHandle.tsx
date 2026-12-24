@@ -1,6 +1,40 @@
-import { useRef, useState, type PointerEvent } from "react";
-import type { usePanelSizes } from "./usePanelSizes";
+import { createContext, useContext, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { usePanelSizes } from "./usePanelSizes";
 import { t } from "./i18n";
+
+const Layout = createContext<ReturnType<typeof usePanelSizes> | null>(null);
+
+// The handles and CSS widths own drag updates. Keep the conversation subtree stable while resizing.
+export function DesktopFrame({ open, dark, children }: { open: boolean; dark: boolean; children: ReactNode }) {
+  const sizes = usePanelSizes(open);
+  return (
+    <Layout.Provider value={sizes}>
+      <div className={"desktop-ui" + (dark ? " dark" : "")}>{children}</div>
+    </Layout.Provider>
+  );
+}
+
+export function ChatPanel({ panel, children, close }: {
+  panel: "rail" | "drawer";
+  children: ReactNode;
+  close?: () => void;
+}) {
+  const sizes = useContext(Layout);
+  const size = sizes?.[panel];
+  const handle = size && <SplitHandle {...size} />;
+  return (
+    <>
+      {panel === "drawer" && (
+        <button type="button" className="backdrop" style={{ right: size?.value }} aria-label={t("desk.close")} onClick={close} />
+      )}
+      <aside id={panel} aria-label={t(panel === "rail" ? "desk.chat" : "desk.drawer")} style={{ width: size?.value }}>
+        {panel === "drawer" && handle}
+        {children}
+        {panel === "rail" && handle}
+      </aside>
+    </>
+  );
+}
 
 const labels = {
   rail: "desk.resizeRail",

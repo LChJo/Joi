@@ -13,7 +13,8 @@ import {
   TrayIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
-import { useId, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { CHAT_CARD_PAGE } from "../shared/desktop-chat";
+import { memo, useState, useSyncExternalStore, useId, useMemo, type ReactNode } from "react";
 import type { ChatGroup } from "../shared/desktop-chat";
 import { Badge, Blank, GroupFace, JoiArt, Row, Team } from "./ChatIdentity";
 import {
@@ -23,13 +24,16 @@ import {
   deskTime,
   groupPurpose,
   hasQuestion,
+  taskOrderKey,
   type DeskTask,
   type GroupTool,
 } from "./desktop-tasks";
 import { useDesk } from "./useDesktopChat";
-import { SplitHandle } from "./SplitHandle";
+import { useHorizontalSelection, useTabPan } from "./useHorizontalSelection";
+import { TaskSwitcher } from "./TaskSwitcher";
+import { ChatPanel } from "./SplitHandle";
 import { applyHistoryOrder } from "./useConversationHistoryOrder";
-import { t } from "./i18n";
+import { t, useI18n } from "./i18n";
 
 function More({ group, task }: { group: ChatGroup; task?: DeskTask }) {
   const { setMenu, menu } = useDesk();
@@ -77,24 +81,46 @@ function Preview({ tasks, room }: { tasks: DeskTask[]; room: ChatGroup }) {
   );
 }
 
+const noTasks: DeskTask[] = [];
+const GroupSummary = memo(function GroupSummary({ room, tasks }: { room: ChatGroup; tasks: DeskTask[] }) {
+  useI18n();
+  return <>
+    <GroupFace ids={room.partnerIds} working={tasks.some(task => task.state === "running")} />
+    <span className="grow">
+      <span className="line">
+        <strong>{room.name}</strong>
+        <time>{deskTime(tasks[0]?.updatedAt ?? room.updatedAt)}</time>
+      </span>
+      <Preview tasks={tasks} room={room} />
+    </span>
+  </>;
+});
+
 export function Rail({ status }: { status: ReactNode }) {
   const desk = useDesk();
-  const { group, page, home, open, active, groups, order, sortable, search, setSearch, sizes } = desk;
-  const byGroup = new Map<string, DeskTask[]>();
-  for (const item of [...active].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
-    const bucket = byGroup.get(item.group.workbenchId) ?? [];
-    bucket.push(item);
-    byGroup.set(item.group.workbenchId, bucket);
-  }
-  const updatedAt = (room: ChatGroup) => byGroup.get(room.workbenchId)?.[0]?.updatedAt ?? room.updatedAt;
-  const rooms = applyHistoryOrder(
-    groups.filter((g) => !g.archived).sort((a, b) => updatedAt(b).localeCompare(updatedAt(a))),
-    order.workbenches,
-    (item) => item.workbenchId,
-  );
-  const visible = rooms.filter((g) => g.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+  const { group, page, home, open, active, groups, order, sortable, railSearch } = desk;
+  const search = useSyncExternalStore(railSearch.subscribe, railSearch.read);
+  const changeSearch = railSearch.write;
+  const { rooms, byGroup, roomIds } = useMemo(() => {
+    const byGroup = new Map<string, DeskTask[]>();
+    for (const item of [...active].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+      const bucket = byGroup.get(item.group.workbenchId) ?? [];
+      bucket.push(item);
+      byGroup.set(item.group.workbenchId, bucket);
+    }
+    const updatedAt = (room: ChatGroup) => byGroup.get(room.workbenchId)?.[0]?.updatedAt ?? room.updatedAt;
+    const rooms = applyHistoryOrder(
+      groups.filter((g) => !g.archived).sort((a, b) => updatedAt(b).localeCompare(updatedAt(a))),
+      order.workbenches,
+      (item) => item.workbenchId,
+    );
+    return { rooms, byGroup, roomIds: rooms.map(room => room.workbenchId) };
+  }, [active, groups, order.workbenches]);
+  const query = search.trim().toLocaleLowerCase();
+  const visible = query ? rooms.filter(g => g.name.toLocaleLowerCase().includes(query)) : rooms;
+  const visibleIds = query ? visible.map(room => room.workbenchId) : roomIds;
   return (
-    <aside id="rail" aria-label={t("desk.chat")} style={{ "--panel-width": String(sizes.rail.value) + "px" } as CSSProperties}>
+    <ChatPanel panel="rail">
       <div className="rail-head">
         <button
           type="button"
@@ -122,7 +148,7 @@ export function Rail({ status }: { status: ReactNode }) {
             placeholder={t("desk.search")}
             aria-label={t("desk.search")}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => changeSearch(event.target.value)}
           />
         </div>
         <div className="line label">
@@ -143,21 +169,9 @@ export function Rail({ status }: { status: ReactNode }) {
               aria-current={group === g && page === "chat" ? "page" : undefined}
               className={"group" + (group === g && page === "chat" ? " selected" : "")}
               onClick={() => open(g)}
-              {...sortable(
-                "workbenches",
-                g.workbenchId,
-                rooms.map((item) => item.workbenchId),
-                visible.map((item) => item.workbenchId),
-              )}
+              {...sortable("workbenches", g.workbenchId, roomIds, visibleIds)}
             >
-              <GroupFace ids={g.partnerIds} />
-              <span className="grow">
-                <span className="line">
-                  <strong>{g.name}</strong>
-                  <time>{deskTime(updatedAt(g))}</time>
-                </span>
-                <Preview tasks={byGroup.get(g.workbenchId) ?? []} room={g} />
-              </span>
+              <GroupSummary room={g} tasks={byGroup.get(g.workbenchId) ?? noTasks} />
             </button>
             <More group={g} />
           </div>
@@ -165,7 +179,7 @@ export function Rail({ status }: { status: ReactNode }) {
         {!visible.length &&
           (search ? (
             <Blank title={t("desk.noMatch")}>
-              <button type="button" className="pill" onClick={() => setSearch("")}>
+              <button type="button" className="pill" onClick={() => changeSearch("")}>
                 {t("desk.clear")}
               </button>
             </Blank>
@@ -175,8 +189,7 @@ export function Rail({ status }: { status: ReactNode }) {
       </nav>
       {status}
       <RailFoot />
-      <SplitHandle {...sizes.rail} />
-    </aside>
+    </ChatPanel>
   );
 }
 
@@ -236,26 +249,32 @@ export function GroupTools() {
 
 function Tabs() {
   const { group, available, current, openTask, sortable } = useDesk();
-  const tabs = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    const tab = tabs.current?.querySelector("[aria-selected=true]");
-    if (typeof tab?.scrollIntoView === "function") tab.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current?.key]);
-  if (!available.length || !group) return <span className="spacer" />;
-  const visible = available.filter((item) => item.key === current?.key || !completedTask(item));
-  const id = (item: DeskTask) => item.conversation?.conversationId ?? item.key;
+  const tabs = useHorizontalSelection<HTMLElement>(current?.key, available.length, current && available.indexOf(current));
+  const pan = useTabPan();
+  if (!available.length || !group) return null;
+  const taskIds = available.map(taskOrderKey);
+  const long = available.length >= 8;
+  const choose = (item: DeskTask) => {
+    if (item !== current) openTask(item);
+    requestAnimationFrame(() => {
+      const tab = tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+      tab?.focus({ preventScroll: true });
+      tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+  };
   return (
     <div className="flow-bar">
       <nav
         ref={tabs}
-        className="flow-tabs"
+        className={long ? "flow-tabs long" : "flow-tabs"}
+        {...pan}
         role="tablist"
         aria-label={t("desk.taskTabs")}
         onWheel={(event) => {
           if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
         }}
       >
-        {visible.map((item) => (
+        {available.map((item) => (
           <div key={item.key} className="flow-item">
             <button
               type="button"
@@ -265,7 +284,7 @@ function Tabs() {
               aria-current={item === current ? "page" : undefined}
               onClick={() => openTask(item)}
               title={item.title + " · " + t(`desk.${item.state}`)}
-              {...sortable(group.workbenchId, id(item), available.map(id), visible.map(id))}
+              {...sortable(group.workbenchId, taskOrderKey(item), taskIds, taskIds)}
             >
               <span className={"flow-dot " + item.state} aria-label={t(`desk.${item.state}`)} />
               <span>{item.title}</span>
@@ -274,12 +293,14 @@ function Tabs() {
           </div>
         ))}
       </nav>
+      {available.length > 1 && <TaskSwitcher ids={taskIds} searchable={long} choose={choose} />}
     </div>
   );
 }
 
 export function ChatHeader() {
   const desk = useDesk();
+  const memberCountId = useId();
   const { group, showRail, panelOpen, panel, pendingCount, expandActivity, waitTasks, waitHome, unassigned } = desk;
   const activity = panel.type === "activity";
   const locateFirst = () => {
@@ -288,7 +309,7 @@ export function ChatHeader() {
     else if (waitTasks[0]) desk.jump(waitTasks[0].key, waitTasks[0]);
     else desk.jump("changes");
   };
-  return (
+  const header = (
     <header>
       <button className="icon mobile" type="button" aria-label={t("desk.list")} onClick={() => showRail(true)}>
         <ListIcon />
@@ -312,15 +333,16 @@ export function ChatHeader() {
       ) : group ? (
         <>
           <div className="room-title">
-            <button type="button" className="room-link" title={group.name} onClick={() => desk.setDrawer({ type: "info" })}>
+            <button type="button" className="room-link" title={group.name} aria-label={group.name + " · " + t("desk.info")}
+              aria-describedby={memberCountId} onClick={() => desk.setDrawer({ type: "info" })}>
               <GroupFace ids={group.partnerIds} size={32} />
               <b>{group.name}</b>
-              <small>{t("desk.groupCount", { n: group.partnerIds.length })}</small>
-              <CaretDownIcon />
+              <small id={memberCountId}>{t("desk.groupCount", { n: group.partnerIds.length })}</small>
+              <CaretDownIcon aria-hidden />
             </button>
             <More group={group} />
           </div>
-          <Tabs />
+          <span className="spacer" />
           {!panelOpen && <GroupTools />}
         </>
       ) : (
@@ -344,6 +366,12 @@ export function ChatHeader() {
         </>
       )}
     </header>
+  );
+  return (
+    <>
+      {header}
+      {desk.page === "chat" && group && <Tabs key={group.workbenchId} />}
+    </>
   );
 }
 
@@ -376,6 +404,7 @@ export function TaskRow({ item }: { item: DeskTask }) {
 }
 
 export function Activity() {
+  const [shown, setShown] = useState(CHAT_CARD_PAGE);
   const { closePanel, active, waitTasks, waitHome, unassigned, pendingCount, jump, data } = useDesk();
   const sections = activeSections([...active].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
   const completed = active.filter(completedTask).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -440,9 +469,12 @@ export function Activity() {
           <TaskRow key={item.key} item={item} />
         ))}
         {completed.length > 0 && <h3>{t("desk.recent")}</h3>}
-        {completed.map((item) => (
+        {completed.slice(0, shown).map((item) => (
           <TaskRow key={item.key} item={item} />
         ))}
+        {completed.length > shown && <button type="button" className="link" onClick={() => setShown(n => n + CHAT_CARD_PAGE)}>
+          {t("home.loadMoreResults")}
+        </button>}
         {!pendingCount && !active.length && <Blank title={t("desk.emptyActivity")} hint={t("desk.emptyActivityHint")} />}
       </div>
     </>

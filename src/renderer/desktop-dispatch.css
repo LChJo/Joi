@@ -1,0 +1,56 @@
+@scope (.desktop-ui) to (.desk-native) {
+  .dispatch-card {
+    width: 410px;
+    max-width: 100%;
+    padding: 0 15px;
+    border: 1px solid var(--line);
+    border-radius: 19px 6px 19px 19px;
+    background: var(--surface);
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  .dispatch-owner {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    padding-block: 12px;
+  }
+  .dispatch-owner + .dispatch-owner,
+  .dispatch-foot {
+    border-top: 1px solid var(--line);
+  }
+  .dispatch-owner ol {
+    margin: 3px 0 0;
+    padding: 0;
+    color: var(--sub);
+    list-style: none;
+    white-space: pre-line;
+  }
+  .dispatch-owner ol:has(li + li) {
+    list-style: decimal;
+    padding-inline-start: 1.6em;
+  }
+  .dispatch-owner li + li {
+    margin-block-start: 4px;
+  }
+  .dispatch-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding-block: 4px;
+  }
+  .dispatch-foot button {
+    min-height: 32px;
+    color: var(--green);
+    font-size: 13px;
+    gap: 4px;
+  }
+  .dispatch-foot button:hover {
+    text-decoration: underline;
+  }
+  .dispatch-foot button[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+}

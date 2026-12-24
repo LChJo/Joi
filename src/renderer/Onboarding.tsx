@@ -348,7 +348,7 @@ export function SetupJourney({ api, onComplete, reconnect = false }: JourneyProp
                 className={item.id === scene.id ? "active" : ""}
                 onClick={() => pick(item)}
               >
-                {item.title}
+                {t(`starters.${item.id}.title`)}
               </button>
             ))}
           </div>
@@ -357,11 +357,11 @@ export function SetupJourney({ api, onComplete, reconnect = false }: JourneyProp
               <div key={role}>
                 <Face id={"scenario_starter_" + role} size={50} />
                 <b>{starterRoles[role][0]}</b>
-                <small>{starterRoles[role][1]}</small>
+                <small>{t(`starters.${role}.duty`)}</small>
               </div>
             ))}
           </div>
-          <div className="scene-sample">{scene.example}</div>
+          <div className="scene-sample">{t(`starters.${scene.id}.example`)}</div>
           <button type="button" className="pill primary next" onClick={() => onComplete(scene)}>
             {t("desk.openExample")}
             <ArrowRightIcon />

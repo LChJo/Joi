@@ -17,10 +17,10 @@ import {
 import { useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
 import { localGroupMember } from "../shared/desktop-chat";
 import { randomUuid } from "./random-uuid";
-import { starterScenes, starterRoleFor, starterRoles, type StarterScene } from "../shared/starter-scenes";
+import { starterScenes, starterRoleFor, type StarterScene } from "../shared/starter-scenes";
 import { Face, JoiArt, Team } from "./ChatIdentity";
 import { activeTask, completedTask, emptyDraft, groupMembers, type Draft, type DraftUpload } from "./desktop-tasks";
-import { type Desk, useDesk } from "./useDesktopChat";
+import { type Desk, useDesk, useEditorDraft } from "./useDesktopChat";
 import { t } from "./i18n";
 import { questionKey, selectedAssignment, useChatSend } from "./useChatSend";
 import { submitComposerOnEnter } from "./composer-keyboard";
@@ -52,7 +52,8 @@ function without(draft: Draft, key: "mention" | "to") {
 }
 export function ChatComposer() {
   const desk = useDesk();
-  const { current, group, draft, update, scope, input, members, api } = desk;
+  const { current, group, update, scope, input, members, api } = desk;
+  const draft = useEditorDraft(desk);
   const { send } = useChatSend();
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = desk.sending.has(scope);
@@ -358,7 +359,7 @@ export function Choices({ ids, change }: { ids: string[]; change: (ids: string[]
               <Face id={member.partnerId} size={28} />
               <span>
                 {member.displayName}
-                <small>{role ? starterRoles[role][1] : member.description}</small>
+                <small>{role ? t(`starters.${role}.duty`) : member.description}</small>
               </span>
               {chosen && <CheckIcon />}
             </button>
@@ -408,7 +409,7 @@ export function CreateGroup() {
       const member = desk.members.find((m) => m.status === "ACTIVE" && starterRoleFor(m.partnerId) === key);
       return member ? [member.partnerId] : [];
     });
-    setCreation({ ...creation, text: local ? scene.title : scene.example, partnerIds: ids });
+    setCreation({ ...creation, text: local ? t(`starters.${scene.id}.title`) : t(`starters.${scene.id}.example`), partnerIds: ids });
     setExpanded(false);
     field.current?.focus();
   };
@@ -556,7 +557,7 @@ export function CreateGroup() {
               {starterScenes.filter(featured).map((scene) => (
                 <button type="button" className="link" key={scene.id} onClick={() => applyExample(scene)}>
                   <Face id={"scenario_starter_" + scene.roles[0]} size={24} />
-                  {scene.title}
+                  {t(`starters.${scene.id}.title`)}
                 </button>
               ))}
               <button ref={more} type="button" className="icon more-groups" aria-expanded={expanded}
@@ -567,7 +568,7 @@ export function CreateGroup() {
               {starterScenes.filter((scene) => !featured(scene)).map((scene) => (
                 <button key={scene.id} type="button" onClick={() => applyExample(scene)}>
                   <Face id={"scenario_starter_" + scene.roles[0]} size={30} />
-                  <span>{scene.title}<small>{scene.hint}</small></span>
+                  <span>{t(`starters.${scene.id}.title`)}<small>{t(`starters.${scene.id}.hint`)}</small></span>
                 </button>
               ))}
             </div>}

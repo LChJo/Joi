@@ -141,6 +141,44 @@ describe("requirements dispatch and start gates", () => {
     } finally { await fixture.close(); }
   });
 
+  it("RUN-02 accepts a large contract and dispatches a one-time reply without expanding its revision", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const scope = { goalInputId: "goal", workbenchId: ctx.wb.workbenchId };
+      const rule = "只读，保留全部来源。".repeat(2000);
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", rule));
+      for (let offset = 0; offset < rule.length;) {
+        const page = await ctx.requirements.readSource({ ...scope, sourceRevision: 2, offset, turnId: "turn" });
+        offset = page.nextOffset ?? page.totalChars;
+      }
+      const long = await ctx.requirements.update({ ...scope, expectedRevision: 1, processedSourceRevision: 2, turnId: "turn",
+        upserts: [{ id: "safety", kind: "CONSTRAINT", mandatory: true, scope: "GLOBAL", text: rule,
+          source: { sourceRevision: 2, start: 0, end: rule.length }, goalImpact: "CONTINUING_RULE" }], retirements: [] });
+      expect(long.status).toBe("READY");
+      const text = "再做一轮";
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", text));
+      await ctx.requirements.readSource({ ...scope, sourceRevision: 3, offset: 0, turnId: "turn" });
+      const source = { sourceRevision: 3, start: 0, end: text.length };
+      const tools = withGoalRequirementsTools([ctx.dispatchTool()], { ...scope, turnId: "turn", requirements: ctx.requirements, work: ctx.work });
+      const update = tools.find(tool => tool.name === "goal_update_requirements");
+      const dispatch = tools.find(tool => tool.name === "work_dispatch");
+      if (!update || !dispatch) throw Error("No planning tools");
+      const base = { expectedRevision: long.revision, processedSourceRevision: 3, retirements: [] };
+      const saved = await update.execute("once", { ...base, upserts: [], delegatedActions: [source] });
+      const result = saved.content[0];
+      if (result?.type !== "text") throw Error("No revision");
+      expect(JSON.parse(result.text)).toMatchObject({ status: "READY", revision: long.revision });
+      expect((await ctx.requirements.load("goal"))?.requirements).toEqual(long.requirements);
+      const assigned = { ...ctx.item, key: "another", replyActionSources: [source] };
+      await dispatch.execute("next", { requirementsRevision: long.revision, work: [assigned] });
+      const owners = await ctx.requirements.readSource({ ...scope, sourceRevision: 3, offset: 0, turnId: "turn" });
+      expect(owners.assignedWork).toHaveLength(1);
+      expect(owners.assignedWork?.[0]?.workId).toBeTruthy();
+      expect(owners.assignedWork?.[0]?.workId).not.toBe(ctx.workId);
+    } finally { await fixture.close(); }
+  });
+
   it("binds a mixed reply's batch once while retaining only the final report in the goal", async () => {
     const fixture = await createRuntimeFixture();
     try {

@@ -108,6 +108,7 @@ export function wireJoi(input: {
       recordEvidenceRead: (receipt) => methodLearningStore.recordEvidenceRead(receipt),
       goalInputId: turn.goalInputId ?? goalFromInputIdPrefix(turn.inputId),
       requirements: persistence.goalRequirements,
+      ...(turn.repeatSource === undefined ? {} : { repeatSource: turn.repeatSource }),
       inspection: persistence.goalLiveness,
       ...(turn.inputId.startsWith("joi_stability:blocked-next-step:") && turn.prompt.includes("[joi blocked-next-step] The planned SYNTHESIS has no runnable input or live owner. reasonCode=goal_synthesis_coverage_incomplete;")
         ? {legacyCoverageRecovery:true}:{}),

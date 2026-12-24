@@ -14,7 +14,11 @@ describe("json-line runtime diagnostics", () => {
     diagnostics.emit("joi.runtime.timer_delayed",{delayMs:10_000,cycleInFlight:false});
     diagnostics.emit("joi.runtime.cycle_slow",{durationMs:12_000,actorDurationMs:600});
     diagnostics.emit("joi.turn.activity_summary",{turnId:"fixture",observations:10_000,writes:2,failures:0,progressWrites:1});
-    expect(lines).toHaveLength(3);
+    diagnostics.emit("joi.http.read_slow", { route: "GET /api/v1/desktop-chat", durationMs: 1042 });
+    diagnostics.emit("joi.desktop.overview_slow", { deliveryMs: 1010, durationMs: 1030 });
+    expect(lines).toHaveLength(5);
+    expect(JSON.parse(lines[3] ?? "{}")).toMatchObject({ route: "GET /api/v1/desktop-chat", durationMs: 1042 });
+    expect(JSON.parse(lines[4] ?? "{}")).toMatchObject({ deliveryMs: 1010, durationMs: 1030 });
     expect(JSON.parse(lines[2]??"{}")).toMatchObject({observations:10_000,writes:2,progressWrites:1});
   });
   it("AC-67 allows only event-specific finite numeric counters with sensitive names", () => {

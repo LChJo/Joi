@@ -17,6 +17,35 @@ async function setup(count = 123) {
 }
 
 describe("bounded goal artifact projection (AC-PERF-01 / AC-37 / AC-57)", () => {
+  it("AC-PERF-01 looks up each desktop delivery by work ID even with a long group history", async () => {
+    const fixture = await createGoalEvidenceFixture(Array.from({ length: 600 }, () => ({})), 599);
+    try {
+      await fixture.inbox.completeInput(fixture.inputId, "synthesis-turn", {
+        outcome: "RESULT_SYNTHESIZED", completionSummary: "Completed", committedByTool: true,
+      });
+      const probe = probeSqlReads(fixture.database);
+      const chat = new SqliteDesktopChat(probe.database);
+      const overview = chat.read();
+      const sql = probe.statements.find(statement => statement.includes("AS has_files"));
+      if (!sql) throw new Error("Expected the desktop delivery query");
+      const plan = fixture.database.transaction(db =>
+        db.prepare("EXPLAIN QUERY PLAN " + sql).all().map(row => String(row.detail)));
+      expect(plan.some(line => /SEARCH r .*\(work_id=\?/u.test(line))).toBe(true);
+      expect(overview.reports[0]?.contributions).toHaveLength(600);
+      const recent = chat.task("goal");
+      expect(recent.assignments).toHaveLength(100);
+      expect(recent.hasEarlier).toBe(true);
+      const full = chat.task("goal", 600);
+      expect(full.assignments).toHaveLength(600);
+      expect(full.hasEarlier).toBeFalsy();
+      expect(recent.assignments).toEqual(full.assignments.slice(-100));
+      probe.statements.length = 0;
+      const routing = chat.read("routing");
+      expect(routing.reports[0]?.summary).toEqual(overview.reports[0]?.summary);
+      expect(probe.statements).not.toContain(sql);
+    } finally { await fixture.close(); }
+  });
+
   it("filters persisted compiler caches before counting and paging without rewriting manifests", async () => {
     const fixture = await setup(0);
     const paths = ["target/debug/incremental/run/cache.lock", "native/target/release/deps/lib.rlib", "target/.rustc_info.json", "build.tsbuildinfo", ".gitignore", "Cargo.lock", "reports/report.md", "target/release/bundle/app.msi"];

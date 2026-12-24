@@ -91,3 +91,51 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     }
   } finally { await application.close(); }
 });
+
+test("AC-63 the schedule run opens its saved instructions in the group without the scheduler command", async () => {
+  test.setTimeout(90_000);
+  const app = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } });
+  try {
+    expect(await app.evaluate(({ app }) => app.getPath("userData"))).toContain("joi-e2e");
+    const page = await app.firstWindow();
+    await setDesktopTestLocale(page, "zh-CN");
+    await page.setViewportSize({ width: 1360, height: 860 });
+    await enterDesktop(page);
+    const creating = page.waitForResponse(response =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/desktop-chat");
+    await createRoom(page, "项目跟进");
+    const { workbenchId } = await (await creating).json() as { workbenchId: string };
+    await expect.poll(() => page.evaluate(async id => {
+      const response = await fetch("/api/v1/workbenches/" + encodeURIComponent(id));
+      return (await response.json() as { workspace?: { status: string } }).workspace?.status;
+    }, workbenchId), { timeout: 30_000 }).toBe("READY");
+    await feature(page, "定时任务");
+    const name = "每日待办整理";
+    const prompt = "检查本周的待办事项，按负责人和截止日期整理。优先列出即将到期的事项。";
+    await page.getByRole("button", { name: "新建定时任务", exact: true }).click();
+    await page.locator('.automation-editor select[name="workbenchId"]').selectOption(workbenchId);
+    await page.getByLabel("名称", { exact: true }).fill(name);
+    await page.getByLabel("提示词", { exact: true }).fill(prompt);
+    await expect(page.locator(".automation-preview li")).toHaveCount(5);
+    const saving = page.waitForResponse(response =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/automations");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    expect((await saving).status()).toBe(201);
+    const row = page.locator(".scheduled-item").filter({ hasText: name });
+    await row.locator("button.row").click();
+    const started = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/run-now"));
+    await row.getByRole("button", { name: "立即执行", exact: true }).click();
+    expect((await started).ok()).toBe(true);
+    await page.reload();
+    await page.locator("#groups .group").filter({ hasText: "项目跟进" }).click();
+    const request = page.locator("#stream .mine .bubble").first();
+    await expect(request).toContainText(prompt);
+    await expect(request.locator("small")).toHaveText("定时任务 · " + name);
+    await expect(page.locator(".flow-tab[aria-selected=true]")).toHaveText(name);
+    await expect(page.locator("#drawer .goal-heading")).toContainText(name);
+    await expect(page.locator(".desktop-ui")).not.toContainText(/Execute Routine|routineId=/u);
+    await page.screenshot({ path: "tmp/desktop-review/desktop-schedule.png", animations: "disabled" });
+  } finally {
+    await app.close();
+  }
+});

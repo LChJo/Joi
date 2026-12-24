@@ -14,6 +14,14 @@
 | RUN-06 | 显式直接回答持久化报 SQLite 275，工具允许 64,000 字符，旧表限 4,100 | 新目标和保留缺口后重开的目标都能完整保存 64,000 字符，历史只发布一次。升级保留原行、非空检查、外键、唯一性和触发器。 |
 | RUN-07 | 定时重开后派发因来源引用无效被拒，29 次工具调用未生成计划，最终空结算 | Pi 保留派发纠错状态和原因。协调器只接受与当前回合数据库计划匹配的派发回执。无计划的明确拒绝可使用本回合已有的一次结果纠错，耗尽后保留派发原因。纠正成功只创建一份计划和对应的发件箱记录。 |
 
+### RUN-02 长任务续聊
+
+- 存储完整需求、版本和可信输入。临时的未处理提示、工具说明和显示长度都不能阻止确认输入。规划用的需求区达到 8,000 个 Unicode 码点时，将相同的种类、范围、必选性、期限和验收权限提取为字典。每行保留独立 ID、原文、交付目标和已有的来源引用。只采用较短的表示。压完仍长时，给规划的必选要求保持完整，不循环压缩。可选项和复核证据沿用分页读取。
+- 8,000 沿用[复核需求区预算](joi-review-evidence-spec.md)。[OpenAI](https://developers.openai.com/api/docs/guides/compaction) 和 [Claude](https://platform.claude.com/docs/en/build-with-claude/compaction) 的上下文压缩依据 token 用量触发。[DeepSeek 的估算](https://api-docs.deepseek.com/zh-cn/quick_start/token_usage/)中，8,000 个纯英文字符约为 2,400 token，纯中文字符约为 4,800 token。该数值仅用于估算需求区开销。不同模型的实际窗口和会话压缩由 [Pi SDK](pi-session-ownership-spec.md) 管理。需求区压缩不额外调用模型，也不改写会话。
+- 每轮复用未变化的需求展示，伙伴名单和项目事实继续刷新。诊断事件 `joi.requirements.compaction` 只记轮次标识、条数和分页前的压缩输入、输出字符数。
+- 已绑定群聊跳过全群路由。历史已完成且只有一条完整、未处理、未指定伙伴的桌面续聊时，优先给出已有结论、伙伴与可回读的结果引用。Joi 判断是否属于同一目标、权限和交付约束下的一次复做。只有模型明确选择 `work_dispatch.repeatOwnerKey` 时，宿主才用当前整条输入登记一次性操作并绑定唯一负责的工作。历史操作与一次性授权不自动复用。
+- 变更要求、长输入、定时执行、插话、附件、指定伙伴或尚有在途工作走原有流程。新输入抵达或需求已改变时，旧回执失效。分发失败后检查已登记的操作和实际归属，未分配的操作可以修正后再提交。已执行或撤回的操作不可重复派发。具体失败原因保留在 Joi 对话卡，用户可以重试或说明变更。
+
 ## 状态责任
 
 JoiTask 持有目标，驱动完成或确认停止后释放。复核涉及执行时由 Work 编排检查范围、权限和租约，结果归入同一目标。存在真实权限或用户判断缺口时由原有问题卡处理。证据完整时沿原验收路径完成。无法证明历史操作安全时保留隔离并核对现状，恢复按钮不代表外部授权。
@@ -29,7 +37,7 @@ JoiTask 持有目标，驱动完成或确认停止后释放。复核涉及执行
 | 场景 | 回归入口 |
 |---|---|
 | RUN-01 | [执行位和取消](../tests/unit/joi-task-component.test.ts) · [真实复核入队](../tests/integration/sqlite-joi-harness-repository.test.ts) |
-| RUN-02 | [引用和契约](../tests/integration/goal-requirements.test.ts) · [同回合纠错与回滚](../tests/unit/joi-coordinator-rollback.test.ts) |
+| RUN-02 | [引用和契约](../tests/integration/goal-requirements.test.ts) · [同回合纠错与回滚](../tests/unit/joi-coordinator-rollback.test.ts) · [压缩边界](../tests/unit/joi-review-requirements-budget.test.ts) · [续聊与重试](../tests/integration/joi-pending-requirements-failure.test.ts) · [历史读取](../tests/integration/joi-continuation-context.test.ts) |
 | RUN-03 | [复核职责](../tests/unit/joi-harness-review-body.test.ts) · [SDK 拒绝和有界恢复](../tests/integration/joi-review-schema-recovery.test.ts) |
 | RUN-04 | [证据范围、历史重开和新周期](../tests/integration/semantic-synthesis-state.test.ts) |
 | RUN-05 | [复核上下文和重放](../tests/unit/joi-review-replay.test.ts) · [首页](../tests/renderer/joi-home-single-entry.test.tsx) · [进度详情](../tests/renderer/joi-goal-progress.test.tsx) |

@@ -1,5 +1,5 @@
 import { bindWorkspaceRoot } from "./sqlite-workbench-workspace-repository.js";
-import { conclusionPreview } from "../../../shared/desktop-chat.js";
+import { CHAT_CARD_PAGE, conclusionPreview } from "../../../shared/desktop-chat.js";
 import { draftFiles, sourceFiles } from "./sqlite-chat-attachments.js";
 import { listUserQuestionsInTransaction } from "./sqlite-user-question-store.js";
 import { existing, insertReceipt } from "./sqlite-chat-receipts.js";
@@ -22,13 +22,23 @@ import {
 import type { ChatRecord, DesktopChatStore, GroupContext, PendingTitle } from "../../application/ports/desktop-chat.js";
 import { DomainError } from "../../domain/errors.js";
 import { insertWorkbench } from "./legacy-life-store-adapter.js";
-import { dismissGoal } from "./sqlite-joi-inbox-repository.js";
+import { prepareGoalDismissal } from "./sqlite-joi-inbox-repository.js";
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 
 const string = (value: unknown) => (typeof value === "string" ? stripPathRedactions(safe(value)) : "");
 const ids = (value: unknown) => (typeof value === "string" ? (JSON.parse(value) as string[]) : []);
 const busy = () => new DomainError("workbench_busy", "Some tasks are still running. Stop them before deleting this group.");
 const root = joiUserGoalRootSql("i");
+
+// AC-63 freezes the creating instruction as name：prompt. A continuation can change automation_routine_id.
+const routineRequest = `COALESCE(i.automation_goal_title, CASE
+  WHEN i.idempotency_key GLOB 'automation:*' AND i.body GLOB 'Execute Routine once. routineId=*' THEN '' END)`;
+
+function routineSummary(snapshot: unknown): Pick<ChatGoal, "routine"> {
+  if (typeof snapshot !== "string") return {};
+  const name = string(snapshot.split("：", 1)[0]).trim();
+  return { routine: name ? { name } : {} };
+}
 
 /** Assign each authoritative delivery to the first published result that could include it.
  * A stable work-result ID keeps files tied to the original Work root even after the goal reopens. */
@@ -41,12 +51,14 @@ function associateDeliveries(db: DatabaseSync, reports: ChatReport[]) {
     report.contributions = [];
     byGoal.set(report.goalId, goal);
   }
+  // Each work ID must probe its own deliveries, even when a group has years of history.
   const rows = db
     .prepare(
       `SELECT w.input_id,w.title,r.result_id,r.created_at,substr(r.summary,1,400) AS summary,
       p.partner_id,p.display_name,EXISTS(SELECT 1 FROM work_result_artifact_index a
         WHERE a.result_id=r.result_id AND a.mime_type<>'inode/directory') AS has_files
-    FROM work_results r JOIN work_items w ON w.work_id=r.work_id AND w.workbench_id=r.workbench_id
+    FROM work_results r INDEXED BY idx_work_results_authoritative_work_created
+    JOIN work_items w ON w.work_id=r.work_id AND w.workbench_id=r.workbench_id
     JOIN partner_revisions p ON p.partner_revision_id=r.partner_revision_id
     JOIN joi_inbox_messages i ON i.input_id=w.input_id
     WHERE r.is_authoritative=1 AND r.is_late=0 AND r.status='COMPLETED' AND i.dismissed_at IS NULL AND ${root}
@@ -70,7 +82,7 @@ function associateDeliveries(db: DatabaseSync, reports: ChatReport[]) {
   }
 }
 
-function overview(db: DatabaseSync, view?: "groups"): DesktopChatDto {
+function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { deliveryMs: number }): DesktopChatDto {
   const members = new Map<string, Set<string>>();
   const participants = new Map<string, Set<string>>();
   const include = (map: Map<string, Set<string>>, key: string, id: string) => {
@@ -131,6 +143,7 @@ function overview(db: DatabaseSync, view?: "groups"): DesktopChatDto {
   const goals: ChatGoal[] = db
     .prepare(
       `SELECT i.input_id,i.workbench_id,i.created_at,i.archived_at,t.title,t.archived,
+      substr(${routineRequest},1,121) AS routine_title,
       t.title IS NULL AND t.receipt_id IS NOT NULL AS title_pending
     FROM joi_inbox_messages i LEFT JOIN desktop_tasks t ON t.goal_id=i.input_id
     WHERE ${root} AND i.dismissed_at IS NULL AND i.workbench_id IS NOT NULL ORDER BY i.created_at, i.input_id`,
@@ -145,6 +158,7 @@ function overview(db: DatabaseSync, view?: "groups"): DesktopChatDto {
       ...(r.archived_at ? { hostArchived: true } : {}),
       ...(r.title ? { title: string(r.title) } : {}),
       ...(r.title_pending === 1 ? { titlePending: true as const } : {}),
+      ...routineSummary(r.routine_title),
     }));
   const totals = new Map<string, number>();
   for (const row of db
@@ -170,7 +184,11 @@ function overview(db: DatabaseSync, view?: "groups"): DesktopChatDto {
       version: Number(r.revision),
       completedAt: String(r.completed_at),
     }));
-  associateDeliveries(db, reports);
+  if (view !== "routing") {
+    const start = performance.now();
+    associateDeliveries(db, reports);
+    if (timings) timings.deliveryMs = performance.now() - start;
+  }
   const visibleGoals = new Set(goals.map((goal) => goal.goalId));
   const visibleGroups = new Set(groups.map((group) => group.workbenchId));
   const messages = db
@@ -206,7 +224,8 @@ function overview(db: DatabaseSync, view?: "groups"): DesktopChatDto {
   return { groups, goals, messages, reports };
 }
 
-function assignments(db: DatabaseSync, goalId: string): ChatAssignment[] {
+function assignments(db: DatabaseSync, goalId: string, cards: number): ChatAssignment[] {
+  // Retain active owners for questions and @ mentions, including long-running parallel work.
   const rows = db
     .prepare(
       `SELECT w.work_id,w.created_at,w.updated_at,w.title,w.status,w.planned_layer,
@@ -225,9 +244,12 @@ function assignments(db: DatabaseSync, goalId: string): ChatAssignment[] {
       ((s.backing_kind='LOCAL_INSTANCE' AND s.backing_id=a.instance_id) OR (s.backing_kind='A2A_RUN' AND s.backing_id=r.run_id))
     LEFT JOIN local_work_execution e ON e.dispatch_attempt_id=a.dispatch_attempt_id
     LEFT JOIN partner_run_supervision sup ON sup.dispatch_attempt_id=a.dispatch_attempt_id
-    WHERE w.input_id=? ORDER BY w.created_at,w.rowid`,
+    WHERE w.rowid IN (
+      SELECT rowid FROM (SELECT rowid FROM work_items WHERE input_id=? ORDER BY created_at DESC,rowid DESC LIMIT ?)
+      UNION SELECT rowid FROM work_items WHERE input_id=? AND status IN ('PLANNED','READY','RUNNING','WAITING')
+    ) ORDER BY w.created_at,w.rowid`,
     )
-    .all(goalId);
+    .all(goalId, cards, goalId);
   const recent = db.prepare(`SELECT text,sequence FROM workbench_agent_conversation_entries WHERE agent_id=? AND run_id=?
     AND kind='MARKDOWN' AND role='AGENT' AND text IS NOT NULL ORDER BY sequence DESC LIMIT 2`);
   return rows.map((r) => {
@@ -253,9 +275,10 @@ function assignments(db: DatabaseSync, goalId: string): ChatAssignment[] {
   });
 }
 
-function detail(db: DatabaseSync, goalId: string): ChatTaskDetail {
+function detail(db: DatabaseSync, goalId: string, cards: number): ChatTaskDetail {
   const goal = db
-    .prepare(`SELECT i.body,i.created_at FROM joi_inbox_messages i WHERE i.input_id=? AND ${root} AND i.dismissed_at IS NULL`)
+    .prepare(`SELECT COALESCE(${routineRequest},i.body) AS original FROM joi_inbox_messages i
+      WHERE i.input_id=? AND ${root} AND i.dismissed_at IS NULL`)
     .get(goalId);
   if (!goal) throw new DomainError("goal_not_found", "Task not found.");
   const files = db
@@ -265,7 +288,8 @@ function detail(db: DatabaseSync, goalId: string): ChatTaskDetail {
     )
     .all(goalId)
     .map((row) => string(row.filename));
-  const jobs = assignments(db, goalId);
+  const jobs = assignments(db, goalId, cards);
+  const earlierWork = jobs.length >= cards && db.prepare("SELECT 1 FROM work_items WHERE input_id=? LIMIT 1 OFFSET ?").get(goalId, cards) !== undefined;
   const questions = listUserQuestionsInTransaction(db, { kind: "GOAL", id: goalId });
   const active = questions.find((q) => q.status === "ACTIVE");
   if (active?.workId && active.runId) {
@@ -287,21 +311,23 @@ function detail(db: DatabaseSync, goalId: string): ChatTaskDetail {
       },
     ];
   });
-  const continuations = db
+  const rounds = db
     .prepare(
       `SELECT c.source_revision,c.created_at,c.partner_id,s.body FROM desktop_continuations c
     JOIN joi_goal_requirement_sources s ON s.goal_input_id=c.goal_id AND s.source_revision=c.source_revision
-    WHERE c.goal_id=? ORDER BY c.source_revision`,
+    WHERE c.goal_id=? ORDER BY c.source_revision DESC LIMIT ?`,
     )
-    .all(goalId)
-    .map((row) => ({
+    .all(goalId, cards + 1);
+  const continuations = rounds.slice(0, cards).reverse().map((row) => ({
       id: String(row.source_revision),
       at: String(row.created_at),
       text: string(row.body),
       files: sourceFiles(db, goalId, Number(row.source_revision)).map((file) => file.name),
       ...(typeof row.partner_id === "string" ? { partnerId: row.partner_id } : {}),
     }));
-  return { goalId, original: string(goal.body), files, assignments: jobs, answers, continuations };
+  const hasEarlier = earlierWork || rounds.length > cards || answers.length > cards;
+  return { goalId, original: string(goal.original), files, assignments: jobs, answers: answers.slice(-cards), continuations,
+    ...(hasEarlier ? { hasEarlier } : {}) };
 }
 
 function removeGroup(db: DatabaseSync, workbenchId: string, now: string) {
@@ -318,7 +344,10 @@ function removeGroup(db: DatabaseSync, workbenchId: string, now: string) {
   const rows = db
     .prepare(`SELECT i.input_id FROM joi_inbox_messages i WHERE i.workbench_id=? AND ${root} AND i.dismissed_at IS NULL`)
     .all(workbenchId);
-  for (const row of rows) if (!dismissGoal(db, String(row.input_id), now, true)) throw busy();
+  if (rows.length) {
+    const dismiss = prepareGoalDismissal(db, now, { keepSchedule: true });
+    for (const row of rows) if (!dismiss(String(row.input_id))) throw busy();
+  }
   db.prepare("UPDATE conversations SET deleted_at=? WHERE workbench_id=? AND deleted_at IS NULL").run(now, workbenchId);
   db.prepare("UPDATE joi_automations SET enabled=0,updated_at=? WHERE workbench_id=? AND deleted_at IS NULL").run(
     now,
@@ -326,6 +355,15 @@ function removeGroup(db: DatabaseSync, workbenchId: string, now: string) {
   );
   db.prepare("UPDATE workbenches SET status='ARCHIVED',updated_at=? WHERE workbench_id=?").run(now, workbenchId);
   db.prepare("UPDATE desktop_groups SET deleted_at=? WHERE workbench_id=?").run(now, workbenchId);
+}
+
+function managedTask(db: DatabaseSync, workbenchId: string, goalId: string) {
+  const row = db
+    .prepare(`SELECT i.archived_at FROM joi_inbox_messages i
+      WHERE i.input_id=? AND i.workbench_id=? AND i.dismissed_at IS NULL AND ${root}`)
+    .get(goalId, workbenchId);
+  if (!row) throw new DomainError("goal_not_found", "Task not found.");
+  return row;
 }
 
 function manage(db: DatabaseSync, change: ChatManagement, now: string) {
@@ -338,16 +376,10 @@ function manage(db: DatabaseSync, change: ChatManagement, now: string) {
     .get(workbenchId);
   if (!group) throw new DomainError("workbench_not_found", "Group not found.");
   if (goalId !== undefined) {
-    if (
-      !db
-        .prepare(
-          `SELECT 1 FROM joi_inbox_messages i WHERE i.input_id=? AND i.workbench_id=? AND i.dismissed_at IS NULL AND ${root}`,
-        )
-        .get(goalId, workbenchId)
-    )
-      throw new DomainError("goal_not_found", "Task not found.");
+    managedTask(db, workbenchId, goalId);
     if (action === "delete") {
-      if (!dismissGoal(db, goalId, now, true)) throw new DomainError("joi_dismiss_unavailable", "Task is not ready for removal.");
+      const dismiss = prepareGoalDismissal(db, now, { keepSchedule: true });
+      if (!dismiss(goalId)) throw new DomainError("joi_dismiss_unavailable", "Task is not ready for removal.");
       return;
     }
     db.prepare("INSERT OR IGNORE INTO desktop_tasks(goal_id) VALUES (?)").run(goalId);
@@ -441,8 +473,8 @@ function saveTitle(db: DatabaseSync, source: PendingTitle, title: string) {
 
 export class SqliteDesktopChat implements DesktopChatStore {
   constructor(private readonly database: { transaction<T>(operation: (db: DatabaseSync) => T): T }) {}
-  read(view?: "groups") {
-    return this.database.transaction((db) => overview(db, view));
+  read(view?: "groups" | "routing", timings?: { deliveryMs: number }) {
+    return this.database.transaction((db) => overview(db, view, timings));
   }
   draftFiles(ids: string[]) {
     return this.database.transaction((db) => draftFiles(db, ids));
@@ -462,8 +494,11 @@ export class SqliteDesktopChat implements DesktopChatStore {
       return { goalId, workResultId, workId: String(row.work_id), runId: String(row.run_id), body: string(row.body) };
     });
   }
-  task(goalId: string) {
-    return this.database.transaction((db) => detail(db, goalId));
+  task(goalId: string, cards = CHAT_CARD_PAGE) {
+    return this.database.transaction((db) => detail(db, goalId, cards));
+  }
+  isHostArchived(workbenchId: string, goalId: string) {
+    return this.database.transaction((db) => managedTask(db, workbenchId, goalId).archived_at !== null);
   }
   manage(change: ChatManagement, now: string) {
     this.database.transaction((db) => manage(db, change, now));

@@ -1,8 +1,8 @@
 import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DigitalLifeApi } from "./api";
 import type { WorkbenchArtifactDto } from "../shared/joi";
-import type { GoalArtifactPageDto } from "../shared/goal-artifacts";
+import { reportFileKey } from "./report-file-cache";
 import { ArtifactRow } from "./ArtifactRow";
 import type { ChatReport } from "../shared/desktop-chat";
 import { t } from "./i18n";
@@ -11,17 +11,19 @@ import { Face, Badge } from "./ChatIdentity";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { ResultExportMenu } from "./ResultExportMenu";
 import { useDesk } from "./useDesktopChat";
+import { useHorizontalSelection } from "./useHorizontalSelection";
 
 export function ReportBasis({ report }: { report: ChatReport }) {
-  const entries = report.contributions?.filter((item) => item.name && (item.summary || item.title));
-  if (!entries?.length) return null;
+  const [expanded, setExpanded] = useState(false);
+  const entries = report.contributions;
+  if (!entries?.some(item => item.name && (item.summary || item.title))) return null;
   return (
-    <details className="joi-decision">
-      <summary>
+    <details className="joi-decision" onToggle={event => setExpanded(event.currentTarget.open)}>
+      <summary onClick={() => setExpanded(!expanded)}>
         {t("desk.reportBasis")}
         <CaretDownIcon />
       </summary>
-      {entries.map((item, i) => (
+      {expanded && entries.map((item, i) => item.name && (item.summary || item.title) && (
         <p key={i}>
           <strong>{item.name}</strong> · {item.summary || item.title}
         </p>
@@ -52,65 +54,81 @@ function ReportFile({ goalId, workbenchId, file }: { goalId: string; workbenchId
   );
 }
 
-/** Pages are tied to a published version, including while another round of this task runs. */
-export function ReportFiles({ report, workbenchId }: { report: ChatReport; workbenchId: string }) {
-  const { api } = useDesk();
-  const [cursors, move] = useState<string[]>([]);
-  const [attempt, retry] = useState(0);
-  const [data, loaded] = useState<{ cursor?: string; page?: GoalArtifactPageDto }>();
-  const cursor = cursors.at(-1);
-  const { goalId, resultId, hasFiles } = report;
+interface ReportFilesProps {
+  report: ChatReport;
+  workbenchId: string;
+  defer?: boolean;
+}
+
+export function ReportFiles(props: ReportFilesProps) {
+  if (!props.report.hasFiles || !props.report.resultId) return null;
+  const publication = reportFileKey(props.workbenchId, props.report);
+  return <PublishedFiles key={publication} publication={publication} {...props} />;
+}
+
+function PublishedFiles({ publication, report, workbenchId, defer }: ReportFilesProps & { publication: string }) {
+  const { reportFiles } = useDesk();
+  const { goalId, resultId } = report;
+  const surface = defer ? "timeline" : "drawer";
+  const [current, show] = useState(() => reportFiles.resume(publication, surface));
+  const [target, move] = useState<string[] | null>(() => current ? null : []);
+  const [failed, fail] = useState(false);
+  const marker = useRef<HTMLSpanElement>(null);
+  // A restored page must contribute its height before the timeline restores the scroll position.
+  const [visible, reveal] = useState(!!current || !defer || typeof IntersectionObserver === "undefined");
   useEffect(() => {
-    if (!hasFiles || !resultId) return;
+    if (!marker.current || visible) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect();
+        reveal(true);
+      }
+    }, { root: marker.current.closest("#stream"), rootMargin: "250px 0px" });
+    observer.observe(marker.current);
+    return () => observer.disconnect();
+  }, [visible]);
+  useEffect(() => {
+    if (!visible || !target || failed) return;
     let alive = true;
-    const key = cursor === undefined ? {} : { cursor };
-    void api
-      .joiGoalArtifacts(goalId, { resultId, ...key })
-      .then((page) => {
-        if (alive) loaded({ ...key, page });
+    void reportFiles.read(publication, goalId, resultId, target.at(-1))
+      .then(page => {
+        if (!alive) return;
+        reportFiles.remember(publication, surface, target, page);
+        show({ page, cursors: target });
+        move(null);
       })
       .catch(() => {
-        if (alive) loaded(key);
+        if (alive) fail(true);
       });
-    return () => {
-      alive = false;
-    };
-  }, [api, hasFiles, resultId, goalId, cursor, attempt]);
-  if (!hasFiles || !resultId || !data || cursor !== data.cursor) return null;
-  const { page } = data;
-  if (!page)
-    return (
-      <span role="alert" className="file-warning">
-        {t("home.artifactPageFailed")}
-        <button
-          className="link"
-          type="button"
-          onClick={() => {
-            loaded(undefined);
-            retry((n) => n + 1);
-          }}
-        >
-          {t("common.retry")}
-        </button>
-        {cursor && (
-          <button className="link" type="button" onClick={() => move([])}>
-            {t("common.previousPage")}
-          </button>
-        )}
-      </span>
-    );
-  const next = page.nextCursor;
+    return () => { alive = false; };
+  }, [visible, target, failed, reportFiles, publication, goalId, resultId, surface]);
+  if (!visible) return <span aria-hidden="true" ref={marker} />;
+  if (!current && !failed) return null;
+  const cursors = current?.cursors ?? [];
+  const next = current?.page.nextCursor;
+  const navigate = (path: string[]) => {
+    fail(false);
+    move(path);
+  };
   return (
-    <div className="report-files">
-      {page.items.map((file) => (
+    <div className="report-files" aria-busy={!!target && !failed}>
+      {current?.page.items.map((file) => (
         <ReportFile key={file.artifactId ?? file.name} file={file} goalId={goalId} workbenchId={workbenchId} />
       ))}
-      {(cursor ?? next) && (
+      {failed && (
+        <span role="alert" className="file-warning">
+          {t("home.artifactPageFailed")}
+          <button className="link" type="button" onClick={() => fail(false)}>
+            {t("common.retry")}
+          </button>
+        </span>
+      )}
+      {(cursors.length > 0 || next) && (
         <div className="actions report-pager">
-          <button type="button" className="link" disabled={!cursor} onClick={() => move(cursors.slice(0, -1))}>
+          <button type="button" className="link" disabled={!cursors.length} onClick={() => navigate(cursors.slice(0, -1))}>
             {t("common.previousPage")}
           </button>
-          <button type="button" className="link" disabled={!next} onClick={() => next && move([...cursors, next])}>
+          <button type="button" className="link" disabled={!next} onClick={() => next && navigate([...cursors, next])}>
             {t("common.nextPage")}
           </button>
         </div>
@@ -258,6 +276,33 @@ function useReport(task: DeskTask, report: ChatReport) {
       refresh((n) => n + 1);
     },
   };
+}
+
+const REPORT_VERSION_COUNT = 99;
+
+export function ReportVersions({ reports, selected, onSelect }: {
+  reports: ChatReport[];
+  selected: ChatReport;
+  onSelect: (report: ChatReport) => void;
+}) {
+  const strip = useHorizontalSelection<HTMLDivElement>(selected.resultId, reports.length);
+  if (reports.length < 2) return null;
+  // The conversation and continuation target use the full chronological history.
+  const recent = reports.slice(-REPORT_VERSION_COUNT).reverse();
+  return (
+    <div className="tabs report-versions" ref={strip} role="group" aria-label={t("desk.reportName")}>
+      {recent.map(version => (
+        <button
+          type="button"
+          key={version.resultId}
+          aria-pressed={version.resultId === selected.resultId}
+          onClick={() => onSelect(version)}
+        >
+          v{version.version}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export function ReportContent({ task, report, children }: { task: DeskTask; report: ChatReport; children?: ReactNode }) {

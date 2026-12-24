@@ -121,7 +121,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       store: database.store,
     });
     const vault = desktop.vault;
-    homeFeedReader = new WorkerHomeFeedRepository(databasePath);
+    homeFeedReader = new WorkerHomeFeedRepository(databasePath, undefined, runtimeDiagnostics);
     const pid = String(process.pid);
     const localDispatchCapacity=new LocalDispatchCapacityController();
     const persistence = wirePersistence({ clock, database, pid, userDataDirectory,capacity: localDispatchCapacity,
@@ -273,6 +273,8 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       resultExports: runtimeStack.resultExports,
       joiAttachments: joiStack.joiAttachmentStorage,
       desktopChat: joiStack.desktopChat,
+      desktopOverview: homeFeedReader,
+      runtimeDiagnostics,
       joiInbox: joiStack.joiInbox,
       evolution: joiStack.evolution,
       evolutionDryRun: joiStack.evolutionDryRun,

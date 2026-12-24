@@ -6,15 +6,22 @@ import type { ChatMessage } from "../shared/desktop-chat";
 import type { AnswerUserQuestionInput, UserQuestionDto, UserQuestionOption } from "../shared/user-questions";
 import type { JoiGoalCardDto } from "../shared/joi";
 import { Badge, Face, JoiArt } from "./ChatIdentity";
+import { visibleMessageText } from "./desktop-tasks";
 import { CancelInputButton, ClarificationActions } from "./JoiHome";
 import { UserQuestionCard } from "./UserQuestionCard";
 import { t } from "./i18n";
+import { expressions, type Activity } from "./joi-activity";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { useDesk, type Desk, type PendingChoice } from "./useDesktopChat";
 
-export function JoiTurn({ children, label, ready }: { children: ReactNode; label?: string; ready?: boolean }) {
+export function JoiTurn({ children, label, ready, mood }: {
+  children: ReactNode;
+  label?: ReactNode;
+  ready?: boolean;
+  mood?: "thinking" | "waiting" | "reading";
+}) {
   const { group, home } = useDesk();
-  const face = <JoiArt size={28} mood={ready ? "ready" : "idle"} />;
+  const face = <JoiArt size={mood ? 38 : 28} mood={mood ?? (ready ? "ready" : "idle")} />;
   const subtitle = label && <small>{label}</small>;
   return (
     <div className={"incoming joi-turn " + (group ? "group-turn" : "home-turn")}>
@@ -30,12 +37,26 @@ export function JoiTurn({ children, label, ready }: { children: ReactNode; label
   );
 }
 
+export function JoiActivity({ activity }: { activity: Activity }) {
+  const [mood, key] = expressions[activity];
+  return (
+    <JoiTurn mood={mood}>
+      <div className="bubble joi-activity" role="status">
+        <span>{t(key)}</span>
+        <span aria-hidden="true" className="activity-dots"><i /><i /><i /></span>
+      </div>
+    </JoiTurn>
+  );
+}
+
 export function Mine({ children, note }: { children: ReactNode; note?: string }) {
+  const content = typeof children === "string" ? visibleMessageText(children) : children;
+  if (!content) return null;
   return (
     <div className="mine">
       <div className="bubble">
         {note && <small>{note}</small>}
-        {children}
+        {content}
       </div>
     </div>
   );

@@ -89,8 +89,8 @@ export class DesktopChatService {
   conclusion(goalId: string, workResultId: string) {
     return this.deps.store.conclusion(goalId, workResultId);
   }
-  task(goalId: string) {
-    return this.deps.store.task(goalId);
+  task(goalId: string, cards?: number) {
+    return this.deps.store.task(goalId, cards);
   }
 
   #name(source: PendingTitle): Promise<void> {
@@ -133,12 +133,8 @@ export class DesktopChatService {
     if (change.action === "members" || change.action === "invite") await this.#checkMembers(change.partnerIds ?? []);
     if (change.action === "rename" && !validName(change.name))
       throw new DomainError("workbench_name_invalid", "The name is invalid.");
-    if (change.goalId !== undefined) {
-      const goal = this.read().goals.find((item) => item.goalId === change.goalId && item.workbenchId === change.workbenchId);
-      if (!goal) throw new DomainError("goal_not_found", "Task not found.");
-      if (change.action === "restore" && goal.archived) {
-        if (goal.hostArchived) await this.deps.inbox.unarchive({ inputId: change.goalId });
-      }
+    if (change.action === "restore" && change.goalId !== undefined && this.deps.store.isHostArchived(change.workbenchId, change.goalId)) {
+      await this.deps.inbox.unarchive({ inputId: change.goalId });
     }
     this.deps.store.manage(change, this.deps.clock.now().toISOString());
   }
@@ -180,7 +176,7 @@ export class DesktopChatService {
   }
   async #send(command: ChatCommand): Promise<ChatMessage> {
     const { store, model, clock, partners } = this.deps;
-    const snapshot = this.read();
+    const snapshot = this.deps.store.read("routing");
     const groups = snapshot.groups.filter((g) => !g.archived);
     const createdAt = clock.now().toISOString();
     const base = {
@@ -353,7 +349,7 @@ export class DesktopChatService {
           { kind: "createGroup", groupTitle: scene.title, scope: scene.hint, partnerIds: needed },
           needed,
         ));
-      group = this.#target(this.read().groups, created.workbenchId);
+      group = this.#target(this.read("groups").groups, created.workbenchId);
     }
     const deliverables = splitRequests(command.text, decision.deliverables);
     if (!group)

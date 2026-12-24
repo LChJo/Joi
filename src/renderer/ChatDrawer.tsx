@@ -1,7 +1,9 @@
 import {
   ArrowLeftIcon,
   ArrowUpIcon,
+  CaretDownIcon,
   CaretRightIcon,
+  ClockCounterClockwiseIcon,
   FolderOpenIcon,
   PencilSimpleIcon,
   SparkleIcon,
@@ -10,10 +12,10 @@ import {
 } from "@phosphor-icons/react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChatAssignment, ChatGroup, ChatReport } from "../shared/desktop-chat";
-import type { WorkbenchAgentStatusDto, WorkbenchDetailDto } from "../shared/joi";
-import { starterRoleFor, starterRoles } from "../shared/starter-scenes";
+import type { WorkbenchAgentStatusDto, WorkbenchDetailDto, WorkspaceWaitDto } from "../shared/joi";
+import { starterRoleFor } from "../shared/starter-scenes";
 import { FileRowLabel } from "./ArtifactRow";
-import { MemberResult, ReportContent } from "./ChatReportDetails";
+import { MemberResult, ReportContent, ReportVersions } from "./ChatReportDetails";
 import { Choices } from "./ChatComposer";
 import { mention, useChatSend } from "./useChatSend";
 import { Badge, Blank, Face, GroupFace, JoiArt, Row } from "./ChatIdentity";
@@ -23,23 +25,26 @@ import {
   activeSections,
   activeTask,
   assignmentState,
+  workTitlePreview,
   completedTask,
   memberQuestionOwner,
   emptyDraft,
   groupMembers,
   groupPurpose,
   suggestedDirectory,
+  taskRequestText,
   type DeskTask,
 } from "./desktop-tasks";
 import { ConversationWorkspace } from "./ConversationWorkspace";
 import { WorkbenchEvolutionPanel } from "./EvolutionSettings";
 import { AgentMessageStream } from "./JoiHome";
 import { WorkspaceWait } from "./WorkspaceWait";
-import { SplitHandle } from "./SplitHandle";
+import { ChatPanel } from "./SplitHandle";
 import { SafeMarkdown } from "./SafeMarkdown";
-import { useDesk } from "./useDesktopChat";
+import { useDesk, useEditorDraft } from "./useDesktopChat";
 import { t } from "./i18n";
 import { submitComposerOnEnter } from "./composer-keyboard";
+import "./goal-plan.css";
 
 function Heading({ children, onBack }: { children: ReactNode; onBack?: () => void }) {
   const { back, closePanel } = useDesk();
@@ -108,8 +113,42 @@ function stages(items: ChatAssignment[]) {
   return [...grouped.entries()].sort(([a], [b]) => a - b).map(([, jobs]) => jobs);
 }
 
-function Plan({ jobs }: { jobs: ChatAssignment[] }) {
+function PlanEntry({ item }: { item: ChatAssignment }) {
   const { setDrawer } = useDesk();
+  const [expanded, setExpanded] = useState(false);
+  const state = assignmentState(item);
+  const name = item.name ?? t("desk.preparing");
+  const long = item.title.length > 28;
+  return (
+    <div className={"plan-entry" + (expanded ? " expanded" : "")}>
+      <button
+        type="button"
+        className={"agent-row" + (state === "preparing" ? " upcoming" : "")}
+        onClick={() => setDrawer({ type: state === "done" ? "conclusion" : "member", assignment: item })}
+      >
+        <span className="plan-lead">
+          {item.partnerId && <Face id={item.partnerId} size={26} state={state} />}
+          <b title={name}>{name}</b>
+          <Badge state={state} />
+        </span>
+        <small title={item.title}>{expanded ? item.title : workTitlePreview(item.title)}</small>
+      </button>
+      {long && (
+        <button
+          type="button"
+          className="plan-more"
+          aria-label={expanded ? t("desk.fold") : t("home.viewDetailsForValue", { p0: name })}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <CaretDownIcon aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Plan({ jobs }: { jobs: ChatAssignment[] }) {
   const rows = stages(jobs);
   return (
     <section className={"work-plan" + (jobs.length === 1 ? " solo" : "")} aria-label={t("desk.arrangement")}>
@@ -120,30 +159,60 @@ function Plan({ jobs }: { jobs: ChatAssignment[] }) {
             className={"plan-stage " + (row.length === 1 ? "single" : row.length > 3 ? "many" : "parallel")}
             style={{ "--columns": row.length } as CSSProperties}
           >
-            {row.map((item) => {
-              const state = assignmentState(item);
-              const next = state === "preparing";
-              return (
-                <button
-                  key={item.workId}
-                  type="button"
-                  className={"agent-row" + (next ? " upcoming" : "")}
-                  onClick={() => setDrawer({ type: state === "done" ? "conclusion" : "member", assignment: item })}
-                >
-                  {item.partnerId && <Face id={item.partnerId} size={34} state={state} />}
-                  <span className="grow">
-                    <b>{item.name ?? t("desk.preparing")}</b>
-                    <small>{item.title}</small>
-                  </span>
-                  <Badge state={state} />
-                </button>
-              );
-            })}
+            {row.map((item) => <PlanEntry key={item.workId} item={item} />)}
           </div>
         </div>
       ))}
     </section>
   );
+}
+
+type WaitingJob = WorkspaceWaitDto & { workId: string };
+
+function WorkspaceQueue({ waits, jobs }: { waits: WaitingJob[]; jobs: ChatAssignment[] }) {
+  const groups = new Map<string, WaitingJob[]>();
+  const titles = new Map(jobs.map((job) => [job.workId, job.title]));
+  // Only identical, fully known blocker sets can safely share a description.
+  for (const wait of waits) {
+    const known = wait.blockerCount === wait.blockers.length && wait.blockerCount > 0;
+    const ids = wait.blockers.map((blocker) => [blocker.kind, blocker.workId].join(":")).sort();
+    const key = JSON.stringify([wait.reason, known ? ids : wait.workId]);
+    const list = groups.get(key) ?? [];
+    list.push(wait);
+    groups.set(key, list);
+  }
+  return Array.from(groups, ([key, entries]) => {
+    entries.sort((a, b) => (a.queuePosition ?? Infinity) - (b.queuePosition ?? Infinity));
+    const first = entries[0];
+    if (!first) return null;
+    const quarantine = first.blockers.some((blocker) => blocker.kind === "QUARANTINE");
+    return (
+      <details className="plan-queue" key={key}>
+        <summary>
+          <span className="queue-heading">
+            <ClockCounterClockwiseIcon aria-hidden />
+            <b>{t(first.reason === "WORKSPACE_WRITE" ? "home.waitingToWrite" : "home.waitingForWorkspaceReadAccess")}</b>
+            <span>{t("desk.queuedCount", { n: entries.length })}</span>
+            <CaretDownIcon className="plan-caret" aria-hidden />
+          </span>
+          {first.blockers.map((blocker) => (
+            <span className="queue-owner" key={blocker.kind + blocker.workId}>
+              {t("home.workspaceBlockedBy", { title: blocker.title ?? t("home.workspaceAnotherTask") })}
+            </span>
+          ))}
+          <span className="queue-release">{t(quarantine ? "home.workspaceQuarantined" : "desk.afterRelease")}</span>
+        </summary>
+        <ol>
+          {entries.map((wait) => (
+            <li key={wait.workId}>
+              {titles.get(wait.workId) && <b>{titles.get(wait.workId)}</b>}
+              <WorkspaceWait wait={wait} detailed grouped />
+            </li>
+          ))}
+        </ol>
+      </details>
+    );
+  });
 }
 
 function Goal() {
@@ -164,24 +233,25 @@ function Goal() {
   const cutoff = task.reports.at(completed ? -2 : -1)?.completedAt;
   const recent = scoped?.task.assignments.filter((item) => !cutoff || item.createdAt > cutoff) ?? [];
   const notes = scoped?.supplements.filter((item) => !cutoff || item.acceptedAt > cutoff) ?? [];
+  const request = scoped?.task.original && taskRequestText(task, scoped.task.original);
+  const description = [objective, question?.question, task.summary, request, task.group.scopeSummary]
+    .find((text) => text?.trim());
   return (
     <div className="drawer-body goal-body" aria-label={t("desk.currentGoal")}>
       <section className="goal-summary">
-        <Badge state={task.state} />
-        <h2>{task.title}</h2>
-        <p>
-          {[objective, question?.question, task.summary, scoped?.task.original, task.group.scopeSummary].find((text) =>
-            text?.trim(),
-          )}
-        </p>
-        {waits.map((wait) => (
-          <p key={wait.workId}>
-            <WorkspaceWait wait={wait} detailed />
-            {!wait.blockers.some((blocker) => blocker.kind === "QUARANTINE") && (
-              <span className="wait-release">{t("desk.afterRelease")}</span>
-            )}
-          </p>
-        ))}
+        <div className="goal-heading">
+          <h2>{task.title}</h2>
+          <Badge state={task.state} />
+        </div>
+        {description && description !== task.title && (description.length > 32 ? (
+          <details className="plan-objective">
+            <summary>
+              <span>{description}</span>
+              <CaretDownIcon className="plan-caret" aria-hidden />
+            </summary>
+          </details>
+        ) : <p>{description}</p>)}
+        {waits.length > 0 && <WorkspaceQueue waits={waits} jobs={recent} />}
         {!waits.length && task.state === "queued" && !!goal?.work.waitingReasons?.length && (
           <p>
             {goal.work.waitingReasons
@@ -296,21 +366,12 @@ function Report({ task, report }: { task: DeskTask; report: ChatReport }) {
     <>
       <Heading>{t("desk.reportName")}</Heading>
       <div className="drawer-body desk-report">
-        {live.reports.length > 1 && (
-          <div className="tabs">
-            {live.reports.map((version) => (
-              <button
-                type="button"
-                key={version.resultId}
-                aria-pressed={version.resultId === report.resultId}
-                onClick={() => setDrawer({ type: "report", task, report: version })}
-              >
-                v{version.version}
-              </button>
-            ))}
-          </div>
-        )}
-        <ReportContent task={live} report={report}>
+        <ReportVersions
+          reports={live.reports}
+          selected={report}
+          onSelect={version => setDrawer({ type: "report", task: live, report: version })}
+        />
+        <ReportContent key={report.resultId} task={live} report={report}>
           <button type="button" className="pill" onClick={toChat}>
             {t(archived ? "desk.viewArchive" : group ? "desk.reportBack" : "desk.enterTask")}
           </button>
@@ -322,7 +383,7 @@ function Report({ task, report }: { task: DeskTask; report: ChatReport }) {
 
 function MemberPane({ assignment, conclusion }: { assignment: ChatAssignment; conclusion: boolean }) {
   const desk = useDesk();
-  const { api, group, scoped, drafts, scope, update, sending } = desk;
+  const { api, group, scoped, scope, update, sending } = desk;
   const { send } = useChatSend();
   const item =
     scoped?.task.assignments.find(
@@ -332,7 +393,7 @@ function MemberPane({ assignment, conclusion }: { assignment: ChatAssignment; co
   const state = assignmentState(item);
   const name = item.name ?? t("desk.preparing");
   const key = "member:" + JSON.stringify([scope, item.workId, item.runId]);
-  const draft = drafts[key] ?? emptyDraft;
+  const draft = useEditorDraft(desk, key);
   const busy = sending.has("member:" + scope + ":" + (partner ?? ""));
   const active = state === "running" && scoped?.task.assignments.includes(item);
   const prepareMention = () => {
@@ -473,7 +534,7 @@ function GroupInfo({ group }: { group: ChatGroup }) {
             key={member.partnerId}
             icon={<Face id={member.partnerId} />}
             title={member.displayName}
-            hint={role ? starterRoles[role][1] : (member.description ?? member.engine)}
+            hint={role ? t(`starters.${role}.duty`) : (member.description ?? member.engine)}
             onClick={() => (job ? setDrawer({ type: "member", assignment: job }) : go("agents"))}
           />
         );
@@ -732,7 +793,7 @@ function Content() {
   const desk = useDesk();
   const { group, panel, api } = desk;
   if (panel.type === "activity") return <Activity />;
-  if (panel.type === "report") return <Report key={panel.report.resultId} task={panel.task} report={panel.report} />;
+  if (panel.type === "report") return <Report key={panel.task.key} task={panel.task} report={panel.report} />;
   if (!group) return null;
   switch (panel.type) {
     case "goal":
@@ -768,19 +829,11 @@ function Content() {
 
 export function ChatDrawer() {
   const desk = useDesk();
-  const { group, sizes, closePanel } = desk;
+  const { group, closePanel } = desk;
   return (
-    <>
-      <button type="button" className="backdrop" aria-label={t("desk.close")} onClick={closePanel} />
-      <aside
-        id="drawer"
-        style={{ "--panel-width": String(sizes.drawer.value) + "px" } as CSSProperties}
-        aria-label={t("desk.drawer")}
-      >
-        <SplitHandle {...sizes.drawer} />
-        {group && <GroupTools />}
-        <Content key={desk.scope} />
-      </aside>
-    </>
+    <ChatPanel panel="drawer" close={closePanel}>
+      {group && <GroupTools />}
+      <Content key={desk.scope} />
+    </ChatPanel>
   );
 }

@@ -13,12 +13,12 @@ import {
   UsersThreeIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ChatGroup } from "../shared/desktop-chat";
 import { starterScenes } from "../shared/starter-scenes";
 import { Badge, Blank, Face, GroupFace, JoiArt, Row, Team } from "./ChatIdentity";
 import { t } from "./i18n";
-import { manageChatTarget, useDesk, type Modal, type PendingTarget } from "./useDesktopChat";
+import { manageChatTarget, useDesk, useEditorDraft, type Modal, type PendingTarget } from "./useDesktopChat";
 import { groupMembers, taskList, type DeskTask } from "./desktop-tasks";
 import { mention, routeAnswer, tryScene, createForChoice, questionKey } from "./useChatSend";
 import { ArchivePreview } from "./ArchivePreview";
@@ -142,9 +142,9 @@ export function Scenes() {
         <Row
           key={scene.id}
           icon={<Team ids={scene.roles.map((id) => "scenario_starter_" + id)} size={28} />}
-          title={scene.title}
+          title={t(`starters.${scene.id}.title`)}
           hint={
-            scene.hint +
+            t(`starters.${scene.id}.hint`) +
             " · " +
             scene.roles
               .map((role) => desk.members.find((p) => p.partnerId === "scenario_starter_" + role)?.displayName)
@@ -161,8 +161,14 @@ export function Scenes() {
 
 function DialogBody({ modal }: { modal: Modal }) {
   const desk = useDesk();
-  const { group, setModal, go, groups, members, beginCreate, all, focusInput, draft } = desk;
+  const { group, setModal, go, groups, members, beginCreate, all, focusInput } = desk;
+  const draft = useEditorDraft(desk);
   const [busy, wait] = useState(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [query, search] = useState("");
   const [edit, setEdit] = useState(() =>
     "group" in modal ? (modal.task?.title ?? modal.group.fullName ?? modal.group.name) : "",
@@ -177,35 +183,34 @@ function DialogBody({ modal }: { modal: Modal }) {
     const confirm = async (newName?: string) => {
       if (busy) return;
       wait(true);
+      desk.setError("");
       try {
         await manageChatTarget(desk, modal, modal.kind, newName);
-        close();
+        if (modal.kind === "delete") modal.onDeleted?.();
+        if (mounted.current) close();
       } catch (error) {
         desk.onError(error);
       } finally {
         wait(false);
       }
     };
-    if (modal.kind === "delete")
+    if (modal.kind === "delete") {
+      const count = modal.group.taskCount ?? all.filter(item => item.group.workbenchId === modal.group.workbenchId).length;
       return (
         <>
-          <p>
-            {modal.task
-              ? t("desk.deleteTask")
-              : t("desk.deleteGroup", {
-                  n: modal.group.taskCount ?? all.filter((item) => item.group.workbenchId === modal.group.workbenchId).length,
-                })}
-          </p>
+          <p>{modal.task ? t("desk.deleteTask") : count ? t("desk.deleteGroup", { n: count }) : t("desk.deleteEmptyGroup")}</p>
+          <div className="files-kept"><FolderOpenIcon aria-hidden />{t("desk.filesKept")}</div>
           <div className="actions">
-            <button type="button" className="pill" onClick={close}>
-              {t("desk.cancel")}
+            <button type="button" className="pill" data-focus onClick={close}>
+              {busy ? t("desk.close") : t("desk.cancel")}
             </button>
-            <button type="button" className="pill destructive" disabled={busy} onClick={() => void confirm()}>
-              {t("desk.delete")}
+            <button type="button" className="pill destructive" aria-busy={busy} disabled={busy} onClick={() => void confirm()}>
+              {busy ? t("desk.deleting") : t("desk.delete")}
             </button>
           </div>
         </>
       );
+    }
     return (
       <form
         id="edit-title"
@@ -464,8 +469,8 @@ export function DeskArchive() {
   const { data, api, groups, tasksArchived, setTasksArchived, onError, all } = desk;
   const [search, setSearch] = useState("");
   const query = search.toLocaleLowerCase().trim();
-  const deleting = desk.modal?.kind === "delete";
-  const [past, setPast] = useState<ConversationSummaryDto[]>([]);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [past, setPast] = useState<ConversationSummaryDto[] | null>(null);
   const [failed, fail] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {
@@ -481,16 +486,22 @@ export function DeskArchive() {
     return () => {
       dead = true;
     };
-  }, [api, attempt, deleting]);
+  }, [api, attempt]);
   const archived = groups.filter((room) => room.archived && room.name.toLocaleLowerCase().includes(query));
-  const tasks = [
-    ...all.filter((item) => item.archived),
-    ...(data ? taskList({ ...data, feed: { ...data.feed, goals: [] }, conversations: past }) : []),
-  ].filter((item) => [item.title, item.group.name].some((value) => value.toLocaleLowerCase().includes(query)));
+  const archivedTasks = useMemo(() => [
+    ...all.filter(item => item.archived),
+    ...(data && past?.length ? taskList({
+      ...data, chat: { ...data.chat, goals: [], reports: [] }, feed: { ...data.feed, goals: [] }, conversations: past,
+    }) : []),
+  ], [all, data, past]);
+  const tasks = archivedTasks.filter(item => [item.title, item.group.name].some(value => value.toLocaleLowerCase().includes(query)));
+  const removePast = (task: DeskTask) => {
+    if (task.conversation) setPast(old => old?.filter(item => item.conversationId !== task.conversation?.conversationId) ?? null);
+  };
   const restore = async (room: ChatGroup, task?: DeskTask) => {
     try {
       await manageChatTarget(desk, { group: room, ...(task ? { task } : {}) }, "restore");
-      if (task?.conversation) setPast((old) => old.filter((item) => item.conversationId !== task.conversation?.conversationId));
+      if (task) removePast(task);
       if (task && room.archived) setTasksArchived(true);
     } catch (error) {
       onError(error);
@@ -518,6 +529,7 @@ export function DeskArchive() {
         </button>
       </div>
       <input
+        ref={searchInput}
         className="archive-search"
         type="search"
         aria-label={t("desk.archiveSearch")}
@@ -537,7 +549,18 @@ export function DeskArchive() {
           {t("desk.retry")}
         </button>
       )}
-      {!(tasksArchived ? archived.length : tasks.length) && <Blank title={t("desk.archivedEmpty")} />}
+      {!tasksArchived && !past && !failed && !tasks.length && <p role="status">{t("desk.loading")}</p>}
+      {!(tasksArchived ? archived.length : tasks.length) && (tasksArchived || past) && (
+        query ? (
+          <Blank title={t("desk.archiveNoMatch")}>
+            <button type="button" className="pill" onClick={() => { setSearch(""); searchInput.current?.focus(); }}>
+              {t("desk.clear")}
+            </button>
+          </Blank>
+        ) : (
+          <Blank title={t("desk.archivedEmpty")} hint={t(tasksArchived ? "desk.archiveGroupsHint" : "desk.archiveTasksHint")} />
+        )
+      )}
       {tasksArchived
         ? archived.map((room) => (
             <div className="row" key={room.workbenchId}>
@@ -575,7 +598,7 @@ export function DeskArchive() {
                   className="icon"
                   aria-label={t("desk.delete")}
                   title={t("desk.delete")}
-                  onClick={() => desk.setModal({ kind: "delete", group: item.group, task: item })}
+                  onClick={() => desk.setModal({ kind: "delete", group: item.group, task: item, onDeleted: () => removePast(item) })}
                 >
                   <TrashIcon />
                 </button>

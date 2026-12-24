@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { emitRuntimeDiagnostic } from "../../application/ports/runtime-diagnostics.js";
 import type { AuthService } from "../../application/auth/auth-service.js";
 import { errorDetails, expectedOrigin, HttpError, sendJson, sessionToken } from "./http-core.js";
 import { verifyWrite, type ApiDependencies } from "./api-dependencies.js";
@@ -33,13 +34,23 @@ export function createApiHandler(dependencies: ApiDependencies): ApiHandler {
         return;
       }
 
+      const started = performance.now();
       await authenticateSession(dependencies.auth, request);
 
       for (const route of AUTHENTICATED_ROUTES) {
         const match = route.match(method, pathname);
         if (match === null) continue;
         if (route.auth === "write") await verifyWrite(dependencies, request);
-        await route.handle(ctx, match);
+        try {
+          await route.handle(ctx, match);
+        } finally {
+          if (route.auth === "write") dependencies.desktopOverview?.invalidateDesktopChat();
+          const durationMs = performance.now() - started;
+          if (method === "GET" && durationMs >= 1000) {
+            // Only the static route template may enter diagnostics.
+            emitRuntimeDiagnostic(dependencies.runtimeDiagnostics, "joi.http.read_slow", { route: route.id, durationMs });
+          }
+        }
         return;
       }
 

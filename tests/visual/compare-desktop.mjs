@@ -340,11 +340,12 @@ const server = await createServer({
 const measurements = `(()=>{
 const markers={rail:"#rail",header:"main>header",pin:".pinned",drawer:"#drawer",composer:".desk-composer,.composer",tools:".group-tools",
   art:".visual-field",question:".joi-question",send:".send",directory:".directory article",page:".page",brand:".wordmark",title:".room-title",
+  members:".room-link small",taskBar:"main>header + .flow-bar",
   report:".home-report",actor:".agent-progress",task:".flow-tab",first:".first-home",form:".compose-group",identity:".identity",footer:".rail-foot",grid:".md-table-block,.survey-table",memberHead:".member-chat .drawer-head"};
 const result={};for(const [name,selector] of Object.entries(markers)){
 const el=name==="report"?Array.from(document.querySelectorAll(selector)).at(-1):document.querySelector(selector);
 if(!el)continue;const box=el.getBoundingClientRect();
-if(box.width&&box.height)result[name]=[box.x,box.y,box.width,box.height].map(Math.round)}
+if(box.width&&box.height)result[name]=[box.x,box.y,box.width,box.height]}
 return {bounds:result, overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),
   toolRows:new Set([...document.querySelectorAll('.group-tools button')].map(b=>Math.round(b.getBoundingClientRect().top))).size,
   liveHeight:Array.from(document.querySelectorAll(".agent-progress .live-preview"),preview=>Math.round(preview.getBoundingClientRect().height)),
@@ -364,6 +365,9 @@ const entries = cases.filter(([key]) => !picks.length || picks.includes(key));
 if (!entries.length) throw new Error("Unknown visual review case.");
 try {
   await server.listen();
+  // Prepare the fixture's module graph before the browser's navigation timer starts.
+  await server.environments.client.transformRequest("/tests/visual/desktop.tsx");
+  await server.environments.client.waitForRequestsIdle();
   const base = "http://127.0.0.1:" + String(server.httpServer.address().port) + "/tests/visual/desktop.html";
   await ab("open", base + "#joi");
   let index = 0;
@@ -420,7 +424,7 @@ try {
       const delta = Object.fromEntries(
         Object.entries(product.bounds)
           .filter(([key]) => key in reference.bounds)
-          .map(([key, box]) => [key, box.map((n, i) => n - reference.bounds[key][i])]),
+          .map(([key, box]) => [key, box.map((n, i) => Math.round(n - reference.bounds[key][i]))]),
       );
       const mismatch = Number(diff.mismatchPercentage.toFixed(3));
       results[key] = { width, height, reference, product, mismatch, delta };
@@ -460,9 +464,13 @@ try {
         console.error("Member preview height changes between one and two lines", product.liveHeight);
         process.exitCode = 1;
       }
-      if (["issue", "medium", "compact", "phone"].includes(key) && delta.actor?.some((value) => value !== 0)) {
-        console.error("Progress card position or size changed", key, delta.actor);
-        process.exitCode = 1;
+      if (["issue", "medium", "compact", "phone"].includes(key)) {
+        for (const field of ["header", "title", "members", "taskBar", "actor"]) {
+          if (!delta[field] || delta[field].some((value) => value !== 0)) {
+            console.error("Group layout differs from prototype", key, field, delta[field]);
+            process.exitCode = 1;
+          }
+        }
       }
       if (
         (key === "issue" || key === "handoff") &&

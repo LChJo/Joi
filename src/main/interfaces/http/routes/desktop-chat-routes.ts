@@ -35,8 +35,12 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
     auth: "read",
     id: "GET /api/v1/desktop-chat",
     match: exact("GET", "/api/v1/desktop-chat"),
-    handle(ctx) {
-      sendJson(ctx.response, 200, chat(ctx).read(ctx.url.searchParams.get("view") === "groups" ? "groups" : undefined));
+    async handle(ctx) {
+      const service = chat(ctx);
+      const groups = ctx.url.searchParams.get("view") === "groups";
+      const reader = ctx.dependencies.desktopOverview;
+      const data = groups || !reader ? service.read(groups ? "groups" : undefined) : await reader.loadDesktopChat();
+      if (!ctx.response.destroyed) sendJson(ctx.response, 200, data);
     },
   },
   {
@@ -44,7 +48,10 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
     id: "GET /api/v1/desktop-chat/tasks/:goalId",
     match: pattern("GET", /^\/api\/v1\/desktop-chat\/tasks\/([^/]+)$/u),
     handle(ctx, match) {
-      sendJson(ctx.response, 200, chat(ctx).task(decodeURIComponent((match as RegExpExecArray)[1] ?? "")));
+      const raw = ctx.url.searchParams.get("cards");
+      const cards = raw === null ? undefined : Number(raw);
+      if (cards !== undefined && (!Number.isSafeInteger(cards) || cards < 1)) throw invalid();
+      sendJson(ctx.response, 200, chat(ctx).task(decodeURIComponent((match as RegExpExecArray)[1] ?? ""), cards));
     },
   },
   {

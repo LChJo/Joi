@@ -34,7 +34,8 @@ import { loadJoiGoalContext } from "./sqlite-joi-goal-context.js";
 import { coverageSynthesisSql, goalSynthesisInstruction, loadGoalSynthesisContext } from "./sqlite-goal-result-synthesis.js";
 import { appendGoalRequirementSource, assertGoalRequirementsReady, goalRequirementsCurrentSql } from "./sqlite-goal-requirements-repository.js";
 import { applyReplyHistoryCorrections, markReplyAsExecution, consumeGoalReplyInput, fullGoalDisplayText } from "./sqlite-goal-requirement-history.js";
-import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
+import { GOAL_SOURCE_PAGE_CHARS } from "../../application/ports/goal-requirements.js";
+import { loadGoalRequirements, pendingDesktopReply } from "./sqlite-goal-requirements.js";
 import { clearJoiTurnRetryState, joiTurnRetryState } from "./sqlite-joi-turn-retry-state.js";
 import { settleInterruptedJoiPlanning } from "./sqlite-joi-planning-failure.js";
 import { nextGoalReopenTime } from "./sqlite-goal-reopen-time.js";
@@ -49,7 +50,7 @@ import { GOAL_SYNTHESIS_WAITING_FOR_RESULTS_SQL, STALE_GOAL_SYNTHESIS_SQL, UNSYN
 import { queryGoalLifecycle } from "./sqlite-goal-lifecycle.js";
 import {bindFiles,matchesSourceFiles} from "./sqlite-chat-attachments.js";
 import type { GoalSupplementOptions,InterjectionTarget, JoiRetryOptions } from "../../../shared/joi.js";
-import { claimInterjectionReview, deferInterjectionTurn, findInterjection, listGoalInterjections, pendingInterjections, releaseIncompleteInterjectionDecision } from "./sqlite-goal-interjections.js";
+import { claimInterjectionReview, deferInterjectionTurn, findInterjection, listGoalInterjections, pendingInterjections, pendingInterjectionsSql, releaseIncompleteInterjectionDecision } from "./sqlite-goal-interjections.js";
 import type { UserQuestionRecord } from "../../application/ports/user-questions.js";
 import type { UserQuestionPrompt } from "../../../shared/user-questions.js";
 
@@ -366,12 +367,16 @@ function cancelQueuedWork(connection: DatabaseSync, inputId: string, now: string
  * feedback candidate. Retry and goal continuation both re-ACTIVATE a CLEARED map, so reviving the
  * goal afterwards still works exactly as before.
  */
-function clearRevokedGoalMap(connection: DatabaseSync, goalInputId: string, now: string): void {
-  connection.prepare(`UPDATE joi_harness_maps
+function prepareMapClear(connection: DatabaseSync) {
+  return connection.prepare(`UPDATE joi_harness_maps
     SET status = 'CLEARED', cleared_at = COALESCE(cleared_at, ?),
         feedback_recorded_at = COALESCE(feedback_recorded_at, ?),
         revision = revision + 1, updated_at = ?
-    WHERE goal_input_id = ? AND status = 'ACTIVE'`).run(now, now, now, goalInputId);
+    WHERE goal_input_id = ? AND status = 'ACTIVE'`);
+}
+
+function clearRevokedGoalMap(connection: DatabaseSync, goalInputId: string, now: string): void {
+  prepareMapClear(connection).run(now, now, now, goalInputId);
 }
 
 /**
@@ -847,6 +852,20 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       if (patch.text !== undefined && connection.prepare("SELECT 1 FROM joi_goal_requirement_sources WHERE goal_input_id = ? LIMIT 1").get(inputId) === undefined) {
         appendGoalRequirementSource(connection, inputId, current.body, "LEGACY");
       }
+      // A failed planning turn can leave a user reply unhandled even after its requirements were classified.
+      // Recover only the latest trusted desktop source. Prior delivery bindings still govern replay.
+      const pendingReply = patch.text === undefined && (current.failureReasonCode === "joi_turn_outcome_uncommitted"
+        || current.failureReasonCode?.startsWith("goal_requirements_"))
+        && current.canceledAt === undefined
+        ? connection.prepare(`SELECT s.body FROM desktop_continuations c JOIN joi_goal_requirement_sources s
+            ON s.goal_input_id=c.goal_id AND s.source_revision=c.source_revision
+            WHERE c.goal_id=? AND s.kind='USER' AND s.handled_once=0
+              AND s.source_revision=(SELECT MAX(source_revision) FROM joi_goal_requirement_sources WHERE goal_input_id=c.goal_id)
+              AND NOT EXISTS(SELECT 1 FROM joi_goal_reply_work r WHERE r.goal_input_id=c.goal_id
+                AND r.source_revision=c.source_revision AND (r.work_id IS NOT NULL OR r.withdrawn=1))`).get(inputId)
+        : undefined;
+      const continuation = patch.text ?? (typeof pendingReply?.body === "string" ? pendingReply.body
+        : "Continue from the established results and complete the remaining work for this goal.");
       // Continuing a goal also brings it back to the home feed: the card is running again, and
       // leaving the archive marker set would keep it invisible behind a live task.
       const result = connection.prepare(`UPDATE joi_inbox_messages
@@ -854,7 +873,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           failure_count = NULL, clarification_reason_code = NULL, clarification_prompt = NULL,
           updated_at = ?, last_opened_at = ?, reopened_at = ?, continuation_prompt = ?, automation_routine_id = NULL
         WHERE input_id = ? AND status = 'CONSUMED' AND dismissed_at IS NULL`).run(
-          now, now, reopenAt, patch.text ?? "Continue from the established results and complete the remaining work for this goal.", inputId,
+          now, now, reopenAt, continuation, inputId,
         );
       if (result.changes === 0) return null;
       if (patch.text !== undefined) rememberContinuation(patch.text,now);
@@ -1038,8 +1057,15 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       ? this.database.transaction(connection => loadGoalSynthesisContext(connection, String(row.goal_input_id), String(row.workbench_id), Number(row.result_revision), Number(row.requirements_revision ?? 0)))
       : undefined;
     const goalContext = !isSynthesis && !inputId.startsWith("joi_stability:branch:") && !inspection && reviewRevision === undefined && typeof row.workbench_id === "string"
-      ? this.database.transaction((connection) => loadJoiGoalContext(connection,
-        goalId, row.workbench_id as string, typeof row.automation_routine_id === "string" ? "settled-summary" : "with-bodies"))
+      ? this.database.transaction(connection => {
+        const workbenchId = row.workbench_id as string;
+        const manualReply = typeof row.continuation_prompt === "string" && row.continuation_prompt.length <= GOAL_SOURCE_PAGE_CHARS
+          && goalId === inputId && row.automation_routine_id === null && typeof row.intent_kind !== "string"
+          && row.resolved_decision !== "RESUME" && pendingReplySources.length === 0 && attachments.length === 0
+          && pendingDesktopReply(connection, { goalInputId: goalId, workbenchId }) === row.continuation_prompt;
+        return loadJoiGoalContext(connection, goalId, workbenchId,
+          typeof row.automation_routine_id === "string" ? "settled-summary" : manualReply ? "settled-references" : "with-bodies");
+      })
       : undefined;
     const executionPrompt = typeof row.automation_routine_id !== "string" ? undefined : this.database.transaction(db => {
       const source = db.prepare(`SELECT body FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND kind = 'ROUTINE'
@@ -2367,41 +2393,52 @@ export function clarifyJoiInputInTransaction(connection: DatabaseSync, inputId: 
   return updated === undefined ? null : mapRow(updated);
 }
 
-export function dismissGoal(connection: DatabaseSync, inputId: string, now: string, keepSchedule = false): JoiInboxRecord | null {
-  const row = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
-  if (row === undefined) return null;
-  const current = mapRow(row);
-  if (current.status !== "CONSUMED" || current.dismissedAt !== undefined) return null;
-  if(pendingInterjections(connection,inputId)&&current.canceledAt===undefined&&queryGoalLifecycle(connection,inputId,now)?.policyClass!=='PAUSED')return null;
+/** One transaction owns the statements. Bulk removal still checks each goal's live execution and outcome. */
+export function prepareGoalDismissal(connection: DatabaseSync, now: string, options: { keepSchedule: boolean }) {
+  const available = connection.prepare(`SELECT i.canceled_at, ${pendingInterjectionsSql("i.input_id")} AS pending
+    FROM joi_inbox_messages i WHERE i.input_id = ? AND i.status = 'CONSUMED' AND i.dismissed_at IS NULL`);
   const activeExecution = connection.prepare(`SELECT 1
     FROM work_items w
     LEFT JOIN partner_runs pr ON pr.work_id = w.work_id
     WHERE w.input_id = ?
       AND (w.status NOT IN ('COMPLETED', 'FAILED', 'CANCELED')
         OR pr.status NOT IN ('COMPLETED', 'FAILED', 'UNKNOWN'))
-    LIMIT 1`).get(inputId);
-  if (activeExecution !== undefined) return null;
-  const hasWork = connection.prepare("SELECT 1 FROM work_items WHERE input_id = ? LIMIT 1").get(inputId);
-  if (hasWork !== undefined && current.canceledAt === undefined) {
-    const currentOutcome = connection.prepare(`SELECT 1 FROM joi_goal_result_sets s
-      JOIN joi_current_goal_outcomes o ON o.input_id = s.original_input_id AND o.result_revision = s.revision
-      WHERE s.original_input_id = ? AND s.revision > 0`).get(inputId);
-    if (currentOutcome === undefined) return null;
-  }
-  const result = connection.prepare(`UPDATE joi_inbox_messages
+    LIMIT 1`);
+  const hasWork = connection.prepare("SELECT 1 FROM work_items WHERE input_id = ? LIMIT 1");
+  const currentOutcome = connection.prepare(`SELECT 1 FROM joi_goal_result_sets s
+    JOIN joi_current_goal_outcomes o ON o.input_id = s.original_input_id AND o.result_revision = s.revision
+    WHERE s.original_input_id = ? AND s.revision > 0`);
+  const dismiss = connection.prepare(`UPDATE joi_inbox_messages
     SET dismissed_at = ?, updated_at = ?
-    WHERE input_id = ? AND status = 'CONSUMED' AND dismissed_at IS NULL`).run(now, now, inputId);
-  if (result.changes === 0) return null;
-  // A dismissed goal cannot be retried, so this is the last chance to close its map: review and
-  // AUTO_CLEAR both need a COMPLETED disposition it will never reach.
-  clearRevokedGoalMap(connection, inputId, now);
-  connection.prepare(`UPDATE joi_automation_runs SET status = 'CANCELED', result = 'CANCELED', completed_at = ?, reason_code = 'goal_removed'
+    WHERE input_id = ? AND status = 'CONSUMED' AND dismissed_at IS NULL`);
+  const clearMap = prepareMapClear(connection);
+  // Null inputs also occur in unrelated schedules. Seek by linked routine instead of scanning all of them per goal.
+  const cancelRuns = connection.prepare(`UPDATE joi_automation_runs INDEXED BY idx_joi_automation_runs_routine
+    SET status = 'CANCELED', result = 'CANCELED', completed_at = ?, reason_code = 'goal_removed'
     WHERE input_id IS NULL AND status IN ('PENDING', 'RUNNING', 'BLOCKED') AND routine_id IN (
       SELECT routine_id FROM joi_automations
       WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL
-    )`).run(now, inputId);
-  connection.prepare(`UPDATE joi_automations SET enabled = 0, deleted_at = ?, updated_at = ?
-    WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL`).run(keepSchedule ? null : now, now, inputId);
+    )`);
+  const disable = connection.prepare(`UPDATE joi_automations SET enabled = 0, deleted_at = ?, updated_at = ?
+    WHERE target_kind = 'GOAL_CONTINUATION' AND target_goal_input_id = ? AND deleted_at IS NULL`);
+  return (inputId: string): boolean => {
+    const row = available.get(inputId);
+    if (!row) return false;
+    if (row.pending && row.canceled_at === null && queryGoalLifecycle(connection, inputId, now)?.policyClass !== "PAUSED") return false;
+    if (activeExecution.get(inputId)) return false;
+    if (row.canceled_at === null && hasWork.get(inputId) && !currentOutcome.get(inputId)) return false;
+    if (dismiss.run(now, now, inputId).changes === 0) return false;
+    // A dismissed goal cannot be retried, so its map must close as part of dismissal.
+    clearMap.run(now, now, now, inputId);
+    cancelRuns.run(now, inputId);
+    disable.run(options.keepSchedule ? null : now, now, inputId);
+    return true;
+  };
+}
+
+function dismissGoal(connection: DatabaseSync, inputId: string, now: string): JoiInboxRecord | null {
+  const dismiss = prepareGoalDismissal(connection, now, { keepSchedule: false });
+  if (!dismiss(inputId)) return null;
   const updated = connection.prepare("SELECT * FROM joi_inbox_messages WHERE input_id = ?").get(inputId) as Row | undefined;
   return updated === undefined ? null : mapRow(updated);
 }

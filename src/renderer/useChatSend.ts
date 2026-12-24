@@ -19,7 +19,7 @@ export function mention(desk: Desk, partnerId: string, workId?: string) {
 }
 
 export function tryScene(desk: Desk, scene: StarterScene) {
-  desk.update({ text: scene.example, scene: scene.id, onlyChat: false }, "home");
+  desk.update({ text: t(`starters.${scene.id}.example`), scene: scene.id, onlyChat: false }, "home");
   desk.home();
 }
 
@@ -81,7 +81,7 @@ export async function routeAnswer(desk: Desk, question: PendingChoice, group?: C
   }
 }
 
-export function noteOwner(desk: Desk, note: Supplement) {
+export function noteOwner(desk: Pick<Desk, "scoped" | "current">, note: Supplement) {
   const works = desk.scoped?.task.assignments ?? [];
   const target = note.target;
   if (target?.workId)
@@ -149,13 +149,16 @@ export function useChatSend() {
     }
     desk.busy(key, true);
     desk.setError("");
+    const interjection = goal && !source.newTask && !creates && (activeTask(current) || !!goal.canInterject || deferred);
+    const joiTurn = !memberId && !creates && !interjection;
+    if (joiTurn) desk.clearTurnError();
     try {
       if (goal && !source.newTask && !creates) {
         if (attachments.length && desk.data?.legacy) {
           desk.setError(t("desk.attachNote"));
           return false;
         }
-        if (activeTask(current) || goal.canInterject || deferred) {
+        if (interjection) {
           if (!deferred && goal.canInterject === false) {
             desk.setError(t("desk.oldHost"));
             return false;
@@ -209,7 +212,8 @@ export function useChatSend() {
       if (desk.stillHere()) desk.focusInput();
       return true;
     } catch (reason) {
-      if (desk.stillHere()) desk.onError(reason);
+      if (joiTurn) desk.onTurnError(reason);
+      else if (desk.stillHere()) desk.onError(reason);
       return false;
     } finally {
       desk.busy(key, false);

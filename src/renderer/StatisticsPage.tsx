@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StatisticsDto, StatisticsQuery, UsageEngine, UsagePurpose, UsageTotals } from "../shared/statistics";
 import { ApiError, type DigitalLifeApi } from "./api";
 import { Tooltip } from "./Tooltip";
-import {GroupFace,Row} from "./ChatIdentity";
+import {Blank,GroupFace,Row} from "./ChatIdentity";
 import type {ChatGroup} from "../shared/desktop-chat";
 
 type DatePreset = "today" | "7" | "30" | "90" | "year" | "custom";
@@ -146,8 +146,9 @@ function UsageOverview({data,navigation,expand,error}:{data:StatisticsDto;naviga
   const maximum=Math.max(1,...daily.map(d=>d.total));
   const locale=currentLocale();
   const weekday=new Intl.DateTimeFormat(locale,{weekday:"narrow",timeZone:"UTC"});
+  const groups = new Map(navigation.groups.map(group => [group.workbenchId, group]));
   const rows=workbenches.flatMap(row=>{
-    const group=navigation.groups.find(g=>g.workbenchId===row.workbenchId);
+    const group=groups.get(row.workbenchId);
     if(!group)return [];
     const count=navigation.counts?.get(group.workbenchId);
     return [<Row key={row.workbenchId} icon={<GroupFace ids={group.partnerIds} size={34}/>} title={group.name}
@@ -158,7 +159,7 @@ function UsageOverview({data,navigation,expand,error}:{data:StatisticsDto;naviga
     <div className="line"><p>{t("desk.usageRange")}</p><span className="spacer"/><button type="button" className="pill" onClick={expand}>{t("desk.usageMore")}</button></div>
     {error && <div role="alert" className="notice">{error}</div>}
     {data.collectionDegraded && <p role="status">{t("statistics.collectionHasFailedBeforeSoTotalsMayBeLow")}</p>}
-    {!overview.records ? <p>{t("desk.noModelUsage")}</p>:<>
+    {!overview.records ? <Blank title={t("desk.emptyUsageTitle")} hint={t("desk.noModelUsage")} />:<>
       <h2 title={totalTitle(overview)}>{exactValue(overview.total,overview)} tokens</h2>
       {overview.unknownRecords>0 && <p>{totalTitle(overview)}</p>}
       <div className="bars" role="list" aria-label={t("desk.weeklyUsage")}>

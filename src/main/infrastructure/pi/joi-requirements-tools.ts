@@ -1,9 +1,9 @@
 import { joiToolCapability, type JoiInternalToolName } from "../../domain/work/joi-tool-policy.js";
-import { RequirementSourceError, requiresWorkBackedAcceptance, type GoalRequirements, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
+import { RequirementSourceError, requiresWorkBackedAcceptance, type GoalRequirements, type RequirementSource, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import type { AgentTool } from "@joi-pi/pi-agent-core";
 import { Type } from "typebox";
 import { } from "@joi-pi/pi-ai";
-import type { GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
+import type { GoalRepeatSource, GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
 import type { WorkOrchestrationService } from "../../application/work/work-orchestration-service.js";
 import type { WorkExecutionNeed } from "../../domain/work/work-execution-needs.js";
 import type { GoalWorkListQuery } from "../../application/ports/work-orchestration.js";
@@ -45,6 +45,7 @@ const requirementUpdateDescription = [
 /** A private tool checkpoint shares the existing reasoning turn and never asks users for internal versions. */
 export function withGoalRequirementsTools(tools: AgentTool[], input: {
   requirements?: GoalRequirementsRepository;
+  repeatSource?: GoalRepeatSource;
   goalInputId: string;
   inputId?: string;
   workbenchId: string;
@@ -94,7 +95,8 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
             sourceRevision: candidate.sourceRevision, quote: candidate.quote, ...(candidate.start === undefined ? {} : { start: candidate.start }) }) };
         };
         const delegatedActions = await Promise.all((args.delegatedActions ?? []).map(async source => (await resolve({ source })).source));
-        const saved = await store.update({ ...args, delegatedActions, upserts: await Promise.all(args.upserts.map(resolve)), retirements: await Promise.all(args.retirements.map(resolve)),
+        const saved = await store.update({ expectedRevision: args.expectedRevision, processedSourceRevision: args.processedSourceRevision,
+          delegatedActions, upserts: await Promise.all(args.upserts.map(resolve)), retirements: await Promise.all(args.retirements.map(resolve)),
           ...(args.withdrawDelegations === undefined ? {} : { withdrawDelegations: await Promise.all(args.withdrawDelegations.map(async item => ({
             ...await resolve(item), action: (await resolve({ source: item.action })).source,
           }))) }),
@@ -125,11 +127,41 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
     const versioned = requirements === "VERSIONED";
     const guarded = requirements !== undefined;
     if (!guarded) return tool;
-    return { ...tool, ...(versioned ? { parameters: Type.Object({ ...(tool.parameters as { properties: Record<string, ReturnType<typeof Type.String>> }).properties, requirementsRevision: Type.Optional(Type.Integer({ minimum: 0 })) }) } : {}),
+    const repeat = tool.name === "work_dispatch" && input.inputId === input.goalInputId ? input.repeatSource : undefined;
+    let repeatAcknowledged = false;
+    const repeatParameters = repeat ? {
+      repeatOwnerKey: Type.Optional(Type.String({ minLength: 1, description: "Only for a single unchanged repeat of finished work. Give the new owning Work key. The host acknowledges this exact reply and binds it to that Work. Omit replyActionSources. No old permission or operation is replayed." })),
+    } : {};
+    return { ...tool, ...(versioned ? { parameters: Type.Object({ ...(tool.parameters as { properties: Record<string, ReturnType<typeof Type.String>> }).properties,
+      ...repeatParameters, requirementsRevision: Type.Optional(Type.Integer({ minimum: 0 })) }) } : {}),
       execute: async (id, args, signal, onUpdate) => {
         try {
           const revision = (args as { requirementsRevision?: number }).requirementsRevision;
+          const dispatch = args as { repeatOwnerKey?: string; work?: { key: string; replyActionSources?: RequirementSource[] }[] };
+          const repeating = tool.name === "work_dispatch" && dispatch.repeatOwnerKey !== undefined;
+          if (repeating) {
+            const items = dispatch.work ?? [];
+            const owners = items.filter(item => item.key === dispatch.repeatOwnerKey);
+            if (!repeat || revision !== repeat.requirementsRevision || owners.length !== 1 || items.some(item => item.replyActionSources?.length)) {
+              throw new DomainError("goal_requirements_source_invalid", "Use the supplied revision and one new owner, or classify the reply normally.");
+            }
+            // Only the model can choose a repeat. The host supplies the actual source and uses the
+            // normal claim, version, ownership and outbox paths, including recovery after rejection.
+            const source = repeat.source;
+            if (!repeatAcknowledged) {
+              await store.update({ goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId,
+                expectedRevision: revision, processedSourceRevision: source.sourceRevision,
+                upserts: [], retirements: [], delegatedActions: [source], repeat: true });
+              repeatAcknowledged = true;
+            }
+            const plan = { ...dispatch, work: items.map(item => item === owners[0] ? { ...item, replyActionSources: [source] } : item) };
+            delete plan.repeatOwnerKey;
+            args = plan;
+          }
           const readyContract = versioned ? await store.assertReady(input.goalInputId, revision) : null;
+          if (repeating && readyContract?.sourceRevision !== repeat?.source.sourceRevision) {
+            throw new DomainError("goal_requirements_stale", "Use the newest reply and check assigned Work before dispatch.");
+          }
           const argsRecord = args as { workId?: string; sourceWorkId?: string; reason?: string; outcome?: string };
           if (tool.name === "turn_complete" && (argsRecord.outcome === "DIRECT_ANSWER" || argsRecord.outcome === "TEAM_READY")
             && (input.inputId === input.goalInputId || input.inputId?.startsWith("joi_goal_resume:goal:") === true)
@@ -174,12 +206,24 @@ export function withGoalRequirementsTools(tools: AgentTool[], input: {
                 (canReuseCurrent ? "If the requested work is already covered, stop rewriting requirements and use the current revision for work_dispatch. Preserve all existing limits."
                   : "Read goal_read_inputs at the next unread offset and merge trusted sources before dispatch.") }, exhausted);
           }
+          if (tool.name === "goal_update_requirements" && ["goal_requirements_capacity_exceeded",
+            "goal_requirements_reply_impact", "goal_requirements_user_correction_required"].includes(error.code)) {
+            const current = await store.load(input.goalInputId, input.workbenchId);
+            const exhausted = budget.has(tool.name);
+            budget.add(tool.name);
+            const canReuseCurrent = current?.status === "READY" && current.requirements.length > 0;
+            return result({ status: exhausted ? "FAILED" : "RETRY_REQUIRED", reasonCode: error.code,
+              contract: projectContract(current), correction: { kind: "REVIEW_REPLY", expectedRevision: current?.revision,
+                sourceRevision: current?.sourceRevision, canReuseCurrent },
+              hint: "No edit committed. Read goal_read_inputs and assignedWork. Keep prior constraints. Only replace existing ids for explicit user corrections. Use goalImpact for actual durable changes only. "
+                + (canReuseCurrent ? "Reuse a sufficient READY revision for work_dispatch. "
+                  : "If only a new operation is requested, acknowledge the fully read input with empty upserts and retirements. ")
+                + "Register unassigned operations in delegatedActions and bind their exact spans with replyActionSources. Never replay an assigned operation." }, exhausted);
+          }
           if (budget.has(tool.name)) return result({ status: "FAILED", reasonCode: error.code }, true);
           budget.add(tool.name);
           return result({ status: "RETRY_REQUIRED", reasonCode: error.code, contract: projectContract(await store.load(input.goalInputId, input.workbenchId)),
-            hint: error.code === "goal_requirements_reply_impact"
-              ? "Use goalImpact only for a final acceptance condition, continuing rule or preference. Send a specific batch operation to its owning Work, answer questions in this turn, and acknowledge the reply even if upserts is empty."
-              : error.code === "goal_requirements_reply_unassigned"
+            hint: error.code === "goal_requirements_reply_unassigned"
               ? "Read assignedWork and attach the remaining delegatedActions to their owning Work before completing the reply."
               : error.code === "goal_requirements_reply_already_assigned"
               ? "Read assignedWork for the cited reply. Reuse its Work and inspect its result or remaining targets before recovery. A completed batch is already handled."

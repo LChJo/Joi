@@ -2267,6 +2267,16 @@
     "description": "desk.automations",
     "placeholders": {}
   },
+  "deskScheduledTask": "Scheduled task",
+  "@deskScheduledTask": {
+    "description": "desk.scheduledTask",
+    "placeholders": {}
+  },
+  "deskReadFullText": "View full text",
+  "@deskReadFullText": {
+    "description": "desk.readFullText",
+    "placeholders": {}
+  },
   "deskStatistics": "Usage",
   "@deskStatistics": {
     "description": "desk.statistics",
@@ -2449,6 +2459,21 @@
     "description": "desk.taskTabs",
     "placeholders": {}
   },
+  "deskSwitchTask": "Switch task",
+  "@deskSwitchTask": {
+    "description": "desk.switchTask",
+    "placeholders": {}
+  },
+  "deskSearchTasks": "Search tasks",
+  "@deskSearchTasks": {
+    "description": "desk.searchTasks",
+    "placeholders": {}
+  },
+  "deskNoMatchingTasks": "No matching tasks",
+  "@deskNoMatchingTasks": {
+    "description": "desk.noMatchingTasks",
+    "placeholders": {}
+  },
   "deskTaskEmpty": "No tasks yet",
   "@deskTaskEmpty": {
     "description": "desk.taskEmpty",
@@ -2541,7 +2566,7 @@
       }
     }
   },
-  "deskDeleteGroup": "This removes {n} tasks including archived tasks and their reports, and pauses linked schedules. Workspace files are kept.",
+  "deskDeleteGroup": "This removes all tasks ({n}), including archived tasks, and their reports. Linked schedules will be paused.",
   "@deskDeleteGroup": {
     "description": "desk.deleteGroup",
     "placeholders": {
@@ -2550,9 +2575,24 @@
       }
     }
   },
-  "deskDeleteTask": "This removes the task and its reports and pauses linked schedules. Workspace files are kept.",
+  "deskDeleteTask": "This removes the task and its reports. Linked schedules will be paused.",
   "@deskDeleteTask": {
     "description": "desk.deleteTask",
+    "placeholders": {}
+  },
+  "deskDeleting": "Deleting…",
+  "@deskDeleting": {
+    "description": "desk.deleting",
+    "placeholders": {}
+  },
+  "deskFilesKept": "Workspace files are kept.",
+  "@deskFilesKept": {
+    "description": "desk.filesKept",
+    "placeholders": {}
+  },
+  "deskDeleteEmptyGroup": "This removes the group from your list and pauses linked schedules.",
+  "@deskDeleteEmptyGroup": {
+    "description": "desk.deleteEmptyGroup",
     "placeholders": {}
   },
   "deskDeleteBusy": "Check and stop active tasks before deleting.",
@@ -2568,6 +2608,31 @@
   "deskViewArchive": "View archive",
   "@deskViewArchive": {
     "description": "desk.viewArchive",
+    "placeholders": {}
+  },
+  "deskArchiveNoMatch": "No matches in this archive",
+  "@deskArchiveNoMatch": {
+    "description": "desk.archiveNoMatch",
+    "placeholders": {}
+  },
+  "deskArchiveTasksHint": "Open a task’s … menu and choose Archive. You can preview or restore it here.",
+  "@deskArchiveTasksHint": {
+    "description": "desk.archiveTasksHint",
+    "placeholders": {}
+  },
+  "deskArchiveGroupsHint": "Open a group’s … menu and choose Archive. Restoring a group returns it to the sidebar.",
+  "@deskArchiveGroupsHint": {
+    "description": "desk.archiveGroupsHint",
+    "placeholders": {}
+  },
+  "deskScheduleHint": "Try a Monday to-do review. Joi can start a new task each time or continue an existing one.",
+  "@deskScheduleHint": {
+    "description": "desk.scheduleHint",
+    "placeholders": {}
+  },
+  "deskEmptyUsageTitle": "No usage recorded in the last 7 days",
+  "@deskEmptyUsageTitle": {
+    "description": "desk.emptyUsageTitle",
     "placeholders": {}
   },
   "deskArchivedEmpty": "Nothing archived yet",
@@ -2701,6 +2766,75 @@
   "deskRetry": "Retry",
   "@deskRetry": {
     "description": "desk.retry",
+    "placeholders": {}
+  },
+  "deskJoiPreparing": "I’m getting this round ready",
+  "@deskJoiPreparing": {
+    "description": "desk.joiPreparing",
+    "placeholders": {}
+  },
+  "deskJoiAssigning": "I’m assigning the work",
+  "@deskJoiAssigning": {
+    "description": "desk.joiAssigning",
+    "placeholders": {}
+  },
+  "deskJoiQueued": "This round is in the queue",
+  "@deskJoiQueued": {
+    "description": "desk.joiQueued",
+    "placeholders": {}
+  },
+  "deskJoiReviewing": "I’m checking the results",
+  "@deskJoiReviewing": {
+    "description": "desk.joiReviewing",
+    "placeholders": {}
+  },
+  "deskJoiSummarizing": "I’m putting the report together",
+  "@deskJoiSummarizing": {
+    "description": "desk.joiSummarizing",
+    "placeholders": {}
+  },
+  "deskJoiNext": "I’m planning the next step",
+  "@deskJoiNext": {
+    "description": "desk.joiNext",
+    "placeholders": {}
+  },
+  "deskJoiProcessing": "I’m working on it",
+  "@deskJoiProcessing": {
+    "description": "desk.joiProcessing",
+    "placeholders": {}
+  },
+  "deskTurnIncomplete": "Turn incomplete",
+  "@deskTurnIncomplete": {
+    "description": "desk.turnIncomplete",
+    "placeholders": {}
+  },
+  "deskTurnNoResult": "I didn’t get a usable result this time.",
+  "@deskTurnNoResult": {
+    "description": "desk.turnNoResult",
+    "placeholders": {}
+  },
+  "deskTurnReviewAgain": "Retry to review your latest request against the saved work.",
+  "@deskTurnReviewAgain": {
+    "description": "desk.turnReviewAgain",
+    "placeholders": {}
+  },
+  "deskTurnReviewScope": "You can retry or specify which requirement should change and whether the change applies to this run only.",
+  "@deskTurnReviewScope": {
+    "description": "desk.turnReviewScope",
+    "placeholders": {}
+  },
+  "deskTurnWorkSaved": "{count, plural, one {I saved the result of your completed item.} other {I saved the results of all {count} completed items.}}",
+  "@deskTurnWorkSaved": {
+    "description": "desk.turnWorkSaved",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "deskRetryingTurn": "Retrying…",
+  "@deskRetryingTurn": {
+    "description": "desk.retryingTurn",
     "placeholders": {}
   },
   "deskFailedSend": "Couldn’t send. Your draft is saved. Try again.",
@@ -4338,6 +4472,36 @@
   "errorsJoiTurnOutcomeUncommitted": "The model did not submit a valid outcome",
   "@errorsJoiTurnOutcomeUncommitted": {
     "description": "errors.joiTurnOutcomeUncommitted",
+    "placeholders": {}
+  },
+  "errorsGoalRequirementsCapacity": "I couldn’t finish organizing this long set of requirements.",
+  "@errorsGoalRequirementsCapacity": {
+    "description": "errors.goalRequirementsCapacity",
+    "placeholders": {}
+  },
+  "errorsGoalRequirementsPending": "I couldn’t finish reviewing the latest requirements, so I couldn’t assign the work.",
+  "@errorsGoalRequirementsPending": {
+    "description": "errors.goalRequirementsPending",
+    "placeholders": {}
+  },
+  "errorsGoalRequirementsStale": "The task changed while I was preparing the assignments.",
+  "@errorsGoalRequirementsStale": {
+    "description": "errors.goalRequirementsStale",
+    "placeholders": {}
+  },
+  "errorsGoalRequirementsCorrection": "I couldn’t confirm which earlier requirement to replace.",
+  "@errorsGoalRequirementsCorrection": {
+    "description": "errors.goalRequirementsCorrection",
+    "placeholders": {}
+  },
+  "errorsGoalRequirementsSource": "I couldn’t verify the original wording of this request.",
+  "@errorsGoalRequirementsSource": {
+    "description": "errors.goalRequirementsSource",
+    "placeholders": {}
+  },
+  "errorsGoalRequirementsImpact": "I couldn’t tell which instructions should carry over to future runs.",
+  "@errorsGoalRequirementsImpact": {
+    "description": "errors.goalRequirementsImpact",
     "placeholders": {}
   },
   "errorsJoiTurnCompletionEmpty": "The model did not provide a final answer",
@@ -12554,6 +12718,366 @@
   "skillsSaveSkillSelection": "Save skill selection",
   "@skillsSaveSkillSelection": {
     "description": "skills: Save skill selection",
+    "placeholders": {}
+  },
+  "startersEditorialTitle": "Editorial",
+  "@startersEditorialTitle": {
+    "description": "starters.editorial.title",
+    "placeholders": {}
+  },
+  "startersEditorialHint": "From story ideas to publication",
+  "@startersEditorialHint": {
+    "description": "starters.editorial.hint",
+    "placeholders": {}
+  },
+  "startersEditorialExample": "Plan a newsletter about city walks. Suggest a story, a cover concept and a publishing schedule.",
+  "@startersEditorialExample": {
+    "description": "starters.editorial.example",
+    "placeholders": {}
+  },
+  "startersProductTitle": "Product development",
+  "@startersProductTitle": {
+    "description": "starters.product.title",
+    "placeholders": {}
+  },
+  "startersProductHint": "From feedback to implementation",
+  "@startersProductHint": {
+    "description": "starters.product.hint",
+    "placeholders": {}
+  },
+  "startersProductExample": "Review the subscription page on our website. Find what gets in the way of signing up and suggest design and engineering changes.",
+  "@startersProductExample": {
+    "description": "starters.product.example",
+    "placeholders": {}
+  },
+  "startersGrowthTitle": "Growth",
+  "@startersGrowthTitle": {
+    "description": "starters.growth.title",
+    "placeholders": {}
+  },
+  "startersGrowthHint": "From numbers to next steps",
+  "@startersGrowthHint": {
+    "description": "starters.growth.hint",
+    "placeholders": {}
+  },
+  "startersGrowthExample": "Outline a review of subscription growth this month. Include the metrics to check and actions for next month.",
+  "@startersGrowthExample": {
+    "description": "starters.growth.example",
+    "placeholders": {}
+  },
+  "startersMeetingTitle": "Meeting follow-up",
+  "@startersMeetingTitle": {
+    "description": "starters.meeting.title",
+    "placeholders": {}
+  },
+  "startersMeetingHint": "From decisions to action items",
+  "@startersMeetingHint": {
+    "description": "starters.meeting.hint",
+    "placeholders": {}
+  },
+  "startersMeetingExample": "Summarize the meeting and list action items. We agreed to launch on Friday. Lin will deliver copy on Wednesday and Chen will review it on Thursday.",
+  "@startersMeetingExample": {
+    "description": "starters.meeting.example",
+    "placeholders": {}
+  },
+  "startersTravelTitle": "Trip planning",
+  "@startersTravelTitle": {
+    "description": "starters.travel.title",
+    "placeholders": {}
+  },
+  "startersTravelHint": "From itinerary to budget",
+  "@startersTravelHint": {
+    "description": "starters.travel.hint",
+    "placeholders": {}
+  },
+  "startersTravelExample": "Plan a weekend in Hangzhou for two people. We arrive early Saturday and leave Sunday evening. Our total budget is 2,000 yuan.",
+  "@startersTravelExample": {
+    "description": "starters.travel.example",
+    "placeholders": {}
+  },
+  "startersPptTitle": "PowerPoint decks",
+  "@startersPptTitle": {
+    "description": "starters.ppt.title",
+    "placeholders": {}
+  },
+  "startersPptHint": "From outline to slides",
+  "@startersPptHint": {
+    "description": "starters.ppt.hint",
+    "placeholders": {}
+  },
+  "startersPptExample": "Turn the quarterly summary in my working folder into a PowerPoint deck for leadership. Cover results, challenges and plans for next quarter. Include charts and speaker notes.",
+  "@startersPptExample": {
+    "description": "starters.ppt.example",
+    "placeholders": {}
+  },
+  "startersExcelTitle": "Excel analysis",
+  "@startersExcelTitle": {
+    "description": "starters.excel.title",
+    "placeholders": {}
+  },
+  "startersExcelHint": "From raw data to formulas and charts",
+  "@startersExcelHint": {
+    "description": "starters.excel.hint",
+    "placeholders": {}
+  },
+  "startersExcelExample": "Summarize the Excel sales records in my working folder by month and region. Flag unusual values and save a separate workbook with formulas and a trend chart.",
+  "@startersExcelExample": {
+    "description": "starters.excel.example",
+    "placeholders": {}
+  },
+  "startersFundamentalsTitle": "Company fundamentals",
+  "@startersFundamentalsTitle": {
+    "description": "starters.fundamentals.title",
+    "placeholders": {}
+  },
+  "startersFundamentalsHint": "From financial statements to valuation",
+  "@startersFundamentalsHint": {
+    "description": "starters.fundamentals.hint",
+    "placeholders": {}
+  },
+  "startersFundamentalsExample": "Compare the last two annual reports from Xiaomi. Does cash flow support earnings growth? Which factors matter most for valuation?",
+  "@startersFundamentalsExample": {
+    "description": "starters.fundamentals.example",
+    "placeholders": {}
+  },
+  "startersInvestmentTitle": "Investment options",
+  "@startersInvestmentTitle": {
+    "description": "starters.investment.title",
+    "placeholders": {}
+  },
+  "startersInvestmentHint": "Compare assumptions and downside risk",
+  "@startersInvestmentHint": {
+    "description": "starters.investment.hint",
+    "placeholders": {}
+  },
+  "startersInvestmentExample": "Compare broad market index funds with high dividend strategies for money I can set aside for five years. I plan to invest gradually. Explain when each approach may fit.",
+  "@startersInvestmentExample": {
+    "description": "starters.investment.example",
+    "placeholders": {}
+  },
+  "startersReviewTitle": "Code review",
+  "@startersReviewTitle": {
+    "description": "starters.review.title",
+    "placeholders": {}
+  },
+  "startersReviewHint": "Find defects and gaps in testing",
+  "@startersReviewHint": {
+    "description": "starters.review.hint",
+    "placeholders": {}
+  },
+  "startersReviewExample": "Review the changes on this branch against the main branch. Identify likely regressions and how to reproduce them. Leave the code unchanged for now.",
+  "@startersReviewExample": {
+    "description": "starters.review.example",
+    "placeholders": {}
+  },
+  "startersDebugTitle": "Debugging",
+  "@startersDebugTitle": {
+    "description": "starters.debug.title",
+    "placeholders": {}
+  },
+  "startersDebugHint": "From reproduction to verification",
+  "@startersDebugHint": {
+    "description": "starters.debug.hint",
+    "placeholders": {}
+  },
+  "startersDebugExample": "Find the cause of the startup error in this project. Make the smallest fix that works and verify that the project starts.",
+  "@startersDebugExample": {
+    "description": "starters.debug.example",
+    "placeholders": {}
+  },
+  "startersResearchTitle": "Research",
+  "@startersResearchTitle": {
+    "description": "starters.research.title",
+    "placeholders": {}
+  },
+  "startersResearchHint": "From sources to a brief",
+  "@startersResearchHint": {
+    "description": "starters.research.hint",
+    "placeholders": {}
+  },
+  "startersResearchExample": "Compare pricing and permissions in three team knowledge bases. Prepare a short recommendation for a team of 20, including sources.",
+  "@startersResearchExample": {
+    "description": "starters.research.example",
+    "placeholders": {}
+  },
+  "startersLimeDuty": "Writing",
+  "@startersLimeDuty": {
+    "description": "starters.lime.duty",
+    "placeholders": {}
+  },
+  "startersLimeProfile": "Turns notes and source material into a draft you can edit.",
+  "@startersLimeProfile": {
+    "description": "starters.lime.profile",
+    "placeholders": {}
+  },
+  "startersTangerineDuty": "Visual design",
+  "@startersTangerineDuty": {
+    "description": "starters.tangerine.duty",
+    "placeholders": {}
+  },
+  "startersTangerineProfile": "Designs covers for stories and interfaces for product ideas.",
+  "@startersTangerineProfile": {
+    "description": "starters.tangerine.profile",
+    "placeholders": {}
+  },
+  "startersRoseDuty": "Publishing",
+  "@startersRoseDuty": {
+    "description": "starters.rose.duty",
+    "placeholders": {}
+  },
+  "startersRoseProfile": "Plans release dates and the next steps for each channel.",
+  "@startersRoseProfile": {
+    "description": "starters.rose.profile",
+    "placeholders": {}
+  },
+  "startersVioletDuty": "User research",
+  "@startersVioletDuty": {
+    "description": "starters.violet.duty",
+    "placeholders": {}
+  },
+  "startersVioletProfile": "Finds recurring problems in interviews and backs them up with quotes.",
+  "@startersVioletProfile": {
+    "description": "starters.violet.profile",
+    "placeholders": {}
+  },
+  "startersMintDuty": "Engineering",
+  "@startersMintDuty": {
+    "description": "starters.mint.duty",
+    "placeholders": {}
+  },
+  "startersMintProfile": "Reproduces issues, makes code changes and verifies the result.",
+  "@startersMintProfile": {
+    "description": "starters.mint.profile",
+    "placeholders": {}
+  },
+  "startersBlueDuty": "Data analysis",
+  "@startersBlueDuty": {
+    "description": "starters.blue.duty",
+    "placeholders": {}
+  },
+  "startersBlueProfile": "Checks how metrics are defined and explains changes in growth.",
+  "@startersBlueProfile": {
+    "description": "starters.blue.profile",
+    "placeholders": {}
+  },
+  "startersNoteDuty": "Meeting notes",
+  "@startersNoteDuty": {
+    "description": "starters.note.duty",
+    "placeholders": {}
+  },
+  "startersNoteProfile": "Separates decisions from open questions.",
+  "@startersNoteProfile": {
+    "description": "starters.note.profile",
+    "placeholders": {}
+  },
+  "startersActionDuty": "Action tracking",
+  "@startersActionDuty": {
+    "description": "starters.action.duty",
+    "placeholders": {}
+  },
+  "startersActionProfile": "Lists owners, deadlines and open questions for each action item.",
+  "@startersActionProfile": {
+    "description": "starters.action.profile",
+    "placeholders": {}
+  },
+  "startersRouteDuty": "Itineraries",
+  "@startersRouteDuty": {
+    "description": "starters.route.duty",
+    "placeholders": {}
+  },
+  "startersRouteProfile": "Plans each day around travel times and opening hours.",
+  "@startersRouteProfile": {
+    "description": "starters.route.profile",
+    "placeholders": {}
+  },
+  "startersBudgetDuty": "Trip budgets",
+  "@startersBudgetDuty": {
+    "description": "starters.budget.duty",
+    "placeholders": {}
+  },
+  "startersBudgetProfile": "Breaks down travel, accommodation and food costs per person.",
+  "@startersBudgetProfile": {
+    "description": "starters.budget.profile",
+    "placeholders": {}
+  },
+  "startersSlidesDuty": "Presentation planning",
+  "@startersSlidesDuty": {
+    "description": "starters.slides.duty",
+    "placeholders": {}
+  },
+  "startersSlidesProfile": "Organizes the story for your audience, outlines key points and prepares speaker notes for editable slides.",
+  "@startersSlidesProfile": {
+    "description": "starters.slides.profile",
+    "placeholders": {}
+  },
+  "startersSheetDuty": "Excel reports",
+  "@startersSheetDuty": {
+    "description": "starters.sheet.duty",
+    "placeholders": {}
+  },
+  "startersSheetProfile": "Builds a separate workbook with formulas and charts, then checks totals and unusual values.",
+  "@startersSheetProfile": {
+    "description": "starters.sheet.profile",
+    "placeholders": {}
+  },
+  "startersLedgerDuty": "Financial reporting",
+  "@startersLedgerDuty": {
+    "description": "starters.ledger.duty",
+    "placeholders": {}
+  },
+  "startersLedgerProfile": "Traces changes in revenue, profit and cash flow to the original reports and reporting periods.",
+  "@startersLedgerProfile": {
+    "description": "starters.ledger.profile",
+    "placeholders": {}
+  },
+  "startersValueDuty": "Valuation",
+  "@startersValueDuty": {
+    "description": "starters.value.duty",
+    "placeholders": {}
+  },
+  "startersValueProfile": "Compares scenarios and peers, identifying the assumptions and uncertainties behind each estimate.",
+  "@startersValueProfile": {
+    "description": "starters.value.profile",
+    "placeholders": {}
+  },
+  "startersBalanceDuty": "Investment risk",
+  "@startersBalanceDuty": {
+    "description": "starters.balance.duty",
+    "placeholders": {}
+  },
+  "startersBalanceProfile": "Weighs downside risk and tradeoffs against your goals and time horizon. Cannot place trades.",
+  "@startersBalanceProfile": {
+    "description": "starters.balance.profile",
+    "placeholders": {}
+  },
+  "startersReviewDuty": "Code review",
+  "@startersReviewDuty": {
+    "description": "starters.review.duty",
+    "placeholders": {}
+  },
+  "startersReviewProfile": "Checks callers and error paths, with evidence and code locations for each issue.",
+  "@startersReviewProfile": {
+    "description": "starters.review.profile",
+    "placeholders": {}
+  },
+  "startersTestDuty": "Testing",
+  "@startersTestDuty": {
+    "description": "starters.test.duty",
+    "placeholders": {}
+  },
+  "startersTestProfile": "Reproduces failures, verifies fixes and lists the cases that still need testing.",
+  "@startersTestProfile": {
+    "description": "starters.test.profile",
+    "placeholders": {}
+  },
+  "startersSourceDuty": "Source research",
+  "@startersSourceDuty": {
+    "description": "starters.source.duty",
+    "placeholders": {}
+  },
+  "startersSourceProfile": "Cross-checks primary sources and records dates, citations and conflicting findings.",
+  "@startersSourceProfile": {
+    "description": "starters.source.profile",
     "placeholders": {}
   },
   "statisticsCacheWarming": "Cache warming",

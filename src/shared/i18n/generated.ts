@@ -437,6 +437,8 @@ export interface MessageParameters {
   "desk.menu": undefined;
   "desk.agentDirectory": undefined;
   "desk.automations": undefined;
+  "desk.scheduledTask": undefined;
+  "desk.readFullText": undefined;
   "desk.statistics": undefined;
   "desk.archive": undefined;
   "desk.settings": undefined;
@@ -471,6 +473,9 @@ export interface MessageParameters {
   "desk.info": undefined;
   "desk.tasks": undefined;
   "desk.taskTabs": undefined;
+  "desk.switchTask": undefined;
+  "desk.searchTasks": undefined;
+  "desk.noMatchingTasks": undefined;
   "desk.taskEmpty": undefined;
   "desk.currentGoal": undefined;
   "desk.enter": undefined;
@@ -489,9 +494,17 @@ export interface MessageParameters {
   "desk.deleteTitle": { "name": string };
   "desk.deleteGroup": { "n": number };
   "desk.deleteTask": undefined;
+  "desk.deleting": undefined;
+  "desk.filesKept": undefined;
+  "desk.deleteEmptyGroup": undefined;
   "desk.deleteBusy": undefined;
   "desk.archived": undefined;
   "desk.viewArchive": undefined;
+  "desk.archiveNoMatch": undefined;
+  "desk.archiveTasksHint": undefined;
+  "desk.archiveGroupsHint": undefined;
+  "desk.scheduleHint": undefined;
+  "desk.emptyUsageTitle": undefined;
   "desk.archivedEmpty": undefined;
   "desk.busy": undefined;
   "desk.messages": undefined;
@@ -517,6 +530,19 @@ export interface MessageParameters {
   "desk.stop": undefined;
   "desk.resume": undefined;
   "desk.retry": undefined;
+  "desk.joiPreparing": undefined;
+  "desk.joiAssigning": undefined;
+  "desk.joiQueued": undefined;
+  "desk.joiReviewing": undefined;
+  "desk.joiSummarizing": undefined;
+  "desk.joiNext": undefined;
+  "desk.joiProcessing": undefined;
+  "desk.turnIncomplete": undefined;
+  "desk.turnNoResult": undefined;
+  "desk.turnReviewAgain": undefined;
+  "desk.turnReviewScope": undefined;
+  "desk.turnWorkSaved": { "count": number };
+  "desk.retryingTurn": undefined;
   "desk.failedSend": undefined;
   "desk.disconnected": undefined;
   "desk.reconnect": undefined;
@@ -801,6 +827,12 @@ export interface MessageParameters {
   "errors.goalSynthesisCoverageIncomplete": undefined;
   "errors.goalSynthesisOutcomeUncommitted": undefined;
   "errors.joiTurnOutcomeUncommitted": undefined;
+  "errors.goalRequirementsCapacity": undefined;
+  "errors.goalRequirementsPending": undefined;
+  "errors.goalRequirementsStale": undefined;
+  "errors.goalRequirementsCorrection": undefined;
+  "errors.goalRequirementsSource": undefined;
+  "errors.goalRequirementsImpact": undefined;
   "errors.joiTurnCompletionEmpty": undefined;
   "errors.joiModelToolcallLeak": undefined;
   "errors.customModelToolCapabilityUnverified": undefined;
@@ -2293,6 +2325,78 @@ export interface MessageParameters {
   "skills.noAvailableSkillsFoundInstallASkillAndRefresh": undefined;
   "skills.noMatchingSkills": undefined;
   "skills.saveSkillSelection": undefined;
+  "starters.editorial.title": undefined;
+  "starters.editorial.hint": undefined;
+  "starters.editorial.example": undefined;
+  "starters.product.title": undefined;
+  "starters.product.hint": undefined;
+  "starters.product.example": undefined;
+  "starters.growth.title": undefined;
+  "starters.growth.hint": undefined;
+  "starters.growth.example": undefined;
+  "starters.meeting.title": undefined;
+  "starters.meeting.hint": undefined;
+  "starters.meeting.example": undefined;
+  "starters.travel.title": undefined;
+  "starters.travel.hint": undefined;
+  "starters.travel.example": undefined;
+  "starters.ppt.title": undefined;
+  "starters.ppt.hint": undefined;
+  "starters.ppt.example": undefined;
+  "starters.excel.title": undefined;
+  "starters.excel.hint": undefined;
+  "starters.excel.example": undefined;
+  "starters.fundamentals.title": undefined;
+  "starters.fundamentals.hint": undefined;
+  "starters.fundamentals.example": undefined;
+  "starters.investment.title": undefined;
+  "starters.investment.hint": undefined;
+  "starters.investment.example": undefined;
+  "starters.review.title": undefined;
+  "starters.review.hint": undefined;
+  "starters.review.example": undefined;
+  "starters.debug.title": undefined;
+  "starters.debug.hint": undefined;
+  "starters.debug.example": undefined;
+  "starters.research.title": undefined;
+  "starters.research.hint": undefined;
+  "starters.research.example": undefined;
+  "starters.lime.duty": undefined;
+  "starters.lime.profile": undefined;
+  "starters.tangerine.duty": undefined;
+  "starters.tangerine.profile": undefined;
+  "starters.rose.duty": undefined;
+  "starters.rose.profile": undefined;
+  "starters.violet.duty": undefined;
+  "starters.violet.profile": undefined;
+  "starters.mint.duty": undefined;
+  "starters.mint.profile": undefined;
+  "starters.blue.duty": undefined;
+  "starters.blue.profile": undefined;
+  "starters.note.duty": undefined;
+  "starters.note.profile": undefined;
+  "starters.action.duty": undefined;
+  "starters.action.profile": undefined;
+  "starters.route.duty": undefined;
+  "starters.route.profile": undefined;
+  "starters.budget.duty": undefined;
+  "starters.budget.profile": undefined;
+  "starters.slides.duty": undefined;
+  "starters.slides.profile": undefined;
+  "starters.sheet.duty": undefined;
+  "starters.sheet.profile": undefined;
+  "starters.ledger.duty": undefined;
+  "starters.ledger.profile": undefined;
+  "starters.value.duty": undefined;
+  "starters.value.profile": undefined;
+  "starters.balance.duty": undefined;
+  "starters.balance.profile": undefined;
+  "starters.review.duty": undefined;
+  "starters.review.profile": undefined;
+  "starters.test.duty": undefined;
+  "starters.test.profile": undefined;
+  "starters.source.duty": undefined;
+  "starters.source.profile": undefined;
   "statistics.cacheWarming": undefined;
   "statistics.evolution": undefined;
   "statistics.orchestration": undefined;
@@ -2873,6 +2977,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.menu": "All features",
     "desk.agentDirectory": "Agents",
     "desk.automations": "Schedules",
+    "desk.scheduledTask": "Scheduled task",
+    "desk.readFullText": "View full text",
     "desk.statistics": "Usage",
     "desk.archive": "Archive",
     "desk.settings": "Settings",
@@ -2907,6 +3013,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.info": "Group info",
     "desk.tasks": "Tasks",
     "desk.taskTabs": "Task threads",
+    "desk.switchTask": "Switch task",
+    "desk.searchTasks": "Search tasks",
+    "desk.noMatchingTasks": "No matching tasks",
     "desk.taskEmpty": "No tasks yet",
     "desk.currentGoal": "Current goal",
     "desk.enter": "Open group",
@@ -2923,11 +3032,19 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.restore": "Restore",
     "desk.more": "More actions for {name}",
     "desk.deleteTitle": "Delete “{name}”?",
-    "desk.deleteGroup": "This removes {n} tasks including archived tasks and their reports, and pauses linked schedules. Workspace files are kept.",
-    "desk.deleteTask": "This removes the task and its reports and pauses linked schedules. Workspace files are kept.",
+    "desk.deleteGroup": "This removes all tasks ({n}), including archived tasks, and their reports. Linked schedules will be paused.",
+    "desk.deleteTask": "This removes the task and its reports. Linked schedules will be paused.",
+    "desk.deleting": "Deleting…",
+    "desk.filesKept": "Workspace files are kept.",
+    "desk.deleteEmptyGroup": "This removes the group from your list and pauses linked schedules.",
     "desk.deleteBusy": "Check and stop active tasks before deleting.",
     "desk.archived": "Archived",
     "desk.viewArchive": "View archive",
+    "desk.archiveNoMatch": "No matches in this archive",
+    "desk.archiveTasksHint": "Open a task’s … menu and choose Archive. You can preview or restore it here.",
+    "desk.archiveGroupsHint": "Open a group’s … menu and choose Archive. Restoring a group returns it to the sidebar.",
+    "desk.scheduleHint": "Try a Monday to-do review. Joi can start a new task each time or continue an existing one.",
+    "desk.emptyUsageTitle": "No usage recorded in the last 7 days",
     "desk.archivedEmpty": "Nothing archived yet",
     "desk.busy": "Working…",
     "desk.messages": "Messages",
@@ -2953,6 +3070,19 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.stop": "Stop task",
     "desk.resume": "Resume task",
     "desk.retry": "Retry",
+    "desk.joiPreparing": "I’m getting this round ready",
+    "desk.joiAssigning": "I’m assigning the work",
+    "desk.joiQueued": "This round is in the queue",
+    "desk.joiReviewing": "I’m checking the results",
+    "desk.joiSummarizing": "I’m putting the report together",
+    "desk.joiNext": "I’m planning the next step",
+    "desk.joiProcessing": "I’m working on it",
+    "desk.turnIncomplete": "Turn incomplete",
+    "desk.turnNoResult": "I didn’t get a usable result this time.",
+    "desk.turnReviewAgain": "Retry to review your latest request against the saved work.",
+    "desk.turnReviewScope": "You can retry or specify which requirement should change and whether the change applies to this run only.",
+    "desk.turnWorkSaved": "{count, plural, one {I saved the result of your completed item.} other {I saved the results of all {count} completed items.}}",
+    "desk.retryingTurn": "Retrying…",
     "desk.failedSend": "Couldn’t send. Your draft is saved. Try again.",
     "desk.disconnected": "Updates disconnected. Showing the last available state.",
     "desk.reconnect": "Reconnect",
@@ -3237,6 +3367,12 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "errors.goalSynthesisCoverageIncomplete": "The final report lacks verified evidence for some requirements",
     "errors.goalSynthesisOutcomeUncommitted": "The model did not submit a valid final report",
     "errors.joiTurnOutcomeUncommitted": "The model did not submit a valid outcome",
+    "errors.goalRequirementsCapacity": "I couldn’t finish organizing this long set of requirements.",
+    "errors.goalRequirementsPending": "I couldn’t finish reviewing the latest requirements, so I couldn’t assign the work.",
+    "errors.goalRequirementsStale": "The task changed while I was preparing the assignments.",
+    "errors.goalRequirementsCorrection": "I couldn’t confirm which earlier requirement to replace.",
+    "errors.goalRequirementsSource": "I couldn’t verify the original wording of this request.",
+    "errors.goalRequirementsImpact": "I couldn’t tell which instructions should carry over to future runs.",
     "errors.joiTurnCompletionEmpty": "The model did not provide a final answer",
     "errors.joiModelToolcallLeak": "The model returned the tool call as plain text",
     "errors.customModelToolCapabilityUnverified": "The model did not demonstrate structured tool calling",
@@ -4729,6 +4865,78 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "skills.noAvailableSkillsFoundInstallASkillAndRefresh": "No available skills found. Install a skill and refresh the catalog.",
     "skills.noMatchingSkills": "No matching skills.",
     "skills.saveSkillSelection": "Save skill selection",
+    "starters.editorial.title": "Editorial",
+    "starters.editorial.hint": "From story ideas to publication",
+    "starters.editorial.example": "Plan a newsletter about city walks. Suggest a story, a cover concept and a publishing schedule.",
+    "starters.product.title": "Product development",
+    "starters.product.hint": "From feedback to implementation",
+    "starters.product.example": "Review the subscription page on our website. Find what gets in the way of signing up and suggest design and engineering changes.",
+    "starters.growth.title": "Growth",
+    "starters.growth.hint": "From numbers to next steps",
+    "starters.growth.example": "Outline a review of subscription growth this month. Include the metrics to check and actions for next month.",
+    "starters.meeting.title": "Meeting follow-up",
+    "starters.meeting.hint": "From decisions to action items",
+    "starters.meeting.example": "Summarize the meeting and list action items. We agreed to launch on Friday. Lin will deliver copy on Wednesday and Chen will review it on Thursday.",
+    "starters.travel.title": "Trip planning",
+    "starters.travel.hint": "From itinerary to budget",
+    "starters.travel.example": "Plan a weekend in Hangzhou for two people. We arrive early Saturday and leave Sunday evening. Our total budget is 2,000 yuan.",
+    "starters.ppt.title": "PowerPoint decks",
+    "starters.ppt.hint": "From outline to slides",
+    "starters.ppt.example": "Turn the quarterly summary in my working folder into a PowerPoint deck for leadership. Cover results, challenges and plans for next quarter. Include charts and speaker notes.",
+    "starters.excel.title": "Excel analysis",
+    "starters.excel.hint": "From raw data to formulas and charts",
+    "starters.excel.example": "Summarize the Excel sales records in my working folder by month and region. Flag unusual values and save a separate workbook with formulas and a trend chart.",
+    "starters.fundamentals.title": "Company fundamentals",
+    "starters.fundamentals.hint": "From financial statements to valuation",
+    "starters.fundamentals.example": "Compare the last two annual reports from Xiaomi. Does cash flow support earnings growth? Which factors matter most for valuation?",
+    "starters.investment.title": "Investment options",
+    "starters.investment.hint": "Compare assumptions and downside risk",
+    "starters.investment.example": "Compare broad market index funds with high dividend strategies for money I can set aside for five years. I plan to invest gradually. Explain when each approach may fit.",
+    "starters.review.title": "Code review",
+    "starters.review.hint": "Find defects and gaps in testing",
+    "starters.review.example": "Review the changes on this branch against the main branch. Identify likely regressions and how to reproduce them. Leave the code unchanged for now.",
+    "starters.debug.title": "Debugging",
+    "starters.debug.hint": "From reproduction to verification",
+    "starters.debug.example": "Find the cause of the startup error in this project. Make the smallest fix that works and verify that the project starts.",
+    "starters.research.title": "Research",
+    "starters.research.hint": "From sources to a brief",
+    "starters.research.example": "Compare pricing and permissions in three team knowledge bases. Prepare a short recommendation for a team of 20, including sources.",
+    "starters.lime.duty": "Writing",
+    "starters.lime.profile": "Turns notes and source material into a draft you can edit.",
+    "starters.tangerine.duty": "Visual design",
+    "starters.tangerine.profile": "Designs covers for stories and interfaces for product ideas.",
+    "starters.rose.duty": "Publishing",
+    "starters.rose.profile": "Plans release dates and the next steps for each channel.",
+    "starters.violet.duty": "User research",
+    "starters.violet.profile": "Finds recurring problems in interviews and backs them up with quotes.",
+    "starters.mint.duty": "Engineering",
+    "starters.mint.profile": "Reproduces issues, makes code changes and verifies the result.",
+    "starters.blue.duty": "Data analysis",
+    "starters.blue.profile": "Checks how metrics are defined and explains changes in growth.",
+    "starters.note.duty": "Meeting notes",
+    "starters.note.profile": "Separates decisions from open questions.",
+    "starters.action.duty": "Action tracking",
+    "starters.action.profile": "Lists owners, deadlines and open questions for each action item.",
+    "starters.route.duty": "Itineraries",
+    "starters.route.profile": "Plans each day around travel times and opening hours.",
+    "starters.budget.duty": "Trip budgets",
+    "starters.budget.profile": "Breaks down travel, accommodation and food costs per person.",
+    "starters.slides.duty": "Presentation planning",
+    "starters.slides.profile": "Organizes the story for your audience, outlines key points and prepares speaker notes for editable slides.",
+    "starters.sheet.duty": "Excel reports",
+    "starters.sheet.profile": "Builds a separate workbook with formulas and charts, then checks totals and unusual values.",
+    "starters.ledger.duty": "Financial reporting",
+    "starters.ledger.profile": "Traces changes in revenue, profit and cash flow to the original reports and reporting periods.",
+    "starters.value.duty": "Valuation",
+    "starters.value.profile": "Compares scenarios and peers, identifying the assumptions and uncertainties behind each estimate.",
+    "starters.balance.duty": "Investment risk",
+    "starters.balance.profile": "Weighs downside risk and tradeoffs against your goals and time horizon. Cannot place trades.",
+    "starters.review.duty": "Code review",
+    "starters.review.profile": "Checks callers and error paths, with evidence and code locations for each issue.",
+    "starters.test.duty": "Testing",
+    "starters.test.profile": "Reproduces failures, verifies fixes and lists the cases that still need testing.",
+    "starters.source.duty": "Source research",
+    "starters.source.profile": "Cross-checks primary sources and records dates, citations and conflicting findings.",
     "statistics.cacheWarming": "Cache warming",
     "statistics.evolution": "Evolution",
     "statistics.orchestration": "Orchestration",
@@ -5307,6 +5515,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.menu": "全部功能",
     "desk.agentDirectory": "查看伙伴",
     "desk.automations": "定时任务",
+    "desk.scheduledTask": "定时任务",
+    "desk.readFullText": "查看全文",
     "desk.statistics": "用量统计",
     "desk.archive": "归档",
     "desk.settings": "设置",
@@ -5341,6 +5551,9 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.info": "群资料",
     "desk.tasks": "任务",
     "desk.taskTabs": "任务对话",
+    "desk.switchTask": "切换任务",
+    "desk.searchTasks": "搜索任务",
+    "desk.noMatchingTasks": "没有找到任务",
     "desk.taskEmpty": "还没有任务",
     "desk.currentGoal": "当前目标",
     "desk.enter": "进入群聊",
@@ -5357,11 +5570,19 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.restore": "恢复",
     "desk.more": "{name}的更多操作",
     "desk.deleteTitle": "删除「{name}」？",
-    "desk.deleteGroup": "将同时移除 {n} 项任务（含已归档任务）和相关报告，暂停关联计划。不会删除工作区文件。",
-    "desk.deleteTask": "将移除该任务和相关报告，暂停关联计划。不会删除工作区文件。",
+    "desk.deleteGroup": "将移除群内 {n} 项任务（含已归档任务）及相关报告，并暂停关联的定时任务。",
+    "desk.deleteTask": "将移除该任务及相关报告，并暂停关联的定时任务。",
+    "desk.deleting": "正在删除…",
+    "desk.filesKept": "不会删除工作区文件。",
+    "desk.deleteEmptyGroup": "群聊将从列表中移除，关联的定时任务会暂停。",
     "desk.deleteBusy": "仍有任务在执行，请先在原任务中核对并停止。",
     "desk.archived": "已归档",
     "desk.viewArchive": "查看归档",
+    "desk.archiveNoMatch": "没有匹配的归档",
+    "desk.archiveTasksHint": "在群聊中打开任务的「…」菜单，选择「归档」。之后可以在这里查看或恢复。",
+    "desk.archiveGroupsHint": "打开群聊的「…」菜单，选择「归档」。恢复后，群聊会回到左侧列表。",
+    "desk.scheduleHint": "例如，让 Joi 每周一整理待办。可以每次新建任务，也可以接着已有任务做。",
+    "desk.emptyUsageTitle": "最近 7 天没有用量记录",
     "desk.archivedEmpty": "还没有归档内容",
     "desk.busy": "正在处理…",
     "desk.messages": "消息",
@@ -5387,6 +5608,19 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.stop": "停止任务",
     "desk.resume": "恢复任务",
     "desk.retry": "重试",
+    "desk.joiPreparing": "我在准备这一轮",
+    "desk.joiAssigning": "我在安排分工",
+    "desk.joiQueued": "这轮正在排队",
+    "desk.joiReviewing": "我在核对结果",
+    "desk.joiSummarizing": "我在整理结论",
+    "desk.joiNext": "我在安排下一步",
+    "desk.joiProcessing": "我在处理这条消息",
+    "desk.turnIncomplete": "本轮未完成",
+    "desk.turnNoResult": "这次我没拿到有效结果。",
+    "desk.turnReviewAgain": "重试时，我会结合已有工作重新核对你的最新要求。",
+    "desk.turnReviewScope": "可以直接重试，也可以补充要修改的要求，并说明是否只用于本轮。",
+    "desk.turnWorkSaved": "已完成的 {count} 项工作都保留了。",
+    "desk.retryingTurn": "正在重试…",
     "desk.failedSend": "没能发送，草稿已保留。请重试。",
     "desk.disconnected": "状态更新已断开，显示上次的记录。",
     "desk.reconnect": "重新连接",
@@ -5671,6 +5905,12 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "errors.goalSynthesisCoverageIncomplete": "最终汇报的部分要求缺少可核实的证据",
     "errors.goalSynthesisOutcomeUncommitted": "模型没有提交有效的最终汇报",
     "errors.joiTurnOutcomeUncommitted": "模型没有提交有效的处理结果",
+    "errors.goalRequirementsCapacity": "这轮的任务要求较长，我没能整理完。",
+    "errors.goalRequirementsPending": "我还没整理完最新要求，暂时无法分发。",
+    "errors.goalRequirementsStale": "准备分工时，任务要求有了变化。",
+    "errors.goalRequirementsCorrection": "我没能确认要替换哪条原有要求。",
+    "errors.goalRequirementsSource": "我没能核对这轮要求的原文。",
+    "errors.goalRequirementsImpact": "我没能分清哪些要求只用于本轮，哪些需要长期保留。",
     "errors.joiTurnCompletionEmpty": "模型没有给出最终答复",
     "errors.joiModelToolcallLeak": "模型把工具调用输出成了普通文本",
     "errors.customModelToolCapabilityUnverified": "模型未能完成结构化工具调用",
@@ -7163,6 +7403,78 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "skills.noAvailableSkillsFoundInstallASkillAndRefresh": "还没有发现可用技能。安装 Skill 后刷新目录。",
     "skills.noMatchingSkills": "没有匹配的技能。",
     "skills.saveSkillSelection": "保存技能选择",
+    "starters.editorial.title": "编辑部",
+    "starters.editorial.hint": "从选题到发布",
+    "starters.editorial.example": "帮我策划一期关于城市散步的周刊，给出选题、封面方向和发布计划。",
+    "starters.product.title": "产品开发",
+    "starters.product.hint": "从反馈到实现",
+    "starters.product.example": "帮我改进官网的订阅页，找出影响注册的问题，给出界面与开发方案。",
+    "starters.growth.title": "增长运营",
+    "starters.growth.hint": "从数据到行动",
+    "starters.growth.example": "帮我整理本月订阅增长的复盘提纲，列出要看的指标和下月的运营动作。",
+    "starters.meeting.title": "会议跟进",
+    "starters.meeting.hint": "从结论到待办",
+    "starters.meeting.example": "帮我整理会议纪要和待办。今天确定周五发布，小林周三交文案，小陈周四验收。",
+    "starters.travel.title": "出行规划",
+    "starters.travel.hint": "从路线到预算",
+    "starters.travel.example": "帮我安排两个人的杭州周末旅行，周六早到、周日晚回，总预算 2,000 元。",
+    "starters.ppt.title": "PPT 制作",
+    "starters.ppt.hint": "从汇报大纲到演示文稿",
+    "starters.ppt.example": "把工作目录里的季度总结做成一份给管理层汇报的 PPT，突出成果、问题和下季度计划，配上图表和讲稿。",
+    "starters.excel.title": "Excel 分析",
+    "starters.excel.hint": "从原始数据到公式与图表",
+    "starters.excel.example": "整理工作目录里的 Excel 销售明细，按月份和地区汇总销售额，标出异常数据，另存一份带公式和趋势图的报表。",
+    "starters.fundamentals.title": "基本面分析",
+    "starters.fundamentals.hint": "从财报到估值",
+    "starters.fundamentals.example": "对比小米集团最近两份年报，看看利润增长有没有现金流支撑，哪些因素最影响估值？",
+    "starters.investment.title": "投资建议",
+    "starters.investment.hint": "比较收益假设与下行风险",
+    "starters.investment.example": "我打算用五年闲钱分批投资，比较宽基指数和高股息策略，说明各自适合什么情况。",
+    "starters.review.title": "代码审查",
+    "starters.review.hint": "查找缺陷与测试盲区",
+    "starters.review.example": "Review 当前分支相对主分支的改动，指出可能引起回归的地方和复现方法，先不改代码。",
+    "starters.debug.title": "项目调试",
+    "starters.debug.hint": "从复现到修复验证",
+    "starters.debug.example": "帮我 Debug 当前项目的启动报错，找出原因，做最小修复并验证能正常启动。",
+    "starters.research.title": "专题调研",
+    "starters.research.hint": "从资料核实到研究简报",
+    "starters.research.example": "调研三款团队知识库的定价和权限差异，给 20 人团队一份带来源的选型简报。",
+    "starters.lime.duty": "文案编辑",
+    "starters.lime.profile": "把素材串成故事，交付可修改的初稿。",
+    "starters.tangerine.duty": "视觉设计",
+    "starters.tangerine.profile": "把选题变成封面，把需求画成界面。",
+    "starters.rose.duty": "发布运营",
+    "starters.rose.profile": "拟好发布日历，列出每个渠道的下一步。",
+    "starters.violet.duty": "用户研究",
+    "starters.violet.profile": "从访谈中找出问题，保留原话作依据。",
+    "starters.mint.duty": "工程开发",
+    "starters.mint.profile": "复现问题，修改代码并验证。",
+    "starters.blue.duty": "数据分析",
+    "starters.blue.profile": "核对口径，找出增长变化的原因。",
+    "starters.note.duty": "会议记录",
+    "starters.note.profile": "分清会上定下的结论和还没解决的问题。",
+    "starters.action.duty": "待办跟进",
+    "starters.action.profile": "逐项列出负责人、截止日和待确认项。",
+    "starters.route.duty": "路线规划",
+    "starters.route.profile": "按路程和开放时间排出每天的行程。",
+    "starters.budget.duty": "出行预算",
+    "starters.budget.profile": "按人头拆分交通、住宿和餐饮开销。",
+    "starters.slides.duty": "PPT 策划",
+    "starters.slides.profile": "根据受众和汇报目标梳理叙事，提炼每页结论、论据和讲稿，与视觉伙伴协作制作可编辑的 PPT。",
+    "starters.sheet.duty": "Excel 报表",
+    "starters.sheet.profile": "核对列名和数据类型，保留原表，用可追溯的公式制作 Excel 汇总表和图表，校验合计与异常值。",
+    "starters.ledger.duty": "财报分析",
+    "starters.ledger.profile": "对照原始财报，核实收入、利润和现金流的变化，标明报告期与出处。",
+    "starters.value.duty": "估值研究",
+    "starters.value.profile": "结合业务和可比公司做情景估值，区分已知数据、关键假设和不确定性。",
+    "starters.balance.duty": "投资风险",
+    "starters.balance.profile": "根据投资目标、期限和风险偏好比较方案，说明下行风险和改变判断的条件，不代为交易。",
+    "starters.review.duty": "代码审查",
+    "starters.review.profile": "沿改动检查调用方和异常路径，给出有依据的缺陷、影响和代码位置。",
+    "starters.test.duty": "测试验证",
+    "starters.test.profile": "复现异常，找出触发条件，验证修复并说明还没覆盖的情况。",
+    "starters.source.duty": "资料调研",
+    "starters.source.profile": "查找一手资料，交叉核对不同来源，保留出处、日期和有分歧的结论。",
     "statistics.cacheWarming": "缓存预热",
     "statistics.evolution": "进化",
     "statistics.orchestration": "编排",
@@ -8059,7 +8371,7 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Archived": "desk.archived",
   "已归档": "desk.archived",
   "Scheduled tasks": "common.scheduledTasks",
-  "定时任务": "desk.automations",
+  "定时任务": "desk.scheduledTask",
   "Awaiting assignment": "common.awaitingAssignment",
   "等待归属": "common.awaitingAssignment",
   "Input awaiting confirmation": "common.inputAwaitingConfirmation",
@@ -8091,6 +8403,9 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Agents": "desk.agentTab",
   "查看伙伴": "desk.agentDirectory",
   "Schedules": "desk.automations",
+  "Scheduled task": "desk.scheduledTask",
+  "View full text": "mobile.viewFullText",
+  "查看全文": "mobile.viewFullText",
   "Usage": "desk.statistics",
   "用量统计": "statistics.usageStatistics",
   "全部动态": "desk.activity",
@@ -8138,6 +8453,12 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "群资料": "desk.info",
   "Task threads": "desk.taskTabs",
   "任务对话": "desk.taskTabs",
+  "Switch task": "desk.switchTask",
+  "切换任务": "desk.switchTask",
+  "Search tasks": "desk.searchTasks",
+  "搜索任务": "desk.searchTasks",
+  "No matching tasks": "desk.noMatchingTasks",
+  "没有找到任务": "desk.noMatchingTasks",
   "No tasks yet": "desk.taskEmpty",
   "还没有任务": "desk.taskEmpty",
   "Current goal": "desk.currentGoal",
@@ -8149,12 +8470,28 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Report": "desk.reportName",
   "完成报告": "desk.reportName",
   "Restore": "desk.restore",
-  "This removes the task and its reports and pauses linked schedules. Workspace files are kept.": "desk.deleteTask",
-  "将移除该任务和相关报告，暂停关联计划。不会删除工作区文件。": "desk.deleteTask",
+  "This removes the task and its reports. Linked schedules will be paused.": "desk.deleteTask",
+  "将移除该任务及相关报告，并暂停关联的定时任务。": "desk.deleteTask",
+  "Deleting…": "desk.deleting",
+  "正在删除…": "desk.deleting",
+  "Workspace files are kept.": "desk.filesKept",
+  "不会删除工作区文件。": "desk.filesKept",
+  "This removes the group from your list and pauses linked schedules.": "desk.deleteEmptyGroup",
+  "群聊将从列表中移除，关联的定时任务会暂停。": "desk.deleteEmptyGroup",
   "Check and stop active tasks before deleting.": "desk.deleteBusy",
   "仍有任务在执行，请先在原任务中核对并停止。": "desk.deleteBusy",
   "View archive": "desk.viewArchive",
   "查看归档": "desk.viewArchive",
+  "No matches in this archive": "desk.archiveNoMatch",
+  "没有匹配的归档": "desk.archiveNoMatch",
+  "Open a task’s … menu and choose Archive. You can preview or restore it here.": "desk.archiveTasksHint",
+  "在群聊中打开任务的「…」菜单，选择「归档」。之后可以在这里查看或恢复。": "desk.archiveTasksHint",
+  "Open a group’s … menu and choose Archive. Restoring a group returns it to the sidebar.": "desk.archiveGroupsHint",
+  "打开群聊的「…」菜单，选择「归档」。恢复后，群聊会回到左侧列表。": "desk.archiveGroupsHint",
+  "Try a Monday to-do review. Joi can start a new task each time or continue an existing one.": "desk.scheduleHint",
+  "例如，让 Joi 每周一整理待办。可以每次新建任务，也可以接着已有任务做。": "desk.scheduleHint",
+  "No usage recorded in the last 7 days": "desk.emptyUsageTitle",
+  "最近 7 天没有用量记录": "desk.emptyUsageTitle",
   "Nothing archived yet": "desk.archivedEmpty",
   "还没有归档内容": "desk.archivedEmpty",
   "Messages": "desk.messages",
@@ -8192,6 +8529,30 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "停止任务": "desk.stop",
   "Resume task": "desk.resume",
   "恢复任务": "desk.resume",
+  "I’m getting this round ready": "desk.joiPreparing",
+  "我在准备这一轮": "desk.joiPreparing",
+  "I’m assigning the work": "desk.joiAssigning",
+  "我在安排分工": "desk.joiAssigning",
+  "This round is in the queue": "desk.joiQueued",
+  "这轮正在排队": "desk.joiQueued",
+  "I’m checking the results": "desk.joiReviewing",
+  "我在核对结果": "desk.joiReviewing",
+  "I’m putting the report together": "desk.joiSummarizing",
+  "我在整理结论": "desk.joiSummarizing",
+  "I’m planning the next step": "desk.joiNext",
+  "我在安排下一步": "desk.joiNext",
+  "I’m working on it": "desk.joiProcessing",
+  "我在处理这条消息": "desk.joiProcessing",
+  "Turn incomplete": "desk.turnIncomplete",
+  "本轮未完成": "desk.turnIncomplete",
+  "I didn’t get a usable result this time.": "desk.turnNoResult",
+  "这次我没拿到有效结果。": "desk.turnNoResult",
+  "Retry to review your latest request against the saved work.": "desk.turnReviewAgain",
+  "重试时，我会结合已有工作重新核对你的最新要求。": "desk.turnReviewAgain",
+  "You can retry or specify which requirement should change and whether the change applies to this run only.": "desk.turnReviewScope",
+  "可以直接重试，也可以补充要修改的要求，并说明是否只用于本轮。": "desk.turnReviewScope",
+  "Retrying…": "desk.retryingTurn",
+  "正在重试…": "desk.retryingTurn",
   "Couldn’t send. Your draft is saved. Try again.": "desk.failedSend",
   "没能发送，草稿已保留。请重试。": "desk.failedSend",
   "Updates disconnected. Showing the last available state.": "desk.disconnected",
@@ -8649,6 +9010,18 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "模型没有提交有效的最终汇报": "errors.goalSynthesisOutcomeUncommitted",
   "The model did not submit a valid outcome": "errors.joiTurnOutcomeUncommitted",
   "模型没有提交有效的处理结果": "errors.joiTurnOutcomeUncommitted",
+  "I couldn’t finish organizing this long set of requirements.": "errors.goalRequirementsCapacity",
+  "这轮的任务要求较长，我没能整理完。": "errors.goalRequirementsCapacity",
+  "I couldn’t finish reviewing the latest requirements, so I couldn’t assign the work.": "errors.goalRequirementsPending",
+  "我还没整理完最新要求，暂时无法分发。": "errors.goalRequirementsPending",
+  "The task changed while I was preparing the assignments.": "errors.goalRequirementsStale",
+  "准备分工时，任务要求有了变化。": "errors.goalRequirementsStale",
+  "I couldn’t confirm which earlier requirement to replace.": "errors.goalRequirementsCorrection",
+  "我没能确认要替换哪条原有要求。": "errors.goalRequirementsCorrection",
+  "I couldn’t verify the original wording of this request.": "errors.goalRequirementsSource",
+  "我没能核对这轮要求的原文。": "errors.goalRequirementsSource",
+  "I couldn’t tell which instructions should carry over to future runs.": "errors.goalRequirementsImpact",
+  "我没能分清哪些要求只用于本轮，哪些需要长期保留。": "errors.goalRequirementsImpact",
   "The model did not provide a final answer": "errors.joiTurnCompletionEmpty",
   "模型没有给出最终答复": "errors.joiTurnCompletionEmpty",
   "The model returned the tool call as plain text": "errors.joiModelToolcallLeak",
@@ -9675,7 +10048,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "No result notes are available yet to identify specific remaining work.": "home.noResultNotesAreAvailableYetToIdentifySpecific",
   "暂时没有可展示的结果说明，无法列出具体待补充内容。": "home.noResultNotesAreAvailableYetToIdentifySpecific",
   "View the full current result": "home.viewTheFullCurrentResult",
-  "查看全文": "mobile.viewFullText",
   "查看当前结果全文": "home.viewTheFullCurrentResult",
   "Sent to joi for reconciliation": "home.sentToJoiForReconciliation",
   "已交给 joi 自动校正": "home.sentToJoiForReconciliation",
@@ -9781,7 +10153,7 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "已接续": "home.questionContinued",
   "Analyzing": "home.analyzing",
   "分析中": "home.analyzing",
-  "Writing": "home.writing",
+  "Writing": "starters.lime.duty",
   "写入执行中": "home.writing",
   "Could not unarchive. Try again.": "home.couldNotUnarchiveTryAgain",
   "没能取消归档，请重试。": "home.couldNotUnarchiveTryAgain",
@@ -10427,7 +10799,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "未能读取完整结果，请返回后重试。": "mobile.couldNotLoadTheFullResultGoBackAnd",
   "Export did not complete or was canceled. Try again.": "mobile.exportDidNotCompleteOrWasCanceledTryAgain",
   "导出未完成或已取消，请重试。": "mobile.exportDidNotCompleteOrWasCanceledTryAgain",
-  "View full text": "mobile.viewFullText",
   "Files saved but could not be opened. Find them in the save directory.": "mobile.filesSavedButCouldNotBeOpenedFindThem",
   "文件已保存，但无法打开，请在保存目录查看。": "mobile.filesSavedButCouldNotBeOpenedFindThem",
   "Enter a workbench name, project name, and work scope.": "mobile.enterAWorkbenchNameProjectNameAndWorkScope",
@@ -11299,6 +11670,147 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "没有匹配的技能。": "skills.noMatchingSkills",
   "Save skill selection": "skills.saveSkillSelection",
   "保存技能选择": "skills.saveSkillSelection",
+  "Editorial": "starters.editorial.title",
+  "编辑部": "starters.editorial.title",
+  "From story ideas to publication": "starters.editorial.hint",
+  "从选题到发布": "starters.editorial.hint",
+  "Plan a newsletter about city walks. Suggest a story, a cover concept and a publishing schedule.": "starters.editorial.example",
+  "帮我策划一期关于城市散步的周刊，给出选题、封面方向和发布计划。": "starters.editorial.example",
+  "Product development": "starters.product.title",
+  "产品开发": "starters.product.title",
+  "From feedback to implementation": "starters.product.hint",
+  "从反馈到实现": "starters.product.hint",
+  "Review the subscription page on our website. Find what gets in the way of signing up and suggest design and engineering changes.": "starters.product.example",
+  "帮我改进官网的订阅页，找出影响注册的问题，给出界面与开发方案。": "starters.product.example",
+  "Growth": "starters.growth.title",
+  "增长运营": "starters.growth.title",
+  "From numbers to next steps": "starters.growth.hint",
+  "从数据到行动": "starters.growth.hint",
+  "Outline a review of subscription growth this month. Include the metrics to check and actions for next month.": "starters.growth.example",
+  "帮我整理本月订阅增长的复盘提纲，列出要看的指标和下月的运营动作。": "starters.growth.example",
+  "Meeting follow-up": "starters.meeting.title",
+  "会议跟进": "starters.meeting.title",
+  "From decisions to action items": "starters.meeting.hint",
+  "从结论到待办": "starters.meeting.hint",
+  "Summarize the meeting and list action items. We agreed to launch on Friday. Lin will deliver copy on Wednesday and Chen will review it on Thursday.": "starters.meeting.example",
+  "帮我整理会议纪要和待办。今天确定周五发布，小林周三交文案，小陈周四验收。": "starters.meeting.example",
+  "Trip planning": "starters.travel.title",
+  "出行规划": "starters.travel.title",
+  "From itinerary to budget": "starters.travel.hint",
+  "从路线到预算": "starters.travel.hint",
+  "Plan a weekend in Hangzhou for two people. We arrive early Saturday and leave Sunday evening. Our total budget is 2,000 yuan.": "starters.travel.example",
+  "帮我安排两个人的杭州周末旅行，周六早到、周日晚回，总预算 2,000 元。": "starters.travel.example",
+  "PowerPoint decks": "starters.ppt.title",
+  "PPT 制作": "starters.ppt.title",
+  "From outline to slides": "starters.ppt.hint",
+  "从汇报大纲到演示文稿": "starters.ppt.hint",
+  "Turn the quarterly summary in my working folder into a PowerPoint deck for leadership. Cover results, challenges and plans for next quarter. Include charts and speaker notes.": "starters.ppt.example",
+  "把工作目录里的季度总结做成一份给管理层汇报的 PPT，突出成果、问题和下季度计划，配上图表和讲稿。": "starters.ppt.example",
+  "Excel analysis": "starters.excel.title",
+  "Excel 分析": "starters.excel.title",
+  "From raw data to formulas and charts": "starters.excel.hint",
+  "从原始数据到公式与图表": "starters.excel.hint",
+  "Summarize the Excel sales records in my working folder by month and region. Flag unusual values and save a separate workbook with formulas and a trend chart.": "starters.excel.example",
+  "整理工作目录里的 Excel 销售明细，按月份和地区汇总销售额，标出异常数据，另存一份带公式和趋势图的报表。": "starters.excel.example",
+  "Company fundamentals": "starters.fundamentals.title",
+  "基本面分析": "starters.fundamentals.title",
+  "From financial statements to valuation": "starters.fundamentals.hint",
+  "从财报到估值": "starters.fundamentals.hint",
+  "Compare the last two annual reports from Xiaomi. Does cash flow support earnings growth? Which factors matter most for valuation?": "starters.fundamentals.example",
+  "对比小米集团最近两份年报，看看利润增长有没有现金流支撑，哪些因素最影响估值？": "starters.fundamentals.example",
+  "Investment options": "starters.investment.title",
+  "投资建议": "starters.investment.title",
+  "Compare assumptions and downside risk": "starters.investment.hint",
+  "比较收益假设与下行风险": "starters.investment.hint",
+  "Compare broad market index funds with high dividend strategies for money I can set aside for five years. I plan to invest gradually. Explain when each approach may fit.": "starters.investment.example",
+  "我打算用五年闲钱分批投资，比较宽基指数和高股息策略，说明各自适合什么情况。": "starters.investment.example",
+  "Code review": "starters.review.duty",
+  "代码审查": "starters.review.duty",
+  "Find defects and gaps in testing": "starters.review.hint",
+  "查找缺陷与测试盲区": "starters.review.hint",
+  "Review the changes on this branch against the main branch. Identify likely regressions and how to reproduce them. Leave the code unchanged for now.": "starters.review.example",
+  "Review 当前分支相对主分支的改动，指出可能引起回归的地方和复现方法，先不改代码。": "starters.review.example",
+  "Debugging": "starters.debug.title",
+  "项目调试": "starters.debug.title",
+  "From reproduction to verification": "starters.debug.hint",
+  "从复现到修复验证": "starters.debug.hint",
+  "Find the cause of the startup error in this project. Make the smallest fix that works and verify that the project starts.": "starters.debug.example",
+  "帮我 Debug 当前项目的启动报错，找出原因，做最小修复并验证能正常启动。": "starters.debug.example",
+  "Research": "starters.research.title",
+  "专题调研": "starters.research.title",
+  "From sources to a brief": "starters.research.hint",
+  "从资料核实到研究简报": "starters.research.hint",
+  "Compare pricing and permissions in three team knowledge bases. Prepare a short recommendation for a team of 20, including sources.": "starters.research.example",
+  "调研三款团队知识库的定价和权限差异，给 20 人团队一份带来源的选型简报。": "starters.research.example",
+  "文案编辑": "starters.lime.duty",
+  "Turns notes and source material into a draft you can edit.": "starters.lime.profile",
+  "把素材串成故事，交付可修改的初稿。": "starters.lime.profile",
+  "Visual design": "starters.tangerine.duty",
+  "视觉设计": "starters.tangerine.duty",
+  "Designs covers for stories and interfaces for product ideas.": "starters.tangerine.profile",
+  "把选题变成封面，把需求画成界面。": "starters.tangerine.profile",
+  "Publishing": "starters.rose.duty",
+  "发布运营": "starters.rose.duty",
+  "Plans release dates and the next steps for each channel.": "starters.rose.profile",
+  "拟好发布日历，列出每个渠道的下一步。": "starters.rose.profile",
+  "User research": "starters.violet.duty",
+  "用户研究": "starters.violet.duty",
+  "Finds recurring problems in interviews and backs them up with quotes.": "starters.violet.profile",
+  "从访谈中找出问题，保留原话作依据。": "starters.violet.profile",
+  "Engineering": "starters.mint.duty",
+  "工程开发": "starters.mint.duty",
+  "Reproduces issues, makes code changes and verifies the result.": "starters.mint.profile",
+  "复现问题，修改代码并验证。": "starters.mint.profile",
+  "Data analysis": "starters.blue.duty",
+  "数据分析": "starters.blue.duty",
+  "Checks how metrics are defined and explains changes in growth.": "starters.blue.profile",
+  "核对口径，找出增长变化的原因。": "starters.blue.profile",
+  "Meeting notes": "starters.note.duty",
+  "会议记录": "starters.note.duty",
+  "Separates decisions from open questions.": "starters.note.profile",
+  "分清会上定下的结论和还没解决的问题。": "starters.note.profile",
+  "Action tracking": "starters.action.duty",
+  "待办跟进": "starters.action.duty",
+  "Lists owners, deadlines and open questions for each action item.": "starters.action.profile",
+  "逐项列出负责人、截止日和待确认项。": "starters.action.profile",
+  "Itineraries": "starters.route.duty",
+  "路线规划": "starters.route.duty",
+  "Plans each day around travel times and opening hours.": "starters.route.profile",
+  "按路程和开放时间排出每天的行程。": "starters.route.profile",
+  "Trip budgets": "starters.budget.duty",
+  "出行预算": "starters.budget.duty",
+  "Breaks down travel, accommodation and food costs per person.": "starters.budget.profile",
+  "按人头拆分交通、住宿和餐饮开销。": "starters.budget.profile",
+  "Presentation planning": "starters.slides.duty",
+  "PPT 策划": "starters.slides.duty",
+  "Organizes the story for your audience, outlines key points and prepares speaker notes for editable slides.": "starters.slides.profile",
+  "根据受众和汇报目标梳理叙事，提炼每页结论、论据和讲稿，与视觉伙伴协作制作可编辑的 PPT。": "starters.slides.profile",
+  "Excel reports": "starters.sheet.duty",
+  "Excel 报表": "starters.sheet.duty",
+  "Builds a separate workbook with formulas and charts, then checks totals and unusual values.": "starters.sheet.profile",
+  "核对列名和数据类型，保留原表，用可追溯的公式制作 Excel 汇总表和图表，校验合计与异常值。": "starters.sheet.profile",
+  "Financial reporting": "starters.ledger.duty",
+  "财报分析": "starters.ledger.duty",
+  "Traces changes in revenue, profit and cash flow to the original reports and reporting periods.": "starters.ledger.profile",
+  "对照原始财报，核实收入、利润和现金流的变化，标明报告期与出处。": "starters.ledger.profile",
+  "Valuation": "starters.value.duty",
+  "估值研究": "starters.value.duty",
+  "Compares scenarios and peers, identifying the assumptions and uncertainties behind each estimate.": "starters.value.profile",
+  "结合业务和可比公司做情景估值，区分已知数据、关键假设和不确定性。": "starters.value.profile",
+  "Investment risk": "starters.balance.duty",
+  "投资风险": "starters.balance.duty",
+  "Weighs downside risk and tradeoffs against your goals and time horizon. Cannot place trades.": "starters.balance.profile",
+  "根据投资目标、期限和风险偏好比较方案，说明下行风险和改变判断的条件，不代为交易。": "starters.balance.profile",
+  "Checks callers and error paths, with evidence and code locations for each issue.": "starters.review.profile",
+  "沿改动检查调用方和异常路径，给出有依据的缺陷、影响和代码位置。": "starters.review.profile",
+  "Testing": "starters.test.duty",
+  "测试验证": "starters.test.duty",
+  "Reproduces failures, verifies fixes and lists the cases that still need testing.": "starters.test.profile",
+  "复现异常，找出触发条件，验证修复并说明还没覆盖的情况。": "starters.test.profile",
+  "Source research": "starters.source.duty",
+  "资料调研": "starters.source.duty",
+  "Cross-checks primary sources and records dates, citations and conflicting findings.": "starters.source.profile",
+  "查找一手资料，交叉核对不同来源，保留出处、日期和有分歧的结论。": "starters.source.profile",
   "Cache warming": "statistics.cacheWarming",
   "缓存预热": "statistics.cacheWarming",
   "Evolution": "statistics.evolution",
@@ -11561,6 +12073,12 @@ export const errorKeys: Readonly<Record<string, MessageKey>> = {
   "goal_synthesis_coverage_incomplete": "errors.goalSynthesisCoverageIncomplete",
   "joi_goal_synthesis_outcome_uncommitted": "errors.goalSynthesisOutcomeUncommitted",
   "joi_turn_outcome_uncommitted": "errors.joiTurnOutcomeUncommitted",
+  "goal_requirements_capacity_exceeded": "errors.goalRequirementsCapacity",
+  "goal_requirements_pending": "errors.goalRequirementsPending",
+  "goal_requirements_stale": "errors.goalRequirementsStale",
+  "goal_requirements_user_correction_required": "errors.goalRequirementsCorrection",
+  "goal_requirements_source_invalid": "errors.goalRequirementsSource",
+  "goal_requirements_reply_impact": "errors.goalRequirementsImpact",
   "joi_turn_completion_empty": "errors.joiTurnCompletionEmpty",
   "joi_model_toolcall_leak": "errors.joiModelToolcallLeak",
   "custom_model_tool_capability_unverified": "errors.customModelToolCapabilityUnverified",

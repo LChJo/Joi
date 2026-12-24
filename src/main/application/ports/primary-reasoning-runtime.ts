@@ -1,5 +1,6 @@
 import type { GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
 import type { JoiCompletionOutcome } from "./joi-coordinator.js";
+import type { GoalRepeatSource } from "./goal-requirements.js";
 import type { SummaryRetryState } from "./summary-state.js";
 import type { PartnerSessionState } from "./partner-instances.js";
 
@@ -18,6 +19,7 @@ export type PrimaryReasoningEvent =
   | { type: "turn_finished"; turnId: string };
 
 export interface StartReasoningTurnInput {
+  repeatSource?: GoalRepeatSource;
   workbenchId: string;
   /** Attachment ids bound to this input; scopes tools like attachment_read. */
   attachmentIds?: readonly string[];

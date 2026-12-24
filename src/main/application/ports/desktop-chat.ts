@@ -59,9 +59,14 @@ export interface PendingTitle {
   requestId: string;
   message: string;
 }
+export interface DesktopOverviewReader {
+  loadDesktopChat(): Promise<DesktopChatDto>;
+  invalidateDesktopChat(): void;
+}
+
 export interface DesktopChatStore {
-  read(view?: "groups"): DesktopChatDto;
-  task(goalId: string): ChatTaskDetail;
+  read(view?: "groups" | "routing"): DesktopChatDto;
+  task(goalId: string, cards?: number): ChatTaskDetail;
   conclusion(goalId: string, workResultId: string): ChatConclusionDto;
   draftFiles(ids: string[]): JoiAttachmentSummary[];
   find(command: ChatCommand): ChatMessage | undefined;
@@ -69,5 +74,6 @@ export interface DesktopChatStore {
   save(record: ChatRecord): ChatMessage;
   pendingTitles(): PendingTitle[];
   title(source: PendingTitle, title: string): void;
+  isHostArchived(workbenchId: string, goalId: string): boolean;
   manage(change: ChatManagement, now: string): void;
 }

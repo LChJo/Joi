@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 
 import { AutomationService } from "../../src/main/application/automation/automation-service";
 import { SqliteAutomationStore } from "../../src/main/infrastructure/persistence/sqlite-automation-store";
+import { SqliteDesktopChat } from "../../src/main/infrastructure/persistence/sqlite-desktop-chat";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository";
 import { queryPublishedWorkbenchResults } from "../../src/main/infrastructure/persistence/sqlite-goal-result-history";
@@ -47,11 +48,16 @@ describe("Routine persistence", () => {
       const goalId = trigger?.inputId;
       if (goalId === undefined) throw new Error("Missing scheduled goal");
       const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      const chat = new SqliteDesktopChat(fixture.database);
       const assertTitle = async () => {
+        expect(chat.task(goalId).original).toBe(title);
+        expect(chat.read().goals.find(item => item.goalId === goalId)?.routine).toEqual({ name });
         expect((await feed.load(fixture.clock.now())).goals.find(goal => goal.goalId === goalId)?.title).toBe(title);
         expect(await feed.loadGoalDetail(goalId, {})).toMatchObject({ fullTitle: title });
       };
       await assertTitle();
+      expect(fixture.database.transaction(db => db.prepare("SELECT body FROM joi_inbox_messages WHERE input_id=?").get(goalId)?.body))
+        .toBe("Execute Routine once. routineId=" + routine.routineId);
       await service.update(routine.routineId, { name: "Renamed Routine", prompt: "Updated instruction" });
       fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET body=body || ?, automation_routine_id=NULL WHERE input_id=?")
         .run("\n[超时自动推荐，非人工回答或授权] source=TIMEOUT_DEFAULT", goalId));
@@ -100,8 +106,34 @@ describe("Routine persistence", () => {
         ]);
       });
       const feed = new SqliteJoiHomeFeedRepository(fixture.database);
+      const chat = new SqliteDesktopChat(fixture.database);
+      expect(chat.task("legacy-automation").original).toBe("Original Routine：Check synthetic work");
+      expect(chat.read().goals.find(item => item.goalId === "legacy-automation")?.routine).toEqual({ name: "Original Routine" });
+      expect(chat.task("ordinary-goal").original).toBe("Goal ordinary-goal");
+      expect(chat.read().goals.find(item => item.goalId === "ordinary-goal")?.routine).toBeUndefined();
       expect(await feed.loadGoalDetail("legacy-automation", {})).toMatchObject({ fullTitle: "Original Routine：Check synthetic work" });
       expect(await feed.loadGoalDetail("ordinary-goal", {})).toMatchObject({ fullTitle: "Goal ordinary-goal" });
+    } finally { await fixture.close(); }
+  });
+
+  it("AC-63 keeps internal triggers out of incomplete legacy chat records without rewriting user text", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { workbenchId } = await fixture.workbenchRegistry.create({ name: "Projection", personaSummary: "summary", projectLabel: "project", scopeSummary: "scope" });
+      const body = "Execute Routine once. routineId=routine_legacy";
+      for (const inputId of ["missing-snapshot", "ordinary"]) {
+        insertGoal(fixture, { inputId, workbenchId, status: "PENDING" });
+      }
+      fixture.database.transaction(db => {
+        db.prepare("UPDATE joi_inbox_messages SET body=? WHERE input_id IN ('missing-snapshot','ordinary')").run(body);
+        db.prepare("UPDATE joi_inbox_messages SET idempotency_key='automation:legacy:run-now:fixture' WHERE input_id='missing-snapshot'").run();
+      });
+      const chat = new SqliteDesktopChat(fixture.database);
+      const goals = chat.read().goals;
+      expect(chat.task("missing-snapshot").original).toBe("");
+      expect(goals.find(item => item.goalId === "missing-snapshot")?.routine).toEqual({});
+      expect(chat.task("ordinary").original).toBe(body);
+      expect(goals.find(item => item.goalId === "ordinary")?.routine).toBeUndefined();
     } finally { await fixture.close(); }
   });
 

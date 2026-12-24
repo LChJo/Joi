@@ -233,3 +233,184 @@ test("task and result headers keep long titles readable and actions horizontal",
     }
   } finally { await application.close(); }
 });
+
+test("AC-PERF-01 opens a long task at its newest 100 cards and preserves drafts across pages", async () => {
+  test.setTimeout(90000);
+  const app = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } });
+  try {
+    expect(await app.evaluate(({ app }) => app.getPath("userData"))).toContain("joi-e2e");
+    const page = await app.firstWindow({ timeout: 60_000 });
+    await setDesktopTestLocale(page, "zh-CN");
+    const stamp = (i: number) => new Date(Date.UTC(2026, 10, 1, 0, 0, i)).toISOString();
+    const goals: JoiGoalCardDto[] = ["long", "short"].map((goalId, i) => ({
+      goalId, title: i ? "短任务" : "长任务", agentCount: 1, canDelete: false, status: "RUNNING",
+      updatedAt: stamp(1300 - i), workbench: { workbenchId: "test", name: "测试群" },
+      work: { active: 1, completed: 0, failed: 0, total: 1 },
+    }));
+    const short = goals[1];
+    if (!short) throw Error("Missing short task");
+    goals[1] = {
+      goalId: "short", title: short.title, updatedAt: stamp(1299), workbench: { workbenchId: "test", name: "测试群" }, agentCount: 1, canDelete: false, status: "FAILED", work: { active: 0, total: 59, completed: 59, failed: 0 },
+      failure: { attempts: 1, executionStarted: true, reasonCode: "joi_turn_outcome_uncommitted", suggestedAction: "RETRY_OR_EXPORT_DIAGNOSTICS" },
+    };
+    goals.push({ goalId: "feedback", title: "本周反馈排查", agentCount: 1, canDelete: false, status: "RUNNING",
+      updatedAt: stamp(1250), workbench: { workbenchId: "office", name: "产品反馈" },
+      work: { active: 2, completed: 0, failed: 0, total: 2, waitingReasons: ["WORKSPACE_WRITE"] },
+    });
+    const rows = Array.from({ length: 1200 }, (_, i) => ({
+      workId: String(i), title: "工作 " + String(i), status: "COMPLETED", partnerId: "test", name: "伙伴",
+      latest: [], dependencies: ["earlier"], createdAt: stamp(i), updatedAt: stamp(i),
+    }));
+    await page.route("**/api/v1/**", async route => {
+      const { pathname } = new URL(route.request().url());
+      const body = pathname.endsWith("/auth/status") ? { configured: true }
+        : pathname.endsWith("/joi") ? { workbenchChanges: [], workbenches: [], modelSources: [], work: [], partners: [], runtime: { configured: true, status: "READY" } }
+        : pathname.endsWith("/home-feed") ? { goals, thinking: [], unassignedActions: [] }
+        : { items: [] };
+      await route.fulfill({ json: body });
+    });
+    await mockTaskRooms(page, () => goals.map(goal => ({ ...goal, partnerIds: ["scenario_starter_lime"] })));
+    const objective = "逐一核对本周新增话题的反馈、附件与复现条件，整理有证据支持的结论与下一步安排，保留来源链接供复核。";
+    const jobs = ["导出表格缺少日期", "任务状态没有更新"].map((topic, i) => ({
+      workId: String(i), name: "小墨", partnerId: "scenario_starter_lime", createdAt: stamp(1201), updatedAt: stamp(1201),
+      title: "整理群聊记录与反馈附件「" + topic + "」，核对复现条件与日志并输出对应的排查报告，标明未确认的结论。",
+      latest: [], status: "RUNNING", phase: "WORKSPACE_QUEUED", dependencies: [],
+    }));
+    await page.route("**/desktop-chat/tasks/feedback**", route => route.fulfill({ json: {
+      goalId: "feedback", original: objective, files: [], assignments: jobs, answers: [],
+    } }));
+    await page.route("**/goals/feedback/detail**", route => route.fulfill({ json: {
+      goalId: "feedback", fullTitle: objective, harness: { destination: objective, progress: {
+        workspaceWaits: jobs.map((job, n) => ({ workId: job.workId, waitingSince: new Date().toISOString(),
+          queuePosition: n + 1, reason: "WORKSPACE_WRITE", blockerCount: 1,
+          blockers: [{ workId: "owner", title: "合并本周反馈与附件清单", kind: "LEASE" }] })),
+      } },
+    } }));
+    await page.route("**/desktop-chat/tasks/long**", async route => {
+      const limit = Number(new URL(route.request().url()).searchParams.get("cards")) || rows.length;
+      await route.fulfill({ json: { goalId: "long", original: "原始任务", files: [], answers: [],
+        assignments: rows.slice(-limit), hasEarlier: limit < rows.length } });
+    });
+    await page.reload();
+    await page.setViewportSize({ width: 1380, height: 900 });
+    const homeFailure = page.locator(".home-turn .stack").filter({ has: page.locator(".turn-failure") });
+    await expect(homeFailure).toContainText("本轮未完成");
+    await homeFailure.screenshot({ path: "tmp/desktop-review/joi-error-home.png", animations: "disabled" });
+    await page.locator("#rail .group").filter({ hasText: "测试群" }).click();
+    const feed = page.locator("#stream");
+    await feed.locator('[data-job="1199"]').waitFor();
+    const count = await feed.locator(".agent-progress").count();
+    const input = page.locator("#text");
+    const typing = await input.evaluate(async node => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+      const start = performance.now();
+      for (let i = 0; i < 8; i++) {
+        setter?.set?.call(node, "A".repeat(i + 1));
+        node.dispatchEvent(new Event("input", { bubbles: true }));
+        await new Promise(requestAnimationFrame);
+      }
+      return Math.round(performance.now() - start);
+    });
+    const scrolling = await feed.evaluate(async element => {
+      const gaps: number[] = [];
+      const frame = () => new Promise<number>(resolve => requestAnimationFrame(resolve));
+      let previous = await frame();
+      for (let i = 0; i < 150; ++i) {
+        element.scrollTop -= 90;
+        const next = await frame();
+        gaps.push(next - previous);
+        previous = next;
+      }
+      gaps.sort((a, b) => a - b);
+      return { p95: Math.round(gaps[142] ?? 0), worst: Math.round(gaps.at(-1) ?? 0),
+        over50: gaps.filter(ms => ms > 50).length, nodes: element.querySelectorAll("*").length };
+    });
+    console.log("Timeline sample", { count, typing, ...scrolling });
+    expect(count).toBe(100);
+    await expect(input).toHaveValue("AAAAAAAA");
+    const earlier = feed.getByRole("button", { name: "加载更早消息" });
+    await earlier.click();
+    await expect(feed.locator(".agent-progress")).toHaveCount(200);
+    const top = await feed.evaluate(node => { node.scrollTop = 1300; return node.scrollTop; });
+    await expect.poll(() => feed.evaluate(node => node.scrollTop)).toBeGreaterThan(400);
+    const thumb = await feed.evaluate(node => getComputedStyle(node, "::-webkit-scrollbar-thumb").minHeight);
+    expect(parseFloat(thumb)).toBeGreaterThanOrEqual(44);
+    await expect(input).toHaveValue("AAAAAAAA");
+    await page.getByRole("tab", { name: /短任务/u }).click();
+    await expect(feed.locator(".agent-progress")).toHaveCount(0);
+    const failure = feed.locator(".group-turn .turn-failure");
+    await expect(failure).toContainText("已完成的 59 项工作都保留了。");
+    await expect(failure.locator("code")).toBeHidden();
+    const failedTurn = feed.locator(".group-turn .stack").filter({ has: page.locator(".turn-failure") });
+    await failedTurn.screenshot({ path: "tmp/desktop-review/joi-error-chat.png", animations: "disabled" });
+    await failure.getByRole("button", { name: "查看明细" }).click();
+    await page.setViewportSize({ width: 1040, height: 820 });
+    await expect(failure.locator("code")).toBeVisible();
+    expect(await failure.evaluate(card => card.scrollWidth <= card.clientWidth)).toBe(true);
+    await failedTurn.screenshot({ path: "tmp/desktop-review/joi-error-details.png", animations: "disabled" });
+    await page.setViewportSize({ width: 1380, height: 900 });
+    await failure.getByRole("button", { name: "收起" }).click();
+    await expect(feed.locator(".joi-goal-failure")).toHaveCount(0);
+    await page.screenshot({ path: "tmp/desktop-review/joi-failed-turn.png", animations: "disabled" });
+    await page.getByRole("tab", { name: /长任务/u }).click();
+    await expect(feed.locator(".agent-progress")).toHaveCount(200);
+    await expect.poll(() => feed.evaluate(node => node.scrollTop)).toBeGreaterThan(top - 200);
+    await page.locator("#rail .group").filter({ hasText: "产品反馈" }).click();
+    const card = feed.locator(".dispatch-card");
+    await expect(card.locator(".dispatch-owner")).toHaveCount(1);
+    await expect(card.locator("li")).toHaveCount(2);
+    await expect(page.locator(".plan-queue")).toHaveCount(1);
+    await expect(page.locator(".plan-entry")).toHaveCount(2);
+    const drawer = page.locator(".goal-body");
+    expect(await drawer.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: "tmp/desktop-review/group-dispatch.png", animations: "disabled" });
+    await card.getByRole("button").click();
+    await expect(card).toContainText(jobs[0]?.title ?? "");
+    await page.locator(".plan-queue summary").click();
+    await expect(page.locator(".plan-queue li")).toHaveCount(2);
+    await page.locator("#rail .group").filter({ hasText: "测试群" }).click();
+    await expect(feed.locator(".agent-progress")).toHaveCount(200);
+    await expect.poll(() => feed.evaluate(node => node.scrollTop)).toBeGreaterThan(top - 200);
+    await expect(input).toHaveValue("AAAAAAAA");
+  } finally { await app.close(); }
+});
+
+test("J19 animates Joi while a new round is preparing and respects reduced motion", async () => {
+  const app = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } });
+  try {
+    expect(await app.evaluate(({ app }) => app.getPath("userData"))).toContain("joi-e2e");
+    const page = await app.firstWindow();
+    const goal: JoiGoalCardDto = {
+      goalId: "weekly", title: "读者反馈整理", agentCount: 1, canDelete: false, status: "ARRANGING",
+      updatedAt: "2026-12-24T04:01:00Z", workbench: { workbenchId: "test", name: "灵感周刊" },
+      work: { active: 0, completed: 1, failed: 0, total: 1 },
+    };
+    await page.route("**/api/v1/**", async route => {
+      const { pathname } = new URL(route.request().url());
+      const body = pathname.endsWith("/auth/status") ? { configured: true }
+        : pathname.endsWith("/joi") ? { workbenchChanges: [], workbenches: [], modelSources: [], work: [], partners: [], runtime: { configured: true, status: "READY" } }
+        : pathname.endsWith("/home-feed") ? { goals: [goal], thinking: [], unassignedActions: [] }
+        : { items: [] };
+      await route.fulfill({ json: body });
+    });
+    await mockTaskRooms(page, () => [goal], () => [{
+      goalId: goal.goalId, resultId: "prior", version: 5, status: "COMPLETED", completedAt: "2026-12-24T04:00:00Z",
+      summary: "收到 27 条读者反馈，已整理成 8 项待办。",
+    }]);
+    await setDesktopTestLocale(page, "zh-CN");
+    await page.reload();
+    await page.setViewportSize({ width: 1060, height: 800 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.locator("#rail .group").click();
+    const card = page.locator("#stream .group-turn").filter({ has: page.locator(".joi-activity") });
+    await expect(card).toContainText("我在准备这一轮");
+    await expect(card.locator(".joi-gaze")).toHaveCSS("animation-name", "joi-look");
+    await expect(card.locator(".open-eye").first()).toHaveCSS("animation-name", "joi-blink");
+    expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.locator("#stream .thread").screenshot({ path: "tmp/desktop-review/joi-waiting.png", animations: "disabled" });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(card.locator(".joi-gaze")).toHaveCSS("animation-name", "none");
+    await expect(card.locator(".activity-dots i").first()).toHaveCSS("animation-name", "none");
+    await expect(card).toBeVisible();
+  } finally { await app.close(); }
+});

@@ -68,8 +68,10 @@ export function fixture() {
     partners: [actor, { ...actor, partnerId: "scenario_starter_rose", displayName: "小播" }],
     work: [],
   });
-  const feed = vi.spyOn(api, "joiHomeFeed").mockResolvedValue({ goals, thinking: [], unassignedActions: [] });
-  const desktop = vi.spyOn(api, "desktopChat").mockResolvedValue(data);
+  // Each HTTP read owns its snapshot, even if the server changes a goal in place.
+  const feed = vi.spyOn(api, "joiHomeFeed").mockImplementation(() =>
+    Promise.resolve({ goals: structuredClone(goals), thinking: [], unassignedActions: [] }));
+  const desktop = vi.spyOn(api, "desktopChat").mockImplementation(() => Promise.resolve(structuredClone(data)));
   const listGoalInterjections = vi.spyOn(api, "listGoalInterjections").mockResolvedValue({ items: [] });
   const chatTask = vi.spyOn(api, "chatTask").mockImplementation((goalId) =>
     Promise.resolve<ChatTaskDetail>({

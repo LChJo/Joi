@@ -26,7 +26,7 @@ import {
   runtimeDiagnosticErrorCode,
   type RuntimeDiagnostics,
 } from "../../application/ports/runtime-diagnostics.js";
-import type { GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
+import type { GoalRepeatSource, GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
 import type { MethodEvidenceRead } from "../../application/ports/method-learning.js";
 import { withGoalRequirementsTools } from "./joi-requirements-tools.js";
 import { goalInspectionTools } from "./joi-goal-inspection-tools.js";
@@ -118,6 +118,7 @@ export function createJoiReasoningTools(input: {
   legacyCoverageRecovery?: boolean;
   recordEvidenceRead?: (receipt: MethodEvidenceRead) => void;
   requirements?: GoalRequirementsRepository;
+  repeatSource?: GoalRepeatSource;
   automation?: Pick<AutomationService, "create" | "delete" | "get" | "list" | "revealPrompt" | "runNow" | "setEnabled" | "update">;
   workbenchId: string;
   workbenchChanges: Pick<WorkbenchChangeService, "suggestArchive" | "suggestMerge">;
@@ -1217,6 +1218,7 @@ export function createJoiReasoningTools(input: {
   ];
   const configured=withGoalRequirementsTools(tools, {
     ...(input.requirements === undefined ? {} : { requirements: input.requirements }),
+    ...(input.repeatSource === undefined ? {} : { repeatSource: input.repeatSource }),
     goalInputId: goalContext(), inputId: input.inputId, workbenchId: input.workbenchId, turnId: input.turnId,
     interjectionInspection:input.inputId.startsWith('joi_stability:interjections:'),
     work: {

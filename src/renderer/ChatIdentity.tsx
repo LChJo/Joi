@@ -56,12 +56,13 @@ export function Face({ id, size = 34, state = "idle" }: { id: string; size?: num
   );
 }
 
-export function GroupFace({ ids, size = 42 }: { ids: string[]; size?: number }) {
+export function GroupFace({ ids, size = 42, working = false }: { ids: string[]; size?: number; working?: boolean }) {
   const list = ids.slice(0, 3);
   const unit = Math.round(size * (list.length === 1 ? 0.8 : list.length === 2 ? 0.66 : 0.57));
   return (
     <span
       className={"cluster count" + String(list.length)}
+      data-working={working || undefined}
       style={{ "--side": String(size) + "px" } as CSSProperties}
       aria-hidden
     >

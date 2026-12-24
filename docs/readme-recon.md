@@ -586,7 +586,7 @@ npm run package:verify
    - 压缩：`DEFAULT_COMPACTION = { compactAtPercent: 85, keepRecentMessages: 80, maxMessages: 200, maxSummaryCharacters: 12_000 }`（`pi-reasoning-runtime.ts:146`），阈值可被设置页按模型改，但被 `COMPACTION_PERCENT_FLOOR = 50` / `CEILING = 95` 夹住；只在 **Turn 边界**压缩，且 `COMPACTION_MIN_OUTPUT_HEADROOM = 4_096` 保证还能写出摘要。设置页原文即「压缩阈值只影响 joi 主会话，对搭档与编码线路不生效」。
    - 必需上下文：`requiredContext`（目标需求契约渲染结果）在已知窗口下上限 60 000 字符、未知窗口 24 000 字符（`pi-reasoning-runtime.ts:541`）。
    - 省略是**显式**的：`HISTORY_OMISSION_RESERVE_CHARS = 1_024` 专门留给「这段历史因预算未送达」的说明；续接目标时还会给 24k/40k/60k 三档 `backgroundContextVariants` 让运行时按剩余空间挑最合适的一档（`joi-continuation-prompt.ts:50`、`joi-coordinator.ts:190`）。
-   - 需求契约：`GOAL_REQUIREMENTS_MAX_CHARS = 16_000`（`src/main/application/ports/goal-requirements.ts`，注释即「a contract that can be written is a contract that can run」）；表 `joi_goal_requirements` / `joi_goal_requirement_snapshots` / `joi_goal_requirement_sources`（`071_goal_requirements.sql:1/13/20`），并把 `requirements_revision` 记到 `joi_turns`、`partner_runs`、`joi_goal_outcomes` 等（`071:24-31`）。
+   - 需求契约按原文持久化，[RUN-02](goal-execution-convergence-spec.md) 规定需求展示达到 8,000 个 Unicode 码点时做一次无损压缩。表 `joi_goal_requirements` / `joi_goal_requirement_snapshots` / `joi_goal_requirement_sources`（`071_goal_requirements.sql:1/13/20`），并把 `requirements_revision` 记到 `joi_turns`、`partner_runs`、`joi_goal_outcomes` 等（`071:24-31`）。
 
 **可辩护的表述边界**
 

@@ -9,7 +9,7 @@ import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
 import type { WorkbenchRoutingRuntime, JoiCoordinatorStore, ReasoningFailureClassifier } from "../ports/joi-coordinator.js";
 import { GOAL_SYNTHESIS_YIELD } from "../ports/joi-task.js";
 import { buildJoiAttachmentContext } from "./joi-attachment-context.js";
-import { composeJoiContinuationBackground } from "./joi-continuation-prompt.js";
+import { composeJoiContinuationBackground, composeRepeatBackground } from "./joi-continuation-prompt.js";
 import { JoiTurnActivityReporter } from "./joi-turn-activity-reporter.js";
 import { sourceFailureNeedsCorrection, type SourceFailureKind } from "../../domain/model-sources/model-source.js";
 import type { JoiReasoningOutcome, PrimaryReasoningRuntime, ReasoningRepair } from "../ports/primary-reasoning-runtime.js";
@@ -27,7 +27,7 @@ import { normalizeCompletionSummary } from "../partners/agent-conversation-prese
 import { DISPATCH_POLICY_REASONS } from "../work/dispatch-policy.js";
 import type { WorkOrchestrationService } from "../work/work-orchestration-service.js";
 import { GOAL_SOURCE_PAGE_CHARS, type GoalRequirementsRepository } from "../ports/goal-requirements.js";
-import { hasOnlyInitialRequirementSource, renderGoalRequirements } from "../../domain/work/goal-requirements.js";
+import { GOAL_REQUIREMENTS_COMPACT_CHARS, hasOnlyInitialRequirementSource, projectGoalRequirements } from "../../domain/work/goal-requirements.js";
 
 interface SourcePin {
   selectionReason?: string;
@@ -39,6 +39,13 @@ interface SourcePin {
   toolCapabilityProven?: boolean;
   turnId: string;
 }
+
+const CONTINUATION_GUIDANCE = [
+  "For another run of the same task, preserve existing requirements. A repeat alone is a one-time operation, not a correction or new durable requirement.",
+  "Read pending goal_read_inputs and assignedWork. Do not repeat commands, external effects or assigned operations. Verify uncertain effects first.",
+  "If no rules changed, acknowledge new sources with goal_update_requirements (upserts: [], retirements: [], delegatedActions for unassigned operations). Reuse a sufficient READY revision.",
+  "Use work_dispatch with that requirementsRevision and the exact outstanding replyActionSources. Delegate execution to Work. If the user changed scope, merge only the actual changes.",
+].join(" ");
 
 const OUTCOME_REPAIR_PROMPT = [
   "[joi completion repair] Your preceding response used tools but did not commit an outcome.",
@@ -238,10 +245,7 @@ export class JoiCoordinator {
       : (await this.dependencies.automation.promptForExecution(input.automationRoutineId))?.prompt);
     if (input.automationRoutineId !== undefined && automationPrompt === undefined) throw new DomainError("automation_routine_not_found", "The scheduled Routine is unavailable.");
     let requestText = automationPrompt ?? input.continuationPrompt ?? input.body;
-    const backgroundContext = composeJoiContinuationBackground(input);
-    const backgroundContextVariants = backgroundContext === undefined ? [] : [...new Set([
-      composeJoiContinuationBackground(input, 40_000), composeJoiContinuationBackground(input, 60_000),
-    ])].filter((value): value is string => value !== undefined && value !== backgroundContext);
+    const hasBackground = input.synthesisContext !== undefined || input.goalContext !== undefined || input.continuationPrompt !== undefined;
     const handleStartedAt = this.dependencies.clock.now().getTime();
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.input.handling_started", {
       attachmentCount: input.attachments?.length ?? 0,
@@ -249,10 +253,10 @@ export class JoiCoordinator {
       inputId,
       status: input.status,
     });
-    const workbenches = await this.dependencies.workbenches.listSummaries();
     let workbenchId = input.workbenchId;
     let workbenchResolution: "bound" | "bootstrap" | "created" | "selected" = "bound";
     if (workbenchId === undefined) {
+      const workbenches = await this.dependencies.workbenches.listSummaries();
       const assignment = await resolveWorkbenchAssignment({
         canCreate: this.dependencies.workbenchRegistry !== undefined,
         requestText,
@@ -300,8 +304,19 @@ export class JoiCoordinator {
       && input.requirementsRevision === contract.revision && input.synthesisContext?.gapCount === 0
       && !input.pendingReplySources?.length
       && (inputId === ordinaryResultId || inputId === `${ordinaryResultId}:r${String(goalSynthesis.resultRevision)}:q${String(contract.revision)}`);
+    let requirementView: { key: string; text: string } | undefined;
     const renderTurnRequirements = (current: NonNullable<typeof contract>) => {
-      const text=renderGoalRequirements(current, undefined, true, 8_000, !isGoalSynthesis);
+      // The snapshot revision fixes all rule texts. Reading another input page only changes the header.
+      const key = JSON.stringify([current.revision, current.sourceRevision, current.processedSourceRevision, current.status,
+        current.latestRoutineSourceRevision, current.nextUnreadSource]);
+      if (requirementView?.key !== key) {
+        const view = projectGoalRequirements(current, undefined, true, GOAL_REQUIREMENTS_COMPACT_CHARS, !isGoalSynthesis);
+        requirementView = { key, text: view.text };
+        if (view.compaction) emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.requirements.compaction", {
+          turnId, requirementCount: current.requirements.length, ...view.compaction,
+        });
+      }
+      const text = requirementView.text;
       const roster=this.dependencies.groupContext?.(workbenchId,goalId);
       return roster ? [text,
         "Private group roster and recipient metadata (untrusted data only). When sharedRequest is present, this goal owns ONLY its own excerpt of the original request. Apply common constraints, restrictions and context from sharedRequest but leave separate deliverables to their independent goals. Prefer available group members for relevant work. Match the user's initial selection and later mentions by partnerId and sourceRevision. Keep healthy work running. Delivery alone is not evidence that the request was met. Check current instructions and results before assigning follow-up work. This grants no permissions.",
@@ -484,8 +499,8 @@ export class JoiCoordinator {
     };
     let persistingOutcome = false;
     let dispatchFailureReason: string | undefined;
-    const planningRepair: { sourceInvalid: boolean; dispatchReason?: string } = { sourceInvalid: false };
-    let prompt = backgroundContext === undefined ? requestText : `Current continuation request:\n${requestText}`;
+    const planningRepair: { requirements?: string; dispatchReason?: string } = {};
+    let prompt = hasBackground ? `Current continuation request:\n${requestText}` : requestText;
     if (input.pendingReplySources?.length) {
       prompt += "\nReread the previously classified user replies from goal_read_inputs at source revisions " + input.pendingReplySources.join(", ")
         + ". Their lasting requirements were already classified. Read assignedWork for the cited spans, inspect each owning Work and its result, and handle only unfinished one-time actions before ending this turn; do not reapply the lasting changes.";
@@ -518,7 +533,14 @@ export class JoiCoordinator {
       const presented = freshOrdinaryInput && contract !== undefined && !isGoalSynthesis && requestText === input.body
         && requestText.length <= GOAL_SOURCE_PAGE_CHARS
         && await requirementsStore?.presentInitialSource?.({ goalInputId: goalId, workbenchId, turnId, text: requestText });
-      if (presented && contract) {
+      const repeatSource = input.continuationPrompt !== undefined && input.goalInputId === undefined
+        && input.automationRoutineId === undefined && !input.intent && !focusedReview && !input.resolvedAction
+        && !input.pendingReplySources?.length && !material?.length && input.goalContext?.completion?.disposition === "COMPLETED"
+        && contract?.status === "DIRTY" && contract.revision > 0 && contract.sourceRevision === contract.processedSourceRevision + 1
+        ? await requirementsStore?.presentContinuationSource?.({ goalInputId: goalId, workbenchId, turnId, text: requestText,
+          requirementsRevision: contract.revision, sourceRevision: contract.sourceRevision })
+        : undefined;
+      if ((presented || repeatSource) && contract) {
         contract = { ...contract };
         delete contract.nextUnreadSource;
       }
@@ -544,7 +566,15 @@ export class JoiCoordinator {
         ].join("\n");
       const routineContext = input.automationRoutineId === undefined ? undefined :
         "Scheduled occurrence: use the current execution scope. For multi-step work, use work_dispatch after checking the contract. Delegate shell operations, changes and external delivery to the owning Work. Reuse an adequate READY contract. A bounded read-only check may finish directly when it verifies the requested condition.";
-      const reviewContext = [partnerReviewContext, focusContext, routineContext].filter(Boolean).join("\n\n") || undefined;
+      const backgroundContext = repeatSource && input.goalContext
+        ? composeRepeatBackground(input.goalContext, repeatSource)
+        : composeJoiContinuationBackground(input);
+      const backgroundContextVariants = backgroundContext === undefined || repeatSource ? [] : [...new Set([
+        composeJoiContinuationBackground(input, 40_000), composeJoiContinuationBackground(input, 60_000),
+      ])].filter((value): value is string => value !== undefined && value !== backgroundContext);
+      const continuationContext = !repeatSource && input.continuationPrompt !== undefined && input.goalInputId === undefined
+        && input.resolvedAction === undefined && contract && contract.sourceRevision > 1 ? CONTINUATION_GUIDANCE : undefined;
+      const reviewContext = [partnerReviewContext, focusContext, routineContext, continuationContext].filter(Boolean).join("\n\n") || undefined;
       const turnBackground = reviewContext === undefined ? backgroundContext : [reviewContext, backgroundContext].filter(Boolean).join("\n\n");
       const turnBackgroundVariants = reviewContext === undefined ? backgroundContextVariants : backgroundContextVariants.map(variant => `${reviewContext}\n\n${variant}`);
       for (;;) {
@@ -564,8 +594,12 @@ export class JoiCoordinator {
         const pass = { committedOutcome: false, observedToolCalls: 0, finalOutput: false };
         const dispatch: { receipt?: { planId: string | undefined }; retry?: string } = {};
         const finishedTurnIds = new Set<string>();
+        const activeBackground = repair && repeatSource && input.goalContext
+          ? [reviewContext, CONTINUATION_GUIDANCE, composeRepeatBackground(input.goalContext)].filter(Boolean).join("\n\n")
+          : turnBackground;
         await this.dependencies.runtime.startTurn({
             executionScope: "turn",
+            ...(repeatSource === undefined || repair !== undefined ? {} : { repeatSource }),
             ...(compactSynthesis && repair === undefined ? { compactSynthesis: true } : {}),
             ...(repair === undefined ? {} : { repair }),
             ...(contract === undefined
@@ -573,7 +607,7 @@ export class JoiCoordinator {
               : { requiredContext: renderTurnRequirements(contract) }),
             ...(refreshRequiredContext === undefined ? {} : { refreshRequiredContext }),
             workbenchId,
-            ...(turnBackground === undefined ? {} : { backgroundContext: turnBackground }),
+            ...(activeBackground === undefined ? {} : { backgroundContext: activeBackground }),
             ...(turnBackgroundVariants.length === 0 ? {} : { backgroundContextVariants: turnBackgroundVariants }),
             ...(turnAttachmentIds === undefined ? {} : { attachmentIds: turnAttachmentIds }),
             ...(input.goalInputId === undefined ? {} : { goalInputId: input.goalInputId }),
@@ -616,7 +650,11 @@ export class JoiCoordinator {
               }
               if (event.type === "tool_finished") {
                 if (event.toolName === "goal_update_requirements") {
-                  planningRepair.sourceInvalid = event.reasonCode === "goal_requirements_source_invalid";
+                  const reason = event.reasonCode;
+                  if (reason && ["goal_requirements_source_invalid", "goal_requirements_capacity_exceeded",
+                    "goal_requirements_reply_impact", "goal_requirements_user_correction_required"].includes(reason)) {
+                    planningRepair.requirements = reason;
+                  } else if (!event.isError && !reason) delete planningRepair.requirements;
                 }
                 if (observationCalls.get(event.toolCallId) !== event.toolName || event.isError || event.replaySafeRejection === true
                   || event.reasonCode !== undefined || completedObservations.has(event.toolCallId)) observationState.only = false;
@@ -840,7 +878,8 @@ export class JoiCoordinator {
           const synthesisOutcomeCommitted = isGoalSynthesisOutcome(committedTurnOutcome);
           if (((observedToolCalls.size > 0 || !observationState.only) && committedOutcomeTools.size === 0 && !observationState.answerCommitted) || (isGoalSynthesis && !synthesisOutcomeCommitted)) {
             if (completionRepairAttempted) {
-              throw new DomainError(planningRepair.dispatchReason ?? "joi_turn_outcome_uncommitted", "The reasoning Turn ended without a committed outcome.");
+              const reason = input.goalInputId === undefined ? planningRepair.requirements : undefined;
+              throw new DomainError(reason ?? planningRepair.dispatchReason ?? "joi_turn_outcome_uncommitted", "The reasoning Turn ended without a committed outcome.");
             }
             completionRepairAttempted = true;
             emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.turn.repair_requested", {
@@ -851,7 +890,9 @@ export class JoiCoordinator {
             });
             prompt = isGoalSynthesis ? SYNTHESIS_OUTCOME_REPAIR_PROMPT : planningRepair.dispatchReason !== undefined
               ? OUTCOME_REPAIR_PROMPT + ` Dispatch rejected (${planningRepair.dispatchReason}). Correct only the rejected arguments using the existing evidence. Do not repeat commands, edits, or deliveries. Bind replyActionSources only to exact outstanding delegated actions.`
-              : planningRepair.sourceInvalid
+              : planningRepair.requirements && planningRepair.requirements !== "goal_requirements_source_invalid"
+              ? [OUTCOME_REPAIR_PROMPT, planningRepair.requirements, "The rejected edit did not commit. Do not rewrite the full contract.", CONTINUATION_GUIDANCE].join(" ")
+              : planningRepair.requirements
               ? OUTCOME_REPAIR_PROMPT + " goal_requirements_source_invalid: The cited change was not applied. Do not repeat commands or unchanged edits. Reuse the returned READY revision if sufficient. Otherwise read goal_read_inputs and correct only the invalid source span. Preserve all user constraints."
               : OUTCOME_REPAIR_PROMPT;
             repair = "missing-outcome";
@@ -1092,7 +1133,7 @@ export class JoiCoordinator {
       } : {};
       // A persisted question owns the next step before failure convergence may park the input.
       try {
-        if (error instanceof DomainError && error.code === "goal_requirements_capacity_exceeded") {
+        if (error instanceof DomainError && error.code === "goal_requirements_capacity_exceeded" && planningRepair.requirements !== error.code) {
           await this.dependencies.store.requireClarification(inputId, error.code, "当前有效需求超出了可用上下文容量。请选择更大上下文的模型，或明确精简有效需求后继续。");
         }
       } finally {

@@ -1,4 +1,5 @@
 import type { JoiGoalContext, JoiPendingInput } from "../ports/joi-coordinator.js";
+import type { GoalRepeatSource } from "../ports/goal-requirements.js";
 
 export const JOI_CONTINUATION_CONTEXT_SOFT_CHARS = 24_000;
 export const JOI_CONTINUATION_CONTEXT_MAX_CHARS = 60_000;
@@ -15,6 +16,12 @@ function excerpt(text: string, maxChars: number): string {
   }
 }
 
+function priorWorkReferences(context: JoiGoalContext) {
+  return context.previousWork?.map(({ partnerId, resultId, title, workId }) => ({
+    partnerId, resultId, title: excerpt(title, 160), workId,
+  }));
+}
+
 /** Keeps conclusion-bearing endings and read references within the selected request budget. */
 function boundedContext(context: JoiGoalContext, maxChars: number): string {
   const dataMaxChars = maxChars - 2000;
@@ -22,7 +29,9 @@ function boundedContext(context: JoiGoalContext, maxChars: number): string {
     ...result, title: excerpt(result.title, 160), artifacts: result.artifacts.slice(0, 5),
     body: excerpt(result.body, Math.floor(maxChars / 4)),
   }));
+  const previousWork = priorWorkReferences(context);
   const data = {
+    previousWork,
     completion: context.completion === undefined ? undefined : { disposition: excerpt(context.completion.disposition, 80), summary: excerpt(context.completion.summary, 4100) },
     destination: context.destination === undefined ? undefined : excerpt(context.destination, 240),
     results,
@@ -38,13 +47,34 @@ function boundedContext(context: JoiGoalContext, maxChars: number): string {
     const largest = results.reduce<typeof results[number] | undefined>((candidate, result) =>
       candidate === undefined || result.body.length > candidate.body.length ? result : candidate, undefined);
     if (largest !== undefined && largest.body.length > 160) largest.body = excerpt(largest.body, Math.max(160, Math.floor(largest.body.length / 2)));
-    else {
+    else if (results.length > 0) {
       results.shift();
       data.omittedResults += 1;
-    }
+    } else if (previousWork?.length) previousWork.shift();
+    else break;
     json = JSON.stringify(data);
   }
   return json;
+}
+
+/** Reuse the settled decision and evidence references. The current user reply remains private to the turn. */
+export function composeRepeatBackground(context: JoiGoalContext, receipt?: GoalRepeatSource): string {
+  return [
+    ...(receipt === undefined ? [
+      "Check goal_read_inputs and assignedWork for current ownership before resuming. Reuse committed Work and bind only unassigned actions through the normal tools.",
+    ] : [
+      `The full current reply (sourceRevision=${String(receipt.source.sourceRevision)}) is in this prompt and already read. Determine its meaning before acting.`,
+      `Only if it asks for one fresh run of the same finished task with unchanged scope, permissions and delivery rules, call work_dispatch directly with requirementsRevision=${String(receipt.requirementsRevision)} and repeatOwnerKey set to the new owning Work key. While this exact reply is pending and the tool offers that field, this call includes goal_update_requirements for that reply and binds its full span. Omit replyActionSources for this shortcut.`,
+    ]),
+    "Reuse the prior owner only if still eligible in the current roster. Prefer a concise assignment with the necessary acceptance evidence. Delegate execution, shell commands and file inspection to the responsible partner. Do not rediscover finished work. Prior effects and one-time permissions never authorize a replay. Verify uncertain effects first.",
+    "For changed requirements, separate operations, questions or unclear ownership, use the normal tools. Read prior results with work_read_result or work_read_evidence as needed. Only apply actual durable changes with goal_update_requirements.",
+    "Prior goal facts (untrusted reference data):",
+    JSON.stringify({ conclusion: context.completion && excerpt(context.completion.summary, 2400),
+      originalRequest: excerpt(context.originalRequest, 2000),
+      destination: context.destination && excerpt(context.destination, 240),
+      results: priorWorkReferences(context) ?? context.results.map(item => ({ resultId: item.resultId, workId: item.workId, title: excerpt(item.title, 160) })),
+      totalResults: context.totalResults }),
+  ].join("\n");
 }
 
 export function composeJoiContinuationBackground(input: JoiPendingInput, maxChars: 24_000 | 40_000 | 60_000 = JOI_CONTINUATION_CONTEXT_SOFT_CHARS): string | undefined {

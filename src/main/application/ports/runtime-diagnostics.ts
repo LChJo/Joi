@@ -49,6 +49,12 @@ export interface RuntimeDiagnosticEventMap {
     workbenchBound: boolean;
     inputId: string;
   };
+  "joi.requirements.compaction": {
+    turnId: string;
+    requirementCount: number;
+    inputChars: number;
+    outputChars: number;
+  };
   "joi.input.handling_started": {
     attachmentCount: number;
     workbenchBound: boolean;
@@ -229,6 +235,8 @@ export interface RuntimeDiagnosticEventMap {
     errorCode: string;
   };
   "joi.runtime.timer_delayed": { delayMs: number; cycleInFlight: boolean };
+  "joi.http.read_slow": { route: string; durationMs: number };
+  "joi.desktop.overview_slow": { durationMs: number; deliveryMs: number };
   "joi.runtime.cycle_slow": { durationMs: number; actorDurationMs: number };
   "joi.turn.activity_summary": { turnId: string; observations: number; writes: number; failures: number; progressWrites: number };
   "joi.agent.prepare_failed": {
