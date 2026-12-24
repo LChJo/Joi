@@ -8,7 +8,7 @@ import { DISPATCH_POLICY_REASONS } from "./dispatch-policy.js";
 import { requireWorkInstructions } from "./work-instructions.js";
 import { assertExecutionAccess, readExecutionNeeds, type WorkExecutionNeed } from "../../domain/work/work-execution-needs.js";
 import type { GoalRequirementsRepository } from "../ports/goal-requirements.js";
-import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
+import { validateRequirementSelection } from "../../domain/work/goal-requirements.js";
 import type { Clock, DurableUiEventEmitter, IdGenerator } from "../ports/runtime-store.js";
 import type {
   CommittedWorkPlan,
@@ -213,7 +213,7 @@ export class WorkOrchestrationService {
         workId: item.workId,
       };
     });
-    if (contract != null) for (const request of input.work) renderGoalRequirements(contract, request.requirementIds ?? [], request.allRequirements ?? false);
+    if (contract != null) for (const request of input.work) validateRequirementSelection(contract, request.requirementIds);
     const waves = buildWorkExecutionWaves(items, dependencies);
     const policyResults: CommittedWorkPlan["policyResults"] = [];
     const attempts: PlannedDispatchAttempt[] = [];
@@ -396,7 +396,7 @@ export class WorkOrchestrationService {
     if (contract == null || this.dependencies.repository.refreshBrief === undefined) throw new DomainError("goal_requirements_unavailable", "Versioned task refresh is unavailable.");
     requireWorkInstructions(input.instructions);
     readExecutionNeeds(input.executionNeeds);
-    renderGoalRequirements(contract, input.requirementIds ?? [], input.allRequirements ?? false);
+    validateRequirementSelection(contract, input.requirementIds);
     await this.dependencies.repository.refreshBrief({ ...input, requirementIds: input.requirementIds ?? [], allRequirements: input.allRequirements ?? false });
   }
 
@@ -431,7 +431,7 @@ export class WorkOrchestrationService {
     if (context === null) throw new DomainError("work_not_found", "Work was not found.");
     if (context.item.workbenchId !== input.workbenchId) throw new DomainError("work_workbench_mismatch", "Work belongs to another Workbench.");
     const contract = context.inputId === undefined ? null : await this.dependencies.requirements?.assertReady(context.inputId, input.requirementsRevision);
-    if (contract != null) { requireWorkInstructions(input.instructions); renderGoalRequirements(contract, input.requirementIds ?? [], input.allRequirements ?? false); }
+    if (contract != null) { requireWorkInstructions(input.instructions); validateRequirementSelection(contract, input.requirementIds); }
     if (!(["FAILED", "WAITING", "READY"] as const).includes(context.item.status as "FAILED" | "WAITING" | "READY")) {
       throw new DomainError("work_reassign_status_invalid", "Work cannot be reassigned in its current state.");
     }
@@ -521,7 +521,7 @@ export class WorkOrchestrationService {
     }
     const instructions = requireWorkInstructions(input.instructions);
     const contract = context.inputId === undefined ? null : await this.dependencies.requirements?.assertReady(context.inputId, input.requirementsRevision);
-    if (contract != null) renderGoalRequirements(contract, input.requirementIds ?? [], input.allRequirements ?? false);
+    if (contract != null) validateRequirementSelection(contract, input.requirementIds);
     const pin = await this.dependencies.partners.pinForDispatch(context.lastPartnerId);
     const accessMode = context.item.accessMode === "READ" ? "READ" : strongerAccessMode(context.item.accessMode, pin.minimumAccessMode ?? "NONE");
     const executionNeeds = readExecutionNeeds(input.executionNeeds ?? context.executionNeeds);

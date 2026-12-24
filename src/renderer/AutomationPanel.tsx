@@ -1,8 +1,8 @@
 import { PencilSimpleIcon,TrashIcon } from "@phosphor-icons/react";
 import type { ChatGroup } from "../shared/desktop-chat";
-import {GroupFace} from "./ChatIdentity";
+import {Blank,GroupFace} from "./ChatIdentity";
 import { currentLocale, noticeMessage, t, useI18n, useNotice } from "./i18n";
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 
 import type { AutomationDto, AutomationPreviewDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
 import type { JoiGoalCardDto, PartnerDto, WorkbenchDto } from "../shared/joi";
@@ -32,41 +32,59 @@ function continuationGoalId(item: AutomationDto): string {
   return item.target.kind === "GOAL_CONTINUATION" ? item.target.goalId : "";
 }
 
-export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, groupList }: {
+export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, groupList, goalList }: {
   api: DigitalLifeApi;
   groupList?: ChatGroup[];
+  goalList?: JoiGoalCardDto[] | undefined;
   initialGroup?: ChatGroup;
   initialGoalId?: string;
   onOpenJoi?: () => void;
 }) {
   useI18n();
+  const desktop = groupList !== undefined;
   const [expanded,expand]=useState("");
   const [items, setItems] = useState<AutomationDto[]>([]);
-  const [workbenches, setWorkbenches] = useState<WorkbenchDto[]>([]);
-  const [partners, setPartners] = useState<PartnerDto[]>([]);
-  const [goals, setGoals] = useState<JoiGoalCardDto[]>([]);
+  const [listReady, setListReady] = useState(false);
+  const needsGoals = goalList === undefined;
+  const [readFailed, setReadFailed] = useState(false);
+  const revision = useRef<symbol | null>(null);
+  const listRevision = useRef<symbol | null>(null);
+  const [workbenches, setWorkbenches] = useState<WorkbenchDto[]>();
+  const [partners, setPartners] = useState<PartnerDto[]>();
+  const [groupChoice, chooseGroup] = useState<string>();
+  const [partnerChoice, choosePartner] = useState<string>();
+  const [loadedGoals, setLoadedGoals] = useState<JoiGoalCardDto[]>();
+  const goalsReady = goalList !== undefined || loadedGoals !== undefined;
+  const goals = useMemo(() => goalList ?? loadedGoals ?? [], [goalList, loadedGoals]);
+  const goalTitles = useMemo(() => new Map(goals.map(goal => [goal.goalId, goal.title])), [goals]);
+  const groupsById = useMemo(() => new Map(groupList?.map(group => [group.workbenchId, group])), [groupList]);
   const [selected, setSelected] = useState<string | null>(null);
-  const [targetKind, setTargetKind] = useState<"NEW_GOAL" | "GOAL_CONTINUATION">("NEW_GOAL");
-  const [targetGoalId, setTargetGoalId] = useState("");
+  const [targetKind, setTargetKind] = useState<"NEW_GOAL" | "GOAL_CONTINUATION">(
+    initialGoalId === undefined ? "NEW_GOAL" : "GOAL_CONTINUATION",
+  );
+  const [targetGoalId, setTargetGoalId] = useState(initialGoalId ?? "");
   const [schedule, setSchedule] = useState(() => scheduleDraft());
   const [schedulePreview, setSchedulePreview] = useState<{ key: string; value: AutomationPreviewDto } | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<(() => void) | null>(null);
   const [editorOpener, setEditorOpener] = useState<HTMLElement | null>(null);
-  const [formOpen, setFormOpen] = useState(initialGroup !== undefined);
+  const [formOpen, setFormOpen] = useState(initialGroup !== undefined || initialGoalId !== undefined);
   const [groupPreset, setGroupPreset] = useState(initialGroup);
   const destinations = groupPreset
-    ? [groupPreset, ...workbenches.filter(item => item.workbenchId !== groupPreset.workbenchId)]
-    : workbenches;
+    ? [groupPreset, ...(workbenches ?? []).filter(item => item.workbenchId !== groupPreset.workbenchId)]
+    : workbenches ?? [];
   const [notice, setNotice] = useNotice();
   const [prompt, setPrompt] = useState<Record<string, string>>({});
-  const consumedInitialGoal = useRef<string | undefined>(undefined);
   const selectedItem = items.find((item) => item.routineId === selected);
+  const destinationId = groupChoice ?? selectedItem?.workbenchId ?? destinations[0]?.workbenchId ?? "";
+  const preferredId = partnerChoice ?? selectedItem?.preferredPartnerId ?? "";
   const selectedBusy = selectedItem?.runs.some((run) => run.status === "PENDING" || run.status === "RUNNING" || run.status === "BLOCKED") ?? false;
 
   const openNewEditor = () => {
     setGroupPreset(undefined);
+    chooseGroup(undefined);
+    choosePartner(undefined);
     setEditorOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setDirty(false);
     setSelected(null);
@@ -87,6 +105,8 @@ export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, g
 
   const openExistingEditor = (item: AutomationDto) => {
     setGroupPreset(undefined);
+    chooseGroup(undefined);
+    choosePartner(undefined);
     setEditorOpener(document.activeElement instanceof HTMLElement ? document.activeElement : null);
     setDirty(false);
     setSchedule(scheduleDraft(item));
@@ -113,27 +133,46 @@ export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, g
   };
 
   const load = useCallback(async () => {
-    const [routines, contexts, availablePartners, feed] = await Promise.all([api.listAutomations(), api.listWorkbenches(), api.listPartners(), api.joiHomeFeed()]);
-    setItems(routines.items);
-    setWorkbenches(contexts.items);
-    setPartners(availablePartners.items.filter((partner) => partner.status === "ACTIVE"));
-    setGoals(feed.goals);
-  }, [api]);
+    const version = Symbol();
+    listRevision.current = version;
+    try {
+      const routines = await api.listAutomations();
+      if (version !== listRevision.current) return;
+      setItems(routines.items);
+      setListReady(true);
+    } catch (error) {
+      if (version !== listRevision.current) return;
+      if (!desktop) throw error;
+      setReadFailed(true);
+    }
+  }, [api, desktop]);
 
+  const read = useCallback(() => {
+    const version = Symbol();
+    revision.current = version;
+    setReadFailed(false);
+    // The list can be read and operated independently of slow editor lookups.
+    void Promise.all([
+      load(),
+      api.listWorkbenches().then(contexts => {
+        if (version === revision.current) setWorkbenches(contexts.items);
+      }),
+      api.listPartners().then(available => {
+        if (version === revision.current) setPartners(available.items.filter(partner => partner.status === "ACTIVE"));
+      }),
+      needsGoals && api.joiHomeFeed().then(feed => {
+        if (version === revision.current) setLoadedGoals(feed.goals);
+      }),
+    ]).catch(() => {
+      if (version !== revision.current) return;
+      setReadFailed(true);
+      if (!desktop) setNotice(noticeMessage("automation.couldNotLoadScheduledTasks"));
+    });
+  }, [api, desktop, load, needsGoals, setNotice]);
   useEffect(() => {
-    const timer = setTimeout(() => void load().catch(() => setNotice(noticeMessage("automation.couldNotLoadScheduledTasks"))), 0);
-    return () => clearTimeout(timer);
-  }, [load, setNotice]);
-
-  useEffect(() => {
-    if (initialGoalId === undefined || consumedInitialGoal.current === initialGoalId || !goals.some((goal) => goal.goalId === initialGoalId)) return;
-    consumedInitialGoal.current = initialGoalId;
-    setSelected(null);
-    setTargetKind("GOAL_CONTINUATION");
-    setTargetGoalId(initialGoalId);
-    setSchedule(scheduleDraft());
-    setFormOpen(true);
-  }, [goals, initialGoalId]);
+    const timer = setTimeout(read, 0);
+    return () => { clearTimeout(timer); revision.current = null; listRevision.current = null; };
+  }, [read]);
 
   const save = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -219,20 +258,37 @@ export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, g
       <h2>{t("automation.taskContent")}</h2>
       <label>{t("automation.taskType")}<select disabled={selectedBusy} name="targetKind" onChange={(event) => setTargetKind(event.target.value as "NEW_GOAL" | "GOAL_CONTINUATION")} value={targetKind}><option value="NEW_GOAL">{t("automation.createANewTask")}</option><option value="GOAL_CONTINUATION">{t("automation.continueAnExistingTask")}</option></select></label>
       {targetKind === "GOAL_CONTINUATION" ? <>
-        <label>{t("automation.linkedTask")}<select disabled={selectedBusy} name="targetGoalId" onChange={(event) => setTargetGoalId(event.target.value)} required value={targetGoalId}><option value="">{t("automation.chooseATaskCard")}</option>{goals.map((goal) => <option key={goal.goalId} value={goal.goalId}>{goal.title}</option>)}</select></label>
+        <label>{t("automation.linkedTask")}
+          <select disabled={selectedBusy} name="targetGoalId" onChange={event => setTargetGoalId(event.target.value)} required value={targetGoalId}>
+            <option value="">{t("automation.chooseATaskCard")}</option>
+            {targetGoalId && !goalsReady && <option value={targetGoalId}>{t(readFailed ? "desk.unknown" : "desk.loading")}</option>}
+            {goals.map(goal => <option key={goal.goalId} value={goal.goalId}>{goal.title}</option>)}
+          </select>
+        </label>
         <p className="field-hint">{t("automation.runningTasksContinueAfterTheyFinishMissedTriggersAre")}</p>
       </> : null}
       <label>{t("automation.name")}<input defaultValue={selectedItem?.name ?? ""} name="name" required /></label>
       <label>{targetKind === "GOAL_CONTINUATION" ? t("automation.continuationInstructions") : t("automation.prompt")}<textarea defaultValue={selected === null ? "" : prompt[selected] ?? ""} name="prompt" placeholder={selected === null ? (targetKind === "GOAL_CONTINUATION" ? t("automation.whatShouldJoiDoNextWithThisTaskWhen") : t("automation.whatShouldThisTaskDoWhenTheTimeComes")) : t("automation.leaveBlankToKeepTheSavedPrompt")} required={selected === null} /></label>
       {targetKind === "NEW_GOAL" ? <>
         <label>{groupList ? t("desk.groups") : "Workbench"}
-          <select defaultValue={selectedItem?.workbenchId ?? destinations[0]?.workbenchId} name="workbenchId" required>
+          <select value={destinationId} onChange={event => chooseGroup(event.target.value)} name="workbenchId" required>
+            {destinationId && !destinations.some(item => item.workbenchId === destinationId) && (
+              <option value={destinationId}>{groupsById.get(destinationId)?.name ?? t(workbenches || readFailed ? "desk.unknown" : "desk.loading")}</option>
+            )}
             {destinations.map(workbench => <option key={workbench.workbenchId} value={workbench.workbenchId}>
-              {groupList?.find(group => group.workbenchId === workbench.workbenchId)?.name ?? workbench.name}
+              {groupsById.get(workbench.workbenchId)?.name ?? workbench.name}
             </option>)}
           </select>
         </label>
-        <label>{t("automation.preferredPartner")}<select defaultValue={selectedItem?.preferredPartnerId ?? ""} name="preferredPartnerId"><option value="">{t("automation.useTheCurrentJoiPolicy")}</option>{partners.map((partner) => <option key={partner.partnerId} value={partner.partnerId}>{partner.displayName}</option>)}</select></label>
+        <label>{t("automation.preferredPartner")}
+          <select value={preferredId} onChange={event => choosePartner(event.target.value)} name="preferredPartnerId">
+            <option value="">{t("automation.useTheCurrentJoiPolicy")}</option>
+            {preferredId && !partners?.some(item => item.partnerId === preferredId) && (
+              <option value={preferredId}>{t(partners ? "desk.removedMember" : readFailed ? "desk.unknown" : "desk.loading")}</option>
+            )}
+            {partners?.map(partner => <option key={partner.partnerId} value={partner.partnerId}>{partner.displayName}</option>)}
+          </select>
+        </label>
         {groupList && <p className="field-hint">{t("automation.newGroupTaskHint")}</p>}
       </> : null}
       </section>
@@ -253,16 +309,20 @@ export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, g
         <button type="button" className="pill primary" onClick={()=>requestEditor(openNewEditor)}>{t("automation.newScheduledTask")}</button>
       </div>
       {notice && <div className="notice" role="status">{notice}</div>}
+      {readFailed && <div className="notice" role="alert">{t("automation.couldNotLoadScheduledTasks")}
+        <button type="button" className="pill" onClick={read}>{t("desk.retry")}</button>
+      </div>}
       {pendingSwitch && <div className="notice" role="alert"><p>{t("automation.unsavedChanges")}</p><div className="actions">
         <button className="pill" onClick={()=>setPendingSwitch(null)} type="button">{t("automation.continueEditing")}</button>
         <button className="pill danger" onClick={()=>{const next=pendingSwitch;setPendingSwitch(null);next();}} type="button">{t("automation.discardChanges")}</button>
       </div></div>}
       {formOpen && <div className="desk-native desk-editor">{editor}</div>}
-      {items.length===0 && !formOpen && <p>{t("automation.noScheduledTasksYet")}</p>}
+      {!listReady && !formOpen && !readFailed && <p role="status">{t("desk.loading")}</p>}
+      {listReady && !items.length && !formOpen && <Blank title={t("automation.noScheduledTasksYet")} hint={t("desk.scheduleHint")} />}
       {groups.flatMap(bucket=>bucket.items).map(item=>{
-        const group=groupList.find(g=>g.workbenchId===item.workbenchId);
+        const group=groupsById.get(item.workbenchId);
         const open=expanded===item.routineId;
-        const context=item.target.kind==="NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue",{p0:goals.find(goal=>goal.goalId===continuationGoalId(item))?.title??t("automation.removedTask")});
+        const context=item.target.kind==="NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue",{p0:goalTitles.get(continuationGoalId(item))??t(goalsReady?"automation.removedTask":readFailed?"automation.continueAnExistingTask":"desk.loading")});
         return <article className="scheduled-item" key={item.routineId}>
           <div className="line">
             <button type="button" className="row grow" aria-expanded={open} title={t("desk.reviewTask")} onClick={()=>expand(open?"":item.routineId)}>
@@ -295,7 +355,7 @@ export function AutomationPanel({ api, initialGoalId, initialGroup, onOpenJoi, g
       <h2>{group.title}</h2>
       {group.items.map((item) => <article className="automation-row" key={item.routineId}>
         {selected === item.routineId ? editor : null}
-        <div className="automation-row-info"><strong>{item.name}</strong><small>{item.target.kind === "NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue", { p0: (goals.find((goal) => goal.goalId === continuationGoalId(item))?.title ?? t("automation.removedTask")) })} · {item.lifecycle} · {item.nextRunAt === undefined ? t("automation.noNextRun") : t("automation.nextValue", { p0: new Date(item.nextRunAt).toLocaleString(currentLocale()) })}</small><p className="automation-plan-summary">{scheduleSummary(item.frequency)}</p><span>{item.promptConfigured ? t("automation.promptConfigured") : t("automation.promptMissing")}</span><AutomationRuns item={item} onOpenJoi={onOpenJoi} /></div>
+        <div className="automation-row-info"><strong>{item.name}</strong><small>{item.target.kind === "NEW_GOAL" ? t("automation.createANewTask") : t("automation.continueValue", { p0: (goalTitles.get(continuationGoalId(item)) ?? t("automation.removedTask")) })} · {item.lifecycle} · {item.nextRunAt === undefined ? t("automation.noNextRun") : t("automation.nextValue", { p0: new Date(item.nextRunAt).toLocaleString(currentLocale()) })}</small><p className="automation-plan-summary">{scheduleSummary(item.frequency)}</p><span>{item.promptConfigured ? t("automation.promptConfigured") : t("automation.promptMissing")}</span><AutomationRuns item={item} onOpenJoi={onOpenJoi} /></div>
         <div className="row-actions"><button className="button quiet" onClick={() => requestEditor(() => void revealPrompt(item))} type="button">{t("automation.viewPrompt")}</button><button aria-expanded={formOpen && selected === item.routineId} className="button quiet" onClick={() => requestEditor(() => openExistingEditor(item))} type="button">{t("common.edit")}</button><button className="button quiet" onClick={() => void toggle(item)} type="button">{item.enabled ? t("common.pause") : t("common.resume")}</button><button className="button quiet" onClick={() => void runNow(item)} type="button">{t("common.runNow")}</button><button className="button danger" onClick={() => void remove(item)} type="button">{t("common.delete")}</button></div>
       </article>)}
     </section>)}</div>

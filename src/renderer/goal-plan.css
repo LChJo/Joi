@@ -1,0 +1,181 @@
+@scope (.desktop-ui) to (.desk-native) {
+  .goal-body .goal-summary {
+    display: grid;
+    gap: 8px;
+    padding-bottom: 16px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .goal-heading,
+  .plan-lead,
+  .queue-heading {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    min-width: 0;
+  }
+  .goal-summary .goal-heading h2,
+  .goal-body .goal-summary > p {
+    margin: 0;
+  }
+  .goal-heading h2 {
+    flex: 1;
+  }
+  .goal-summary .plan-objective,
+  .goal-summary .plan-objective summary,
+  .goal-summary .plan-queue {
+    padding: 0;
+  }
+  .plan-objective summary,
+  .plan-queue summary {
+    color: var(--sub);
+    font-weight: 400;
+    list-style: none;
+  }
+  .plan-objective summary {
+    display: flex;
+    align-items: start;
+    gap: 6px;
+  }
+  .plan-objective summary span {
+    flex: 1;
+    min-width: 0;
+  }
+  .plan-objective .plan-caret {
+    margin-top: 4px;
+  }
+  .goal-summary details[open] .plan-caret,
+  .plan-more[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+  .goal-summary summary:hover .plan-caret,
+  .plan-entry .plan-more:hover {
+    color: var(--green);
+  }
+  .plan-objective:not([open]) summary span,
+  .plan-entry:has(.plan-more):not(.expanded) .agent-row small {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .goal-summary .plan-queue {
+    background: var(--rail);
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    margin-top: 4px;
+  }
+  .plan-queue summary {
+    padding: 10px 12px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+  .queue-heading {
+    margin-bottom: 3px;
+    font-size: 12px;
+  }
+  .queue-heading b,
+  .queue-heading > svg:first-child {
+    font-size: 13px;
+    color: var(--warm);
+  }
+  .queue-heading b {
+    margin-right: auto;
+  }
+  .queue-owner {
+    color: var(--ink);
+  }
+  .plan-queue:not([open]) .queue-owner,
+  .plan-lead b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .queue-release {
+    font-size: 12px;
+  }
+  .plan-queue ol {
+    list-style: none;
+    padding: 0 12px;
+    font-size: 12px;
+    color: var(--sub);
+  }
+  .plan-queue li {
+    border-top: 1px solid var(--line);
+    padding: 9px 0;
+  }
+  .plan-queue li b {
+    display: block;
+    color: var(--ink);
+    margin-bottom: 3px;
+    font-size: 13px;
+  }
+  .work-plan .plan-link {
+    height: 20px;
+  }
+  .plan-stage.many .plan-entry {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 74px;
+  }
+  .plan-entry {
+    position: relative;
+    min-width: 0;
+  }
+  .work-plan .plan-stage .plan-entry .agent-row {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 5px;
+    padding: 11px 13px;
+    text-align: left;
+    height: 100%;
+    border-radius: 14px;
+  }
+  .plan-lead b {
+    flex: 1;
+  }
+  .work-plan .plan-entry .agent-row small {
+    font-size: 13px;
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .plan-entry:has(.plan-more) .agent-row small {
+    padding-right: 26px;
+  }
+  .plan-entry .plan-more {
+    position: absolute;
+    bottom: 6px;
+    right: 5px;
+    height: 30px;
+    width: 30px;
+    color: var(--sub);
+    font-size: 13px;
+  }
+  .plan-entry .plan-more:hover {
+    background: var(--wash);
+  }
+  @container (width < 590px) {
+    .work-plan .plan-stage.parallel {
+      grid-template-columns: minmax(0, 1fr);
+      padding: 5px;
+      gap: 5px;
+      border-radius: 17px;
+      background: var(--rail);
+    }
+    .work-plan .plan-link {
+      display: none;
+    }
+    .work-plan .plan-step:has(.plan-link)::before {
+      content: "";
+      display: block;
+      width: 1px;
+      height: 18px;
+      margin-inline: auto;
+      background: color-mix(in srgb, var(--green) 28%, var(--line));
+    }
+  }
+}

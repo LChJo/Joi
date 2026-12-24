@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/require-await */
+import { updateComponentSafely } from "../../src/main/application/actors/component-helpers";
 import { ActorTree } from "../../src/main/application/actors/actor-tree";
 import type { Actor, ActorTickContext } from "../../src/main/application/ports/actor-runtime";
 
@@ -15,6 +16,15 @@ function recordingActor(name: string, log: string[], options?: { throw?: boolean
 }
 
 describe("ActorTree single root tick", () => {
+  it("records slow component timing without actor or business identifiers", async () => {
+    const emit = vi.fn();
+    const time = vi.spyOn(performance, "now").mockReturnValueOnce(10).mockReturnValueOnce(960);
+    try {
+      await updateComponentSafely({ clock: { now: () => NOW }, diagnostics: { emit }, now: NOW, monotonicNow: 0, tickId: 1 },
+        "private", { componentName: "joi-rhythm", update: async () => undefined });
+      expect(emit).toHaveBeenCalledWith("joi.actor.scan_slow", { componentName: "joi-rhythm", step: "update", durationMs: 950 });
+    } finally { time.mockRestore(); }
+  });
   it("traverses roots in order and isolates a failing root", async () => {
     const log: string[] = [];
     const tree = new ActorTree({

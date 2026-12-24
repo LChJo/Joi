@@ -109,12 +109,14 @@ test("J01 J07 J09–15 J25–27 opens a fresh desktop, installs roles and persis
     await input.fill("本机测试");
     await button(page, "创建群聊").click();
     await expect(page.locator(".room-title")).toContainText("本机测试");
-    await expect(page.locator(".room-title")).toContainText("1 位伙伴");
+    await expect(page.locator(".room-link small")).toHaveText("1 位伙伴");
+    await expect(page.locator(".flow-bar")).toHaveCount(0);
     await button(page, "工作区").click();
     await expect(page.locator("#drawer")).toContainText("Team folder");
     await expect(page.locator("#drawer")).toContainText("picked-folder-proof.txt");
     await button(page, "群资料").click();
     await expect(page.locator("#drawer")).toContainText("小墨");
+    await expect(page.locator("#drawer .identity")).toContainText("1 位伙伴");
     const tools = page.locator("#drawer > .group-tools");
     for (const key of ["End", "Home"]) {
       await drawer.press(key);
@@ -150,7 +152,8 @@ test("J01 J07 J09–15 J25–27 opens a fresh desktop, installs roles and persis
     await choice("小墨").click();
     await choice("小绘").click();
     await button(page, "保存").click();
-    await expect(page.locator(".room-title")).toContainText("2 位伙伴");
+    await expect(page.locator("#drawer .identity")).toContainText("2 位伙伴");
+    await expect(page.locator(".room-link small")).toHaveText("2 位伙伴");
     await button(page, "群资料").click();
     await input.fill("@小墨 帮我整理这两份材料");
     await expect(page.locator(".mention-tag")).toContainText("@小墨");

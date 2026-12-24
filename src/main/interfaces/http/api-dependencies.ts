@@ -42,9 +42,13 @@ import type { JoiActivityDto, PartnerEngineDto } from "../../../shared/joi.js";
 import { csrfToken, expectedOrigin, HttpError, optionalStringField, requestAddress, requestOrigin, sessionToken } from "./http-core.js";
 import type { IncomingMessage } from "node:http";
 
+import type { DesktopOverviewReader } from "../../application/ports/desktop-chat.js";
+import type { RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";
 import type { DesktopChatService } from "../../application/joi/desktop-chat-service.js";
 
 export interface ApiDependencies {
+  desktopOverview?: DesktopOverviewReader;
+  runtimeDiagnostics?: RuntimeDiagnostics;
   desktopChat?: Pick<DesktopChatService, "read" | "send" | "manage" | "task" | "conclusion" | "chooseDirectory">;
   desktopUpdate?: DesktopUpdateControl;
   userQuestions?: Pick<UserQuestionService,"list" | "answer">;

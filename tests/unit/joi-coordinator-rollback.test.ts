@@ -18,7 +18,7 @@ const workbench = createWorkbench({
  */
 describe("joi coordinator session rollback", () => {
   function makeCoordinator(options: { failureCode: string; toolError?: boolean; toolName?: string; replaySafeRejection?: true;
-    burst?: number; sourceInvalid?: boolean; scheduled?: boolean; receipt?: "missing" | "conflict" | "absent" | "no-verifier";
+    burst?: number; requirementFailure?: string; sourceInvalid?: boolean; scheduled?: boolean; receipt?: "missing" | "conflict" | "absent" | "no-verifier";
     calls?: { name: string; id?: string; started?: boolean; finished?: boolean; safe?: true }[] }) {
     const rollbacks: string[] = [];
     const prompts: string[] = [];
@@ -44,6 +44,7 @@ describe("joi coordinator session rollback", () => {
           if (options.toolName !== undefined) {
             turn.onEvent?.({ toolCallId: "call_1", toolName: options.toolName, turnId: turn.turnId, type: "tool_started" });
             turn.onEvent?.({ isError: options.toolError ?? false, toolCallId: "call_1", toolName: options.toolName, turnId: turn.turnId, type: "tool_finished",
+              ...(options.requirementFailure ? { reasonCode: options.requirementFailure } : {}),
               ...(options.sourceInvalid ? { reasonCode: "goal_requirements_source_invalid" } : {}),
               ...(options.receipt === "conflict" ? { dispatchRetryRequired: true as const, reasonCode: "goal_requirements_source_invalid" }
                 : options.toolName === "work_dispatch" && options.receipt !== "absent" ? { dispatchPlanId: "plan" } : {}),
@@ -73,10 +74,21 @@ describe("joi coordinator session rollback", () => {
     return { coordinator, rollbacks, failTurn,recordTurnActivity,recordTurnProgress, prompts, backgrounds };
   }
 
+  it.each(["goal_requirements_capacity_exceeded", "goal_requirements_reply_impact", "goal_requirements_user_correction_required"])(
+    "RUN-02 repairs a rejected repeat request with actionable guidance for %s", async requirementFailure => {
+      const h = makeCoordinator({ failureCode: "unused", toolName: "goal_update_requirements", requirementFailure });
+      await expect(h.coordinator.handle("input")).rejects.toMatchObject({ code: requirementFailure });
+      expect(h.failTurn).toHaveBeenCalledWith("input", expect.any(String), expect.objectContaining({ reasonCode: requirementFailure }));
+      expect(h.prompts).toHaveLength(2);
+      expect(h.prompts[1]).toContain(requirementFailure);
+      expect(h.prompts[1]).toContain("delegatedActions");
+      expect(h.prompts[1]).toContain("work_dispatch");
+      expect(h.prompts[1]).toContain("assignedWork");
+    });
   it("RUN-02 repairs the actual citation failure once and never retries an uncertain command", async () => {
     const h = makeCoordinator({ failureCode: "unused", toolName: "goal_update_requirements", sourceInvalid: true, scheduled: true,
       calls: [{ name: "bash" }] });
-    await expect(h.coordinator.handle("input")).rejects.toMatchObject({ code: "joi_turn_outcome_uncommitted" });
+    await expect(h.coordinator.handle("input")).rejects.toMatchObject({ code: "goal_requirements_source_invalid" });
     expect(h.prompts).toHaveLength(2);
     expect(h.backgrounds[0]).toContain("work_dispatch");
     expect(h.prompts[1]).toContain("goal_requirements_source_invalid");

@@ -43,13 +43,12 @@ export function useConversationHistoryOrder() {
 
   function sortable(scope: string, id: string, ids: string[], visibleIds: string[]) {
     if (visibleIds.length < 2) return undefined;
-    const rank = visibleIds.indexOf(id);
     const active = drag?.scope === scope && drag.source !== id && visibleIds.includes(drag.source) ? drag : null;
     return {
       draggable: true,
       "aria-keyshortcuts": "Alt+ArrowUp Alt+ArrowDown",
       "data-dragging": drag?.scope === scope && drag.source === id ? "true" : undefined,
-      "data-drop-position": active?.target === id ? (visibleIds.indexOf(active.source) < rank ? "after" : "before") : undefined,
+      "data-drop-position": active?.target === id ? (visibleIds.indexOf(active.source) < visibleIds.indexOf(id) ? "after" : "before") : undefined,
       onDragStart(event: DragEvent<HTMLElement>) {
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("application/x-joi-history-order", "1");
@@ -75,7 +74,7 @@ export function useConversationHistoryOrder() {
       onKeyDown(event: KeyboardEvent<HTMLElement>) {
         if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
         event.preventDefault();
-        const neighbor = visibleIds[rank + (event.key === "ArrowUp" ? -1 : 1)];
+        const neighbor = visibleIds[visibleIds.indexOf(id) + (event.key === "ArrowUp" ? -1 : 1)];
         if (neighbor === undefined) return;
         focusAfterMove.current = event.currentTarget;
         move(scope, id, neighbor, ids);

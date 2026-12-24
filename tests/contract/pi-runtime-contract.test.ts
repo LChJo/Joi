@@ -30,7 +30,6 @@ import {
   MODEL_SOURCE_PRESETS,
 } from "../../src/main/infrastructure/pi/provider-presets.js";
 import { boundRequestByChars } from "../../src/main/infrastructure/pi/pi-model-budget.js";
-import { GOAL_REQUIREMENTS_MAX_CHARS } from "../../src/main/application/ports/goal-requirements.js";
 import { createPiSourceProvider } from "../../src/main/infrastructure/pi/source-provider-factory.js";
 import { ConfiguredPiReasoningRuntime } from "../../src/main/infrastructure/pi/configured-pi-reasoning-runtime.js";
 import { JoiSkillRuntime } from "../../src/main/infrastructure/pi/joi-skill-runtime.js";
@@ -338,19 +337,16 @@ describe("Pi reasoning runtime contract", () => {
     expect(events.some(entry => entry.event === "joi.turn.dangling_tool_call")).toBe(false);
   });
 
-  it("carries a requirements contract that the write path accepted on a mid-sized window", async () => {
+  it("carries a long mandatory requirement on a mid-sized window", async () => {
     const faux = fauxProvider({ provider: "required-write-ceiling" });
     const requests: string[] = [];
     faux.setResponses([(context) => { requests.push(JSON.stringify(context.messages)); return fauxAssistantMessage([fauxText("done")]); }]);
     const models = createModels(); models.setProvider(faux.provider);
     const runtime = new PiReasoningRuntime({ model: { ...faux.getModel(), contextWindow: 64000 }, models, sessionStore: new MemorySessionStore(), thinkingLevel: "off", tools: [] });
-    // The requirements store accepts a contract up to GOAL_REQUIREMENTS_MAX_CHARS, so one at that
-    // ceiling is writable by construction — a route that cannot carry it makes the write ceiling
-    // a lie, and the goal runs until it happens to land on a bigger model.
-    const requiredContext = `Effective user requirements (user scope; runtime permissions remain authoritative):\nrequirementsRevision=1 sourceRevision=1 processedSourceRevision=1 status=READY\n${JSON.stringify({ id: "r1", kind: "CONSTRAINT", mandatory: true, scope: "GLOBAL", text: "x".repeat(15_000) })}`;
-    expect(requiredContext.length).toBeLessThanOrEqual(GOAL_REQUIREMENTS_MAX_CHARS);
+    const requiredContext = `Effective user requirements (user scope; runtime permissions remain authoritative):\nrequirementsRevision=1 sourceRevision=1 processedSourceRevision=1 status=READY\n${JSON.stringify({ id: "r1", kind: "CONSTRAINT", mandatory: true, scope: "GLOBAL", text: "x".repeat(20_000) + " mandatory tail" })}`;
     await runtime.startTurn({ requiredContext, inputId: "input", workbenchId: "wb", prompt: "continue", sessionId: "ceiling", modelId: "fake", modelRevisionId: "fake", sourceId: "fake", sourceRevisionId: "fake", systemPrompt: "POLICY", turnId: "turn" });
     expect(requests.at(-1)).toContain("requirementsRevision=1");
+    expect(requests.at(-1)).toContain("mandatory tail");
   });
   it("starts a goal turn on a mid-sized window when the real policy prompt fills its share", async () => {
     const faux = fauxProvider({ provider: "required-share-floor" });

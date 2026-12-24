@@ -7,6 +7,7 @@ import { composeJoiContinuationBackground } from "../../src/main/application/joi
 import { WorkResultService } from "../../src/main/application/work/work-result-service.js";
 import type { StartReasoningTurnInput } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
+import { SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository.js";
 import { openRuntimeDatabase } from "../../src/main/infrastructure/persistence/runtime-database.js";
 import { SqliteGoalEvidenceRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-evidence-repository.js";
 import { SqliteWorkResultRepository } from "../../src/main/infrastructure/persistence/sqlite-work-result-repository.js";
@@ -18,12 +19,21 @@ import { createRuntimeFixture, type RuntimeFixture } from "../support/runtime-fi
 const ROOT_CAUSE = `${"排查证据。".repeat(150)}根因：本地 Claude 不支持 session-mirror；推荐只向 mana 注入 sessionStore。`;
 const OUTCOME = `${"已核验的事实。".repeat(100)}结论：按最小方案 A 修复，并验证原生 session 恢复。`;
 
-async function seed(fixture: RuntimeFixture) {
+async function seed(fixture: RuntimeFixture, withContract = false) {
   const workbench = await fixture.workbenchRegistry.create({ name: "调试", personaSummary: "persona", projectLabel: "repo", scopeSummary: "修复" });
   const partner = await fixture.partners.add({ capabilities: [], displayName: "根因搭档", kind: "local-pi", skills: [], tools: [] });
   const repository = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
   const inbox = new JoiInboxService({ clock: fixture.clock, ids: fixture.ids, repository });
   const goal = await inbox.accept({ idempotencyKey: "original", text: "读取飞书并分析 bug，只给方案", workbenchId: workbench.workbenchId });
+  if (withContract) {
+    const requirements = new SqliteGoalRequirementsRepository(fixture.database);
+    const scope = { goalInputId: goal.inputId, workbenchId: workbench.workbenchId };
+    await requirements.ensure(scope);
+    await requirements.readSource({ ...scope, sourceRevision: 1, offset: 0 });
+    await requirements.update({ ...scope, expectedRevision: 0, processedSourceRevision: 1, retirements: [],
+      upserts: [{ id: "scope", kind: "OBJECTIVE", mandatory: true, scope: "GLOBAL", text: "检查结果",
+        source: { sourceRevision: 1, start: 0, end: 4 } }] });
+  }
   const now = fixture.clock.now().toISOString();
   fixture.database.transaction((db) => {
     db.prepare("UPDATE joi_inbox_messages SET status = 'CONSUMED' WHERE input_id = ?").run(goal.inputId);
@@ -43,15 +53,15 @@ async function seed(fixture: RuntimeFixture) {
       VALUES ('result-original', 'run-original', 'action-original', ?, 'root-cause', ?, 'COMPLETED', '诊断已完成', 'body-original', '[]', 0, 1, ?)`)
       .run(workbench.workbenchId, partner.partnerRevisionId, now);
     db.prepare("INSERT INTO work_result_verifications (result_id, status, created_at) VALUES ('result-original', 'PASSED', ?)").run(now);
-    db.prepare("INSERT INTO joi_goal_result_sets (original_input_id, revision, synthesized_revision, updated_at) VALUES (?, 1, 1, ?)").run(goal.inputId, now);
-    db.prepare(`INSERT INTO joi_goal_outcomes (input_id, result_revision, disposition, completion_summary, completed_at, updated_at)
-      VALUES (?, 1, 'COMPLETED', ?, ?, ?)`).run(goal.inputId, OUTCOME, now, now);
+    db.prepare("INSERT INTO joi_goal_result_sets (original_input_id, revision, synthesized_revision, synthesized_requirements_revision, updated_at) VALUES (?, 1, 1, ?, ?)").run(goal.inputId, Number(withContract), now);
+    db.prepare(`INSERT INTO joi_goal_outcomes (input_id, result_revision, requirements_revision, disposition, completion_summary, completed_at, updated_at)
+      VALUES (?, 1, ?, 'COMPLETED', ?, ?, ?)`).run(goal.inputId, Number(withContract), OUTCOME, now, now);
     db.prepare(`INSERT INTO joi_harness_maps (goal_input_id, workbench_id, destination, status, created_at, updated_at)
       VALUES (?, ?, '修复启动退出问题', 'CLEARED', ?, ?)`).run(goal.inputId, workbench.workbenchId, now, now);
     db.prepare(`INSERT INTO joi_harness_decisions (decision_id, goal_input_id, kind, summary, detail, created_at)
       VALUES ('decision-original', ?, 'APPROACH', '最小方案 A', '保留原生 session 恢复', ?)`).run(goal.inputId, now);
   });
-  return { goal, inbox, repository, workbench };
+  return { goal, inbox, repository, workbench, partnerId: partner.partnerId };
 }
 
 async function promptFor(fixture: RuntimeFixture, inputId: string, repository = new SqliteJoiInboxRepository(fixture.database, fixture.clock), capturedTurns?: StartReasoningTurnInput[]) {
@@ -78,6 +88,38 @@ async function promptFor(fixture: RuntimeFixture, inputId: string, repository = 
 }
 
 describe("Joi continuation context", () => {
+  it("RUN-02 supplies settled work references and current member ids without loading report bodies or artifact lists", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { goal, inbox, repository, partnerId } = await seed(fixture, true);
+      fixture.clock.advance(1000);
+      await inbox.retry({ inputId: goal.inputId, text: "再做一轮" });
+      fixture.database.transaction(db => db.setAuthorizer((action, table, column) =>
+        action === sqlite.SQLITE_READ && ((table === "work_result_bodies" && column === "body")
+          || (table === "work_results" && column === "artifacts_json")) ? sqlite.SQLITE_DENY : sqlite.SQLITE_OK));
+      try {
+        const pending = await repository.loadInput(goal.inputId);
+        expect(pending?.goalContext?.completion?.summary).toBe(OUTCOME);
+        expect(pending?.goalContext?.previousWork).toEqual([expect.objectContaining({
+          resultId: "result-original", workId: "root-cause", title: "根因诊断", partnerId,
+        })]);
+        expect(pending?.goalContext?.results).toEqual([]);
+      } finally { fixture.database.transaction(db => db.setAuthorizer(null)); }
+      fixture.database.transaction(db => db.prepare("UPDATE work_results SET is_late=1").run());
+      expect((await repository.loadInput(goal.inputId))?.goalContext?.previousWork).toEqual([]);
+    } finally { await fixture.close(); }
+  });
+
+  it("RUN-02 skips the workbench catalog for an already bound input", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { goal, inbox } = await seed(fixture);
+      await inbox.retry({ inputId: goal.inputId, text: "继续" });
+      const scan = vi.spyOn(fixture.workbenches, "listSummaries");
+      await promptFor(fixture, goal.inputId);
+      expect(scan).not.toHaveBeenCalled();
+    } finally { await fixture.close(); }
+  });
   it("KN-01 starts a scheduled continuation from the established conclusion without reading old result bodies", async () => {
     const fixture = await createRuntimeFixture();
     try {

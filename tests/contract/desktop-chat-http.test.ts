@@ -25,7 +25,16 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
     store: new SqliteDesktopChat(database),
     model: { decide: () => Promise.resolve(null) },
   });
-  const listeners = await startRuntimeListeners({ handler: createApiHandler({ ...fixture, desktopChat, directoryPicker: picker }), loopbackPort: 0 });
+  const emit = vi.fn();
+  const invalidateDesktopChat = vi.fn();
+  const loadDesktopChat = vi.fn(async () => {
+    await new Promise(resolve => setTimeout(resolve, 1050));
+    return desktopChat.read();
+  });
+  const listeners = await startRuntimeListeners({ handler: createApiHandler({
+    ...fixture, desktopChat, directoryPicker: picker, runtimeDiagnostics: { emit },
+    desktopOverview: { loadDesktopChat, invalidateDesktopChat },
+  }), loopbackPort: 0 });
   try {
     const url = listeners.loopback.url + "/api/v1";
     const bootstrap = await auth.issueDesktopBootstrap();
@@ -132,13 +141,23 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
       expect((await fetch(resultPath(task.goalId), { headers })).status).toBe(404);
     }
     database.transaction(db => db.prepare("UPDATE work_results SET is_late=0,is_authoritative=1 WHERE result_id='result:1'").run());
+    invalidateDesktopChat.mockClear();
     const changed = await fetch(url + "/desktop-chat", {
       method: "PATCH",
       headers,
       body: JSON.stringify({ workbenchId, action: "rename", name: "News" }),
     });
     expect(changed.ok).toBe(true);
-    expect((await fetch(url + "/desktop-chat", { headers })).status).toBe(200);
+    expect(invalidateDesktopChat).toHaveBeenCalled();
+    const navigation = await fetch(url + "/desktop-chat?view=groups", { headers });
+    expect(navigation.status).toBe(200);
+    expect(loadDesktopChat).not.toHaveBeenCalled();
+    const full = await fetch(url + "/desktop-chat?private=omitted", { headers });
+    expect(await full.json()).toEqual(desktopChat.read());
+    expect(loadDesktopChat).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith("joi.http.read_slow", {
+      route: "GET /api/v1/desktop-chat", durationMs: expect.any(Number) as unknown,
+    });
     expect((await post({ intent: "unknown", text: "x" }, "bad")).status).toBe(400);
   } finally {
     await listeners.close();

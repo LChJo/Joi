@@ -1,6 +1,7 @@
 import { LeaderModelOrder } from "./LeaderModelOrder";
 import { CardActionsMenu } from "./CardActionsMenu";
-import { localizeProductText, currentLocale, errorNotice, noticeMessage, t, translateNotice, useI18n, useNotice } from "./i18n";
+import { localizeProductText, currentLocale, noticeMessage, t, useI18n, useNotice } from "./i18n";
+import { goalFailureAdvice } from "./goal-failure-advice";
 import { WorkbenchChoiceDialog, WorkbenchChoiceForm } from "./WorkbenchChoiceDialog.js";
 import { goalInspectionDeadline, goalInspectionRemaining, goalLifecycleExecutionLabel, goalLifecycleLabel, goalLifecycleNotice } from "./goal-lifecycle-presentation.js";
 import { needsWorkbenchChoice } from "../shared/workbench-choice.js";
@@ -364,7 +365,7 @@ function AntigravityDiagnosticsPanel({ data, onClose }: { data: AntigravityDiagn
   </details>;
 }
 
-export function ModelSourceManager({ api,leaderOrder,onLeaderSaved,desktop=false }: {desktop?:boolean; api: DigitalLifeApi;leaderOrder?:string[];onLeaderSaved?:(order:string[])=>void }) {
+export function ModelSourceManager({ api,leaderOrder,onLeaderSaved,desktop=false,standalone=false }: {desktop?:boolean;standalone?:boolean; api: DigitalLifeApi;leaderOrder?:string[];onLeaderSaved?:(order:string[])=>void }) {
   useI18n();
   const [sources, setSources] = useState<JoiSnapshotDto["modelSources"]>([]);
   const [partners, setPartners] = useState<PartnerDto[]>([]);
@@ -504,8 +505,9 @@ export function ModelSourceManager({ api,leaderOrder,onLeaderSaved,desktop=false
     { key: "enabled", label: t("home.enabledConnections"), items: orderedSources.filter(({ source }) => source.status !== "DISABLED") },
     { key: "disabled", label: t("home.disabledConnections"), items: orderedSources.filter(({ source }) => source.status === "DISABLED") },
   ];
+  const Heading = standalone ? "h1" : "h2";
   return <section className="model-source-manager">
-    <header><div><h2>{t(desktop?"desk.modelConnections":"home.modelConnections")}</h2><p>{t("home.primaryAndBackupConnectionsAreUsedInThisOrder")}</p></div><button className="button quiet" onClick={() => setAdding((value) => !value)} type="button">{adding ? t("home.collapse") : t(desktop?"desk.addConnection":"home.addConnection")}</button></header>
+    <header><div><Heading>{t(desktop?"desk.modelConnections":"home.modelConnections")}</Heading><p>{t("home.primaryAndBackupConnectionsAreUsedInThisOrder")}</p></div><button className="button quiet" onClick={() => setAdding((value) => !value)} type="button">{adding ? t("home.collapse") : t(desktop?"desk.addConnection":"home.addConnection")}</button></header>
     {leaderOrder && <LeaderModelOrder key={JSON.stringify(leaderOrder)} api={api} saved={leaderOrder} sources={sources} {...(onLeaderSaved ? { onSaved:onLeaderSaved } : {})} />}
     {adding ? <ModelSourceSetup embedded={desktop} api={api} changed={async () => { await load(); setAdding(false); }} /> : null}
     {notice === null ? null : <p className={noticeWarns ? "inline-notice warning" : "inline-notice info"} role={noticeWarns ? "alert" : "status"}>{notice}</p>}
@@ -1488,18 +1490,9 @@ function GoalAgentWarning({ goal, onOpen }: { goal: JoiGoalCardDto; onOpen: () =
 
 export function GoalFailureNotice({ failure, completedWork }: { failure: NonNullable<JoiGoalCardDto["failure"]>; completedWork: number }) {
   useI18n();
-  const reason = errorNotice(failure.reasonCode);
-  const synthesisValidationFailed = failure.reasonCode.startsWith("goal_synthesis_");
-  const action = synthesisValidationFailed ? t("home.retrySynthesisWithExistingWork")
-    : failure.reasonCode === "source_balance" ? t("home.resolveModelBalance")
-    : failure.reasonCode === "source_safety_refusal" || failure.reasonCode === "source_content_refusal" ? t("home.reviewModelContentPolicy")
-    : failure.suggestedAction === "RESTART_OR_UPDATE"
-    ? t("home.thisIsAnInternalJoiConfigurationIssueRestartOr")
-    : failure.suggestedAction === "CHECK_MODEL_SOURCE"
-      ? t("home.checkThePrimaryModelConnectionCredentialsAndAvailabilityIn")
-      : t("home.submitAgainIfItFailsAgainExportDiagnosticsTo");
+  const { title, action } = goalFailureAdvice(failure);
   return <section className="joi-goal-failure" role="alert">
-    <strong>{reason.key === "common.requestFailed" ? t("home.joiHasStoppedRetrying") : translateNotice(reason)}</strong>
+    <strong>{title}</strong>
     <p>{t("home.automaticAttempts")} {String(failure.attempts)}  {t("home.retriesHaveNowStopped")}{completedWork === 0
       ? failure.executionStarted ? t("home.executionHasStartedAndSomeWorkMayAlreadyHave") : t("home.noAgentsHaveStartedAndNoWorkHasBeen")
       : null}</p>

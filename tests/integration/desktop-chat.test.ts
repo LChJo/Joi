@@ -72,6 +72,61 @@ describe("J02–08, J13–15, J18, J23–28 desktop chat", () => {
     await fixture.close();
   });
 
+  it("J07 manages an individual task without reading unrelated groups or histories", async () => {
+    const { chat } = host();
+    const workbenchId = (await chat.send(create)).workbenchId;
+    if (!workbenchId) throw Error("Missing workbench");
+    const other = (await chat.send({ ...create, requestId: "another", text: "另一个群" })).workbenchId;
+    if (!other) throw Error("Missing second workbench");
+    const { goalId } = await chat.send({ intent: "TASK", workbenchId, requestId: "single", text: "Write a note" });
+    if (!goalId) throw Error("Missing task");
+    const read = vi.spyOn(SqliteDesktopChat.prototype, "read");
+    try {
+      await expect(chat.manage({ workbenchId: other, goalId, action: "rename", name: "wrong" }))
+        .rejects.toMatchObject({ code: "goal_not_found" });
+      await chat.manage({ workbenchId, goalId, action: "rename", name: "Short title" });
+      await chat.manage({ workbenchId, goalId, action: "archive" });
+      await chat.manage({ workbenchId, goalId, action: "restore" });
+      expect(read).not.toHaveBeenCalled();
+    } finally {
+      read.mockRestore();
+    }
+    expect(chat.read().goals.find((item) => item.goalId === goalId)).toMatchObject({ title: "Short title", archived: false });
+  });
+
+  it("J07 removes long histories atomically with one set of dismissal statements and no message bodies", async () => {
+    const { chat } = host();
+    const workbenchId = (await chat.send(create)).workbenchId;
+    if (!workbenchId) throw Error("Missing workbench");
+    const now = fixture.clock.now().toISOString();
+    const connection = fixture.database.transaction((db) => {
+      const insert = db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?)`);
+      for (let i = 0; i < 100; i++) {
+        const id = `history-${String(i)}`;
+        insert.run(id, id, "Test", i === 99 ? "PENDING" : "CONSUMED", workbenchId, now, now);
+      }
+      return db;
+    });
+    await expect(chat.manage({ workbenchId, action: "delete" })).rejects.toMatchObject({ code: "workbench_busy" });
+    expect(chat.read().goals.filter((goal) => goal.workbenchId === workbenchId)).toHaveLength(100);
+    fixture.database.transaction((db) => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='history-99'").run());
+    const prepare = vi.spyOn(connection, "prepare");
+    try {
+      await chat.manage({ workbenchId, action: "delete" });
+      const sql = prepare.mock.calls.map(([query]) => query);
+      expect(sql.filter((query) => /UPDATE joi_inbox_messages\s+SET dismissed_at/u.test(query))).toHaveLength(1);
+      expect(sql.some((query) => query.includes("SELECT * FROM joi_inbox_messages"))).toBe(false);
+      const cancel = sql.find(query => query.startsWith("UPDATE joi_automation_runs"));
+      if (!cancel) throw Error("Missing cancellation of linked schedules");
+      const plan = connection.prepare("EXPLAIN QUERY PLAN " + cancel).all(now, "history-0");
+      expect(plan.map(row => String(row.detail)).join(" ")).toContain("idx_joi_automation_runs_routine");
+    } finally {
+      prepare.mockRestore();
+    }
+    expect(chat.read().goals.some((goal) => goal.workbenchId === workbenchId)).toBe(false);
+  });
+
   it("J03 J07 rejects references to retired workbenches without redirecting them to a same-name group", async () => {
     const { chat } = host();
     const room = (await chat.send(create)).workbenchId;

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { visibleConversationTurns, type ConversationDto } from "../shared/conversations";
 import { ConversationOutput } from "./ConversationOutput";
 import type { DeskTask } from "./desktop-tasks";
-import { ReportContent } from "./ChatReportDetails";
+import { ReportContent, ReportVersions } from "./ChatReportDetails";
 import { t } from "./i18n";
 import { useDesk } from "./useDesktopChat";
 
@@ -90,15 +90,7 @@ function Reports({ task }: { task: DeskTask }) {
   if (!selected) return <p>{task.summary || task.goal?.title}</p>;
   return (
     <>
-      {task.reports.length > 1 && (
-        <div className="tabs">
-          {task.reports.map((report) => (
-            <button type="button" key={report.resultId} aria-pressed={report === selected} onClick={() => select(report)}>
-              v{report.version}
-            </button>
-          ))}
-        </div>
-      )}
+      <ReportVersions reports={task.reports} selected={selected} onSelect={select} />
       <ReportContent key={selected.resultId} task={task} report={selected} />
     </>
   );

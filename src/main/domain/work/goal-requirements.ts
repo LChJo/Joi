@@ -133,25 +133,67 @@ export function mergeGoalRequirements(current: GoalRequirements, update: Require
   return [...requirements.values()];
 }
 
-/** Private rendering omits provenance bodies and replaces one transient request section. */
-export function renderGoalRequirements(contract: GoalRequirements, selectedIds?: readonly string[], all = true, maxCharacters?: number, preserveMandatory = false): string {
-  if (selectedIds?.some(id => !contract.requirements.some(item => item.id === id))) {
+/** Soft trigger for the request representation. Stored rules and source spans remain canonical. */
+export const GOAL_REQUIREMENTS_COMPACT_CHARS = 8_000;
+
+export function validateRequirementSelection(contract: GoalRequirements, selectedIds?: readonly string[]): void {
+  if (!selectedIds?.length) return;
+  const available = new Set(contract.requirements.map(item => item.id));
+  if (selectedIds.some(id => !available.has(id))) {
     throw new DomainError("goal_requirements_selection_invalid", "Select requirement identifiers from the current contract.");
   }
+}
+
+/** Dictionary encoding keeps each rule independent, including identical texts with distinct acceptance rights. */
+function compactRequirementRows(items: readonly GoalRequirement[], includeSource: boolean) {
+  const policies = new Map<string, number>();
+  const rows = items.map(item => {
+    const policy = JSON.stringify({ kind: item.kind, mandatory: item.mandatory, scope: item.scope,
+      lifetime: item.lifetime ?? "GOAL", acceptanceReview: item.acceptanceReview ?? "UNKNOWN" });
+    const index = policies.get(policy) ?? policies.size;
+    policies.set(policy, index);
+    return JSON.stringify([item.id, index, item.text, ...(includeSource ? [item.source] : []),
+      ...(item.deliveryTarget === undefined ? [] : [item.deliveryTarget])]);
+  });
+  const legend = `Rows: [id, policyIndex, text${includeSource ? ", source" : ""}, deliveryTarget?]. Apply the indexed policy to each row. Policies (zero-based): [${[...policies.keys()].join(",")}]`;
+  return { legend, rows };
+}
+
+export function renderGoalRequirements(contract: GoalRequirements, selectedIds?: readonly string[], all = true, maxCharacters?: number, preserveMandatory = false): string {
+  return projectGoalRequirements(contract, selectedIds, all, maxCharacters, preserveMandatory).text;
+}
+
+/** Sizes describe the lossless pass only, before optional evidence paging. */
+export function projectGoalRequirements(contract: GoalRequirements, selectedIds?: readonly string[], all = true, maxCharacters?: number, preserveMandatory = false) {
+  validateRequirementSelection(contract, selectedIds);
+  const selected = new Set(selectedIds);
   const requirements = all ? contract.requirements : contract.requirements.filter(item =>
-    (item.scope === "GLOBAL" && item.mandatory) || selectedIds?.includes(item.id));
+    (item.scope === "GLOBAL" && item.mandatory) || selected.has(item.id));
   const header = [
     "Effective user requirements (user scope; runtime permissions remain authoritative):",
     `requirementsRevision=${String(contract.revision)} sourceRevision=${String(contract.sourceRevision)} processedSourceRevision=${String(contract.processedSourceRevision)} status=${contract.status}`,
     ...(contract.latestRoutineSourceRevision === undefined ? [] : [`latestRoutineSourceRevision=${String(contract.latestRoutineSourceRevision)}`]),
     ...(contract.nextUnreadSource === undefined ? [] : [`nextUnreadSource=${JSON.stringify(contract.nextUnreadSource)}`]),
   ];
-  const guidance = contract.status === "DIRTY" ? ["Before dispatch, resume or a versioned completion tool: page through all unprocessed goal_read_inputs sources, merge goal_update_requirements, preserve every unmentioned requirement. Only an explicit user correction may replace or retire one, except a source-confirmed expired occurrence repair. Read pages sequentially; checkpoint newly extracted requirements from each page while keeping processedSourceRevision unchanged until that entire source is read. Acknowledge even inputs that do not change requirements."] : [];
-  const lines = requirements.map(item => ({ priority: item.mandatory ? item.kind === "OBJECTIVE" ? 0 : item.kind === "DELIVERABLE" ? 1 : 2 : 3,
+  const guidance = contract.status === "DIRTY" ? ["Before dispatch, resume or a versioned completion tool: read any unpresented pages via goal_read_inputs and merge goal_update_requirements. An explicitly offered combined dispatch can acknowledge one unchanged repeat. Preserve every unmentioned requirement. Only an explicit user correction may replace or retire one, except a source-confirmed expired occurrence repair. Read pages sequentially; checkpoint newly extracted requirements from each page while keeping processedSourceRevision unchanged until that entire source is read. Acknowledge even inputs that do not change requirements."] : [];
+  const lines = requirements.map(item => ({ item, priority: item.mandatory ? item.kind === "OBJECTIVE" ? 0 : item.kind === "DELIVERABLE" ? 1 : 2 : 3,
     text: JSON.stringify({ id: item.id, kind: item.kind, mandatory: item.mandatory, scope: item.scope, lifetime: item.lifetime ?? "GOAL", acceptanceReview: item.acceptanceReview ?? "UNKNOWN", deliveryTarget: item.deliveryTarget, text: item.text, ...(selectedIds === undefined ? {} : { source: item.source }) }) }));
   lines.sort((a, b) => a.priority - b.priority);
-  const rendered = [...header, ...lines.map(line => line.text), ...guidance].join("\n");
-  if (maxCharacters === undefined || characterCount(rendered) <= maxCharacters) return rendered;
+  let rendered = [...header, ...lines.map(line => line.text), ...guidance].join("\n");
+  const inputChars = characterCount(rendered);
+  let compaction: { inputChars: number; outputChars: number } | undefined;
+  if (inputChars >= GOAL_REQUIREMENTS_COMPACT_CHARS) {
+    const { legend, rows } = compactRequirementRows(lines.map(line => line.item), selectedIds !== undefined);
+    const compact = [...header, legend, ...rows, ...guidance].join("\n");
+    const compactChars = characterCount(compact);
+    compaction = { inputChars, outputChars: Math.min(inputChars, compactChars) };
+    if (compactChars < inputChars) {
+      header.push(legend);
+      for (const [i, line] of lines.entries()) line.text = rows[i] ?? line.text;
+      rendered = compact;
+    }
+  }
+  if (maxCharacters === undefined || (compaction?.outputChars ?? inputChars) <= maxCharacters) return { text: rendered, compaction };
   const omission = (count: number) => `omittedRequirements=${String(count)}. Read work_read_evidence(mode=roadmap,section=requirements) to enumerate all requirements and goal_read_inputs for their complete source text.`;
   let remaining = maxCharacters - characterCount([...header, omission(lines.length), ...guidance].join("\n"));
   const included: string[] = [];
@@ -161,7 +203,8 @@ export function renderGoalRequirements(contract: GoalRequirements, selectedIds?:
     included.push(line.text);
     remaining -= size;
   }
-  return [...header, ...included, ...(included.length < lines.length ? [omission(lines.length - included.length)] : []), ...guidance].join("\n");
+  const text = [...header, ...included, ...(included.length < lines.length ? [omission(lines.length - included.length)] : []), ...guidance].join("\n");
+  return { text, compaction };
 }
 
 function characterCount(text: string): number {

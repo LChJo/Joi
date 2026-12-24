@@ -9,6 +9,11 @@ const base = {
 };
 
 describe("joi system prompt", () => {
+  it("prioritizes delegation when the current scope, evidence and members are already known", () => {
+    const prompt = buildJoiSystemPrompt(base);
+    expect(prompt).toContain("Dispatch before inspecting files or running shell commands");
+    expect(prompt).toContain("Delegate execution details to the partner");
+  });
   it("AC-46/53 keeps scheduling and recovery instructions out of unrelated phases", () => {
     const initial = buildJoiSystemPrompt({ ...base, initialSourceChars: 9 });
     expect(initial).toContain("sourceRevision=1, UTF-16 start=0 end=9");

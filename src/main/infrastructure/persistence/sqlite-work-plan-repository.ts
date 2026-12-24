@@ -30,7 +30,7 @@ import { latestAttemptSql } from "./sqlite-work-attempt-sql.js";
 import { retireCanceledWorkQuestionsInTransaction } from "./sqlite-joi-inbox-repository.js";
 import { assertGoalRequirementsReady } from "./sqlite-goal-requirements-repository.js";
 import { DomainError } from "../../domain/errors.js";
-import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
+import { validateRequirementSelection } from "../../domain/work/goal-requirements.js";
 import { consumeSatisfiedRequirementsReviews } from "./sqlite-goal-requirements-review.js";
 import { assertHistoricalWriteNotReplayed, nextWorkRecoveryOrdinal } from "./sqlite-work-recovery-state.js";
 import { canReassignFailedPartnerRun } from "../../application/partners/partner-run-failure.js";
@@ -187,7 +187,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
         const contract = assertGoalRequirementsReady(connection, plan.inputId, brief.requirementsRevision);
         if (contract !== null) {
           if (brief.briefVersion !== 3) throw new DomainError("goal_requirements_stale", "Refresh the task contract.");
-          renderGoalRequirements(contract, brief.requirementIds ?? [], brief.allRequirements ?? false);
+          validateRequirementSelection(contract, brief.requirementIds);
         }
         if (brief.independentReview === true && (item.accessMode !== "READ" || (brief.executionNeeds?.length ?? 0) !== 0
           || brief.allRequirements === true || (brief.requirementIds?.length ?? 0) === 0 || (brief.evidenceResultIds?.length ?? 0) === 0
@@ -384,7 +384,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
       assertGoalOpen(db, input.goalInputId);
       const contract = assertGoalRequirementsReady(db, input.goalInputId, input.requirementsRevision);
       if (contract === null) throw new DomainError("goal_requirements_unavailable", "The goal contract is unavailable.");
-      renderGoalRequirements(contract, input.requirementIds, input.allRequirements);
+      validateRequirementSelection(contract, input.requirementIds);
       const row = db.prepare(`SELECT w.intent_json,COALESCE(ap.access_mode,w.access_mode) AS access_mode,a.partner_revision_id FROM work_items w LEFT JOIN work_access_policies ap ON ap.work_id=w.work_id JOIN dispatch_attempts a ON a.dispatch_attempt_id=(SELECT dispatch_attempt_id FROM dispatch_attempts WHERE work_id=w.work_id ORDER BY created_at DESC,dispatch_attempt_id DESC LIMIT 1) JOIN partner_revisions rev ON rev.partner_revision_id=a.partner_revision_id JOIN joi_turns t ON t.turn_id = ?
         JOIN joi_inbox_messages i ON i.input_id = t.input_id
         WHERE w.work_id = ? AND w.input_id = ? AND w.workbench_id = ? AND t.workbench_id = w.workbench_id
@@ -651,7 +651,7 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
           .get(plan.turnId, contract.workbenchId, contract.goalInputId);
         if (binding === undefined) throw new DomainError("goal_requirements_scope_invalid", "The reassignment turn belongs to another goal.");
         if (plan.instructions === undefined) throw new DomainError("work_instructions_invalid", "Provide current complete instructions.");
-        renderGoalRequirements(contract, plan.requirementIds ?? [], plan.allRequirements ?? false);
+        validateRequirementSelection(contract, plan.requirementIds);
       }
       if (plan.instructions !== undefined || plan.executionNeeds !== undefined || plan.evidenceResultIds !== undefined) {
         const row = connection.prepare("SELECT intent_json FROM work_items WHERE work_id = ?").get(plan.workId);

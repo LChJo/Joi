@@ -6,6 +6,7 @@ import type { Actor, ActorComponent, ActorTickContext } from "../ports/actor-run
 
 /** A failing component must never take down the rest of the tree; facts reconverge next tick. */
 export async function updateComponentSafely(ctx: ActorTickContext, actorId: string, component: ActorComponent): Promise<void> {
+  const start = performance.now();
   try {
     await component.update(ctx);
   } catch (error) {
@@ -13,6 +14,11 @@ export async function updateComponentSafely(ctx: ActorTickContext, actorId: stri
       actorId,
       componentName: component.componentName,
       errorCode: runtimeDiagnosticErrorCode(error),
+    });
+  } finally {
+    const durationMs = performance.now() - start;
+    if (durationMs >= 250) emitRuntimeDiagnostic(ctx.diagnostics, "joi.actor.scan_slow", {
+      componentName: component.componentName, durationMs, step: "update",
     });
   }
 }

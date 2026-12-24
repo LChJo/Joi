@@ -1,10 +1,39 @@
-import { composeJoiContinuationBackground, JOI_CONTINUATION_CONTEXT_MAX_CHARS } from "../../src/main/application/joi/joi-continuation-prompt.js";
+import { composeRepeatBackground, composeJoiContinuationBackground, JOI_CONTINUATION_CONTEXT_MAX_CHARS } from "../../src/main/application/joi/joi-continuation-prompt.js";
 import type { JoiGoalContext, JoiPendingInput } from "../../src/main/application/ports/joi-coordinator.js";
 
 const input: JoiPendingInput = { body: "原始任务", inputId: "goal", status: "PENDING" };
 const context: JoiGoalContext = { originalRequest: "原始任务", decisions: [], fogNotes: [], results: [] };
 
 describe("Joi continuation background budget", () => {
+  it("RUN-02 keeps the owner and evidence pointers in repair without reoffering a stale repeat receipt", () => {
+    const settled = { ...context, completion: { disposition: "COMPLETED", summary: "Established evidence" },
+      previousWork: [{ workId: "first", partnerId: "p1", resultId: "result-1", title: "Inspect" }],
+      results: [{ workId: "first", resultId: "result-1", title: "Inspect", body: "PRIVATE_BODY", artifacts: [], artifactCount: 0 }] };
+    const initial = composeRepeatBackground(settled, { requirementsRevision: 3, source: { start: 0, end: 4, sourceRevision: 5 } });
+    expect(initial).toContain("repeatOwnerKey");
+    expect(initial).toContain("requirementsRevision=3");
+    const repair = composeRepeatBackground(settled);
+    for (const prompt of [initial, repair]) {
+      expect(prompt).toContain("Established evidence");
+      expect(prompt).toContain("p1");
+      expect(prompt).toContain("result-1");
+      expect(prompt).not.toContain("PRIVATE_BODY");
+    }
+    expect(repair).not.toContain("repeatOwnerKey");
+    expect(repair).toContain("assignedWork");
+  });
+
+  it("RUN-02 keeps evidence references if a new instruction supersedes a repeat before planning", () => {
+    const background = composeJoiContinuationBackground({ ...input, continuationPrompt: "更改范围", goalContext: {
+      ...context, completion: { disposition: "COMPLETED", summary: "Settled" }, totalResults: 59,
+      previousWork: [{ resultId: "result-48", title: "Review", workId: "work-48", partnerId: "partner-7" }],
+    } });
+    expect(background).toContain("result-48");
+    expect(background).toContain("partner-7");
+    expect(background).toContain("work_read_result");
+    expect(background).not.toContain("repeatOwnerKey");
+  });
+
   it("retains more evidence with 40K and 60K budgets while keeping 24K as the default", () => {
     const subject = { ...input, goalContext: {
       ...context, results: Array.from({ length: 8 }, (_, index) => ({

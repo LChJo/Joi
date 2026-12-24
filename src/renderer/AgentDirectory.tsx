@@ -65,10 +65,10 @@ export function AgentDirectory({ partners, edit, tab, change, notice, actions, s
             {sorted.map((member) => {
               const { partnerId: id, displayName: name, description, inFlightCount } = member;
               const role = starterRoleFor(id);
-              const duty = role ? starterRoles[role][1] : (member.capabilities[0] ?? member.engine);
-              const profile = role && (!description || description === duty) ? starterRoles[role][2] : description;
+              const duty = role ? t(`starters.${role}.duty`) : (member.capabilities[0] ?? member.engine);
+              const profile = role && (!description || description === starterRoles[role][1]) ? t(`starters.${role}.profile`) : description;
               const sets = role
-                ? starterScenes.filter((scene) => scene.roles.some((entry) => entry === role)).map((scene) => scene.title)
+                ? starterScenes.filter((scene) => scene.roles.some((entry) => entry === role)).map((scene) => t(`starters.${scene.id}.title`))
                 : [];
               const available = member.status === "ACTIVE";
               const waiting = desk.waitTasks.some(
@@ -136,11 +136,11 @@ export function AgentDirectory({ partners, edit, tab, change, notice, actions, s
                 <article className="row scene-row" key={scene.id}>
                   <Team ids={ids} size={38} />
                   <div className="grow">
-                    <h2>{scene.title}</h2>
-                    <small>{[members.map((m) => m.displayName).join("、"), scene.hint].filter(Boolean).join(" · ")}</small>
+                    <h2>{t(`starters.${scene.id}.title`)}</h2>
+                    <small>{[members.map((m) => m.displayName).join("、"), t(`starters.${scene.id}.hint`)].filter(Boolean).join(" · ")}</small>
                   </div>
                   <div>
-                    <button className="link" title={scene.example} type="button" onClick={() => tryScene(desk, scene)}>
+                    <button className="link" title={t(`starters.${scene.id}.example`)} type="button" onClick={() => tryScene(desk, scene)}>
                       {t("desk.try")}
                     </button>
                     {ids.length ? (
@@ -148,7 +148,7 @@ export function AgentDirectory({ partners, edit, tab, change, notice, actions, s
                         type="button"
                         className="pill"
                         onClick={() =>
-                          desk.setModal({ kind: "join", title: scene.title, example: scene.example, partnerIds: ids })
+                          desk.setModal({ kind: "join", title: t(`starters.${scene.id}.title`), example: t(`starters.${scene.id}.example`), partnerIds: ids })
                         }
                       >
                         {t("desk.join")}
@@ -157,7 +157,7 @@ export function AgentDirectory({ partners, edit, tab, change, notice, actions, s
                       <button
                         type="button"
                         className="pill"
-                        onClick={() => desk.beginCreate({ text: scene.example, partnerIds: [] })}
+                        onClick={() => desk.beginCreate({ text: t(`starters.${scene.id}.example`), partnerIds: [] })}
                       >
                         {t("desk.newGroup")}
                       </button>

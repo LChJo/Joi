@@ -14,6 +14,20 @@ function type(text: string) {
 }
 
 describe("desktop shell prototype", () => {
+  it("J01 shows the newest 100 home cards and exposes earlier messages on demand", async () => {
+    const { api, data } = fixture();
+    data.messages = Array.from({ length: 103 }, (_, index) => ({
+      kind: "reply", input: "line-" + String(index), reply: "ok", requestId: String(index), createdAt: now,
+    }));
+    render(<ConsoleApp api={api} />);
+    await screen.findByText("line-102");
+    expect(screen.queryByText("line-2")).toBeNull();
+    expect(screen.getByText("line-3")).toBeVisible();
+    fireEvent.click(screen.getByText("加载更早消息"));
+    expect(await screen.findByText("line-0")).toBeVisible();
+    expect(screen.queryByText("加载更早消息")).toBeNull();
+  });
+
   it("J07 J26 opens the six icon settings tabs with the adjustable settings divider", async () => {
     const { api } = fixture();
     vi.spyOn(api, "listModelSources").mockResolvedValue({ items: [] });
@@ -143,7 +157,28 @@ describe("desktop shell prototype", () => {
     expect(receipt).toHaveTextContent("排队中");
     expect(receipt).not.toHaveTextContent("进行中");
     expect(screen.getByRole("button", { name: "灵感周刊" })).not.toHaveTextContent("进行中");
+    expect(document.querySelector("#groups .cluster[data-working]")).toBeNull();
     expect(await screen.findByText("我已把 2 项工作分别交给「灵感周刊」。")).toBeVisible();
+  });
+  it("J03 J04 animates only the rail portrait until the last running task in the group stops", async () => {
+    const { api, goals, feed } = fixture();
+    const waiting = { ...goal("a", "采访提纲"), status: "NEEDS_ATTENTION" as const, clarification: { reasonCode: "question_required" } };
+    goals[0] = waiting;
+    render(<ConsoleApp api={api} />);
+    const room = await screen.findByRole("button", { name: "灵感周刊" });
+    expect(room).toHaveTextContent("1 项进行中");
+    expect(room.querySelector(".cluster")).toHaveAttribute("data-working", "true");
+    fireEvent.click(room);
+    await screen.findByRole("tab", { name: /订阅页文案/u });
+    expect(document.querySelector(".room-title .cluster")).not.toHaveAttribute("data-working");
+    feed.mockResolvedValue({
+      goals: [waiting, { ...goal("b", "订阅页文案"), status: "COMPLETED", work: { active: 0, total: 1, completed: 1, failed: 0 } }],
+      thinking: [], unassignedActions: [],
+    });
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(room).not.toHaveTextContent("进行中"));
+    expect(room.querySelector(".cluster")).not.toHaveAttribute("data-working");
+    expect(room).toHaveTextContent("等你");
   });
   it("J08 identifies a verified workspace blocker and keeps unstarted dependencies in preparation", async () => {
     const { api, goals } = fixture();
@@ -392,6 +427,8 @@ describe("desktop shell prototype", () => {
     const room = await screen.findByRole("button", { name: "新建样刊" });
     expect(room).toHaveTextContent("1 位伙伴");
     fireEvent.click(room);
+    expect(document.querySelector(".room-link small")).toHaveTextContent("1 位伙伴");
+    expect(document.querySelector(".flow-bar")).toBeNull();
     const greeting = document.querySelector<HTMLElement>(".first-home");
     if (!greeting) throw new Error("Missing group greeting");
     expect(within(greeting).getAllByText("新建样刊")).toHaveLength(1);
@@ -720,6 +757,46 @@ describe("desktop shell prototype", () => {
     press("和 Joi 聊聊");
     expect(message()).toHaveValue("unsent");
   });
+  it("J05 J19 skips empty turns before paging and keeps attachment-only requests next to the dispatch", async () => {
+    const { api, chatTask } = fixture();
+    const task = await chatTask("a");
+    chatTask.mockResolvedValue({
+      ...task, original: "", files: ["原始清单.csv"],
+      continuations: [
+        { id: "again", text: "再核对一次", at: now },
+        ...Array.from({ length: 100 }, (_, i) => ({
+          id: String(i), text: i % 2 ? " \t\n\u200b\u200d" : "", at: now, files: [],
+        })),
+        { id: "update", text: "", at: now, files: ["增补.csv"] },
+      ],
+      answers: [{ id: "unavailable", text: "  ", at: now }],
+    });
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "灵感周刊" }));
+    fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
+    const flow = document.querySelector<HTMLElement>("#stream");
+    if (!flow) throw new Error("Missing chat stream");
+    await within(flow).findByText("增补.csv");
+    expect(Array.from(flow.querySelectorAll(".mine .bubble"), el => el.textContent)).toEqual([
+      "原始清单.csv", "再核对一次", "增补.csv",
+    ]);
+    expect(flow.querySelectorAll(".mine .sent-file")).toHaveLength(2);
+    expect(flow.querySelector(".earlier-cards")).toBeNull();
+    expect(flow).toHaveTextContent("本次任务分工");
+  });
+  it("J19 keeps replies and receipts without black bubbles for empty user input", async () => {
+    const { api, data } = fixture();
+    data.messages.push(
+      { kind: "reply", input: "", reply: "已核对清单", requestId: "one", createdAt: now },
+      { kind: "dispatched", input: "\u200b", workbenchId: "weekly", goalId: "a", requestId: "two", createdAt: now },
+      { kind: "reply", input: "", files: ["材料.md"], reply: "已收到材料", requestId: "three", createdAt: now },
+      { kind: "reply", input: "👩‍💻", reply: "收到", requestId: "four", createdAt: now },
+    );
+    const { container } = render(<ConsoleApp api={api} />);
+    await screen.findByText("已核对清单");
+    expect(container.querySelector("#stream .receipt")).toHaveTextContent("灵感周刊");
+    expect(Array.from(container.querySelectorAll("#stream .mine .bubble"), el => el.textContent)).toEqual(["材料.md", "👩‍💻"]);
+  });
   it("J17 J19 keeps Joi's dispatch before the member card when a completed task is reopened", async () => {
     const { api, chatTask } = fixture();
     const task = await chatTask("a");
@@ -812,6 +889,166 @@ describe("desktop shell prototype", () => {
     fireEvent.click(screen.getByRole("tab", { name: /订阅页文案/u }));
     await waitFor(() => expect(screen.queryByText("分工更新")).toBeNull());
     expect(screen.queryByText(/小墨负责周刊初稿。/u)).toBeNull();
+  });
+
+  it("AC-63 shows the frozen schedule name and a readable, expandable request in its group", async () => {
+    const { api, data, goals, chatTask } = fixture();
+    const topic = data.goals[0];
+    if (!topic) throw Error("Missing topic");
+    const name = "每日待办整理";
+    const prompt = "检查本周待办，按负责人和截止日期整理。\n" + "把临近截止的事项标出来。".repeat(24) + "最后列出尚未分配的事项。";
+    const original = name + "：" + prompt;
+    data.goals = [{ ...topic, routine: { name } }];
+    delete data.goals[0]?.title;
+    goals.splice(0, goals.length, goal("a", original));
+    chatTask.mockResolvedValue({ goalId: "a", original, files: [], assignments: [], answers: [] });
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: group.name }));
+    const note = await screen.findByText("定时任务 · " + name);
+    const bubble = note.closest(".mine .bubble");
+    if (!bubble) throw Error("Missing routine bubble");
+    expect(bubble).toHaveTextContent("检查本周待办");
+    expect(bubble).not.toHaveTextContent("最后列出尚未分配的事项");
+    expect(screen.getByRole("tab", { name: /每日待办整理/u })).toBeVisible();
+    press("查看全文");
+    expect(bubble).toHaveTextContent("最后列出尚未分配的事项");
+    press("收起");
+    expect(bubble).not.toHaveTextContent("最后列出尚未分配的事项");
+    if (!document.querySelector(".goal-body")) press("当前目标");
+    expect(document.querySelector(".goal-heading")).toHaveTextContent(name);
+    expect(document.querySelector(".goal-summary")).toHaveTextContent("检查本周待办");
+    expect(document.querySelector(".goal-summary")).not.toHaveTextContent(name + "：");
+  });
+
+  it("AC-63 keeps a renamed topic separate from the schedule and hides unavailable historical triggers", async () => {
+    const { api, data, goals, chatTask } = fixture();
+    const first = data.goals[0], second = data.goals[1];
+    if (!first || !second) throw Error("Missing topics");
+    data.goals = [{ ...first, title: "追踪清单", routine: { name: "每周检查" } }, { ...second, routine: {} }];
+    delete data.goals[1]?.title;
+    const trigger = "Execute Routine once. routineId=routine_legacy";
+    goals[0] = goal("a", "每周检查：整理待办");
+    goals[1] = goal("b", trigger);
+    chatTask.mockImplementation(goalId => Promise.resolve({
+      goalId, original: goalId === "a" ? "每周检查：整理待办" : "", files: [], assignments: [], answers: [],
+    }));
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: group.name }));
+    fireEvent.click(await screen.findByRole("tab", { name: /追踪清单/u }));
+    await screen.findByText("定时任务 · 每周检查");
+    const bubble = document.querySelector("#stream .mine .bubble");
+    expect(bubble).toHaveTextContent("整理待办");
+    expect(bubble).not.toHaveTextContent("每周检查：");
+    expect(bubble?.querySelector("button")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /定时任务/u }));
+    await waitFor(() => expect(document.querySelector("#stream .mine")).toHaveTextContent("定时任务"));
+    expect(document.body).not.toHaveTextContent("routineId=");
+    expect(document.body).not.toHaveTextContent("Execute Routine");
+  });
+
+  it("J23 J27 opens only this group's unarchived tasks, preserving selection and drafts on dismissal", async () => {
+    const { api, goals, data } = fixture();
+    data.groups = [{ ...group, partnerIds: Array.from({ length: 32 }, (_, i) => "member" + String(i)) }];
+    goals[1] = { ...goal("b", "订阅页文案"), status: "COMPLETED" };
+    goals.push({ ...goal("hidden", "已归档选题"), archivedAt: now });
+    const other = { ...group, name: "另一群", workbenchId: "other" };
+    data.groups.push(other);
+    goals.push({ ...goal("other", "跨群话题"), workbench: other });
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: group.name }));
+    await screen.findByText("Original a");
+    const title = document.querySelector(".room-link");
+    expect(title?.querySelector("small")).toHaveTextContent("32 位伙伴");
+    expect(title).toHaveAccessibleDescription("32 位伙伴");
+    expect(title?.querySelector("small + svg")).toBeInTheDocument();
+    const bar = screen.getByRole("tablist", { name: "任务对话" }).parentElement;
+    expect(bar?.previousElementSibling).toBe(title?.closest("header"));
+    expect(bar?.nextElementSibling).toHaveAttribute("id", "stream");
+    type("采访草稿");
+    const toggle = screen.getByRole("button", { name: "切换任务" });
+    fireEvent.click(toggle);
+    const choices = within(screen.getByRole("listbox", { name: "任务对话" }));
+    expect(choices.getAllByRole("option")).toHaveLength(2);
+    const current = choices.getByRole("option", { selected: true });
+    expect(current).toHaveTextContent("采访提纲");
+    expect(current).toHaveFocus();
+    fireEvent.keyDown(current, { key: "Escape" });
+    expect(toggle).toHaveFocus();
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    fireEvent.pointerDown(message());
+    expect(screen.queryByRole("listbox")).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("option", { name: /订阅页文案/u }));
+    await screen.findByText("Original b");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("订阅页文案");
+    expect(message()).toHaveValue("");
+    fireEvent.click(toggle);
+    const second = screen.getByRole("option", { selected: true });
+    expect(second).toHaveTextContent("已完成");
+    fireEvent.keyDown(second, { key: "ArrowUp" });
+    expect(screen.getByRole("option", { name: /采访提纲/u })).toHaveFocus();
+    fireEvent.click(screen.getByRole("option", { name: /采访提纲/u }));
+    expect(message()).toHaveValue("采访草稿");
+    press("群资料");
+    expect(document.querySelector(".identity small")).toHaveTextContent("32 位伙伴");
+  });
+
+  it("J23 CHAT-49 searches long task lists and keeps the saved task order accessible", async () => {
+    const { api, goals } = fixture();
+    goals.push(...Array.from({ length: 12 }, (_, i) => goal("extra-" + String(i), "Review " + String(i))));
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: group.name }));
+    press("切换任务");
+    const search = screen.getByRole("searchbox", { name: "搜索任务" });
+    fireEvent.change(search, { target: { value: "不存在" } });
+    expect(screen.getByText("没有找到任务")).toBeVisible();
+    fireEvent.change(search, { target: { value: "review 11" } });
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    fireEvent.keyDown(search, { key: "Enter" });
+    await screen.findByText("Original extra-11");
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("Review 11");
+    press("切换任务");
+    expect(screen.getByRole("searchbox", { name: "搜索任务" })).toHaveValue("");
+    const option = screen.getByRole("option", { selected: true });
+    const before = screen.getAllByRole("option").indexOf(option);
+    expect(before).toBeGreaterThan(0);
+    try {
+      fireEvent.keyDown(option, { key: "ArrowUp", altKey: true });
+      expect(screen.getAllByRole("option")[before - 1]).toHaveTextContent("Review 11");
+      expect(screen.getAllByRole("tab")[before - 1]).toHaveTextContent("Review 11");
+      fireEvent.keyDown(option, { key: "ArrowDown", altKey: true });
+      expect(screen.getAllByRole("tab")[before]).toHaveTextContent("Review 11");
+      fireEvent.keyDown(option, { key: "Escape" });
+      expect(screen.queryByRole("listbox")).toBeNull();
+    } finally {
+      localStorage.removeItem("joi.conversationHistoryOrder");
+    }
+  });
+
+  it("J23 J27 keeps every unarchived topic in the group header as tasks finish and switch", async () => {
+    const { api, goals, data } = fixture();
+    goals[0] = { ...goal("a", "采访提纲"), status: "COMPLETED" };
+    goals[1] = { ...goal("b", "订阅页文案"), status: "COMPLETED_WITH_GAPS" };
+    goals.push(goal("c", "本期排版"), { ...goal("hidden", "上期排版"), archivedAt: now });
+    data.goals.push({ goalId: "gone", workbenchId: group.workbenchId, createdAt: now, archived: true, partnerIds: [] });
+    goals.push({ ...goal("gone", "已归档选题"), status: "COMPLETED" });
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: group.name }));
+    const tabs = within(await screen.findByRole("tablist", { name: "任务对话" }));
+    expect(tabs.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["采访提纲", "订阅页文案", "本期排版"]);
+    expect(tabs.getByRole("tab", { name: /本期排版/u })).toHaveAttribute("aria-selected", "true");
+    await screen.findByText("Original c");
+    type("排版草稿");
+    fireEvent.click(tabs.getByRole("tab", { name: /采访提纲/u }));
+    await screen.findByText("Original a");
+    expect(message()).toHaveValue("");
+    fireEvent.click(tabs.getByRole("tab", { name: /订阅页文案/u }));
+    await screen.findByText("Original b");
+    expect(tabs.getAllByRole("tab")).toHaveLength(3);
+    fireEvent.click(tabs.getByRole("tab", { name: /本期排版/u }));
+    expect(message()).toHaveValue("排版草稿");
   });
 
   it("J07 J27 archives a completed goal through its task menu", async () => {
@@ -1141,7 +1378,7 @@ describe("desktop prototype recheck", () => {
     render(<ConsoleApp api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "灵感周刊" }));
     fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
-    await screen.findByText("决定读者群");
+    await screen.findByText("决定读者群", { selector: ".agent-progress strong" });
     const ask = await screen.findByText("采访谁？");
     expect(ask.closest(".agent-progress")).toHaveAttribute("data-job", "second");
     expect(document.querySelectorAll(".joi-question")).toHaveLength(1);
@@ -1717,4 +1954,91 @@ describe("desktop prototype recheck", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "归档" }));
     await waitFor(() => expect(change).toHaveBeenCalledWith({ action: "archive", workbenchId: "weekly" }));
   });
+});
+
+it.each([
+  ["goal_requirements_capacity_exceeded", "这轮的任务要求较长，我没能整理完。"],
+  ["goal_requirements_pending", "我还没整理完最新要求，暂时无法分发。"],
+  ["goal_requirements_user_correction_required", "我没能确认要替换哪条原有要求。"],
+  ["goal_requirements_source_invalid", "我没能核对这轮要求的原文。"],
+] as const)("J08 J19 explains %s on the Joi card and keeps the diagnostic private until expanded", async (reasonCode, description) => {
+  const { api, goals } = fixture();
+  const first = goals[0];
+  if (!first) throw Error("Missing goal");
+  goals[0] = { ...goal(first.goalId, first.title), status: "FAILED", work: { ...first.work, completed: 59 },
+    failure: { attempts: 1, executionStarted: true, reasonCode, suggestedAction: "RETRY_OR_EXPORT_DIAGNOSTICS" } };
+  render(<ConsoleApp api={api} />);
+  const alert = await screen.findByRole("alert");
+  expect(within(alert).getByText(description)).toBeVisible();
+  expect(within(alert).getByText("已完成的 59 项工作都保留了。")).toBeVisible();
+  expect(within(alert).getByText(reasonCode)).not.toBeVisible();
+  fireEvent.click(within(alert).getByText("查看明细"));
+  expect(within(alert).getByText(reasonCode)).toBeVisible();
+  expect(alert).not.toHaveTextContent("导出诊断");
+});
+
+it("J08 J19 shows a failed Joi turn in the conversation with its task and retry, not the old alert panel", async () => {
+  const { api, goals } = fixture();
+  const first = goals[0];
+  if (!first) throw Error("Missing goal");
+  const failure = { attempts: 1, executionStarted: true, reasonCode: "joi_turn_outcome_uncommitted", suggestedAction: "RETRY_OR_EXPORT_DIAGNOSTICS" as const };
+  goals[0] = { ...goal(first.goalId, first.title), status: "FAILED", work: { ...first.work, completed: 59 }, failure };
+  const retry = vi.spyOn(api, "retryJoiMessage").mockImplementation(() => {
+    goals[0] = first;
+    return Promise.resolve({ status: "PENDING", inputId: first.goalId, acceptedAt: now });
+  });
+  let rejectRetry!: (reason: Error) => void;
+  retry.mockImplementationOnce(() => new Promise((_, reject) => { rejectRetry = reject; }));
+  const view = render(<ConsoleApp api={api} />);
+  const home = await screen.findByRole("alert");
+  expect(home.closest(".home-turn")).not.toBeNull();
+  expect(home.closest(".home-turn")?.querySelector(".joi-signature")).toHaveTextContent("本轮未完成");
+  expect(home).toHaveTextContent("已完成的 59 项工作都保留了。");
+  const receipt = home.closest(".receipt");
+  if (!receipt) throw Error("Missing receipt");
+  fireEvent.click(within(receipt as HTMLElement).getByText("进入群聊"));
+  const message = await screen.findByRole("alert");
+  expect(message.closest(".group-turn")).not.toBeNull();
+  expect(view.container.querySelector(".joi-goal-failure")).toBeNull();
+  expect(message.closest(".group-turn")?.querySelector(".joi-signature")).toHaveTextContent("本轮未完成");
+  expect(message).toHaveTextContent("这次我没拿到有效结果。");
+  expect(message).toHaveTextContent("已完成的 59 项工作都保留了。");
+  const reason = within(message).getByText("模型没有提交有效的处理结果");
+  expect(reason).not.toBeVisible();
+  const code = within(message).getByText(failure.reasonCode);
+  expect(code).not.toBeVisible();
+  fireEvent.click(within(message).getByText("查看明细"));
+  expect(code).toBeVisible();
+  expect(reason).toBeVisible();
+  fireEvent.click(within(message).getByRole("button", { name: "收起" }));
+  expect(code).not.toBeVisible();
+  fireEvent.click(within(message).getByRole("button", { name: "重试" }));
+  expect(within(message).getByRole("button", { name: "正在重试…" })).toBeDisabled();
+  rejectRetry(Error("offline"));
+  expect(await within(message).findByRole("status")).toHaveTextContent("没能继续这条目标，请重试。");
+  expect(view.container.querySelector("main > .notice[role=alert]")).toBeNull();
+  fireEvent.click(within(message).getByRole("button", { name: "重试" }));
+  expect(retry).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(retry).toHaveBeenCalledWith(first.goalId));
+  await waitFor(() => expect(view.container.querySelector(".group-turn [role=alert]")).toBeNull());
+});
+
+it("J08 keeps failed chat submissions with the draft in their originating conversation", async () => {
+  const { api, send } = fixture();
+  send.mockRejectedValueOnce(Error("unavailable"));
+  const view = render(<ConsoleApp api={api} />);
+  await screen.findByRole("button", { name: "灵感周刊" });
+  type("保留这个输入");
+  fireEvent.keyDown(message(), { key: "Enter" });
+  const alert = await screen.findByRole("alert");
+  expect(alert.closest(".home-turn")).not.toBeNull();
+  expect(view.container.querySelector("main > .notice[role=alert]")).toBeNull();
+  expect(message()).toHaveValue("保留这个输入");
+  press("灵感周刊");
+  expect(screen.queryByRole("alert")).toBeNull();
+  press("和 Joi 聊聊");
+  fireEvent.keyDown(message(), { key: "Enter" });
+  await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+  expect(send.mock.calls[1]?.[0]).toEqual(send.mock.calls[0]?.[0]);
+  expect(screen.queryByRole("alert")).toBeNull();
 });

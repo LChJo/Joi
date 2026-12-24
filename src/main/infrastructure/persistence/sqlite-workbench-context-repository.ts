@@ -83,12 +83,7 @@ function boundEvidence(rows: readonly EvidenceRow[], preserveConclusion: boolean
 }
 
 /** Same authority filter for Joi planning and partner execution. */
-export function loadCompletedGoalEvidence(connection: DatabaseSync, input: {
-  goalInputId: string; workbenchId: string; excludeWorkId?: string; preserveConclusion?: boolean; maxResults?: number;
-}): { results: JoiGoalContext["results"]; totalResults: number } {
-  const rows = connection.prepare(`
-    SELECT r.result_id AS resultId, r.work_id AS workId, w.title, b.body,
-           r.artifacts_json AS artifactsJson, COUNT(*) OVER() AS totalCount
+const completedGoalEvidenceSql = `
       FROM work_items w
       JOIN work_results r ON r.work_id = w.work_id AND r.workbench_id = w.workbench_id
       JOIN work_result_bodies b ON b.body_ref = r.body_ref
@@ -98,7 +93,26 @@ export function loadCompletedGoalEvidence(connection: DatabaseSync, input: {
        AND r.is_authoritative = 1 AND r.is_late = 0 AND v.status <> 'FAILED'
        AND r.action_id = (SELECT a.action_id FROM dispatch_attempts a WHERE a.work_id = w.work_id
                           ORDER BY a.created_at DESC, a.rowid DESC LIMIT 1)
-     ORDER BY w.created_at DESC, w.work_id DESC, r.result_id DESC LIMIT ?`)
+     ORDER BY w.created_at DESC, w.work_id DESC, r.result_id DESC LIMIT ?`;
+
+export function loadCompletedGoalReferences(connection: DatabaseSync, goalInputId: string, workbenchId: string, maxResults: number) {
+  const rows = connection.prepare(`SELECT r.result_id AS resultId, r.work_id AS workId, substr(w.title, 1, 160) AS title,
+      (SELECT partner_id FROM partner_revisions WHERE partner_revision_id = r.partner_revision_id) AS partnerId,
+      COUNT(*) OVER() AS totalCount
+    ${completedGoalEvidenceSql}`).all(goalInputId, workbenchId, "", maxResults) as {
+      resultId: string; workId: string; title: string; partnerId: string; totalCount: number;
+    }[];
+  const previousWork = rows.reverse().map(({ resultId, workId, title, partnerId }) => ({ resultId, workId, title, partnerId }));
+  return { previousWork, totalResults: rows[0]?.totalCount ?? 0 };
+}
+
+export function loadCompletedGoalEvidence(connection: DatabaseSync, input: {
+  goalInputId: string; workbenchId: string; excludeWorkId?: string; preserveConclusion?: boolean; maxResults?: number;
+}): { results: JoiGoalContext["results"]; totalResults: number } {
+  const rows = connection.prepare(`
+    SELECT r.result_id AS resultId, r.work_id AS workId, w.title, b.body,
+           r.artifacts_json AS artifactsJson, COUNT(*) OVER() AS totalCount
+      ${completedGoalEvidenceSql}`)
     .all(input.goalInputId, input.workbenchId, input.excludeWorkId ?? "", input.maxResults ?? -1) as unknown as EvidenceRow[];
   return { results: boundEvidence(rows.reverse(), input.preserveConclusion === true), totalResults: rows[0]?.totalCount ?? 0 };
 }

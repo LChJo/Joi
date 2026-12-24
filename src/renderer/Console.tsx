@@ -30,7 +30,8 @@ import { CreateGroup } from "./ChatComposer";
 import { ChatDrawer } from "./ChatDrawer";
 import { ChatTimeline } from "./ChatTimeline";
 import { DesktopContext, useDesktopController, useDesk } from "./useDesktopChat";
-import { SplitHandle } from "./SplitHandle";
+import { DesktopFrame, SplitHandle } from "./SplitHandle";
+import { retainIfEqual } from "./desktop-cache";
 import {usePanelSizes} from "./usePanelSizes";
 import type { CSSProperties } from "react";
 import { LanguageSelector } from "./LanguageSelector";
@@ -421,7 +422,7 @@ function ModelConnections({ api }: { api: DigitalLifeApi }) {
   }, [api]);
   return <div className="desk-native desk-panel desk-settings">
     {failed && <p role="alert">{t("settings.couldNotLoadTheseSettings")}</p>}
-    <ModelSourceManager api={api} desktop {...(order ? { leaderOrder: order, onLeaderSaved: setOrder } : {})} />
+    <ModelSourceManager api={api} desktop standalone {...(order ? { leaderOrder: order, onLeaderSaved: setOrder } : {})} />
   </div>;
 }
 
@@ -445,7 +446,7 @@ function Management({interactions,appearance}:{interactions:InteractionDto[];app
             if(task)desk.openTask(task);else desk.home();
           }}/>
         : page==="models" ? <ModelConnections api={api}/>
-        : page==="automations" ? <AutomationPanel api={api} groupList={desk.groups} {...scheduleTarget} onOpenJoi={desk.home}/>
+        : page==="automations" ? <AutomationPanel api={api} groupList={desk.groups} goalList={desk.offline ? undefined : desk.data?.feed.goals} {...scheduleTarget} onOpenJoi={desk.home}/>
         : <div className="desk-native desk-panel desk-settings"><SettingsPanel key={page} api={api} diagnostics={null} interactions={interactions} initialTab={page==="version"?"version":"models"} appearance={appearance}/></div>}
     </div>
     <RailFoot/>
@@ -470,7 +471,7 @@ export function ConsoleApp({ api, example }: { api: DigitalLifeApi;example?:Star
   const load = useCallback((): Promise<void> => {
     if (statusInFlight.current !== null) return statusInFlight.current;
     const pending = Promise.all([api.listInteractions(), api.joiRuntime()])
-      .then(([interactionPage, runtime]) => { setInteractions(interactionPage.items); setModelRuntime(runtime); setError(null); setStreamState("connected"); })
+      .then(([interactionPage, runtime]) => { setInteractions(previous => retainIfEqual(previous, interactionPage.items)); setModelRuntime(previous => retainIfEqual(previous, runtime)); setError(null); setStreamState("connected"); })
       .catch((reason: unknown) => { setError(reason instanceof ApiError ? reason.displayMessage : noticeMessage("settings.couldNotLoadTheLatestStatus")); setStreamState("reconnecting"); })
       .finally(() => {
         if (statusInFlight.current === pending) statusInFlight.current = null;
@@ -496,11 +497,11 @@ export function ConsoleApp({ api, example }: { api: DigitalLifeApi;example?:Star
   const status=!disconnected && modelWarning ? <button className="model-health-status" type="button" aria-label={modelWarning}
     title={t("settings.openModelSettings")} onClick={()=>desk.go("settings")}><WarningCircleIcon/>{modelWarning}</button> : null;
   return <DesktopContext.Provider value={desk}>
-    <div className={"desktop-ui"+(dark?" dark":"")}>
+    <DesktopFrame open={desk.panelOpen} dark={dark}>
       <ShellEscape/>
       {desk.page==="connect" ? <SetupJourney api={api} reconnect onComplete={()=>{desk.go("chat");void load();void desk.refresh();desk.focusInput();}}/> :
       desk.page!=="chat" && desk.page!=="create" ? <Management key={desk.page} interactions={interactions} appearance={appearance}/> :
-      <div id="shell" className={desk.railOpen?"show-rail":""} style={{"--drawer-width":String(desk.sizes.drawer.value)+"px"} as CSSProperties}>
+      <div id="shell" className={desk.railOpen?"show-rail":""}>
         <Rail status={status}/>
         {desk.railOpen && <button type="button" className="shade" aria-label={t("desk.close")} onClick={()=>desk.showRail(false)}/>}
         <main>
@@ -516,6 +517,6 @@ export function ConsoleApp({ api, example }: { api: DigitalLifeApi;example?:Star
       </div>}
       {desk.menu && <ChatMenu menu={desk.menu}/>}
       {desk.modal && <ChatDialog key={desk.modal.kind} modal={desk.modal}/>}
-    </div>
+    </DesktopFrame>
   </DesktopContext.Provider>;
 }

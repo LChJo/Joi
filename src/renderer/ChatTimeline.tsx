@@ -1,37 +1,43 @@
 import {
   CaretDownIcon,
+  WarningCircleIcon,
   ArrowUpRightIcon,
   CaretRightIcon,
   ChatsCircleIcon,
   FileTextIcon,
-  PaperclipIcon,
 } from "@phosphor-icons/react";
 import { ReportBasis, ReportFiles } from "./ChatReportDetails";
-import { Fragment, useLayoutEffect, type ReactNode } from "react";
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import "./desktop-dispatch.css";
 import { conclusionPreview } from "../shared/desktop-chat";
 import type { ChatAssignment, ChatGroup, ChatMessage, ChatReport } from "../shared/desktop-chat";
-import { starterScenes, starterRoleFor, starterRoles } from "../shared/starter-scenes";
+import { starterScenes, starterRoleFor } from "../shared/starter-scenes";
 import { ConversationPage } from "./ConversationPage";
 import { mention, noteOwner, tryScene } from "./useChatSend";
 import { ChatComposer } from "./ChatComposer";
 import { Badge, Blank, Face, GroupFace, JoiArt, Team } from "./ChatIdentity";
 import type { UserQuestionDto } from "../shared/user-questions";
-import { GoalQuestion, GroupQuestions, HomeQuestion, JoiTurn, Mine, Unassigned } from "./ChatQuestions";
+import { GoalQuestion, GroupQuestions, HomeQuestion, JoiActivity, JoiTurn, Mine, Unassigned } from "./ChatQuestions";
 import { Discussion, Exchange, SentFiles } from "./ChatSupplements";
 import {
   assignmentState,
+  workTitlePreview,
   concise,
-  activeTask,
   groupPurpose,
   suggestedDirectory,
   memberQuestionOwner,
   showsProgress,
+  taskRequestText,
+  visibleMessageText,
   type DeskTask,
 } from "./desktop-tasks";
 import { t } from "./i18n";
-import { GoalArtifacts, GoalFailureNotice, ThinkingRow } from "./JoiHome";
+import { ApiError } from "./api";
+import { goalFailureAdvice } from "./goal-failure-advice";
+import { GoalArtifacts } from "./JoiHome";
+import { taskActivity, thinkingActivity } from "./joi-activity";
 import { SafeMarkdown } from "./SafeMarkdown";
-import { useDesk, type Desk } from "./useDesktopChat";
+import { chatFailure, useDesk, type Desk, type Supplement } from "./useDesktopChat";
 
 function decisionNote(label: string, text?: string) {
   return (
@@ -135,6 +141,66 @@ function ReceiptHeader({ group, task }: { group: ChatGroup; task?: DeskTask | un
   );
 }
 
+function FailedTurn({ task }: { task: DeskTask }) {
+  const { group, api, refresh, busy, sending } = useDesk();
+  const [error, setError] = useState("");
+  const detailsId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const goal = task.goal;
+  const failure = goal?.failure;
+  if (!goal || !failure) return null;
+  const { title, action } = goalFailureAdvice(failure);
+  const key = "retry:" + goal.goalId;
+  const retrying = sending.has(key);
+  const noResult = failure.reasonCode === "joi_turn_outcome_uncommitted";
+  const retrySuggested = failure.suggestedAction === "RETRY_OR_EXPORT_DIAGNOSTICS";
+  const retry = async () => {
+    setError("");
+    busy(key, true);
+    try {
+      await api.retryJoiMessage(goal.goalId);
+      await refresh();
+    } catch (reason) {
+      setError(reason instanceof ApiError ? chatFailure(reason) : t("home.couldNotContinueThisGoalTryAgain"));
+    } finally { busy(key, false); }
+  };
+  const content = (
+    <div className="turn-failure" role="alert">
+      {!group && <strong>{task.title}</strong>}
+      <div className="turn-problem">{noResult ? t("desk.turnNoResult") : title}</div>
+      <p>{goal.work.completed > 0
+        ? t("desk.turnWorkSaved", { count: goal.work.completed })
+        : t(failure.executionStarted ? "home.executionHasStartedAndSomeWorkMayAlreadyHave" : "home.noAgentsHaveStartedAndNoWorkHasBeen")}</p>
+      {!retrySuggested && <p>{action}</p>}
+      {error && <p role="status">{error}</p>}
+      <div className="turn-actions">
+        <button className="pill primary" type="button" disabled={retrying} onClick={() => void retry()}>
+          {t(retrying ? "desk.retryingTurn" : "desk.retry")}
+        </button>
+        <button className="link" type="button" aria-controls={detailsId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {t(expanded ? "desk.fold" : "desk.usageMore")} <CaretDownIcon aria-hidden />
+        </button>
+      </div>
+      <div className="turn-diagnostics" id={detailsId} hidden={!expanded}>
+        {noResult && <p>{title}</p>}
+        <p>{t("home.automaticAttempts")} {failure.attempts} {t("home.retriesHaveNowStopped")}</p>
+        {retrySuggested && <p>{action}</p>}
+        <small>{t("home.diagnosticCode")} <code>{failure.reasonCode}</code></small>
+      </div>
+    </div>
+  );
+  return (
+    <JoiTurn label={<span className="turn-incomplete"><WarningCircleIcon aria-hidden />{t("desk.turnIncomplete")}</span>}>
+      {group ? <article className="bubble result-card">{content}</article> : (
+        <article className="receipt result-card home-report">
+          <ReceiptHeader group={task.group} task={task} />
+          <div className="report-body">{content}</div>
+        </article>
+      )}
+    </JoiTurn>
+  );
+}
+
 function Completion({ task, report }: { task: DeskTask; report: ChatReport }) {
   const { group, setDrawer } = useDesk();
   const open = () => setDrawer({ type: "report", task, report });
@@ -147,7 +213,7 @@ function Completion({ task, report }: { task: DeskTask; report: ChatReport }) {
       </button>
       <ReportBasis report={report} />
       <div className="actions result-actions">
-        {group && <ReportFiles key={report.resultId} report={report} workbenchId={task.group.workbenchId} />}
+        {group && <ReportFiles defer key={report.resultId} report={report} workbenchId={task.group.workbenchId} />}
         <button className="pill primary flow-result" type="button" onClick={open}>
           {t("desk.report")}
         </button>
@@ -173,6 +239,12 @@ function Completion({ task, report }: { task: DeskTask; report: ChatReport }) {
       )}
     </JoiTurn>
   );
+}
+
+function sentContent(input: string | undefined, files?: string[]) {
+  const text = visibleMessageText(input);
+  if (!text && !files?.length) return null;
+  return <>{text}<SentFiles files={files} /></>;
 }
 
 function TranscriptMessage({ message }: { message: ChatMessage }) {
@@ -205,8 +277,7 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
   return (
     <>
       <Mine {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>
-        {message.input}
-        <SentFiles files={message.files} />
+        {sentContent(message.input, message.files)}
       </Mine>
       {(question || !!message.reply || !!group || !!delegation) && (
         <JoiTurn ready={!!message.answered} {...(message.answered ? { label: t("desk.answered") } : {})}>
@@ -251,23 +322,34 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
   );
 }
 
-function Progress({ work, question }: { work: ChatAssignment; question: UserQuestionDto | undefined }) {
+function MentionWork({ partner, workId, name }: { partner: string; workId: string; name: string }) {
   const desk = useDesk();
+  return (
+    <button type="button" className="pill agent-at" onClick={() => mention(desk, partner, workId)}>
+      @{name}
+    </button>
+  );
+}
+
+function Progress({ work, question, notes, members, setDrawer }: {
+  work: ChatAssignment;
+  members: Desk["members"];
+  setDrawer: Desk["setDrawer"];
+  question: UserQuestionDto | undefined;
+  notes: Supplement[];
+}) {
   const state = question ? "wait" : assignmentState(work);
   const partner = work.partnerId;
-  const name = work.name ?? desk.members.find((p) => p.partnerId === partner)?.displayName ?? t("desk.preparing");
+  const name = work.name ?? members.find((p) => p.partnerId === partner)?.displayName ?? t("desk.preparing");
   const role = starterRoleFor(partner ?? "");
   const label = t("desk.agentTurn", { name });
-  const open = () => desk.setDrawer({ type: "member", assignment: work });
+  const open = () => setDrawer({ type: "member", assignment: work });
   const done = state === "done";
   const live = state === "running";
   const preview = work.latest
     .map((text, index) => ({ text: concise(text), key: work.latestSequences?.[index] ?? index }))
     .filter((line) => line.text)
     .slice(-2);
-  const notes =
-    desk.scoped?.supplements.filter((note) => desk.folded.has(note.interjectionId) && noteOwner(desk, note) === work.workId) ??
-    [];
   return (
     <div className="incoming">
       <button type="button" className="author" aria-label={label} onClick={open}>
@@ -276,11 +358,11 @@ function Progress({ work, question }: { work: ChatAssignment; question: UserQues
       <div className="stack">
         <button type="button" className="byline" onClick={open}>
           <b>{name}</b>
-          {role && <small>{starterRoles[role][1]}</small>}
+          {role && <small>{t(`starters.${role}.duty`)}</small>}
         </button>
         <article className="bubble task agent-progress" data-job={work.workId}>
           <button type="button" className="task-head" onClick={open}>
-            <strong>{work.title}</strong>
+            <strong title={work.title}>{workTitlePreview(work.title)}</strong>
             <Badge state={state} />
             <CaretRightIcon />
           </button>
@@ -303,7 +385,7 @@ function Progress({ work, question }: { work: ChatAssignment; question: UserQues
                   : t("desk.awaitOutput")}
               </span>
             </button>
-          ) : (
+          ) : state === "queued" && !work.result && !preview.length ? null : (
             <button type="button" className="work-summary" onClick={open}>
               {work.result ? conclusionPreview(work.result) : preview.at(-1)?.text ?? t(`desk.${state}`)}
             </button>
@@ -314,16 +396,12 @@ function Progress({ work, question }: { work: ChatAssignment; question: UserQues
                 <button
                   type="button"
                   className="pill primary agent-conclusion"
-                  onClick={() => desk.setDrawer({ type: "conclusion", assignment: work })}
+                  onClick={() => setDrawer({ type: "conclusion", assignment: work })}
                 >
                   {t("desk.viewResult")}
                 </button>
               )}
-              {partner && (
-                <button type="button" className="pill agent-at" onClick={() => mention(desk, partner, work.workId)}>
-                  @{name}
-                </button>
-              )}
+              {partner && <MentionWork partner={partner} workId={work.workId} name={name} />}
               {live && work.tool && (
                 <small className="live-tool">
                   <FileTextIcon />
@@ -332,7 +410,7 @@ function Progress({ work, question }: { work: ChatAssignment; question: UserQues
               )}
             </div>
           )}
-          <Discussion items={notes} />
+          {notes.length > 0 && <Discussion items={notes} />}
         </article>
       </div>
     </div>
@@ -380,7 +458,74 @@ function assignmentText(jobs: ChatAssignment[]) {
   return jobs.flatMap((job) => job.name ? [t("desk.assignedTo", { name: job.name, title: job.title })] : []).join("\n");
 }
 
-function timeline(desk: Desk) {
+function DispatchCard({ batch }: { batch: ChatAssignment[] }) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  const preview = batch.slice(0, 3);
+  const more = batch.length > preview.length || preview.some(job => workTitlePreview(job.title) !== job.title);
+  const partners = new Map<string, ChatAssignment[]>();
+  for (const job of expanded ? batch : preview) {
+    const key = job.partnerId ?? job.agentId ?? job.workId;
+    const jobs = partners.get(key);
+    if (jobs) jobs.push(job);
+    else partners.set(key, [job]);
+  }
+  return (
+    <article className="dispatch-card" aria-label={t("desk.arrangement")}>
+      <div id={id}>
+        {Array.from(partners, ([key, jobs]) => {
+          const first = jobs[0];
+          if (!first) return null;
+          return (
+            <div className="dispatch-owner" key={key}>
+              <Face id={key} size={24} />
+              {!more && jobs.length === 1 ? <span>{assignmentText(jobs)}</span> : (
+                <div>
+                  <strong>{first.name}</strong>
+                  <ol>
+                    {jobs.map(job => <li key={job.workId}>{expanded ? job.title : workTitlePreview(job.title)}</li>)}
+                  </ol>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {more && (
+        <div className="dispatch-foot">
+          <small>{t("desk.groupTasks", { n: batch.length })}</small>
+          <button type="button" aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {t(expanded ? "desk.fold" : "desk.usageMore")}
+            <CaretDownIcon aria-hidden />
+          </button>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function ScheduledRequest({ task, original, children }: { task: DeskTask; original: string; children: ReactNode }) {
+  const [expanded, expand] = useState(false);
+  const id = useId();
+  const text = visibleMessageText(taskRequestText(task, original));
+  const label = [t("desk.scheduledTask"), task.routine?.name].filter(Boolean).join(" · ");
+  if (!text) return <Mine>{label}{children}</Mine>;
+  const preview = text.length > 140 || text.split("\n", 5).length > 4 ? conclusionPreview(text) : text;
+  return (
+    <Mine note={label}>
+      <span id={id}>{expanded ? text : preview}</span>
+      {preview !== text && (
+        <button type="button" className="routine-toggle" aria-controls={id} aria-expanded={expanded}
+          onClick={() => expand(!expanded)}>
+          {t(expanded ? "desk.fold" : "desk.readFullText")}<CaretDownIcon aria-hidden />
+        </button>
+      )}
+      {children}
+    </Mine>
+  );
+}
+
+function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "current" | "all" | "unassigned" | "active" | "folded" | "members" | "setDrawer">) {
   const { data, group, scoped, current, all, unassigned, active } = desk;
   const items: StreamItem[] = [];
   const add = (key: string, at: string, body: ReactNode) => items.push({ key, at, body });
@@ -397,15 +542,16 @@ function timeline(desk: Desk) {
       add("result:" + task.key + ":" + report.resultId, report.completedAt, <Completion task={task} report={report} />);
     }
   if (!group) {
+    for (const task of active) {
+      if (task.goal?.failure) add("failure:" + task.key, task.updatedAt, <FailedTurn task={task} />);
+    }
     for (const item of unassigned) add("waiting:" + item.inputId, item.acceptedAt, <Unassigned item={item} />);
     for (const item of data?.feed.thinking ?? []) {
-      if (!active.some((task) => task.goal?.goalId === item.goalId))
+      if (item.phase !== "settled" && !active.some((task) => task.goal?.goalId === item.goalId))
         add(
           "thinking:" + item.turnId,
           item.startedAt,
-          <div className="desk-native">
-            <ThinkingRow item={item} />
-          </div>,
+          <JoiActivity activity={thinkingActivity(item)} />,
         );
     }
     if (data?.feed.workbenchChanges?.length) add("changes", "z", <WorkbenchChanges />);
@@ -419,23 +565,16 @@ function timeline(desk: Desk) {
       scoped?.history?.fullTitle ??
       (viaHome ? "" : messages.find((item) => item.goalId === goal.goalId)?.input);
     const jobs = scoped?.task.assignments ?? [];
-    if (original) {
-      const attachments = scoped?.task.files.map((name, index) => (
-        <span key={index} className="sent-file">
-          <PaperclipIcon />
-          {name}
-        </span>
-      ));
-      const request = (
-        <>
-          {original}
-          {attachments}
-        </>
-      );
+    const request = sentContent(original, scoped?.task.files);
+    if (request || (current.routine && scoped)) {
       add(
         "original",
         "",
-        viaHome ? (
+        current.routine ? (
+          <ScheduledRequest key={current.key} task={current} original={original ?? ""}>
+            <SentFiles files={scoped?.task.files} />
+          </ScheduledRequest>
+        ) : viaHome ? (
           <JoiTurn label={t("desk.assigned")}>
             <div className="bubble">
               {request}
@@ -447,20 +586,31 @@ function timeline(desk: Desk) {
         ),
       );
     }
-    for (const round of scoped?.task.continuations ?? [])
-      add(
-        "turn:" + round.id,
-        round.at,
-        <Mine>
-          {round.text}
-          <SentFiles files={round.files} />
-        </Mine>,
-      );
+    for (const round of scoped?.task.continuations ?? []) {
+      const content = sentContent(round.text, round.files);
+      if (content) add("turn:" + round.id, round.at, <Mine>{content}</Mine>);
+    }
     const inline = new Map<ChatAssignment, UserQuestionDto>();
     if (current.state === "wait" && (!goal.clarification || goal.clarification.reasonCode === "question_required")) {
       for (const question of goal.questions ?? []) {
         const owner = memberQuestionOwner(goal.goalId, jobs, question);
         if (owner) inline.set(owner, question);
+      }
+    }
+    const pending: Supplement[] = [];
+    const shared: Supplement[] = [];
+    const discussions = new Map<string, Supplement[]>();
+    for (const note of scoped?.supplements ?? []) {
+      if (!desk.folded.has(note.interjectionId)) {
+        pending.push(note);
+        continue;
+      }
+      const owner = noteOwner(desk, note);
+      if (!owner) shared.push(note);
+      else {
+        const groupNotes = discussions.get(owner);
+        if (groupNotes) groupNotes.push(note);
+        else discussions.set(owner, [note]);
       }
     }
     const byWorkId = new Map(jobs.map((job) => [job.workId, job]));
@@ -477,7 +627,7 @@ function timeline(desk: Desk) {
         "dispatch:" + at,
         at,
         <JoiTurn label={t("desk.arrangement")}>
-          <div className="bubble">{assignmentText(batch)}</div>
+          <DispatchCard batch={batch} />
         </JoiTurn>,
       );
     for (const work of jobs) {
@@ -500,11 +650,11 @@ function timeline(desk: Desk) {
           );
         }
       }
-      add("work:" + work.workId, at, <Progress work={work} question={inline.get(work)} />);
+      add("work:" + work.workId, at, (
+        <Progress work={work} question={inline.get(work)} notes={discussions.get(work.workId) ?? []}
+          members={desk.members} setDrawer={desk.setDrawer} />
+      ));
     }
-    const notes = scoped?.supplements ?? [];
-    const pending = notes.filter((note) => !desk.folded.has(note.interjectionId));
-    const shared = notes.filter((note) => !noteOwner(desk, note) && desk.folded.has(note.interjectionId));
     if (shared[0])
       add(
         "shared",
@@ -514,35 +664,29 @@ function timeline(desk: Desk) {
         </div>,
       );
     for (const note of pending) add("update:" + note.interjectionId, note.acceptedAt, <Exchange note={note} batch={pending} />);
-    for (const answer of scoped?.task.answers ?? [])
+    for (const answer of scoped?.task.answers ?? []) {
+      const text = visibleMessageText(answer.text);
+      const prompt = visibleMessageText(answer.prompt);
+      if (!text && !prompt) continue;
       add(
         "answer:" + answer.id,
         answer.at,
         <>
-          {answer.prompt && (
+          {prompt && (
             <JoiTurn label={t("desk.answered")}>
-              <div className="bubble">{answer.prompt}</div>
+              <div className="bubble">{prompt}</div>
             </JoiTurn>
           )}
-          {answer.automatic ? (
+          {answer.automatic && text ? (
             <JoiTurn label={t("desk.autoAnswered")}>
-              <div className="bubble">{answer.text}</div>
+              <div className="bubble">{text}</div>
             </JoiTurn>
           ) : (
-            <Mine {...(answer.prompt ? { note: t("desk.answerTo", { prompt: answer.prompt }) } : {})}>{answer.text}</Mine>
+            <Mine {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>{text}</Mine>
           )}
         </>,
       );
-    if (scoped && !jobs.length && activeTask(current))
-      add(
-        "pending",
-        goal.updatedAt,
-        <JoiTurn>
-          <div className="bubble">
-            <Badge state={current.state} />
-          </div>
-        </JoiTurn>,
-      );
+    }
     if ((!current.reports.at(-1)?.hasFiles || current.state === "wait") && (goal.artifactCount || goal.artifacts?.length))
       add(
         "files",
@@ -552,14 +696,7 @@ function timeline(desk: Desk) {
         </div>,
       );
     if (current.state === "wait") add("question", "z", <GroupQuestions goal={goal} embedded={new Set(inline.values())} />);
-    if (goal.failure)
-      add(
-        "failure",
-        "z",
-        <div className="desk-native">
-          <GoalFailureNotice failure={goal.failure} completedWork={goal.work.completed} />
-        </div>,
-      );
+    if (goal.failure) add("failure:" + current.key, "z", <FailedTurn task={current} />);
   }
   return items.sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -571,13 +708,52 @@ function moveStream(el: HTMLElement, y: number) {
 function Timeline() {
   const desk = useDesk();
   const { data, current, scope, stream, offsets, locate, setLocate, locale, scoped, sending } = desk;
-  const items = timeline(desk);
+  const { cardLimit, loadingEarlier, loadEarlier, folded, unassigned, active } = desk;
+  const { group, all, api, members, setDrawer } = desk;
+  const allItems = useMemo(
+    () => timeline({ api, group, data, scoped, current, all, unassigned, active, folded, members, setDrawer }),
+    [api, group, data, scoped, current, all, unassigned, active, folded, members, setDrawer],
+  );
+  const start = Math.max(0, allItems.length - cardLimit);
+  const hasEarlier = start > 0 || scoped?.task.hasEarlier;
+  const items = allItems.slice(start);
+  // An unresolved request remains reachable even after later work has pushed its card out of view.
+  if (start) {
+    const required = new Set([
+      ...desk.waitHome.map(message => "message:" + message.requestId),
+      ...unassigned.map(message => "waiting:" + message.inputId),
+      ...(scoped?.task.assignments.filter(work => work.pendingQuestion).map(work => "work:" + work.workId) ?? []),
+    ]);
+    if (required.size) items.unshift(...allItems.slice(0, start).filter(item => required.has(item.key)));
+  }
+  const beforePrepend = useRef<{ height: number; top: number; limit: number } | null>(null);
+  if (desk.turnError) items.push({ key: "failed-submission", at: "z", body: (
+    <JoiTurn label={t("desk.failed")}>
+      <div className="bubble turn-failure" role="alert">
+        <div className="turn-problem"><WarningCircleIcon aria-hidden />{desk.turnError}</div>
+        <button type="button" className="link dismiss-error" onClick={desk.clearTurnError}>{t("desk.close")}</button>
+      </div>
+    </JoiTurn>
+  ) });
+  // A transient status must not displace a message from the current history page.
+  const activity = current && taskActivity(current, scoped?.task.assignments,
+    data?.feed.thinking.find(item => item.goalId === current.goal?.goalId));
+  if (!desk.turnError && activity) {
+    items.push({ key: "pending", at: "z", body: <JoiActivity activity={activity} /> });
+  } else if (sending.has(scope) && !desk.turnError && !items.some(item => item.key.startsWith("thinking:"))) {
+    items.push({ key: "sending", at: "z", body: <JoiActivity activity="processing" /> });
+  }
   const last = items.at(-1);
   const ready = !current?.goal || !!scoped || !!data?.legacy;
   const signature = items.map((item) => item.key).join(";");
   useLayoutEffect(() => {
     const el = stream.current;
     if (!el || !ready) return;
+    const previous = beforePrepend.current;
+    if (previous && cardLimit > previous.limit) {
+      beforePrepend.current = null;
+      offsets.current.set(scope, previous.top + el.scrollHeight - previous.height);
+    }
     const stored = offsets.current.get(scope);
     const save = () => {
       offsets.current.set(scope, el.scrollHeight - el.clientHeight - el.scrollTop < 6 ? -1 : el.scrollTop);
@@ -591,12 +767,12 @@ function Timeline() {
             if ((offsets.current.get(scope) ?? -1) === -1) moveStream(el, el.scrollHeight);
           });
     if (el.lastElementChild) observer?.observe(el.lastElementChild);
-    el.addEventListener("scroll", save);
+    el.addEventListener("scroll", save, { passive: true });
     return () => {
       el.removeEventListener("scroll", save);
       observer?.disconnect();
     };
-  }, [stream, scope, signature, ready, offsets]);
+  }, [stream, scope, signature, ready, offsets, cardLimit]);
   useLayoutEffect(() => {
     if (!locate || !stream.current) return;
     const node = Array.from(stream.current.querySelectorAll<HTMLElement>("[data-anchor]")).find(
@@ -613,15 +789,22 @@ function Timeline() {
         <Blank title={t("desk.loading")} />
       </section>
     );
-  if (!last && !current && !sending.has(scope)) return <Greeting />;
+  if (!last && !current) return <Greeting />;
   const foldedCount = scoped?.supplements.filter((note) => desk.folded.has(note.interjectionId)).length ?? 0;
-  const stamp = current?.createdAt ?? items.find((item) => item.at && item.at !== "z")?.at;
+  const stamp = (hasEarlier ? undefined : current?.createdAt) ?? items.find((item) => item.at && item.at !== "z")?.at;
   return (
     <section ref={stream} id="stream" aria-label={t("desk.messages")}>
       <span className="sr-only" aria-live="polite">
         {foldedCount > 0 ? t("desk.foldNotice", { n: foldedCount }) : ""}
       </span>
-      <div className="thread">
+      <div className={"thread" + (items.length >= 100 ? " long-history" : "")}>
+        {hasEarlier && (
+          <button type="button" className="pill earlier-cards" disabled={loadingEarlier} onClick={() => {
+            const el = stream.current;
+            if (el) beforePrepend.current = { height: el.scrollHeight, top: el.scrollTop, limit: cardLimit };
+            loadEarlier();
+          }}>{t(loadingEarlier ? "desk.loading" : "chat.loadEarlier")}</button>
+        )}
         {stamp && (
           <div className="stamp">
             {new Date(stamp).toDateString() === new Date().toDateString()
@@ -634,11 +817,6 @@ function Timeline() {
         {items.map((item) => (
           <Fragment key={item.key}>{item.body}</Fragment>
         ))}
-        {sending.has(scope) && (
-          <div className="event" role="status">
-            {t("desk.resolving")}
-          </div>
-        )}
       </div>
     </section>
   );

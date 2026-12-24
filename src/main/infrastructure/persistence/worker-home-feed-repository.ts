@@ -1,3 +1,6 @@
+import type { DesktopChatDto } from "../../../shared/desktop-chat.js";
+import type { DesktopOverviewReader } from "../../application/ports/desktop-chat.js";
+import { emitRuntimeDiagnostic, type RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";
 import { MessageChannel, Worker } from "node:worker_threads";
 import type { JoiHomeFeedRepository } from "../../application/ports/joi-home-feed.js";
 import type { WorkbenchAgentListQuery, WorkbenchAgentRepository } from "../../application/ports/workbench-agents.js";
@@ -6,14 +9,19 @@ import type { GoalResultDto, GoalResultPage, GoalResultPageDto } from "../../../
 import type { GoalArtifactPage, GoalArtifactPageDto } from "../../../shared/goal-artifacts.js";
 import { WorkerRpc } from "../runtime/worker-rpc.js";
 
-export class WorkerHomeFeedRepository implements JoiHomeFeedRepository {
+export class WorkerHomeFeedRepository implements JoiHomeFeedRepository, DesktopOverviewReader {
+  #desktopInFlight: Promise<DesktopChatDto> | undefined;
   readonly #worker: Worker;
   readonly #rpc: WorkerRpc;
   readonly #agentPages = new Map<string, ReturnType<WorkbenchAgentRepository["listAgents"]>>();
   #feedInFlight: Promise<JoiHomeFeedDto> | undefined;
   #closePromise: Promise<void> | undefined;
 
-  constructor(databasePath: string, workerUrl = new URL("./home-feed-read-worker.js", import.meta.url)) {
+  constructor(
+    databasePath: string,
+    workerUrl = new URL("./home-feed-read-worker.js", import.meta.url),
+    private readonly diagnostics?: RuntimeDiagnostics,
+  ) {
     const { port1, port2 } = new MessageChannel();
     this.#rpc = new WorkerRpc(port1);
     this.#worker = new Worker(workerUrl, { workerData: { databasePath, port: port2 }, transferList: [port2] });
@@ -21,9 +29,32 @@ export class WorkerHomeFeedRepository implements JoiHomeFeedRepository {
     this.#worker.on("exit", () => this.#rpc.close());
   }
 
+  loadDesktopChat(): Promise<DesktopChatDto> {
+    if (this.#desktopInFlight) return this.#desktopInFlight;
+    const pending = this.#rpc.call<{ data: DesktopChatDto; durationMs: number; deliveryMs: number }>("loadDesktopChat")
+      .then(({ data, durationMs, deliveryMs }) => {
+        if (durationMs >= 1000) emitRuntimeDiagnostic(this.diagnostics, "joi.desktop.overview_slow", { durationMs, deliveryMs });
+        return data;
+      }).finally(() => {
+        if (this.#desktopInFlight === pending) this.#desktopInFlight = undefined;
+      });
+    this.#desktopInFlight = pending;
+    return pending;
+  }
+
+  invalidateDesktopChat(): void {
+    // A post-write refresh must not join an older WAL snapshot.
+    this.#desktopInFlight = undefined;
+    this.#feedInFlight = undefined;
+  }
+
   load(now: Date): Promise<JoiHomeFeedDto> {
-    this.#feedInFlight ??= this.#rpc.call<JoiHomeFeedDto>("load", now).finally(() => { this.#feedInFlight = undefined; });
-    return this.#feedInFlight;
+    if (this.#feedInFlight) return this.#feedInFlight;
+    const pending = this.#rpc.call<JoiHomeFeedDto>("load", now).finally(() => {
+      if (this.#feedInFlight === pending) this.#feedInFlight = undefined;
+    });
+    this.#feedInFlight = pending;
+    return pending;
   }
   listAgents(query: WorkbenchAgentListQuery): ReturnType<WorkbenchAgentRepository["listAgents"]> {
     const key = JSON.stringify([query.workbenchId, query.goalId, query.cursor, query.limit]);

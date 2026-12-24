@@ -1,3 +1,4 @@
+import { SqliteDesktopChat } from "./sqlite-desktop-chat.js";
 import { DatabaseSync } from "node:sqlite";
 import { type MessagePort, workerData } from "node:worker_threads";
 import { WorkerRpc } from "../runtime/worker-rpc.js";
@@ -19,10 +20,17 @@ const database = {
     catch (error) { connection.exec("ROLLBACK"); throw error; }
   },
 };
+const desktop = new SqliteDesktopChat(database);
 const repository = new SqliteJoiHomeFeedRepository(database);
 const agents = new SqliteWorkbenchAgentRepository(database);
 let closed = false;
 new WorkerRpc(input.port, {
+  loadDesktopChat: () => {
+    const start = performance.now();
+    const timings = { deliveryMs: 0 };
+    const data = desktop.read(undefined, timings);
+    return { data, durationMs: performance.now() - start, deliveryMs: timings.deliveryMs };
+  },
   load: (now) => repository.load(now as Date),
   listAgents: argument => agents.listAgents(argument as WorkbenchAgentListQuery),
   loadGoalDetail: (argument) => {

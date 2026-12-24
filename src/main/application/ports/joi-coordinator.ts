@@ -16,6 +16,7 @@ export interface JoiGoalContext {
   decisions: { kind: string; summary: string; detail: string }[];
   fogNotes: string[];
   totalResults?: number;
+  previousWork?: { resultId: string; workId: string; title: string; partnerId: string }[];
   results: {
     artifactCount: number;
     artifacts: unknown[];

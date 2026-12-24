@@ -44,6 +44,7 @@ export async function mockRoom(page: Page, workbench: { name: string; workbenchI
 }
 
 interface FixtureGoal {
+  partnerIds?: string[];
   goalId: string;
   title: string;
   workbench: { workbenchId: string; name: string };
@@ -58,7 +59,7 @@ export async function mockTaskRooms(page: Page, goals: () => FixtureGoal[], repo
       for (const goal of items)
         mapped.set(goal.workbench.workbenchId, {
           ...goal.workbench,
-          partnerIds: [],
+          partnerIds: goal.partnerIds ?? [],
           archived: false,
           scopeSummary: "",
           updatedAt: goal.updatedAt,

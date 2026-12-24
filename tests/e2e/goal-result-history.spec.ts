@@ -99,15 +99,27 @@ app.whenReady().then(() => {
     await expect(page.getByRole("button", { name: "执行记录", exact: true })).toHaveCount(0);
     await page.locator("#stream .flow-result").first().click();
     const history = page.locator(".desk-report");
-    await expect(history.locator(".tabs button")).toHaveCount(22);
-    await expect(history.getByRole("button", { name: "v1", exact: true })).toHaveAttribute("aria-pressed","true");
+    const versions = history.locator(".tabs button");
+    await expect(versions).toHaveCount(22);
+    await expect(versions.first()).toHaveText("v22");
+    await expect(versions.last()).toHaveText("v1");
+    await expect(versions.last()).toHaveAttribute("aria-pressed","true");
+    await expect(versions.last()).toBeInViewport({ ratio: 0.98 });
     await expect(history.getByRole("heading", { name: "第 22 次正文", exact: true })).toBeVisible();
     await expect(history.getByRole("button", { name: "继续", exact: true })).toHaveCount(0);
     const updated = "新的正式交付正文";
-    goal = { ...goal, resultId: "new-delivery", completionSummary: updated, updatedAt: "2026-11-02T07:00:00Z" };
+    results.unshift(...Array.from({ length: 78 }, (_, i) => ({
+      ...latest, resultId: "later-" + String(100 - i), body: updated,
+      completedAt: new Date(Date.UTC(2026, 10, 2, 8, -i)).toISOString(),
+    })));
+    goal = { ...goal, resultId: "later-100", completionSummary: updated, updatedAt: "2026-11-02T08:00:00Z" };
     const refreshed = page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/joi/home-feed");
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await refreshed;
+    await expect(versions).toHaveCount(99);
+    await expect(versions.first()).toHaveText("v100");
+    await expect(versions.last()).toHaveText("v2");
+    await expect(history.locator(".tabs [aria-pressed=true]")).toHaveCount(0);
     await expect(history.getByRole("heading", { name: "第 22 次正文", exact: true })).toBeVisible();
     await expect(history).not.toContainText(updated);
     for (const width of [1280, 480]) {
@@ -136,8 +148,13 @@ app.whenReady().then(() => {
     await expect(history.getByRole("menu")).toHaveCount(0);
     await expect(history.getByRole("heading", { name: "第 22 次正文", exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 900 });
-    await history.getByRole("button", { name: "v22", exact: true }).click();
+    const initial = history.getByRole("button", { name: "v22", exact: true });
+    await initial.click();
     await expect(history).toContainText("第 1 次正文");
+    await expect(initial).toBeInViewport({ ratio: 0.98 });
+    await expect(initial).toBeFocused();
+    await versions.first().click();
+    await expect(history).toContainText(updated);
     await page.keyboard.press("Escape");
     await expect(history).toHaveCount(0);
   } finally { await application.close(); }

@@ -3,6 +3,27 @@ import { assertCurrentRequirements, type GoalRequirement, type GoalRequirements 
 import { DomainError } from "../../domain/errors.js";
 import { pendingInterjections, pendingInterjectionsSql } from "./sqlite-goal-interjections.js";
 
+export function pendingDesktopReply(db: DatabaseSync, input: {
+  goalInputId: string; workbenchId: string; turnId?: string; requirementsRevision?: number; sourceRevision?: number;
+}): string | undefined {
+  const row = db.prepare(`SELECT s.body FROM joi_goal_requirement_sources s
+    JOIN desktop_continuations c ON c.goal_id=s.goal_input_id AND c.source_revision=s.source_revision
+    JOIN joi_goal_requirements g ON g.goal_input_id=s.goal_input_id
+    WHERE s.goal_input_id=? AND g.workbench_id=? AND g.revision>0 AND s.source_revision>1
+      AND (? IS NULL OR EXISTS (SELECT 1 FROM joi_turns t WHERE t.input_id=s.goal_input_id
+        AND t.workbench_id=g.workbench_id AND t.turn_id=? AND t.status='RUNNING'))
+      AND g.revision=COALESCE(?,g.revision) AND s.source_revision=COALESCE(?,s.source_revision)
+      AND s.source_revision=g.processed_source_revision+1 AND s.kind='USER' AND c.partner_id IS NULL
+      AND s.handled_once=0 AND s.handling_input_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM joi_goal_requirement_sources other WHERE other.goal_input_id=s.goal_input_id
+        AND (other.source_revision>s.source_revision OR other.handling_input_id IS NOT NULL))
+      AND NOT EXISTS (SELECT 1 FROM joi_goal_reply_work r WHERE r.goal_input_id=s.goal_input_id AND r.source_revision=s.source_revision)
+      AND EXISTS (SELECT 1 FROM work_items w WHERE w.input_id=s.goal_input_id AND w.workbench_id=g.workbench_id AND w.status='COMPLETED')
+      AND NOT EXISTS (SELECT 1 FROM work_items w WHERE w.input_id=s.goal_input_id AND w.status NOT IN ('COMPLETED','CANCELED','FAILED'))`)
+    .get(input.goalInputId, input.workbenchId, input.turnId ?? null, input.turnId ?? null, input.requirementsRevision ?? null, input.sourceRevision ?? null);
+  return typeof row?.body === "string" && !pendingInterjections(db, input.goalInputId) ? row.body : undefined;
+}
+
 export function appendGoalRequirementSource(db: DatabaseSync, goalInputId: string, text: string, kind: "USER" | "LEGACY" | "ROUTINE" = "USER", sourceKey?: string): void {
   db.prepare(`INSERT OR IGNORE INTO joi_goal_requirement_sources (goal_input_id, source_revision, kind, body, body_chars, source_key)
     SELECT ?, COALESCE(MAX(source_revision), 0) + 1, ?, ?, ?, ? FROM joi_goal_requirement_sources WHERE goal_input_id = ?`)

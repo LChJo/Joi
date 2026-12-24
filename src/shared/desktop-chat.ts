@@ -67,6 +67,8 @@ export interface ChatGoal {
   createdAt: string;
   title?: string;
   titlePending?: true;
+  /** Only the creating run identifies a scheduled topic. A later scheduled continuation keeps its original author. */
+  routine?: { name?: string };
   archived: boolean;
   hostArchived?: boolean;
   partnerIds: string[];
@@ -117,7 +119,10 @@ export interface ChatAssignment {
   updatedAt: string;
 }
 
+export const CHAT_CARD_PAGE = 100;
+
 export interface ChatTaskDetail {
+  hasEarlier?: boolean;
   goalId: string;
   original: string;
   files: string[];

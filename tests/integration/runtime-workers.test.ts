@@ -249,6 +249,47 @@ describe("runtime Workers (AC-PERF-01)", () => {
     }
   });
 
+  it("shares an outstanding desktop overview, isolates uncommitted writes and refreshes after changes", async () => {
+    const fixture = await createRuntimeFixture();
+    const databasePath = path.join(fixture.root, "runtime.sqlite");
+    const writer = new DatabaseSync(databasePath);
+    const reader = new WorkerHomeFeedRepository(databasePath, readWorkerUrl);
+    try {
+      const bench = await fixture.workbenchRegistry.create({ name: "Fixture", personaSummary: "fixture", projectLabel: "fixture", scopeSummary: "fixture" });
+      writer.exec("BEGIN IMMEDIATE");
+      writer.prepare("UPDATE workbenches SET name='Updated' WHERE workbench_id=?").run(bench.workbenchId);
+      const first = reader.loadDesktopChat();
+      expect(reader.loadDesktopChat()).toBe(first);
+      expect((await first).groups.find(group => group.workbenchId === bench.workbenchId)?.name).toBe("Fixture");
+      const pending = reader.loadDesktopChat();
+      const pendingFeed = reader.load(fixture.clock.now());
+      expect(reader.load(fixture.clock.now())).toBe(pendingFeed);
+      expect(pending).not.toBe(first);
+      writer.exec("COMMIT");
+      reader.invalidateDesktopChat();
+      const fresh = reader.loadDesktopChat();
+      expect(fresh).not.toBe(pending);
+      const freshFeed = reader.load(fixture.clock.now());
+      expect(freshFeed).not.toBe(pendingFeed);
+      await pending;
+      await pendingFeed;
+      expect(reader.load(fixture.clock.now())).toBe(freshFeed);
+      await freshFeed;
+      expect((await fresh).groups.find(group => group.workbenchId === bench.workbenchId)?.name).toBe("Updated");
+      await reader.close();
+      const failed = reader.loadDesktopChat();
+      await expect(failed).rejects.toThrow();
+      const retry = reader.loadDesktopChat();
+      expect(retry).not.toBe(failed);
+      await expect(retry).rejects.toThrow();
+    } finally {
+      if (writer.isTransaction) writer.exec("ROLLBACK");
+      writer.close();
+      await reader.close();
+      await fixture.close();
+    }
+  });
+
   it("shares an outstanding home snapshot instead of building a backlog of timed-out reads", async () => {
     const fixture = await createRuntimeFixture();
     const reader = new WorkerHomeFeedRepository(path.join(fixture.root, "runtime.sqlite"), readWorkerUrl);
@@ -345,6 +386,9 @@ describe("runtime Workers (AC-PERF-01)", () => {
     const reader = new WorkerHomeFeedRepository(databasePath, readWorkerUrl);
     const preview = async () => (await reader.load(new Date())).goals.find(goal => goal.goalId === "goal")?.artifacts?.[0];
     try {
+      expect((await reader.loadDesktopChat()).reports[0]).toMatchObject({
+        hasFiles: true, contributions: [{ workResultId: "result-1" }],
+      });
       expect(await preview()).toMatchObject({ artifactId: "work_result_artifact:result-1:0", name: "before.txt" });
       expect(await preview()).toMatchObject({ name: "before.txt" });
       writer.exec("BEGIN IMMEDIATE");

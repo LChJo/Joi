@@ -232,7 +232,10 @@ export class DigitalLifeApi {
     return this.request<GroupDirectoryChoice | null>("/api/v1/desktop-chat/directory", { method: "POST", body: { previous, clear } });
   }
   desktopChat(view?: "groups") { return this.request<DesktopChatDto>(view ? "/api/v1/desktop-chat?view=groups" : "/api/v1/desktop-chat"); }
-  chatTask(goalId: string) { return this.request<ChatTaskDetail>(`/api/v1/desktop-chat/tasks/${encodeURIComponent(goalId)}`); }
+  chatTask(goalId: string, cards?: number) {
+    const query = cards === undefined ? "" : "?cards=" + String(cards);
+    return this.request<ChatTaskDetail>(`/api/v1/desktop-chat/tasks/${encodeURIComponent(goalId)}${query}`);
+  }
   chatConclusion(goalId: string, workResultId: string) {
     return this.request<ChatConclusionDto>(`/api/v1/desktop-chat/tasks/${encodeURIComponent(goalId)}/conclusions/${encodeURIComponent(workResultId)}`);
   }
@@ -334,8 +337,11 @@ export class DigitalLifeApi {
   sendGoalInterjection(goalId:string,text:string,idempotencyKey:string,target?:InterjectionTarget,options?:GoalSupplementOptions) {
     return this.request<GoalInterjectionReceiptDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections`,{body:{text,...target,...options},idempotencyKey,method:'POST'});
   }
-  listGoalInterjections(goalId:string,cursor?:string) {
-    return this.request<GoalInterjectionsPageDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections${cursor===undefined?'':`?cursor=${encodeURIComponent(cursor)}`}`);
+  listGoalInterjections(goalId:string,cursor?:string,limit?:number) {
+    const query = new URLSearchParams();
+    if(cursor !== undefined) query.set("cursor",cursor);
+    if(limit !== undefined) query.set("limit",String(limit));
+    return this.request<GoalInterjectionsPageDto>(`/api/v1/joi/goals/${encodeURIComponent(goalId)}/interjections${query.size ? "?" + query.toString() : ""}`);
   }
   clarifyJoiMessage(inputId: string, resolution: { actionChoice?: "RESUME" | "CONTINUE" | "ACCEPT_CURRENT"; partnerId?: string; questionId?: string; questionVersion?: number; workbenchId?: string; text?: string }) {
     return this.request<JoiAcceptedMessageDto>(`/api/v1/joi/messages/${encodeURIComponent(inputId)}/clarify`, {

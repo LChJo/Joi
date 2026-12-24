@@ -7,7 +7,7 @@ import { ChatDialog, ChatMenu, DeskArchive } from "../../src/renderer/ChatMenus"
 import { ChatDrawer } from "../../src/renderer/ChatDrawer";
 import { DesktopContext, manageChatTarget, useDesktopController, type Desk } from "../../src/renderer/useDesktopChat";
 import { createForChoice, noteOwner, questionKey, routeAnswer, useChatSend } from "../../src/renderer/useChatSend";
-import type { ChatMessage, ChatReport } from "../../src/shared/desktop-chat";
+import type { ChatMessage, ChatReport, ChatTaskDetail } from "../../src/shared/desktop-chat";
 import type { ConversationDto } from "../../src/shared/conversations";
 import { actor, fixture, group, now } from "./desktop-fixture";
 import { ReportBasis, ReportContent, ReportFiles } from "../../src/renderer/ChatReportDetails";
@@ -129,6 +129,37 @@ describe("J07 J27 archived tasks", () => {
     expect(await screen.findByText("初版需求")).toBeVisible();
     expect(history).toHaveBeenLastCalledWith("past", "first");
     expect(screen.queryByText(t("chat.loadEarlier"))).toBeNull();
+  });
+
+  it("J18 keeps the 99 newest report buttons in descending order without redirecting an older receipt", async () => {
+    const { api, task, desk } = await setup();
+    const reports = Array.from({ length: 105 }, (_, i) => ({
+      ...report, resultId: "result-" + String(i + 1), version: i + 1,
+      completedAt: new Date(Date.UTC(2026, 10, 1, 0, i)).toISOString(),
+    }));
+    const oldest = reports[0];
+    if (!oldest) throw Error("Missing original publication");
+    const live = { ...task, reports };
+    const result = vi.spyOn(api, "joiGoalResult").mockImplementation((goalId, resultId) =>
+      Promise.resolve({ goalId, resultId, status: "COMPLETED", completedAt: now, body: "正文" + resultId }));
+    const labels = Array.from({ length: 99 }, (_, i) => "v" + String(105 - i));
+    const versions = () => Array.from(document.querySelectorAll(".tabs button"), button => button.textContent);
+    const receipt = mount({ ...desk, all: [live], panel: { type: "report", task: live, report: oldest } }, <ChatDrawer />);
+    expect(await screen.findByText("正文result-1")).toBeVisible();
+    expect(versions()).toEqual(labels);
+    expect(document.querySelector(".tabs [aria-pressed=true]")).toBeNull();
+    click("v7");
+    expect(desk.setDrawer).toHaveBeenCalledWith({ type: "report", task: live, report: reports[6] });
+    expect(reports.at(-1)?.version).toBe(105);
+    receipt.unmount();
+    mount(desk, <ArchivePreview task={live} />);
+    expect(await screen.findByText("正文result-105")).toBeVisible();
+    expect(versions()).toEqual(labels);
+    expect(button("v105")).toHaveAttribute("aria-pressed", "true");
+    click("v7");
+    expect(await screen.findByText("正文result-7")).toBeVisible();
+    expect(result).toHaveBeenLastCalledWith("a", "result-7");
+    expect(button("v7")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("shows the latest archived report, lets the reader compare older versions and handles summaries", async () => {
@@ -704,6 +735,113 @@ describe("J03 J07 persistent group controls", () => {
 });
 
 describe("J21 published report recovery", () => {
+  const version = { ...report, hasFiles: true };
+  const item = { artifactId: "one", name: "first.csv", kind: "FILE" as const, mimeType: "text/csv", size: 10 };
+  const timeline = <ReportFiles report={version} workbenchId="weekly" defer />;
+  const drawer = <ReportFiles report={version} workbenchId="weekly" />;
+
+  it("AC-PERF-01 restores the selected file page on first render with independent report navigation", async () => {
+    const { desk, api } = await setup();
+    const list = vi.spyOn(api, "joiGoalArtifacts")
+      .mockResolvedValueOnce({ items: [item], nextCursor: "two" })
+      .mockResolvedValue({ items: [{ ...item, artifactId: "two", name: "second.csv" }] });
+    const first = mount(desk, timeline);
+    fireEvent.click(await screen.findByText(t("common.nextPage")));
+    await screen.findByText("second.csv");
+    first.unmount();
+    const details = mount(desk, drawer);
+    expect(screen.getByText("first.csv")).toBeVisible();
+    details.unmount();
+    vi.stubGlobal("IntersectionObserver", class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    });
+    try {
+      mount(desk, timeline);
+      expect(screen.getByText("second.csv")).toBeVisible();
+      click(t("common.previousPage"));
+      expect(await screen.findByText("first.csv")).toBeVisible();
+      expect(list).toHaveBeenCalledTimes(2);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("shares an in-flight read across navigation and never substitutes another version or room", async () => {
+    const { desk, api } = await setup();
+    const response = Promise.withResolvers<{ items: (typeof item)[] }>();
+    const list = vi.spyOn(api, "joiGoalArtifacts")
+      .mockReturnValueOnce(response.promise)
+      .mockResolvedValue({ items: [] });
+    mount(desk, timeline).unmount();
+    const visible = mount(desk, drawer);
+    expect(list).toHaveBeenCalledTimes(1);
+    await act(async () => { response.resolve({ items: [item] }); await response.promise; });
+    expect(screen.getByText("first.csv")).toBeVisible();
+    visible.rerender(<DesktopContext.Provider value={desk}>
+      <ReportFiles report={{ ...version, version: 2, resultId: "v2" }} workbenchId="weekly" />
+    </DesktopContext.Provider>);
+    expect(screen.queryByText("first.csv")).toBeNull();
+    expect(list).toHaveBeenLastCalledWith("a", { resultId: "v2" });
+    visible.unmount();
+    const elsewhere = mount(desk, <ReportFiles report={version} workbenchId="other" />);
+    expect(screen.queryByText("first.csv")).toBeNull();
+    expect(list).toHaveBeenCalledTimes(3);
+    elsewhere.unmount();
+    mount(desk, timeline);
+    expect(screen.getByText("first.csv")).toBeVisible();
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps successful empty pages across refreshes and releases them with the deleted task", async () => {
+    const { api, data } = fixture();
+    data.reports.push(version);
+    const { result } = renderHook(() => useDesktopController(api));
+    await waitFor(() => expect(result.current.all).toHaveLength(2));
+    const task = result.current.all.find(entry => entry.goal?.goalId === "a");
+    if (!task) throw Error("Missing task");
+    const list = vi.spyOn(api, "joiGoalArtifacts")
+      .mockResolvedValueOnce({ items: [] })
+      .mockResolvedValue({ items: [item] });
+    const first = mount(result.current, timeline);
+    await waitFor(() => expect(first.container.querySelector(".report-files")).not.toBeNull());
+    first.unmount();
+    data.groups = [{ ...group, name: "Updated" }];
+    await act(async () => { await result.current.refresh(); });
+    mount(result.current, timeline).unmount();
+    expect(list).toHaveBeenCalledTimes(1);
+    data.reports = [];
+    act(() => { result.current.deleted(group, task); });
+    await waitFor(() => expect(result.current.data?.chat.reports).toHaveLength(0));
+    data.reports.push(version);
+    await act(async () => { await result.current.refresh(); });
+    mount(result.current, timeline);
+    expect(await screen.findByText("first.csv")).toBeVisible();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("discards late pages after a group deletion even if the activity service is offline", async () => {
+    const { api, data, feed } = fixture();
+    data.reports.push(version);
+    const { result } = renderHook(() => useDesktopController(api));
+    await waitFor(() => expect(result.current.all).toHaveLength(2));
+    const response = Promise.withResolvers<{ items: (typeof item)[] }>();
+    const list = vi.spyOn(api, "joiGoalArtifacts")
+      .mockReturnValueOnce(response.promise)
+      .mockResolvedValue({ items: [{ ...item, name: "new.csv" }] });
+    mount(result.current, timeline).unmount();
+    feed.mockRejectedValue(Error("Offline"));
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.offline).toBe(true);
+    data.reports = [];
+    data.groups = [];
+    act(() => { result.current.deleted(group); });
+    await waitFor(() => expect(result.current.groups).toHaveLength(0));
+    await act(async () => { response.resolve({ items: [item] }); await response.promise; });
+    mount(result.current, timeline);
+    expect(screen.queryByText("first.csv")).toBeNull();
+    expect(await screen.findByText("new.csv")).toBeVisible();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
   it("binds page retries and navigation to the original publication", async () => {
     const { desk, api } = await setup();
     const file = { artifactId: "file1", name: "结论.md", kind: "FILE" as const, mimeType: "text/markdown", size: 10 };
@@ -715,12 +853,15 @@ describe("J21 published report recovery", () => {
       .mockResolvedValue({ items: [file], nextCursor: "two" });
     mount(desk, <ReportFiles report={{ ...report, hasFiles: true }} workbenchId="weekly" />);
     fireEvent.click(await screen.findByText(t("common.nextPage")));
-    fireEvent.click(await screen.findByText(t("common.retry")));
+    const retry = await screen.findByText(t("common.retry"));
+    expect(screen.getByText("结论.md")).toBeVisible();
+    fireEvent.click(retry);
     expect(await screen.findByText("追加.md")).toBeVisible();
     expect(list).toHaveBeenLastCalledWith("a", { resultId: "v1", cursor: "two" });
     click(t("common.previousPage"));
     expect(await screen.findByText("结论.md")).toBeVisible();
-    expect(list).toHaveBeenLastCalledWith("a", { resultId: "v1" });
+    expect(list).toHaveBeenNthCalledWith(1, "a", { resultId: "v1" });
+    expect(list).toHaveBeenCalledTimes(3);
   });
 
   it("rejects mismatched results and offers an expandable attributed summary", async () => {
@@ -1562,4 +1703,85 @@ describe("J03 J21 workbench transitions and retries", () => {
     expect(view.container).toHaveTextContent(t("desk.handoff"));
     expect(view.container).toHaveTextContent("校对");
   });
+});
+
+it("AC-PERF-01 isolates typing, skips redundant detail and bounds the initial supplement history", async () => {
+  const { api, listGoalInterjections } = fixture();
+  const detail = vi.spyOn(api, "joiGoalDetail");
+  listGoalInterjections.mockResolvedValueOnce({ items: Array.from({length: 100}, (_, index) => ({
+    goalId: "a", interjectionId: String(index), sourceRevision: 201-index, status: "PENDING" as const, acceptedAt: now, text: "note",
+  })), nextCursor: "older" });
+  const controller = renderHook(() => useDesktopController(api));
+  await waitFor(() => expect(controller.result.current.all).toHaveLength(2));
+  act(() => controller.result.current.open(group, "goal:a"));
+  await waitFor(() => expect(controller.result.current.scoped?.task.goalId).toBe("a"));
+  const desk = controller.result.current;
+  act(() => desk.update({text:"draft"}));
+  expect(controller.result.current === desk).toBe(true);
+  expect(controller.result.current.draft.text).toBe("draft");
+  expect(detail).not.toHaveBeenCalled();
+  expect(listGoalInterjections).toHaveBeenCalledTimes(1);
+});
+
+it("J21 defers offscreen file reads and collapsed report evidence", async () => {
+  const { desk, api } = await setup();
+  let reveal: (() => void) | undefined;
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: (entries: {isIntersecting:boolean}[]) => void) {
+      reveal = () => callback([{isIntersecting:true}]);
+    }
+    observe = vi.fn();
+    disconnect = vi.fn();
+  });
+  try {
+    const load = vi.spyOn(api,"joiGoalArtifacts").mockResolvedValue({items:[]});
+    const version = { ...report, hasFiles: true, contributions: [
+      { partnerId: "p", workResultId: "w", name: "Editor", title: "Draft", summary: "Evidence" },
+    ] };
+    const view = mount(desk, <>
+      <ReportBasis report={version} />
+      <ReportFiles report={version} workbenchId="weekly" defer />
+    </>);
+    expect(load).not.toHaveBeenCalled();
+    expect(view.container.querySelector("details p")).toBeNull();
+    fireEvent.click(screen.getByText(t("desk.reportBasis")));
+    await waitFor(() => expect(view.container.querySelector("details p")).toHaveTextContent("Evidence"));
+    act(() => { reveal?.(); });
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it("AC-PERF-01 resolves each folded exchange once across many work cards", async () => {
+  const { desk } = await setup();
+  const view = desk.scoped;
+  const first = view?.task.assignments[0];
+  if (!view || !first) throw Error("Missing work");
+  const target = vi.fn(() => ({ partnerId: actor.partnerId, workId: "job-15" }));
+  view.task.assignments = Array.from({ length: 16 }, (_, i) => ({ ...first, workId: "job-" + String(i) }));
+  view.supplements = [{
+    goalId: "a", interjectionId: "fold", sourceRevision: 1, status: "PENDING", acceptedAt: now, text: "specific note",
+    get target() { return target(); },
+  }];
+  const ui = mount({ ...desk, folded: new Set(["fold"]) }, <ChatTimeline />);
+  expect(ui.container.querySelector('[data-job="job-15"]')).toHaveTextContent("specific note");
+  expect(target).toHaveBeenCalledTimes(1);
+});
+
+it("AC-PERF-01 restores a visited task immediately while refreshing in the background", async () => {
+  const { api, chatTask } = fixture();
+  const { result } = renderHook(() => useDesktopController(api));
+  await waitFor(() => expect(result.current.all).toHaveLength(2));
+  act(() => result.current.open(group, "goal:a"));
+  await waitFor(() => expect(result.current.scoped?.task.goalId).toBe("a"));
+  const first = result.current.scoped;
+  act(() => result.current.open(group, "goal:b"));
+  await waitFor(() => expect(result.current.scoped?.task.goalId).toBe("b"));
+  const fresh = { ...await api.chatTask("a"), original: "updated" };
+  const pending = Promise.withResolvers<ChatTaskDetail>();
+  chatTask.mockReturnValueOnce(pending.promise);
+  act(() => result.current.open(group, "goal:a"));
+  expect(result.current.scoped === first).toBe(true);
+  expect(chatTask).toHaveBeenLastCalledWith("a", 100);
+  await act(async () => { pending.resolve(fresh); await pending.promise; });
+  expect(result.current.scoped?.task.original).toBe("updated");
 });

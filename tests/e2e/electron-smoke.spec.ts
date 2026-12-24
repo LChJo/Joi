@@ -339,7 +339,7 @@ test("Electron completes setup, native workbench creation, and responsive joi-co
         harness: { destination: "完整验证最新消息的可见性。".repeat(24), topPaths: [], decisionCount: 1, fogCount: 0, currentLayer: 1 },
       }],
     } }));
-    await window.route("**/api/v1/desktop-chat/tasks/stream-goal",route=>route.fulfill({json:{goalId:"stream-goal",original:"长任务跟进",files:[],assignments:[{workId:"stream-work",partnerId:agent.partnerId,name:agent.partnerName,title:"核对交付状态",agentId:agent.agentId,runId:"stream-run",latest:[],status:"RUNNING",dependencies:[],createdAt:agent.createdAt,updatedAt:agent.createdAt}],answers:[]}}));
+    await window.route(url => url.pathname === "/api/v1/desktop-chat/tasks/stream-goal" && url.searchParams.get("cards") === "100", route => route.fulfill({json:{goalId:"stream-goal",original:"长任务跟进",files:[],assignments:[{workId:"stream-work",partnerId:agent.partnerId,name:agent.partnerName,title:"核对交付状态",agentId:agent.agentId,runId:"stream-run",latest:[],status:"RUNNING",dependencies:[],createdAt:agent.createdAt,updatedAt:agent.createdAt}],answers:[]}}));
     await window.route("**/api/v1/joi/goals/stream-goal/interjections*",route=>route.fulfill({json:{items:[]}}));
     await window.setViewportSize({height:900,width:1440});
     await window.reload();

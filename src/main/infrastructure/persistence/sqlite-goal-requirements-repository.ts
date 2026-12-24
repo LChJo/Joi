@@ -1,16 +1,15 @@
 /* SQLite is synchronous; the application port remains asynchronous. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
-import { GOAL_REQUIREMENTS_MAX_CHARS, GOAL_SOURCE_PAGE_CHARS, type GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
+import { GOAL_SOURCE_PAGE_CHARS, type GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
 import { mergeGoalRequirements, RequirementSourceError, type GoalRequirements, type RequirementSource, type RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import { DomainError } from "../../domain/errors.js";
 
-import { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady } from "./sqlite-goal-requirements.js";
+import { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady, pendingDesktopReply } from "./sqlite-goal-requirements.js";
 import { assignedGoalReplyWork, registerGoalReplyAction, withdrawGoalReplyAction } from "./sqlite-goal-reply-work.js";
 import { applyReplyHistoryCorrections, recordGoalReplyChanges } from "./sqlite-goal-requirement-history.js";
 import { enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { enqueueGoalRequirementsReview } from "./sqlite-goal-requirements-review.js";
-import { renderGoalRequirements } from "../../domain/work/goal-requirements.js";
 import { assertGoalTurnCurrent } from "./sqlite-goal-execution-guard.js";
 import { assertInterjectionSourceProcessing, pendingInterjections } from "./sqlite-goal-interjections.js";
 export { appendGoalRequirementSource, loadGoalRequirements, assertGoalRequirementsReady, goalRequirementsCurrentSql } from "./sqlite-goal-requirements.js";
@@ -32,7 +31,7 @@ function assertSourceReadTurn(db: DatabaseSync, input: { goalInputId: string; wo
   if (turn === undefined) throw new DomainError("goal_requirements_scope_invalid", "Read the requirement source in the running Turn belonging to this goal.");
 }
 
-function assertRepairSourceRead(db: DatabaseSync, goalInputId: string, turnId: string, source: RequirementSource): void {
+function assertTurnSourceRead(db: DatabaseSync, goalInputId: string, turnId: string, source: RequirementSource): void {
   const pages = db.prepare(`SELECT start_offset,end_offset FROM joi_goal_requirement_source_reads
     WHERE turn_id=? AND goal_input_id=? AND source_revision=? AND start_offset<? AND end_offset>? ORDER BY start_offset`)
     .all(turnId, goalInputId, source.sourceRevision, source.end, source.start);
@@ -42,7 +41,7 @@ function assertRepairSourceRead(db: DatabaseSync, goalInputId: string, turnId: s
     covered = Math.max(covered, Number(page.end_offset));
     if (covered >= source.end) return;
   }
-  throw new DomainError("goal_requirements_repair_source_unread", "Reread the entire original requirement span in this Turn before repairing its occurrence scope.");
+  throw new DomainError("goal_requirements_repair_source_unread", "Reread the entire original requirement span in this Turn before using its receipt.");
 }
 
 export class SqliteGoalRequirementsRepository implements GoalRequirementsRepository {
@@ -125,6 +124,17 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
     });
   }
 
+  async presentContinuationSource(input: {
+    goalInputId: string; workbenchId: string; turnId: string; text: string; requirementsRevision: number; sourceRevision: number;
+  }) {
+    if (!input.text.trim() || input.text.length > GOAL_SOURCE_PAGE_CHARS) return undefined;
+    return this.database.transaction(db => {
+      if (pendingDesktopReply(db, input) !== input.text) return undefined;
+      recordSourcePage(db, { ...input, offset: 0 }, input.text.length);
+      return { requirementsRevision: input.requirementsRevision, source: { sourceRevision: input.sourceRevision, start: 0, end: input.text.length } };
+    });
+  }
+
   async readSource(input: { goalInputId: string; workbenchId: string; sourceRevision: number; offset: number; turnId?: string }) {
     return this.database.transaction(db => {
       const contract = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
@@ -152,10 +162,28 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
     });
   }
 
-  async update(input: RequirementsUpdate & { turnId?: string; requireReplyImpact?: boolean }): Promise<GoalRequirements> {
+  async update(input: RequirementsUpdate & { turnId?: string; requireReplyImpact?: boolean; repeat?: true }): Promise<GoalRequirements> {
     return this.database.transaction(db => {
       const current = loadGoalRequirements(db, input.goalInputId, input.workbenchId);
       if (current === null) throw new DomainError("goal_requirements_unavailable", "Initialize this goal first.");
+      if (input.repeat) {
+        const [source] = input.delegatedActions ?? [];
+        if (!input.turnId || !source || input.delegatedActions?.length !== 1 || source.start !== 0
+          || source.sourceRevision !== input.processedSourceRevision || input.upserts.length || input.retirements.length
+          || input.expiredExecutionRepairs?.length || input.withdrawDelegations?.length) {
+          throw new DomainError("goal_requirements_source_invalid", "Only a complete, unchanged repeat may use the current reply receipt.");
+        }
+        assertGoalTurnCurrent(db, input.turnId);
+        const reply = pendingDesktopReply(db, { goalInputId: input.goalInputId, workbenchId: input.workbenchId, turnId: input.turnId,
+          requirementsRevision: input.expectedRevision, sourceRevision: input.processedSourceRevision });
+        if (reply === undefined) {
+          throw new DomainError("goal_requirements_stale", "Read the latest input and its assigned Work before proceeding.");
+        }
+        if (source.end !== reply.length) {
+          throw new DomainError("goal_requirements_source_invalid", "Bind the complete supplied reply to its owner.");
+        }
+        assertTurnSourceRead(db, input.goalInputId, input.turnId, source);
+      }
       assertInterjectionSourceProcessing(db,input.goalInputId,input.turnId,input.processedSourceRevision);
       const requirements = mergeGoalRequirements(current, { ...input, upserts: input.upserts.map(change => {
         const requirement = { ...change };
@@ -188,12 +216,11 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
         if (input.turnId === undefined) throw new DomainError("goal_requirements_repair_source_unread", "Reread the original source in the running Turn before repairing its scope.");
         assertSourceReadTurn(db, { ...input, turnId: input.turnId });
         assertGoalTurnCurrent(db, input.turnId);
-        for (const repair of repairs) assertRepairSourceRead(db, input.goalInputId, input.turnId, repair.source);
+        for (const repair of repairs) assertTurnSourceRead(db, input.goalInputId, input.turnId, repair.source);
       }
       if (requirements.length === 0 && current.revision === 0) throw new DomainError("goal_requirements_invalid", "Record the user's objective or delivery requirements before acknowledging the input.");
-      const encoded = JSON.stringify(requirements);
-      if (renderGoalRequirements({ ...current, requirements }).length > GOAL_REQUIREMENTS_MAX_CHARS) throw new DomainError("goal_requirements_capacity_exceeded", "The current effective requirements exceed the protected context ceiling.");
-      const changed = encoded !== JSON.stringify(current.requirements);
+      // The merge retains object identity for unchanged rules, including repeated corrections.
+      const changed = requirements.length !== current.requirements.length || requirements.some((item, index) => item !== current.requirements[index]);
       const revision = current.revision + (changed ? 1 : 0);
       if (input.turnId !== undefined) assertSourceReadTurn(db, { ...input, turnId: input.turnId });
       recordGoalReplyChanges(db, current, requirements, input, revision);
@@ -209,7 +236,7 @@ export class SqliteGoalRequirementsRepository implements GoalRequirementsReposit
           || revision <= correction.action.sourceRevision) throw new DomainError("goal_requirements_source_invalid", "Cite a newer explicit user correction.");
         withdrawGoalReplyAction(db, input.goalInputId, correction.action, revision);
       }
-      if (changed) db.prepare("INSERT INTO joi_goal_requirement_snapshots (goal_input_id, revision, requirements_json) VALUES (?, ?, ?)").run(input.goalInputId, revision, encoded);
+      if (changed) db.prepare("INSERT INTO joi_goal_requirement_snapshots (goal_input_id, revision, requirements_json) VALUES (?, ?, ?)").run(input.goalInputId, revision, JSON.stringify(requirements));
       for (const repair of repairs) db.prepare(`INSERT INTO joi_goal_requirement_scope_repairs
         (goal_input_id,requirements_revision,requirement_id,turn_id,source_revision,start_offset,end_offset) VALUES (?,?,?,?,?,?,?)`)
         .run(input.goalInputId, revision, repair.id, input.turnId ?? null, repair.source.sourceRevision, repair.source.start, repair.source.end);

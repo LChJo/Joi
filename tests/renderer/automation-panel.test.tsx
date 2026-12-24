@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { ApiError, DigitalLifeApi } from "../../src/renderer/api";
 import { AutomationPanel } from "../../src/renderer/AutomationPanel";
@@ -365,6 +365,87 @@ describe("AutomationPanel", () => {
     expect(screen.getByText(/合并 1/)).toBeInTheDocument();
     fireEvent.click(summary);
     expect(runs?.open).toBe(true);
+  });
+
+  it("shows the desktop schedule list before task details without flashing an empty list", async () => {
+    const { api, listAutomations } = mockApi();
+    listAutomations.mockResolvedValue({ items: [routine, continuationRoutine] });
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const feed = await api.joiHomeFeed();
+    vi.spyOn(api, "joiHomeFeed").mockImplementation(async () => { await hold; return feed; });
+    render(<AutomationPanel api={api} groupList={[]} />);
+    expect(screen.queryByText("还没有定时任务。")).toBeNull();
+    expect(await screen.findByText(routine.name)).toBeVisible();
+    expect(screen.getByText(continuationRoutine.name)).toBeVisible();
+    release();
+    await waitFor(() => expect(screen.getByText(/持续研究登录方案/u)).toBeVisible());
+  });
+
+  it("keeps an explicitly opened editor when a deferred schedule target finally arrives", async () => {
+    const { api } = mockApi();
+    const feed = await api.joiHomeFeed();
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(api, "joiHomeFeed").mockImplementation(async () => { await hold; return feed; });
+    render(<AutomationPanel api={api} groupList={[]} initialGoalId="goal-running" />);
+    expect(screen.getByLabelText("任务类型")).toHaveValue("GOAL_CONTINUATION");
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    const name = screen.getByLabelText("名称");
+    fireEvent.change(name, { target: { value: "新的排期" } });
+    release();
+    await act(async () => { await hold; });
+    expect(screen.getByLabelText("名称")).toHaveValue("新的排期");
+    expect(screen.getByLabelText("任务类型")).toHaveValue("NEW_GOAL");
+  });
+
+  it("keeps the saved destination and partner while the desktop editor loads its choices", async () => {
+    const { api, listAutomations, updateAutomation } = mockApi();
+    listAutomations.mockResolvedValue({ items: [{ ...routine, preferredPartnerId: "partner_1" }] });
+    const partners = await api.listPartners();
+    const groups = await api.listWorkbenches();
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    vi.spyOn(api, "listPartners").mockImplementation(async () => { await hold; return partners; });
+    vi.spyOn(api, "listWorkbenches").mockImplementation(async () => { await hold; return {
+      items: [{ workbenchId: "another", name: "另一个群", scopeSummary: "", updatedAt: routine.createdAt }, ...groups.items],
+    }; });
+    render(<AutomationPanel api={api} groupList={[]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    const editor = formOf(screen.getByRole("button", { name: "保存" }));
+    const pending = new FormData(editor);
+    release();
+    await screen.findByRole("option", { name: "研究搭档" });
+    expect(pending.get("workbenchId")).toBe("workbench_1");
+    expect(pending.get("preferredPartnerId")).toBe("partner_1");
+    fireEvent.submit(editor);
+    await waitFor(() => expect(updateAutomation).toHaveBeenCalledWith(routine.routineId, expect.objectContaining({
+      workbenchId: "workbench_1", preferredPartnerId: "partner_1",
+    })));
+  });
+
+  it("acknowledges a successful desktop trigger without asking for the task history again", async () => {
+    const { api, listAutomations } = mockApi();
+    const feed = vi.spyOn(api, "joiHomeFeed");
+    render(<AutomationPanel api={api} groupList={[]} />);
+    fireEvent.click(await screen.findByText(routine.name));
+    feed.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(screen.getByRole("button", { name: "立即执行" }));
+    expect(await screen.findByText("已加入 Joi 目标流。")).toBeVisible();
+    expect(feed).toHaveBeenCalledOnce();
+    expect(listAutomations).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers a retry for a failed list refresh after a confirmed desktop save", async () => {
+    const { api, listAutomations, updateAutomation } = mockApi();
+    render(<AutomationPanel api={api} groupList={[]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    listAutomations.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.submit(formOf(screen.getByRole("button", { name: "保存" })));
+    expect(await screen.findByText("定时任务已保存。")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "重试" }));
+    await waitFor(() => expect(listAutomations).toHaveBeenCalledTimes(3));
+    expect(updateAutomation).toHaveBeenCalledOnce();
   });
 
   it("shows empty and failure states and lets users cancel the editor", async () => {
