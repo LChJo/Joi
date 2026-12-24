@@ -1,8 +1,31 @@
 # Joi 桌面端 · 设计与交互演示
 
-**[打开主界面](prototypes/index.html)**　[看两位成员实时输出](prototypes/index.html#parallel)　[直接和小墨聊](prototypes/index.html#group/weekly/chat/story/r0a0)　[看两轮完成报告](prototypes/index.html#reports)　[看读书会的三位成员](prototypes/index.html#group/book)　[看对话收进任务卡](prototypes/index.html#fold)　[试试建群](prototypes/index.html#new)　[从安装开始](prototypes/index.html#install)　[原型导览](prototypes/index.html#guide)　[产品规格与验收](spec.md)　[正式客户端复验](verification.md)
+**[打开主界面](prototypes/index.html)**　[群聊邮箱](prototypes/index.html#mail/weekly)　[看两位成员实时输出](prototypes/index.html#parallel)　[直接和小墨聊](prototypes/index.html#group/weekly/chat/story/r0a0)　[看两轮完成报告](prototypes/index.html#reports)　[看读书会的三位成员](prototypes/index.html#group/book)　[看对话收进任务卡](prototypes/index.html#fold)　[试试建群](prototypes/index.html#new)　[从安装开始](prototypes/index.html#install)　[原型导览](prototypes/index.html#guide)　[产品规格与验收](spec.md)　[正式客户端复验](verification.md)
 
 用 Edge 打开 `prototypes/index.html`。评审只需这一份原型，保留同目录脚本、样式和角色资源即可离线使用。默认展示有历史的对话。安装体验从空白用户开始，左下角「全部功能 → 原型导览 → 重置演示」可切回历史示例。
+
+## 在任务里 @ 其他群聊
+
+[打开灵感周刊](prototypes/index.html#group/weekly/flow/story)　[看提及菜单](previews/joi-mail-mention.png)　[看回信卡片](previews/joi-mail-mini.png)　[看任务下拉](previews/joi-mail-switcher.png)
+
+1. 在「第 07 期 · AI 协作」点 @，从分隔线下选择「读者研究」。输入「帮我核对上次选题投票的结果，这期从哪里讲起更合适？」并发送。
+2. 本话题会出现迷你邮件卡。试着切到「订阅页文案」，写一段草稿，点击左栏「读者研究」的小信封。邮箱子窗口会直接打开该群收件箱。
+3. 在来信下点「演示下次检查」，再点「模拟完成并回复」。关闭邮箱，刚才的草稿仍在。切回第 07 期，原卡片已补上投票结果，右侧「群邮件」也能看到这封回信。
+
+## 试用群聊邮箱
+
+[从群标题的信封进入](prototypes/index.html#group/weekly)　[直接打开收件箱](prototypes/index.html#mail/weekly)　[试写一封信](prototypes/index.html#mail/weekly/drafts/d1)　[规格与任务生命周期](spec.md#群聊邮箱)
+
+拖动标题栏移动邮箱，拖动任一边或角[调整大小](previews/joi-mail-resized.png)。点击右上角方框或双击标题栏空白处[最大化](previews/joi-mail-maximized.png)，再操作一次即可还原。也可以从最大化状态直接拖出窗口。
+
+![灵感周刊的收件箱，分别显示待处理来信和已完成未查看的来信](previews/joi-mail-inbox.png)
+
+1. 在「灵感周刊」点击信封，邮箱子窗口默认显示收件箱。左栏的小信封也能直接打开。四封新信带红点，另有一封已完成的历史来信带绿点。打开历史信可以直接重看任务单。
+2. 选择「订阅页需要一张横版封面」，点「演示下次检查」或等两分钟。小绘合并封面和署名需求，小播同时确认排期。角标依赖封面定稿，保留红点。对照[合并后的任务卡](previews/joi-mail-running.png)。
+3. 点「查看任务单」，在[群聊页签和全部任务](previews/joi-mail-task.png)找到两项带信封的任务。点「模拟完成并回复」再「返回邮件」，查看[统一回复和倒计时](previews/joi-mail-result.png)。切换到「官网改版」邮箱，可看到两封需求只收到一封回信。
+4. 在桌面左下角展开「原型演示」，点「快进 5 分钟」。封面任务从群中消失，角标任务在下一次检查时接手。打开[仍保留的邮件卡片](previews/joi-mail-hidden.png)，点「查看任务单」重开同一个页签，默认重新计时。点「立即隐藏」可提前收起。
+5. 要留下这个任务，点邮件卡片或群聊底栏倒计时旁的 ×，也可以直接发送一句续聊。试试「顺便再做一个正方形版本」，底栏会显示[已保留](previews/joi-mail-kept.png)。再快进 5 分钟或手动隐藏后重开，都不会恢复倒计时。
+6. 换到[写邮件](previews/joi-mail-compose.png)，选 Joi 或其他群聊作为收件人。试试存草稿、发送、切换至对方收件箱、归档和移回。原型在当前页面内模拟收发，刷新恢复示例。
 
 ## 从 Joi 开始
 
@@ -30,11 +53,11 @@
 
 ## 看当前进展，点开完整对话
 
-[打开灵感周刊](prototypes/index.html#parallel)。直接在群名右侧切换任务，四个群工具固定在右上角。小墨和小绘各自显示最近两条正文，较深的一行是最新输出，右下角显示正在处理的文件或操作。停留几秒即可看到更新。
+[打开灵感周刊](prototypes/index.html#parallel)。直接在群名下方切换任务，四个群工具固定在右上角。小墨和小绘各自显示最近两条正文，较深的一行是最新输出，右下角显示正在处理的文件或操作。停留几秒即可看到更新。
 
 点击小墨的正文，在[右侧成员对话](prototypes/index.html#group/weekly/chat/story/r0a0)查看完整内容。可以直接问「写到哪了？」，中间输入框的草稿会保留。向上阅读时，点「回到最新」继续跟随输出。
 
-![群名和任务同排，右上角四个群工具常驻，右栏显示小墨的对话](previews/member-chat.png)
+![群名后显示伙伴人数，任务标签在下一行，右上角四个群工具常驻，右栏显示小墨的对话](previews/member-chat.png)
 
 右上角可以随时切换「目标」「全部任务」「工作区」「群资料」。打开[群工作区](prototypes/index.html#group/weekly/files)会直接看到文件、变更、Git、浏览器。再点一次选中的工具就能收起右栏。成员对话、报告等详情仍可返回上一级。
 
@@ -50,15 +73,15 @@
 
 从「全部功能 → 归档」可以恢复群聊或群内任务。回看和续聊都从群内的「全部任务」进入。删除需要确认，演示只影响本次打开的示例数据。
 
-## 一行放下群名和任务
+## 群名下方切换任务
 
 在[灵感周刊](prototypes/index.html#parallel)里选择「＋ 新任务」，试发下面这句话。
 
 > 我想把这段时间和几家独立书店的访谈放在一起，准备一份下周的采访提纲，重点是三位创作者的分工。
 
-示例中群名仍为「灵感周刊」，新页签显示「采访提纲」。原文留在对话里。任务多时可以横向滚动，或在「全部任务」中选择。
+示例中群名仍为「灵感周刊」，新页签显示「采访提纲」。原文留在对话里。横向拖动标签栏可以浏览其他任务。点右侧下拉箭头可以查看本群的任务和状态，长列表支持按标题搜索。群名后显示伙伴人数，点群名或人数可打开群资料。
 
-![长需求保留在对话中，顶部显示简短的任务标题](previews/short-titles.png)
+![群名下方并排显示四个任务，右侧下拉列表标出当前的采访提纲和其他任务的状态](previews/short-titles.png)
 
 ## 直接和执行中的成员聊
 
@@ -99,7 +122,7 @@
 
 ## 一个群可以同时做两件事
 
-[打开灵感周刊的并行演示](prototypes/index.html#parallel)。左栏仍然只有一个「灵感周刊」，显示「2 项进行中」。群名右侧有「第 07 期 · AI 协作」和「订阅页文案」两条对话，点名字就能切换。右侧目标、成员进度和输入草稿随对话切换。
+[打开灵感周刊的并行演示](prototypes/index.html#parallel)。左栏仍然只有一个「灵感周刊」，显示「2 项进行中」。群名下方有「第 07 期 · AI 协作」和「订阅页文案」两条对话，点名字就能切换。右侧目标、成员进度和输入草稿随对话切换。
 
 看右侧「目标」下的分工图。小墨和小绘并排，分别写稿、画封面。顺着连线往下看，小播准备排期。点击头像所在的节点可以查看个人分工。展开右侧气泡中的「分工依据」，可以看到为什么两人能同时动手，以及何时可以排期。
 

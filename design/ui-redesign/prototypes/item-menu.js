@@ -1,4 +1,4 @@
-/* global $, button, closeModal, displayTitles, drafts, esc, filter:writable, flowKey, groupId, groupRoute,
+/* global mailUI, $, button, closeModal, displayTitles, drafts, esc, filter:writable, flowKey, groupId, groupRoute,
    groups, icon, modal, namedGroup, navigate, orders, pill, positions, proposals, refineTitles, render,
    routineForm, routines, selected, tasks, timeline, titleRequests, toast, uniqueTaskTitle */
 /* exported itemAction, moreButton, saveTitle, showItemMenu */
@@ -30,7 +30,7 @@ function showItemMenu(trigger) {
   const [, kind, id] = trigger.dataset.do.split(':');
   const key = kind + ':' + id;
   itemMenu.setAttribute('aria-label', trigger.getAttribute('aria-label'));
-  itemMenu.innerHTML = [
+  itemMenu.innerHTML = kind === 'task' && tasks[id]?.mail ? mailUI.menu(tasks[id]) : [
     ['edit', 'PencilSimple', '编辑'],
     ['scheduleItem', 'ClockClockwise', '定时任务'],
     ['archiveItem', 'Archive', '归档'],

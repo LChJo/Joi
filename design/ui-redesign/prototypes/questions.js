@@ -1,4 +1,4 @@
-/* global $, availableModel, badge, button, context, deliver, esc, face, flowKey, flowRoute, fromAgent,
+/* global mailUI, $, availableModel, badge, button, context, deliver, esc, face, flowKey, flowRoute, fromAgent,
    groups, mine, msg, navigate, nextId, positions, proposals, render, requestModel, selected,
    settleMessages, startJob, tasks, timeline, touch */
 /* exported answerJoi, editQuestion, focusQuestion, joiQuestion, locateQuestion, questionDemo,
@@ -129,6 +129,7 @@ function answerJoi(id, version) {
   const answer = [q.choice, q.draft.trim()].filter(Boolean).join(' · ');
   if (!answer) return;
   if (!availableModel()) return requestModel();
+  if (context !== 'joi') mailUI.keep(selected);
   q.answer = answer;
   msg(context, { ...mine(answer), ref: '回答 Joi · ' + q.topic });
   if (context === 'joi') {

@@ -1,9 +1,9 @@
-/* global badge, button, cover, decisionNote, deliveryTextBlock, discussionLog, discussionSlot, drawer,
+/* global mailUI, badge, button, cover, decisionNote, deliveryTextBlock, discussionLog, discussionSlot, drawer,
    esc, face, fromAgent, go, groupRoute, groups, icon, joiArt, list, liveActivity, livePreview,
    memberChat, memberChatRoute, memberHeading, memberRoute, mine, moreButton, msg, page, panel, people,
    pill, primary, receiptHead, render, row, settleMessages, states, taskRoute, tasks, teamFaces,
    timeline, touch */
-/* exported agentCard, agentTasks, assignmentDetail, bookExample, complete, completionMessage, flowBar,
+/* exported bindFlowBar, agentCard, agentTasks, assignmentDetail, bookExample, complete, completionMessage, flowBar,
    flowHint, followUpMember, hideGoals, selectFlow, selected, sendChoices, showReportHistory, startJob,
    weeklyExample, wideGoals */
 
@@ -47,19 +47,102 @@ function agentTasks(id, group) {
   });
 }
 function flowBar(t) {
-  const choices = list(t.group).filter((x) => x === t || x.state !== 'done');
-  return `<div class="flow-bar"><nav class="flow-tabs" aria-label="任务对话">
-   ${choices
-     .map(
-       (
-         x,
-       ) => `<div class="flow-item"><button class="flow-tab" data-do="go:${flowRoute(x)}" title="${esc(x.title)} · ${states[x.state]}" ${x === t ? 'aria-current="page"' : ''}>
-     <span class="flow-dot ${x.state}" aria-label="${states[x.state]}"></span><span>${esc(x.title)}</span>
-   </button>${moreButton('task', x.id)}</div>`,
-     )
-     .join('')}</nav>
-   </div>`;
+  const choices = list(t.group);
+  const long = choices.length >= 8;
+  const tabs = choices.map((x) => `<div class="flow-item">
+    <button class="flow-tab" role="tab" data-do="go:${flowRoute(x)}" title="${esc(x.title)} · ${states[x.state]}"
+      aria-selected="${x === t}" ${x === t ? 'aria-current="page"' : ''}>
+      <span class="flow-dot ${x.state}" aria-label="${states[x.state]}"></span>${x.mail ? icon('EnvelopeSimple') : ''}<span>${esc(x.title)}</span>
+    </button>${moreButton('task', x.id)}</div>`).join('');
+  const picker = choices.length > 1 ? `<div class="task-switcher">
+    <button class="switch-task" type="button" title="切换任务" aria-label="切换任务" aria-haspopup="listbox"
+      aria-expanded="false" aria-controls="task-options">${icon('CaretDown')}</button>
+    <div class="task-popover" hidden>
+      ${long ? `<label class="task-filter">${icon('MagnifyingGlass')}<input type="search" placeholder="搜索任务" aria-label="搜索任务"></label>` : ''}
+      <div id="task-options" class="task-options" role="listbox" aria-label="任务对话">
+        ${choices.map(x => `<button type="button" role="option" aria-selected="${x === t}" data-do="go:${flowRoute(x)}">
+          <span class="flow-dot ${x.state}"></span>
+          <span class="option-title" title="${esc(x.title)}">${x.mail ? icon('EnvelopeSimple') : ''}<span>${esc(x.title)}</span></span><small>${states[x.state]}</small>${x === t ? icon('Check') : ''}
+        </button>`).join('')}
+      </div>
+      <p role="status" hidden>没有找到任务</p>
+    </div>
+  </div>` : '';
+  return `<div class="flow-bar"><nav class="flow-tabs${long ? ' long' : ''}" role="tablist" aria-label="任务对话">${tabs}</nav>${picker}</div>`;
 }
+function bindFlowBar() {
+  const strip = document.querySelector('.flow-tabs');
+  const toggle = document.querySelector('.switch-task');
+  if (!strip || !toggle) return;
+  let drag, moved = false;
+  strip.onpointerdown = (event) => {
+    moved = false;
+    if (event.button || !event.isPrimary || event.pointerType === 'touch' || strip.scrollWidth <= strip.clientWidth) return;
+    (event.target.closest('button') || strip).setPointerCapture(event.pointerId);
+    drag = { x: event.clientX, left: strip.scrollLeft };
+  };
+  strip.onpointermove = (event) => {
+    if (!drag) return;
+    const delta = event.clientX - drag.x;
+    if (!moved && Math.abs(delta) < 4) return;
+    moved = true;
+    strip.dataset.panning = 'true';
+    strip.scrollLeft = drag.left - delta;
+  };
+  strip.onlostpointercapture = () => {
+    drag = null;
+    delete strip.dataset.panning;
+  };
+  strip.onclick = (event) => {
+    if (moved && event.detail) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  const picker = toggle.parentElement;
+  const popover = picker.querySelector('.task-popover');
+  const search = popover.querySelector('input');
+  const options = [...popover.querySelectorAll('[role=option]')];
+  const active = options.find(row => row.getAttribute('aria-selected') === 'true');
+  const filter = () => {
+    const query = search?.value.trim().toLocaleLowerCase() || '';
+    for (const option of options) option.hidden = !option.querySelector('.option-title').textContent.toLocaleLowerCase().includes(query);
+    popover.querySelector('p').hidden = options.some(option => !option.hidden);
+  };
+  if (search) search.oninput = filter;
+  toggle.onclick = () => {
+    popover.hidden = !popover.hidden;
+    toggle.setAttribute('aria-expanded', String(!popover.hidden));
+    if (popover.hidden) return;
+    if (search) search.value = '';
+    filter();
+    (search || active).focus({ preventScroll: true });
+    active.scrollIntoView({ block: 'nearest' });
+  };
+  picker.onkeydown = (event) => {
+    if (popover.hidden || event.isComposing) return;
+    const shown = options.filter(row => !row.hidden);
+    const index = shown.indexOf(event.target);
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      toggle.click();
+      toggle.focus();
+    } else if (event.key === 'Enter' && event.target === search) {
+      shown[0]?.click();
+    } else if (event.key === 'ArrowDown') {
+      shown[index + 1]?.focus();
+    } else if (event.key === 'ArrowUp') {
+      (index === 0 ? search : shown.at(index === -1 ? -1 : index - 1))?.focus();
+    } else return;
+    event.preventDefault();
+  };
+}
+function dismissTaskPicker(event) {
+  const toggle = document.querySelector('.switch-task[aria-expanded="true"]');
+  if (toggle && !toggle.parentElement.contains(event.target)) toggle.click();
+}
+document.addEventListener('pointerdown', dismissTaskPicker, true);
+document.addEventListener('focusin', dismissTaskPicker, true);
 function sendChoices(t, d) {
   if (!t) return '<small class="first-task">发起新任务</small>';
   const choice = (key, label, active, title) =>
@@ -93,6 +176,7 @@ function beginWork(t, work) {
   t.work = work;
   work.forEach((w, i) => {
     w.request ??= t.roundRequest || t.request;
+    if (t.mailContext?.length) w.mailContext = t.mailContext.slice();
     w.delegated = !!t.fromJoi && !t.history.length;
     w.id = 'r' + t.history.length + 'a' + i;
     if (t.state === 'done') w.done = true;
@@ -113,8 +197,9 @@ function createTask(id, group, owner, title, state, summary, extra = {}) {
   title = uniqueTaskTitle(group, title);
   const t = (tasks[id] = { id, group, owner, title, state, summary, history: [], notes: [], ...extra });
   const key = flowKey(t);
-  if (!groups[group].selected && timeline[group]?.length) {
+  if (!t.mail && !groups[group].selected && timeline[group]?.length) {
     timeline[key] = timeline[group];
+    mailUI.attach(t, timeline[key]);
     delete timeline[group];
   }
   if (t.request) {
@@ -123,7 +208,7 @@ function createTask(id, group, owner, title, state, summary, extra = {}) {
       t.fromJoi
         ? {
             by: 'joi',
-            role: '代你发起',
+            role: t.mail ? '邮件任务' : '代你发起',
             text: t.request,
             decision: t.arrangement ? { label: '分工依据', text: t.arrangement } : null,
           }
@@ -284,6 +369,7 @@ function fileRow(action, name, origin) {
   );
 }
 function completionMessage(t, version) {
+  if (t.mail?.hidden) return '';
   const item = t.history[version] || (version === t.history.length && t.state === 'done' ? t : null);
   if (!item) return '';
   const detail = item.evidence ? decisionNote({ label: '判断依据', text: item.evidence }) : '';
@@ -362,6 +448,7 @@ function goalOverview(t) {
   return `<div class="drawer-body goal-body" aria-label="当前目标">
     <section class="goal-summary">${taskStatus(t)}<h2>${esc(t.title)}</h2><p>${esc(done && t.objective ? t.objective : t.summary)}</p></section>
     ${workPlan(t)}
+    ${mailUI.contextSection(t)}
     ${done ? `<div class="actions">${primary('go:' + groupRoute(t.group, 'report/' + t.id), '查看报告')}</div>` : ''}
     ${t.state === 'wait' ? `<div class="actions">${answerChoices(t)}</div>` : ''}
     ${['failed', 'stopped'].includes(t.state) ? primary('resume:' + t.id, t.state === 'failed' ? '重试此任务' : '恢复任务') : ''}

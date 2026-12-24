@@ -7,7 +7,14 @@
 const panelWidths = new Map();
 function panelBounds(id, initialLayout = false) {
   const wide = wideGoals.matches;
-  const viewport = document.documentElement.clientWidth;
+  const viewport = id.startsWith('mail-') ? $('#mail-desk').clientWidth : document.documentElement.clientWidth;
+  if (id === 'mail-nav') {
+    return { min: 204, max: Math.max(204, Math.min(360, viewport - 710)), initial: Math.min(256, viewport * 0.177) };
+  }
+  if (id === 'mail-list') {
+    const nav = viewport > 980 ? $('#mail-nav').offsetWidth : 0;
+    return { min: 276, max: Math.max(276, viewport - nav - 386), initial: Math.min(392, viewport * 0.27) };
+  }
   if (id === 'settings-nav') {
     return { min: 188, max: Math.max(188, $('.settings').clientWidth - 444), initial: 218 };
   }
@@ -56,13 +63,13 @@ function sizePanel(handle, requested, initialLayout = false) {
 function syncPanels() {
   const handles = document.querySelectorAll('.split-handle');
   for (const handle of handles) sizePanel(handle, undefined, true);
-  if (handles.length === 2) handles[0].setAttribute('aria-valuemax', panelBounds('rail').max);
+  if ($('#rail') && $('#drawer')) $('#rail > .split-handle').setAttribute('aria-valuemax', panelBounds('rail').max);
 }
 function enablePanels() {
-  const panels = { rail: '聊天列表', drawer: '右侧信息栏', 'settings-nav': '设置导航', 'journey-art': '引导插画' };
+  const panels = { 'mail-nav': '邮箱导航', 'mail-list': '邮件列表', rail: '聊天列表', drawer: '右侧信息栏', 'settings-nav': '设置导航', 'journey-art': '引导插画' };
   for (const [id, label] of Object.entries(panels)) {
     const host = document.getElementById(id);
-    if (!host) continue;
+    if (!host || host.querySelector(':scope > .split-handle')) continue;
     const handle = document.createElement('div');
     handle.className = 'split-handle';
     handle.tabIndex = 0;
@@ -78,6 +85,7 @@ function enablePanels() {
       const stream = $('#stream');
       const atEnd = stream && stream.scrollHeight - stream.scrollTop - stream.clientHeight < 2;
       sizePanel(handle, width);
+      if (id === 'mail-nav') sizePanel($('#mail-list .split-handle'));
       const other = $(id === 'drawer' ? '#rail .split-handle' : '#drawer .split-handle');
       if (other) other.setAttribute('aria-valuemax', panelBounds(other.getAttribute('aria-controls')).max);
       if (stream) {

@@ -1,4 +1,4 @@
-/* global $, availableModel, button, closeModal, context, current, device:writable, drafts, esc, face, filter:writable,
+/* global mailUI, $, availableModel, button, closeModal, context, current, device:writable, drafts, esc, face, filter:writable,
    focusText, groups, ib, icon, installDefaults, joiArt, keys, modal, modelSource, navigate, offline:writable,
    options, orders, page, panel, people, pill, positions, primary, proposals, render, routines,
    sampleMessage, scenes, showExamples, signature, skillSet:writable, sources:writable, starterAgents, tasks, teamFaces,
@@ -68,6 +68,7 @@ function enterHome(connected, example = false) {
     for (const table of [tasks, groups, drafts, timeline, proposals, positions]) {
       for (const key of keys(table)) delete table[key];
     }
+    mailUI.reset();
     timeline.joi = [];
     orders.length = routines.length = 0;
     sources = connected ? [modelSource(journey.provider)] : [];
