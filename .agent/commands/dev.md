@@ -62,3 +62,28 @@ npm run app:run
 ```
 
 该命令先执行完整生产构建，再用 Electron 启动本地应用。成功标准是构建退出码为 `0`，Electron 进程正常启动且没有启动期错误。
+
+## 调试已安装的正式版
+
+先从托盘退出正在运行的 Joi，再运行以下命令。
+
+```powershell
+npm run release:debug
+```
+
+命令直接启动安装目录中的 Joi，使用正式数据。Windows 默认查找当前用户的标准安装位置。其他安装位置或本地打包产物可以用 `--exe` 指定主程序。启动器不编译、不启动 Vite，也不会切换已安装版本。
+
+```powershell
+npm run release:debug -- --exe ".\release-joi\win-unpacked\joi.exe" --port 9222
+```
+
+调试端口只监听本机。省略 `--port` 时自动分配端口。复制终端输出的 HTTP 地址，用项目中的 Playwright 连接现有窗口。下面的示例只检查界面是否加载，将示例端口替换为实际端口。
+
+```powershell
+$env:JOI_CDP = "http://127.0.0.1:9222"
+node --input-type=module -e "import { chromium } from '@playwright/test'; const browser = await chromium.connectOverCDP(process.env.JOI_CDP, { noDefaults: true }); try { const page = browser.contexts()[0].pages()[0]; await page.locator('#root > *').first().waitFor(); console.log('Joi ready'); } finally { await browser.close(); }"
+```
+
+仅在可信本机环境开启调试。连接方可以操作当前登录的窗口。关闭窗口会隐藏到托盘，从托盘退出 Joi 才会关闭调试端口。下次正常启动不启用调试。
+
+自动化回归必须在独立终端设置 `$env:JOI_TEST = "1"` 后再运行命令，确认输出为 `temporary test profile`。这会让正式程序使用一次性数据目录。真实会话诊断时避免导出消息、凭据或包含这些数据的跟踪文件。

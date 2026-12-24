@@ -13,6 +13,7 @@
     "prebuild:prod": "npm run i18n:check",
     "dev": "npm run build:electron && concurrently -k -s first \"vite --host 127.0.0.1\" \"tsc -p tsconfig.electron.json --watch --preserveWatchOutput\" \"node scripts/launch-dev-electron.mjs\"",
     "start": "npm run dev",
+    "release:debug": "node scripts/launch-release-debug.mjs",
     "browser:install": "node node_modules/agent-browser/bin/agent-browser.js install",
     "app:run": "npm run build:prod && electron .",
     "assets:icons": "electron scripts/render-app-icon.cjs",
