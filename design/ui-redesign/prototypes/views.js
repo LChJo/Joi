@@ -13,7 +13,7 @@
 const taskRow = (t) =>
   row(
     t.assignment ? jobRoute(t, t.assignment) : flowRoute(t),
-    esc(t.title),
+    (t.mail ? '邮件 · ' : '') + esc(t.title),
     esc(groups[t.group].name + ' · ' + (t.assignment ? t.assignment.title : taskCredit(t))),
     t.assignment ? face(t.assignment.agent, 29) : taskFaces(t, 27),
     taskStatus(t),
@@ -35,13 +35,19 @@ function report(t) {
       '完成报告',
       blank('暂时找不到这份报告', '可以回到任务对话查看已有结果。', pill('go:' + flowRoute(t), '查看任务')),
     );
+  const recent = versions.slice(-99).reverse();
+  const picker = recent.length > 1
+    ? `<div class="tabs report-versions" role="group" aria-label="完成报告">${recent.map((_, offset) => {
+        const n = versions.length - 1 - offset;
+        return `<button type="button" data-do="go:${esc(reportRoute(t, n))}" class="${n === i ? 'selected' : ''}" aria-pressed="${n === i}">v${n + 1}</button>`;
+      }).join('')}</div>`
+    : '';
   return drawer(
     '完成报告',
-    `<small>${esc(groups[t.group].name)} · 版本 ${i + 1}</small><h2>${esc(t.title)}</h2>
+    `${picker}<small>${esc(groups[t.group].name)} · 版本 ${i + 1}</small><h2>${esc(t.title)}</h2>
     ${item.art ? cover('big') : ''}<h3>完整结论</h3><p class="conclusion">${esc(item.body || item.summary)}</p>
     <h3>交付文件</h3>${fileRow('preview:' + t.id + ':' + i, item.file || '结果摘要.md')}
     <h3>成员分工</h3>${item.work.map((job) => row(jobRoute(t, job), esc(job.title), esc(people[job.agent][0]), face(job.agent, 30))).join('')}
-    ${versions.map((v, n) => (n === i ? '' : row(reportRoute(t, n), '版本 ' + (n + 1), esc(v.file), icon('ClockCounterClockwise')))).join('')}
     <div class="actions">${t.archive ? primary('restore:' + t.id, '恢复到群聊') : pill('go:' + flowRoute(t), onJoi ? '进入任务对话' : '回到对话')}${pill('export:' + t.id, '导出报告')}</div>`,
     onJoi ? '' : taskRoute(t),
   );
@@ -339,6 +345,7 @@ function guide() {
       ['ask-home', '首页 · Joi 提问', '确认采访对象，再交给灵感周刊'],
       ['ask-group', '群聊 · Joi 提问', '确认发布范围，让小播接手'],
       ['new', '新建群聊', '说说目录和要做的事，Joi 帮你组群'],
+      ['mail/weekly', '群聊邮箱', '合并两封、并发一项、暂缓一封，试试临时任务的隐藏与重开'],
       ['group/weekly', '灵感周刊', '查看小墨、小绘的进度和准备中的小播'],
       ['group/book', '读书会 · 查看成果', '查看三位成员的分工，直接发送下一轮需求'],
       ['parallel', '同群两项并行', '切换两条对话，试试续聊和新任务'],
@@ -369,7 +376,7 @@ function guide() {
             tasks.survey?.history.length ||
             groups.research?.archive ||
             tasks.survey?.archive)) ||
-        (journey.fresh && (k === 'parallel' || k.startsWith('group/'))) ||
+        (journey.fresh && (k === 'parallel' || k === 'mail/weekly' || k.startsWith('group/'))) ||
         (k === 'fold' && (journey.fresh || !tasks.mobile || tasks.mobile?.notes.length || groups.site?.archive))
           ? button(
               'demoRestore:' + k,

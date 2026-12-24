@@ -1,4 +1,4 @@
-/* global $, activeChat, addressedWork, button, context, drafts, esc, flowKey, followUpMember, fromAgent,
+/* global $, mailUI, activeChat, addressedWork, button, context, drafts, esc, flowKey, followUpMember, fromAgent,
    groupId, icon, jobText, message, mine, msg, people, recordMemberNote, refreshMemberChat, reopenGoal,
    selected, tasks, touch */
 /* exported resumeMessages, settleMessages, showFoldSample, toggleDiscussion */
@@ -30,6 +30,7 @@ function recordExchange(t, entry, at) {
   return exchange;
 }
 function recordAnswer(t, choice) {
+  mailUI.keep(t);
   const question = t.summary;
   const text = t.choices[choice];
   t.state = 'running';
@@ -38,6 +39,7 @@ function recordAnswer(t, choice) {
   recordExchange(t, { kind: '回答', question, text });
 }
 function recordSupplement(t, text, at) {
+  mailUI.keep(t);
   const note = (at ? '@' + people[at][0] + '&emsp;' : '') + text;
   if (t.state === 'done') {
     msg(flowKey(t), mine(note));

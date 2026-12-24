@@ -1,14 +1,14 @@
 /* global activeChat, addressedWork, agentCard, answerJoi, askedForGroup, availableModel, bookExample,
    closeItemMenu, complete, completionMessage, connectionNote, createFromChat, createTask, createdLink,
    deskTabs, discussionSlot, displayTitles, drawerContent, editQuestion, enablePanels, enterHome,
-   exchangeBubbles, firstHome, flowBar, flowHint, flowKey, flowRoute, focusQuestion, foldDiscussion,
+   exchangeBubbles, firstHome, bindFlowBar, flowBar, flowHint, flowKey, flowRoute, focusQuestion, foldDiscussion,
    fullPage, goLatest, goalOverview, groupComposer, groupOpening, groupOption, hideGoals:writable, icons,
    itemAction, joiArt, joiQuestion, journey, journeyAction, locateQuestion, moreButton, offerDispatch,
    pendingHomeQuestion, people, questionDemo, questionRow, recordAnswer, recordSupplement, refineTitles,
    requestModel, resumeMessages, sceneDispatch, scenes, selectFlow, selected:writable, sendChoices, sendMember,
    showFoldSample, showItemMenu, showReportHistory, startJob, submitGroup, submitView, surveyAction,
    syncDiscussions, syncJourney, syncOutputs, taskCredit, taskFaces, taskRow, taskStatus,
-   toggleDiscussion, validGroupEntry, weeklyExample, wideGoals */
+   toggleDiscussion, validGroupEntry, weeklyExample, wideGoals, mailUI */
 /* exported badge, cover, options */
 
 'use strict';
@@ -138,7 +138,7 @@ let timer;
 const orders = keys(groups);
 const draft = () => (drafts[context] ??= { text: '', files: [], skills: [], model: '跟随群设置', agents: true });
 const list = (id) =>
-  Object.values(tasks).filter((t) => !t.archive && !groups[t.group].archive && (!id || t.group === id));
+  Object.values(tasks).filter((t) => !t.mail?.hidden && !t.archive && !groups[t.group].archive && (!id || t.group === id));
 const running = (id) => list(id).filter((t) => t.state === 'running');
 const waiting = (id) => list(id).filter((t) => ['wait', 'failed'].includes(t.state));
 const groupRoute = (g, tail = '') => 'group/' + g + (tail ? '/' + tail : '');
@@ -151,9 +151,9 @@ function face(id, size = 36, state = 'idle') {
   if (!p) return icon('UsersThree');
   return `<span class="face ${p[4] || id} ${state}" style="--size:${size}px" aria-hidden="true"><i class="shape"></i><i class="eyes"></i><i class="prop"></i></span>`;
 }
-function cluster(g, size = 42) {
+function cluster(g, size = 42, working = false) {
   const members = groups[g].members.slice(0, 3);
-  return `<span class="cluster count${members.length}" style="--side:${size}px" aria-hidden="true">${members.length ? members.map((id) => face(id, Math.round(size * (members.length === 1 ? 0.8 : members.length === 2 ? 0.66 : 0.57)))).join('') : icon('UsersThree')}${members.length === 1 ? `<i>${icon('UsersThree')}</i>` : ''}</span>`;
+  return `<span class="cluster count${members.length}"${working ? ' data-working="true"' : ''} style="--side:${size}px" aria-hidden="true">${members.length ? members.map((id) => face(id, Math.round(size * (members.length === 1 ? 0.8 : members.length === 2 ? 0.66 : 0.57)))).join('') : icon('UsersThree')}${members.length === 1 ? `<i>${icon('UsersThree')}</i>` : ''}</span>`;
 }
 function badge(s) {
   const i = {
@@ -215,7 +215,7 @@ function activityPanel() {
     active = running();
   const completed = timeline.joi.flatMap((message) => {
     const t = tasks[message.report];
-    return t?.state === 'done' && !t.archive && !groups[t.group].archive && message.version === t.history.length
+    return t?.state === 'done' && !t.mail?.hidden && !t.archive && !groups[t.group].archive && message.version === t.history.length
       ? [t]
       : [];
   });
@@ -268,9 +268,9 @@ function groupRows() {
                     : '还没有消息';
         return `<div class="group-item">${go(
           groupRoute(id),
-          `${cluster(id)}<span class="grow"><span class="line"><strong>${esc(g.name)}</strong><time>${g.time}</time></span><small>${sub}</small></span>`,
+          `${cluster(id, 42, r.length > 0)}<span class="grow"><span class="line"><strong>${esc(g.name)}</strong><time>${g.time}</time></span><small>${sub}</small></span>`,
           'group ' + (id === groupId ? 'selected' : ''),
-        )}${moreButton('group', id)}</div>`;
+        )}${mailUI.shortcut(id)}${moreButton('group', id)}</div>`;
       })
       .join('') ||
     (filter
@@ -306,9 +306,9 @@ function header(open) {
           showingActivity ? '定位待处理任务' : '展开全部动态',
         );
   return `<header>${ib('rail', 'List', '聊天列表', 'mobile')}${title}
-    ${selected ? flowBar(selected) : '<span class="spacer"></span>'}
+    <span class="spacer"></span>
     ${!g ? shortcut : ''}
-    ${tools}</header>`;
+    ${tools}${mailUI.entry(groupId || 'joi')}</header>${g && selected ? flowBar(selected) : ''}`;
 }
 function cover(size = '') {
   return `<span role="img" aria-label="灵感周刊第 07 期，协作的乐趣" class="cover ${size}"><span>灵感周刊&emsp;/&emsp;07</span><b>协作的乐趣</b><i>${face('lime', 52)}${face('tangerine', 56)}${face('blue', 55)}</i></span>`;
@@ -361,12 +361,14 @@ function receipt(ids) {
       .join('')}</div>`;
 }
 function message(m) {
+  if (m.outgoingMail) return mailUI.mini(m.outgoingMail);
   if (m.question) return joiQuestion(m.question);
   if (m.exchange) return exchangeBubbles(m.exchange);
   if (m.created) return createdLink(m.created);
   if (m.report) return completionMessage(tasks[m.report], m.version);
   if (m.task) return agentCard(tasks[m.task], m.job);
   if (m.event) return `<div class="event">${esc(m.event)}</div>`;
+  if (m.by === 'me' && !/[^\s\p{Default_Ignorable_Code_Point}]/u.test(m.text || '')) return '';
   if (m.by === 'me')
     return `<div class="mine"><div class="bubble">${m.ref ? `<small>${esc(m.ref)}</small>` : ''}${esc(m.text)}</div></div>`;
   const why = m.receipt?.length === 1 && tasks[m.receipt[0]].arrangement;
@@ -389,14 +391,14 @@ function stream() {
     : '';
   return `<section id="stream" aria-label="消息"><div class="thread">${
     items
-      ? `<div class="stamp">${journey.fresh || selected?.id.startsWith('item') ? '刚刚' : page === 'joi' ? '更早' : '今天&emsp;14:20'}</div>${items}`
+      ? `<div class="stamp">${selected?.mail ? mailUI.time(selected.mail.sources[0]) : journey.fresh || selected?.id.startsWith('item') ? '刚刚' : page === 'joi' ? '更早' : '今天&emsp;14:20'}</div>${items}`
       : blank(
           g ? '在这里开始聊吧' : '你好，我是 Joi',
           g ? '在群里直接说需求，也可以 @ 指定成员。' : '有问题就问我，需要协作时我来联系群里。',
           g ? pill('invite:' + groupId, '邀请伙伴') : pill('sample', '试试分发给群聊'),
         )
   }
-    ${notes}</div></section>${composer()}`;
+    ${notes}</div></section>${selected?.mail ? mailUI.taskBar(selected) : ''}${composer()}`;
 }
 function mentionTag(t, d) {
   const name = people[d.at][0];
@@ -418,15 +420,15 @@ function composer() {
   const d = draft(),
     g = groups[groupId];
   const mode = d.to ? '指定群聊' : d.direct ? '只和 Joi 聊' : 'Joi 自动判断';
-  const hint = g ? flowHint(selected, d, g) : '和 Joi 聊聊，或交给她安排…';
+  const hint = d.mailTo ? '写给「' + (groups[d.mailTo]?.name || '其他群聊') + '」的邮件…' : g ? flowHint(selected, d, g) : '和 Joi 聊聊，或交给她安排…';
   return `<footer>${connectionNote()}<div class="composer${g && d.newTask ? ' new-mode' : ''}">
     ${g && d.newTask ? `<div class="send-intent">${icon('ArrowsSplit')} 发送后新开对话，当前任务保持不变</div>` : ''}
-    ${d.to || d.at || d.files.length ? `<div class="attachments">${d.to ? pill('unroute', esc(groups[d.to].name) + icon('X')) : ''}${d.at ? mentionTag(selected, d) : ''}${d.files.map((f, i) => pill('unfile:' + i, esc(f) + icon('X'))).join('')}</div>` : ''}
+    ${d.to || d.at || d.mailTo || d.files.length ? `<div class="attachments">${d.to ? pill('unroute', esc(groups[d.to].name) + icon('X')) : ''}${d.at ? mentionTag(selected, d) : ''}${d.mailTo ? mailUI.tag(d.mailTo, selected) : ''}${d.files.map((f, i) => pill('unfile:' + i, esc(f) + icon('X'))).join('')}</div>` : ''}
     <textarea aria-label="输入消息" id="text" rows="1" placeholder="${esc(hint)}">${esc(d.text)}</textarea>
     <div class="line controls">${ib('attach', 'Paperclip', '添加附件')}<input type="file" hidden multiple id="file">
-      ${g ? ib('mention', 'At', '提及群成员') + ib('options', 'SlidersHorizontal', '本群对话设置') : ''}
-      ${g ? sendChoices(selected, d) : button('route', icon('UsersThree') + mode + icon('CaretDown'), 'mode')}
-      <span class="spacer"></span>${g && selected?.state === 'running' && !d.newTask ? ib('stop:' + selected.id, 'StopCircle', '停止此任务') : ''}${ib('send', 'ArrowUp', '发送消息', 'send')}</div>
+      ${g ? ib('mention', 'At', '提及伙伴或其他群聊') + ib('options', 'SlidersHorizontal', '本群对话设置') : ''}
+      ${d.mailTo ? '' : g ? sendChoices(selected, d) : button('route', icon('UsersThree') + mode + icon('CaretDown'), 'mode')}
+      <span class="spacer"></span>${g && selected?.state === 'running' && !d.mailTo && !d.newTask ? ib('stop:' + selected.id, 'StopCircle', '停止此任务') : ''}${ib('send', d.mailTo ? 'PaperPlaneTilt' : 'ArrowUp', d.mailTo ? '发送群邮件' : '发送消息', 'send')}</div>
     </div></footer>`;
 }
 
@@ -473,6 +475,13 @@ function send() {
   if (!text) {
     $('#text').focus();
     return toast('先写下这次的需求');
+  }
+  if (groupId && d.mailTo) {
+    if (!mailUI.request(groupId, selected, d, text)) return;
+    drafts[context] = { ...d, text: '', files: [], mailTo: null, newTask: false };
+    touch(groupId);
+    render(true);
+    return focusText();
   }
   if (!d.at && !d.to && !d.files.length && askedForGroup(text)) return createFromChat(d, text);
   if (!availableModel()) return requestModel();
@@ -655,7 +664,19 @@ function setOverlay() {
   rail.inert = overlay;
 }
 window.addEventListener('resize', setOverlay);
-function render(end = false) {
+function render(end = false, baseRoute) {
+  mailUI.sync();
+  const destination = baseRoute || location.hash.slice(1) || 'joi';
+  if (/^mail\/[a-z0-9/]+$/i.test(destination)) {
+    const parts = destination.split('/');
+    if (!$('#shell') || page === 'new') {
+      const owner = parts[1];
+      render(false, Object.hasOwn(groups, owner) && !groups[owner].archive ? groupRoute(owner) : 'joi');
+    }
+    closeItemMenu();
+    return mailUI.show(parts, route);
+  }
+  const mailFocus = mailUI.dismiss();
   const streamEl = $('#stream'),
     old = context,
     activityScroll = $('#activity-items')?.scrollTop || 0,
@@ -663,7 +684,7 @@ function render(end = false) {
   if (streamEl)
     positions[old] =
       streamEl.scrollHeight - streamEl.clientHeight - streamEl.scrollTop < 2 ? null : streamEl.scrollTop;
-  route = location.hash.slice(1) || 'joi';
+  route = destination;
   if (route === 'joi/activity') activityCollapsed = false;
   if (route === 'layers') route = 'group/book';
   if (route === 'welcome') {
@@ -688,9 +709,10 @@ function render(end = false) {
   if (page === 'group' && groups[groupId].archive) return navigate('archive/groups');
   if (page === 'group' && ['task', 'report', 'work', 'chat', 'flow', 'layer'].includes(panel)) {
     if (tasks[target]?.group !== groupId) return navigate(groupRoute(groupId));
+    if (tasks[target].mail?.hidden) return navigate(groupRoute(groupId));
     if (tasks[target].archive) return navigate('archive');
   }
-  if (page === 'joi' && groupId === 'report' && !Object.hasOwn(tasks, panel)) return navigate('joi');
+  if (page === 'joi' && groupId === 'report' && (!Object.hasOwn(tasks, panel) || tasks[panel].mail?.hidden)) return navigate('joi');
   if (page !== 'group') {
     groupId = null;
     panel = parts[1];
@@ -723,6 +745,7 @@ function render(end = false) {
   closeItemMenu();
   $('#app').innerHTML = body;
   enablePanels();
+  mailUI.clocks();
   syncJourney();
   document.title =
     (creating ? '新建群聊' : groupId ? groups[groupId].name : $('#app h1')?.textContent || '个人助理') +
@@ -732,9 +755,9 @@ function render(end = false) {
     $('#groups').scrollTop = railScroll;
     if ($('#activity-items')) $('#activity-items').scrollTop = activityScroll;
     resizeInput();
-    const tabs = $('.flow-tabs');
-    if (tabs) {
-      tabs.querySelector('[aria-current]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    bindFlowBar();
+    for (const tabs of document.querySelectorAll('.flow-tabs, .report-versions')) {
+      tabs.querySelector('[aria-current], [aria-pressed="true"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
       tabs.onwheel = (event) => {
         if (event.ctrlKey || event.shiftKey || event.deltaX || tabs.scrollWidth <= tabs.clientWidth) return;
         tabs.scrollLeft += event.deltaY;
@@ -750,6 +773,8 @@ function render(end = false) {
   syncDiscussions();
   syncOutputs();
   focusQuestion();
+  if (mailFocus) Array.from(document.querySelectorAll('#shell [data-do]'))
+    .find(el => el.dataset.do === mailFocus)?.focus({ preventScroll: true });
 }
 wideGoals.addEventListener('change', () => {
   if ((selected || page === 'joi') && !panel) render();
@@ -759,6 +784,8 @@ function action(command) {
     d = context ? draft() : {},
     t = tasks[b];
   switch (a) {
+    case 'mail':
+      return mailUI.act(b, c);
     case 'notesLeft':
     case 'notesRight':
     case 'notesSwitch':
@@ -849,19 +876,27 @@ function action(command) {
       return editDraft();
     case 'mention':
       return modal(
-        '提及群成员',
+        '提及伙伴或群聊',
         groups[groupId].members
           .map((id) => button('at:' + id, face(id) + esc(people[id][0]) + ' · ' + esc(people[id][1]), 'row'))
-          .join('') + pill('invite:' + groupId, '邀请伙伴'),
+          .join('') + pill('invite:' + groupId, '邀请伙伴') + mailUI.others(groupId),
       );
+    case 'mailTo':
+      d.at = null;
+      d.newTask = false;
+      d.mailTo = b;
+      return editDraft();
     case 'address':
+      d.mailTo = null;
       d.newTask = false;
       d.at = b;
       return editDraft();
     case 'at':
+      d.mailTo = null;
       d.at = b;
       return editDraft();
     case 'unmention':
+      d.mailTo = null;
       d.at = null;
       return editDraft();
     case 'mode':
@@ -902,6 +937,7 @@ function action(command) {
     case 'advance':
       return startJob(t);
     case 'complete':
+      if (t.mail && !t.mail.reply) return mailUI.act('finish', t.id);
       return complete(t);
     case 'reconnect':
       offline = false;
@@ -919,17 +955,24 @@ document.addEventListener('click', (e) => {
   }
   if (btn) action(btn.dataset.do);
 });
-// A prefix becomes an address only after a unique group member and a separator.
+// Resolve a typed mention only if the full name and separator identify one recipient.
 function readMention(field) {
-  if (!groupId || field.id !== 'text' || draft().at) return;
-  const match = field.value.match(/^[@＠]([^\s,，]+)[\s,，]+/u);
-  if (!match) return;
-  const ids = groups[groupId].members.filter((id) => people[id][0] === match[1]);
-  if (ids.length !== 1) return;
+  if (!groupId || field.id !== 'text' || draft().at || draft().mailTo) return;
+  const value = field.value;
+  if (!/^[@＠]/.test(value)) return;
+  const choices = [
+    ...groups[groupId].members.map(id => ({ id, label: people[id][0] })),
+    ...mailUI.otherIds(groupId).map(id => ({ id, label: groups[id].name, mail: true })),
+  ].filter(({ label }) => value.startsWith(label, 1) && /[\s,，]/u.test(value[label.length + 1] || ''));
+  if (choices.length !== 1) return;
+  const [recipient] = choices;
   const d = draft();
-  d.at = ids[0];
-  d.text = field.value.slice(match[0].length);
-  const caret = Math.max(0, field.selectionStart - match[0].length);
+  if (recipient.mail) {
+    d.mailTo = recipient.id;
+    d.newTask = false;
+  } else d.at = recipient.id;
+  d.text = value.slice(2 + recipient.label.length).trimStart();
+  const caret = Math.max(0, field.selectionStart - (value.length - d.text.length));
   render();
   const input = $('#text');
   input.focus();
@@ -968,6 +1011,7 @@ document.addEventListener('submit', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.isComposing || e.keyCode === 229) return;
+  if ($('#mail-window').open) return mailUI.keyboard(e);
   if (e.key === 'Escape' && $('#item-menu:popover-open')) return;
   if (e.key === 'Escape' && !$('#dialog').open) {
     if (drawerOpen) action('rail');
