@@ -56,6 +56,7 @@ describe("J38–J40 lark-cli binding", () => {
         line("  https://open.feishu.cn/page/cli?user_code=abc&lpv=1");
       } else {
         expect(args).toContain(profile);
+        expect(args).toContain("--recommend");
         expect(args).not.toContain("--device-code");
         line(
           JSON.stringify({
@@ -85,6 +86,31 @@ describe("J38–J40 lark-cli binding", () => {
       { stage: "checking", check: "bot" },
     ]);
   });
+  it("J37 preserves basic login if the CLI cannot initiate recommended scopes", async () => {
+    const profile = "joi_web_" + "b".repeat(32);
+    interact.mockReset().mockImplementation((args, _signal, line) => {
+      if (args.includes("--recommend")) return Promise.reject(new Error("unsupported"));
+      line(
+        JSON.stringify({
+          event: "device_authorization",
+          verification_uri_complete: "https://accounts.feishu.cn/activate?user_code=example",
+        }),
+      );
+      return Promise.resolve();
+    });
+    run.mockImplementation((args) => {
+      if (args.includes("list")) return Promise.resolve([{ name: profile, appId: bot.app }]);
+      if (args.includes("/open-apis/authen/v1/user_info"))
+        return Promise.resolve({ data: { name: "Name", open_id: "ou_user" } });
+      return Promise.resolve({ data: { bot: { open_id: bot.openId } } });
+    });
+    const result = await transport.authorize(new AbortController().signal, vi.fn(), { profile, created: vi.fn() });
+    expect(result.bot.profile).toBe(profile);
+    expect(interact).toHaveBeenCalledTimes(2);
+    expect(interact.mock.calls[1]?.[0]).toContain("contact:user.base:readonly");
+    expect(interact.mock.calls[1]?.[0]).not.toContain("--recommend");
+    expect(interact.mock.calls.flatMap(([args]) => args)).not.toContain("init");
+  });
   it("J37 refuses untrusted authorization links and clears only the temporary web profile", async () => {
     const notify = vi.fn();
     interact.mockReset().mockImplementation((args, _signal, line) => {
@@ -108,12 +134,14 @@ describe("J38–J40 lark-cli binding", () => {
     expect(interact).toHaveBeenCalledTimes(3);
   });
   it("J37 reads the raw top-level bot without requiring application directory access", async () => {
-    run.mockImplementation(args => {
+    run.mockImplementation((args) => {
       if (args.includes("list")) return Promise.resolve([{ name: bot.profile, appId: bot.app }]);
       if (!args.includes("/open-apis/bot/v3/info")) return Promise.reject(new Error("permission denied"));
-      return Promise.resolve(args[args.indexOf("--format") + 1] === "ndjson"
-        ? { code: 0, bot: { open_id: bot.openId, app_name: bot.name } }
-        : { ok: true, data: {} });
+      return Promise.resolve(
+        args[args.indexOf("--format") + 1] === "ndjson"
+          ? { code: 0, bot: { open_id: bot.openId, app_name: bot.name } }
+          : { ok: true, data: {} },
+      );
     });
     expect(await transport.inspect(bot.profile)).toMatchObject({ openId: bot.openId, name: bot.name });
     expect(run).toHaveBeenCalledTimes(2);
@@ -121,7 +149,8 @@ describe("J38–J40 lark-cli binding", () => {
   });
   it("J37 checks application metadata if the bot endpoint rejects a request or returns an invalid ID", async () => {
     for (const response of [{ code: 999, bot: { open_id: "ou_ignore" } }, { bot: { open_id: "cli_app" } }]) {
-      run.mockResolvedValueOnce([{ name: bot.profile, appId: bot.app }])
+      run
+        .mockResolvedValueOnce([{ name: bot.profile, appId: bot.app }])
         .mockResolvedValueOnce(response)
         .mockResolvedValueOnce({ data: { app: { app_name: bot.name, bot_info: { open_id: bot.openId } } } });
       expect(await transport.inspect(bot.profile)).toMatchObject({ openId: bot.openId, name: bot.name });
@@ -140,6 +169,64 @@ describe("J38–J40 lark-cli binding", () => {
     expect(channel.status).toHaveBeenLastCalledWith("ready");
     stop();
     expect(run.mock.calls.flatMap((call) => call[0])).not.toContain("use");
+  });
+  it("J37 checks tenant grants separately from user grants on the live version", async () => {
+    run.mockResolvedValueOnce({
+      data: {
+        items: [
+          { status: 0 },
+          {
+            status: 1,
+            publish_time: "1",
+            event_infos: [{ event_type: "im.message.receive_v1" }],
+            scopes: [
+              { scope: "im:message.p2p_msg:readonly", token_types: ["tenant"] },
+              { scope: "im:message:send_as_bot", token_types: ["user"] },
+            ],
+          },
+        ],
+      },
+    });
+    expect(await transport.check(bot)).toMatchObject({
+      published: true,
+      direct: true,
+      group: false,
+      send: false,
+      cards: false,
+      messages: true,
+      cardEvent: false,
+    });
+    expect(run.mock.calls[0]?.[0]).toContain("/open-apis/application/v6/applications/cli_one/app_versions");
+    run.mockRejectedValueOnce(new Error("metadata unavailable"));
+    expect(await transport.check(bot)).toEqual({});
+  });
+  it("J39 retries only the failed card listener and ignores stale callbacks", async () => {
+    const status = vi.fn(),
+      receive = vi.fn(),
+      stopMessage = vi.fn();
+    listen.mockReturnValueOnce(stopMessage);
+    const stop = transport.connect(bot, { status, receive });
+    await vi.waitFor(() => expect(listen).toHaveBeenCalledTimes(2));
+    vi.useFakeTimers();
+    try {
+      listen.mock.calls[0]?.[1].ready();
+      listen.mock.calls[1]?.[1].exit();
+      expect(status).toHaveBeenLastCalledWith("text");
+      await vi.advanceTimersByTimeAsync(120001);
+      expect(listen).toHaveBeenCalledTimes(3);
+      expect(listen.mock.calls[2]?.[0]).toContain("card.action.trigger");
+      expect(stopMessage).not.toHaveBeenCalled();
+      listen.mock.calls[2]?.[1].ready();
+      listen.mock.calls[1]?.[1].exit();
+      expect(status).toHaveBeenLastCalledWith("ready");
+      listen.mock.calls[2]?.[1].exit();
+      stop();
+      await vi.advanceTimersByTimeAsync(120001);
+      expect(listen).toHaveBeenCalledTimes(3);
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
   });
   it("J39 quotes the user's original message on both the compact acknowledgement and the final answer", async () => {
     const signal = new AbortController().signal;

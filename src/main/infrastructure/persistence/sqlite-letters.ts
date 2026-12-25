@@ -3,7 +3,7 @@ import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import type { CredentialVault } from "../../application/ports/a2a-ports.js";
 import type { JoiAttachmentService, PreparedAttachment } from "../artifacts/joi-attachment-service.js";
 import { mailFileId } from "./sqlite-mailbox-read.js";
-import type { LetterStore, LetterUpload } from "../../application/ports/letters.js";
+import { WRITER_SESSION_SECONDS, type LetterStore, type LetterUpload } from "../../application/ports/letters.js";
 import type { Clock } from "../../application/ports/runtime-store.js";
 import type {
   KeyAction,
@@ -105,9 +105,12 @@ export function acceptLetter(
   const request = source + ":" + requestId;
   const signatures = bundle?.files.map(({ dto, sha256 }) => [dto.filename, dto.mimeType, sha256]);
   const fingerprint = digest(JSON.stringify([to, subject, body, notify, ...(signatures?.length ? [signatures] : [])]));
-  const found = db.prepare("SELECT id,fingerprint FROM remote_letters WHERE key_id=? AND request_id=?").get(keyId, request);
+  const found = db
+    .prepare("SELECT id,fingerprint FROM remote_letters WHERE key_id=? AND request_id=?")
+    .get(keyId, request);
   if (found) {
-    if (found.fingerprint !== fingerprint) throw new DomainError("letter_conflict", "Request identifier already in use.");
+    if (found.fingerprint !== fingerprint)
+      throw new DomainError("letter_conflict", "Request identifier already in use.");
     return { id: String(found.id), state: "queued" as const };
   }
   if (notify && !account.webhook) throw new DomainError("letter_hook_missing", "No callback configured.");
@@ -141,7 +144,10 @@ export function acceptLetter(
     }
     bundle.linked = true;
   }
-  db.prepare("INSERT OR IGNORE INTO desktop_mail_checks(owner,next_at) VALUES(?,?)").run(to, shifted(now, MAIL_CHECK_MS));
+  db.prepare("INSERT OR IGNORE INTO desktop_mail_checks(owner,next_at) VALUES(?,?)").run(
+    to,
+    shifted(now, MAIL_CHECK_MS),
+  );
   return { id, state: "queued" as const };
 }
 
@@ -174,7 +180,7 @@ export class SqliteLetters implements LetterStore {
   }
   encryptedKey(id: string) {
     const encrypted = this.database.transaction(
-      db => db.prepare("SELECT key_secret FROM letter_keys WHERE id=? AND verifier IS NOT NULL").get(id)?.key_secret,
+      (db) => db.prepare("SELECT key_secret FROM letter_keys WHERE id=? AND verifier IS NOT NULL").get(id)?.key_secret,
       "deferred",
     );
     if (!(encrypted instanceof Uint8Array)) throw new DomainError("letter_copy_unavailable", "No protected copy.");
@@ -194,9 +200,12 @@ export class SqliteLetters implements LetterStore {
     this.#protecting.add(id);
     try {
       const encrypted = await this.#protect(secret);
-      if (encrypted) this.database.transaction(db => db.prepare(
-        "UPDATE letter_keys SET key_secret=? WHERE id=? AND verifier=? AND key_secret IS NULL",
-      ).run(encrypted, id, digest(secret)));
+      if (encrypted)
+        this.database.transaction((db) =>
+          db
+            .prepare("UPDATE letter_keys SET key_secret=? WHERE id=? AND verifier=? AND key_secret IS NULL")
+            .run(encrypted, id, digest(secret)),
+        );
     } finally {
       this.#protecting.delete(id);
     }
@@ -244,7 +253,9 @@ export class SqliteLetters implements LetterStore {
     });
   }
   #revoke(db: DatabaseSync, id: string) {
-    db.prepare("UPDATE letter_keys SET enabled=0,verifier=NULL,key_secret=NULL,webhook=NULL,hook_secret=NULL WHERE id=?").run(id);
+    db.prepare(
+      "UPDATE letter_keys SET enabled=0,verifier=NULL,key_secret=NULL,webhook=NULL,hook_secret=NULL WHERE id=?",
+    ).run(id);
     db.prepare(
       "UPDATE remote_letters SET hook_due=NULL,hook_version=NULL,hook_failed=0 WHERE key_id=? AND hook_version IS NOT NULL",
     ).run(id);
@@ -280,13 +291,52 @@ export class SqliteLetters implements LetterStore {
   authenticate(secret: string) {
     const now = this.#now();
     return this.database.transaction((db) => {
-      const row = db.prepare("SELECT id,used_at,key_secret IS NULL AS missing FROM letter_keys WHERE verifier=? AND enabled=1").get(digest(secret));
+      const row = db
+        .prepare("SELECT id,used_at,key_secret IS NULL AS missing FROM letter_keys WHERE verifier=? AND enabled=1")
+        .get(digest(secret));
       if (!row) return;
       const id = String(row.id);
       if (row.missing) void this.#remember(id, secret).catch(() => undefined);
       if (row.used_at !== now) db.prepare("UPDATE letter_keys SET used_at=? WHERE id=?").run(now, id);
       return id;
     }, "deferred");
+  }
+  startSession(keyId: string) {
+    const now = this.clock.now().getTime();
+    return this.database.transaction((db) => {
+      const row = db.prepare("SELECT tail FROM letter_keys WHERE id=? AND enabled AND verifier IS NOT NULL").get(keyId);
+      if (!row) throw stale();
+      db.prepare("DELETE FROM writer_sessions WHERE expires_at<=?").run(now);
+      const token = randomBytes(32).toString("base64url");
+      const id = randomUUID();
+      db.prepare("INSERT INTO writer_sessions(id,verifier,key_id,expires_at) VALUES(?,?,?,?)").run(
+        id,
+        digest(token),
+        keyId,
+        now + WRITER_SESSION_SECONDS * 1000,
+      );
+      return { id, token, tail: String(row.tail) };
+    });
+  }
+  session(id: string, token: string, renew = false) {
+    const now = this.clock.now().getTime();
+    return this.database.transaction((db) => {
+      const row = db
+        .prepare(
+          `SELECT s.key_id,k.tail FROM writer_sessions s JOIN letter_keys k ON k.id=s.key_id
+        WHERE s.id=? AND s.verifier=? AND s.expires_at>? AND k.enabled AND k.verifier IS NOT NULL`,
+        )
+        .get(id, digest(token), now);
+      if (!row) return;
+      if (renew) {
+        db.prepare("UPDATE writer_sessions SET expires_at=? WHERE id=?").run(now + WRITER_SESSION_SECONDS * 1000, id);
+        db.prepare("UPDATE letter_keys SET used_at=? WHERE id=?").run(this.#now(), String(row.key_id));
+      }
+      return { key: String(row.key_id), tail: String(row.tail) };
+    }, "deferred");
+  }
+  endSession(token: string) {
+    this.database.transaction((db) => db.prepare("DELETE FROM writer_sessions WHERE verifier=?").run(digest(token)));
   }
   active(keyId: string) {
     return this.database.transaction(
@@ -309,17 +359,18 @@ export class SqliteLetters implements LetterStore {
     let committed = false;
     try {
       for (const upload of uploads) files.push(await this.storage.prepare(upload));
-      const result = this.database.transaction(db =>
-        acceptLetter(db, keyId, requestId, letter, this.#now(), "api", undefined, bundle));
+      const result = this.database.transaction((db) =>
+        acceptLetter(db, keyId, requestId, letter, this.#now(), "api", undefined, bundle),
+      );
       committed = bundle.linked;
       return result;
     } finally {
       // An idempotent replay returns the original receipt without owning any staged bytes.
-      if (!committed) await Promise.all(files.map(file => file.discard()));
+      if (!committed) await Promise.all(files.map((file) => file.discard()));
     }
   }
   attachment(keyId: string, id: string, index: number) {
-    return this.database.transaction(db => {
+    return this.database.transaction((db) => {
       const receipt = db.prepare("SELECT 1 FROM remote_letters WHERE key_id=? AND id=?").get(keyId, id);
       return receipt && mailFileId(db, id, index);
     }, "deferred");
@@ -348,9 +399,13 @@ export class SqliteLetters implements LetterStore {
         )
         .get(keyId, id);
       if (!row) return;
-      const attachments = db.prepare(`SELECT a.filename,a.size FROM desktop_mail_files f
-        JOIN joi_attachments a USING(attachment_id) WHERE f.letter_id=? ORDER BY f.rowid`).all(id)
-        .map(file => ({ filename: letterText(String(file.filename)), size: Number(file.size) }));
+      const attachments = db
+        .prepare(
+          `SELECT a.filename,a.size FROM desktop_mail_files f
+        JOIN joi_attachments a USING(attachment_id) WHERE f.letter_id=? ORDER BY f.rowid`,
+        )
+        .all(id)
+        .map((file) => ({ filename: letterText(String(file.filename)), size: Number(file.size) }));
       return {
         ...summary(row),
         ...(attachments.length ? { attachments } : {}),

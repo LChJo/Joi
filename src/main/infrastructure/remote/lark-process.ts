@@ -1,3 +1,4 @@
+import type { RuntimeDiagnosticEventMap } from "../../application/ports/runtime-diagnostics.js";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
@@ -9,13 +10,25 @@ function executable() {
   if (path && isAbsolute(path)) return path;
   if (process.platform === "win32") {
     const npm =
-      process.env.APPDATA && join(process.env.APPDATA, "npm", "node_modules", "@larksuite", "cli", "bin", "lark-cli.exe");
+      process.env.APPDATA &&
+      join(process.env.APPDATA, "npm", "node_modules", "@larksuite", "cli", "bin", "lark-cli.exe");
     return npm && existsSync(npm) ? npm : "lark-cli.exe";
   }
   return "lark-cli";
 }
 export const managedProfile = (name: string) => /^joi_web_[0-9a-f]{32}$/u.test(name);
-export function larkProcess(root: string): CliRunner {
+type Failure = RuntimeDiagnosticEventMap["joi.feishu.failure"];
+function stageOf(args: string[]): Failure["stage"] {
+  if (args.includes("consume")) return args.includes("card.action.trigger") ? "cards" : "messages";
+  if (args.includes("init")) return "app";
+  if (args.includes("login")) return "login";
+  if (args.includes("/open-apis/authen/v1/user_info")) return "identity";
+  if (args.includes("/open-apis/bot/v3/info")) return "bot";
+  if (args.some((arg) => arg.startsWith("/open-apis/application/"))) return "metadata";
+  if (args.some((arg) => arg.startsWith("/open-apis/im/"))) return "delivery";
+  return "profile";
+}
+export function larkProcess(root: string, record?: (failure: Failure) => void): CliRunner {
   function start(args: string[], signal?: AbortSignal) {
     const env = { ...process.env };
     for (const key of Object.keys(env)) {
@@ -36,7 +49,28 @@ export function larkProcess(root: string): CliRunner {
       env.LARKSUITE_CLI_CONFIG_DIR = join(root, profile);
       env.LARK_CLI_NO_UPDATE_CHECK = "1";
     }
-    return spawn(executable(), args, { shell: false, windowsHide: true, env, ...(signal ? { signal } : {}) });
+    const child = spawn(executable(), args, { shell: false, windowsHide: true, env, ...(signal ? { signal } : {}) });
+    if (record) {
+      const diagnostic: Failure = { stage: stageOf(args), exit: -1 };
+      const capture = (line: string) => {
+        const code = /\b(?:code|api_code|error_code)\b["'\s:=]+([1-9]\d{3,9})\b/iu.exec(line)?.[1];
+        if (code) diagnostic.code = Number(code);
+        const scope = /\bim:message(?:\.p2p_msg:readonly|\.group_at_msg(?::readonly)?|:send_as_bot|:readonly)\b/u.exec(
+          line,
+        )?.[0];
+        if (scope) diagnostic.missing = scope;
+      };
+      createInterface({ input: child.stderr }).on("line", capture);
+      if (args.includes("api") || args.includes("login")) {
+        createInterface({ input: child.stdout }).on("line", (line) => {
+          if (/"ok"\s*:\s*false|"error"\s*:|"code"\s*:\s*[1-9]/u.test(line)) capture(line);
+        });
+      }
+      child.once("close", (code: number | null) => {
+        if (!signal?.aborted && code !== 0) record({ ...diagnostic, exit: code ?? -1 });
+      });
+    }
+    return child;
   }
   return {
     interact(args, signal, line) {

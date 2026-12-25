@@ -643,6 +643,26 @@ body {
 .letters .letter-actions,
 .letters .identity-row,
 .letters .bot-heading,
+.letters .bot-checks {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 6px 0;
+  border-radius: 12px;
+  background: var(--soft, #f5f7f6);
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.letters .bot-checks summary { cursor: pointer; font-weight: 600; }
+.letters .bot-checks > div, .letters .bot-checks footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  margin-top: 9px;
+}
+.letters .bot-checks [data-missing="true"] { color: var(--warm); }
+.letters .bot-checks code { flex-basis: 100%; overflow-wrap: anywhere; }
+.letters .bot-checks a, .letters .bot-checks button { color: var(--green); font-size: inherit; }
 .letters .bot-name {
   display: flex;
   align-items: center;

@@ -103,6 +103,70 @@ describe("J33, J35–J36 /write and letter HTTP", () => {
     await rm(root, { recursive: true, force: true });
   });
 
+  it("J33 renews a dedicated 48 hour writing session and isolates logout and old tabs", async () => {
+    const start = () => call("/session", { method: "POST", headers: { "x-joi-writer": "start" } });
+    const login = await start();
+    expect(login.status).toBe(200);
+    const cookie = login.headers.get("set-cookie") ?? "";
+    expect(cookie).toMatch(/Max-Age=172800/iu);
+    expect(cookie).toMatch(/HttpOnly/iu);
+    expect(cookie).toMatch(/SameSite=Strict/iu);
+    expect(cookie).not.toContain(secret);
+    const { id, tail } = (await login.json()) as { id: string; tail: string };
+    expect(tail).toBe(secret.slice(-4));
+    const headers = { cookie: cookie.split(";")[0] ?? "", "x-joi-writer": id };
+    const sendSession = (path: string, h: Record<string, string> = headers) =>
+      fetch(url + "/api/v1/letters" + path, {
+        headers: h,
+        method: path ? "POST" : "GET",
+      });
+    expect((await sendSession("", { cookie: headers.cookie })).status).toBe(401);
+    expect((await sendSession("", { ...headers, "x-joi-writer": "wrong" })).status).toBe(401);
+    fixture.clock.advance(47 * 3600000);
+    const renewal = await sendSession("/session");
+    expect(renewal.headers.get("set-cookie")).toMatch(/Max-Age=172800/iu);
+    fixture.clock.advance(47 * 3600000);
+    expect((await sendSession("")).status).toBe(200);
+    expect((await sendSession("/logout")).status).toBe(204);
+    expect((await sendSession("")).status).toBe(401);
+    expect((await call("")).status).toBe(200);
+    for (const reason of ["timeout", "disable", "revoke"]) {
+      const login = await start();
+      const session = {
+        cookie: login.headers.get("set-cookie")?.split(";")[0] ?? "",
+        "x-joi-writer": ((await login.json()) as { id: string }).id,
+      };
+      if (reason === "timeout") fixture.clock.advance(48 * 3600000);
+      else if (reason === "disable") {
+        letters.store.change(key, "disable");
+        letters.store.change(key, "enable");
+      } else letters.store.change(key, "revoke");
+      expect((await sendSession("/session", session)).status).toBe(401);
+    }
+  });
+
+  it("expires the open browser stream on logout and rejects the previous key after rotation", async () => {
+    const start = async () => {
+      const login = await call("/session", {
+        method: "POST",
+        headers: { "x-joi-writer": "start", origin: "https://writer.test" },
+      });
+      expect(login.headers.get("set-cookie")).toContain("Secure");
+      return {
+        cookie: login.headers.get("set-cookie")?.split(";")[0] ?? "",
+        "x-joi-writer": ((await login.json()) as { id: string }).id,
+      };
+    };
+    const headers = await start();
+    const reader = (await fetch(url + "/api/v1/letters/updates", { headers })).body?.getReader();
+    expect((await reader?.read())?.done).toBe(false);
+    await fetch(url + "/api/v1/letters/logout", { method: "POST", headers });
+    expect((await reader?.read())?.done).toBe(true);
+    const second = await start();
+    await letters.manage({ action: "rotate", id: key });
+    expect((await fetch(url + "/api/v1/letters", { headers: second })).status).toBe(401);
+  });
+
   it("serves a dedicated page, refuses cookies and unknown fields, and isolates reads", async () => {
     expect(await (await fetch(url + "/write")).text()).toBe("compose");
     expect((await fetch(url + "/write/")).url).toBe(url + "/write");

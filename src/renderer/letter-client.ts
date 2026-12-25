@@ -34,35 +34,62 @@ export type ListUpdate =
   | { kind: "update"; order: string[]; removed: string[]; changed: LetterSummary[] }
   | { kind: "heartbeat" };
 
-// This client has its own lifetime and never participates in the desktop cookie/CSRF session.
+// A public tab identifier prevents stale tabs from operating on a replacement cookie.
+export const writerMarker = "joi.writer.id";
+export function rememberedWriter() {
+  try { return localStorage.getItem(writerMarker) ?? ""; }
+  catch { return ""; }
+}
+export function rememberWriter(id: string) {
+  try {
+    if (id) localStorage.setItem(writerMarker,id);
+    else localStorage.removeItem(writerMarker);
+  } catch {
+    // With storage disabled this page can still use its in-memory session.
+  }
+}
+
 export class LetterClient {
   readonly #lifetime = new AbortController();
-  #secret: string;
   constructor(
-    key: string,
+    readonly id: string,
     private readonly expire: () => void,
-  ) {
-    this.#secret = key;
+    readonly tail = "",
+  ) {}
+  static async open(key: string, existing: string, signal:AbortSignal, expire:()=>void) {
+    const response = await fetch("/api/v1/letters/session", {
+      method:"POST", credentials:"same-origin", cache:"no-store", redirect:"error", referrerPolicy:"no-referrer",
+      signal, headers: key ? {Authorization:"Bearer " + key, "x-joi-writer":"start"} : {"x-joi-writer":existing},
+    });
+    if (!response.ok) throw new LetterError(response.status);
+    const {id,tail} = await response.json() as {id:string;tail:string};
+    signal.throwIfAborted();
+    if (!id || (!key && id !== existing)) throw new LetterError(401);
+    return new LetterClient(id,expire,tail);
+  }
+  logout() {
+    if (rememberedWriter() === this.id) rememberWriter("");
+    this.close();
+    void fetch("/api/v1/letters/logout", {
+      method:"POST", credentials:"same-origin", cache:"no-store", redirect:"error", referrerPolicy:"no-referrer",
+      keepalive:true, headers:{"x-joi-writer":this.id},
+    }).catch(() => undefined);
   }
   get closed() {
     return this.#lifetime.signal.aborted;
   }
-  get tail() {
-    return this.#secret.slice(-4);
-  }
   close() {
-    this.#secret = "";
     this.#lifetime.abort();
   }
   private async request(path: string, body?: unknown, requestId?: string, signal?: AbortSignal) {
     const response = await fetch("/api/v1/letters" + path, {
       method: body === undefined ? "GET" : "POST",
       cache: "no-store",
-      credentials: "omit",
+      credentials: "same-origin",
       redirect: "error",
       referrerPolicy: "no-referrer",
       headers: {
-        Authorization: "Bearer " + this.#secret,
+        "x-joi-writer": this.id,
         Accept: path === "/updates" ? "text/event-stream" : path.includes("/attachments/") ? "application/octet-stream" : "application/json",
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         ...(requestId ? { "Idempotency-Key": requestId } : {}),
@@ -73,6 +100,7 @@ export class LetterClient {
     this.#lifetime.signal.throwIfAborted();
     if (!response.ok) {
       if (response.status === 401) {
+        if (rememberedWriter() === this.id) rememberWriter("");
         this.close();
         this.expire();
       }

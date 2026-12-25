@@ -1,6 +1,12 @@
-import type { BotState, FeishuAdmin, FeishuCommand, FeishuAccount } from "../../../shared/feishu.js";
+import type {
+  BotState,
+  FeishuCapabilities,
+  FeishuAdmin,
+  FeishuCommand,
+  FeishuAccount,
+} from "../../../shared/feishu.js";
 import { DomainError } from "../../domain/errors.js";
-import type { BotConnection, BoundBot, FeishuStore, FeishuTransport, Mention } from "../ports/feishu.js";
+import type { BotConnection, BotProfile, BoundBot, FeishuStore, FeishuTransport, Mention } from "../ports/feishu.js";
 import type { Clock } from "../ports/runtime-store.js";
 
 interface Session {
@@ -9,6 +15,7 @@ interface Session {
   close: () => void;
   controller: AbortController;
   reconnectAt?: number;
+  channel?: BotConnection;
 }
 
 function fields(data: unknown): Record<string, unknown> {
@@ -47,11 +54,19 @@ function actionFields(value: unknown) {
   }
 }
 
+interface SetupFlow {
+  controller: AbortController;
+  state: NonNullable<FeishuAccount["connection"]>;
+  replace: boolean;
+  profile?: string;
+}
+
 export class FeishuService {
+  readonly #checks = new Map<string, { key: string; result?: FeishuCapabilities }>();
   readonly #sessions = new Map<string, Session>();
   readonly #sending = new Set<string>();
   readonly #verifying = new Map<string, symbol>();
-  readonly #flows = new Map<string, { controller: AbortController; state: NonNullable<FeishuAccount["connection"]> }>();
+  readonly #flows = new Map<string, SetupFlow>();
   #managed: Set<string>;
   #stopped = false;
   constructor(
@@ -89,6 +104,7 @@ export class FeishuService {
       if (this.#stopped || this.#verifying.get(key) !== pending)
         throw new DomainError("letter_binding_conflict", "The authorization request has changed.");
       this.store.approve(key, identity.trim(), approved);
+      this.#clearChecks(key);
       this.reconcile();
       this.#syncProfiles();
     } finally {
@@ -100,28 +116,46 @@ export class FeishuService {
     const flow = this.#flows.get(key);
     this.#flows.delete(key);
     flow?.controller.abort();
+    if (flow?.profile) this.transport.release(flow.profile);
   }
 
   async #authorize(key: string, replace: boolean) {
     if (this.#stopped) return;
+    const previous = this.#flows.get(key);
+    if (previous && previous.state.stage !== "error") return;
+    const profile = previous?.profile;
+    if (previous) delete previous.profile;
     this.#cancel(key);
     const controller = new AbortController();
-    const flow: { controller: AbortController; state: NonNullable<FeishuAccount["connection"]> } = {
+    const flow: SetupFlow = {
+      replace: profile ? previous.replace : replace,
+      ...(profile ? { profile } : {}),
       controller,
       state: { stage: "starting" },
     };
     this.#flows.set(key, flow);
     let orphan: string | undefined;
     try {
-      const grant = await this.transport.authorize(controller.signal, (state) => {
-        if (!controller.signal.aborted) flow.state = state;
-      });
+      const grant = await this.transport.authorize(
+        controller.signal,
+        (state) => {
+          if (!controller.signal.aborted) flow.state = state;
+        },
+        {
+          ...(profile ? { profile } : {}),
+          created: (name) => {
+            if (!controller.signal.aborted) flow.profile = name;
+          },
+        },
+      );
       if (controller.signal.aborted) {
         this.transport.release(grant.bot.profile);
         return;
       }
       orphan = grant.bot.profile;
-      this.store.approve(key, grant.identity, [grant.bot], { principal: grant.principal, append: !replace });
+      delete flow.profile;
+      this.store.approve(key, grant.identity, [grant.bot], { principal: grant.principal, append: !flow.replace });
+      if (flow.replace) this.#clearChecks(key);
       orphan = undefined;
       this.#flows.delete(key);
       this.reconcile();
@@ -130,9 +164,13 @@ export class FeishuService {
       if (controller.signal.aborted) return;
       if (orphan) this.transport.release(orphan);
       const state = flow.state;
-      const reason = state.stage === "checking" ? state.check ?? "checking"
-        : state.stage === "starting" || state.stage === "error" ? "unavailable" : state.stage;
-      flow.state = { stage: "error", reason: orphan ? "conflict" : reason };
+      const reason =
+        state.stage === "checking"
+          ? (state.check ?? "checking")
+          : state.stage === "starting" || state.stage === "error"
+            ? "unavailable"
+            : state.stage;
+      flow.state = { stage: "error", ...(flow.profile ? { resume: true } : {}), reason: orphan ? "conflict" : reason };
     }
   }
   view(key: string) {
@@ -145,6 +183,12 @@ export class FeishuService {
     for (const bot of account.bots) {
       const session = this.#sessions.get(bot.id);
       if (session) bot.status = session.state;
+      if (this.transport.check && !this.#stopped && !bot.recipient && !this.#checks.has(bot.id)) {
+        const profile = this.store.unboundProfile(key, bot.id);
+        if (profile) this.#check(key, bot.id, profile);
+      }
+      const check = this.#checks.get(bot.id);
+      if (check?.key === key && check.result) bot.checks = check.result;
     }
     return account;
   }
@@ -156,14 +200,45 @@ export class FeishuService {
     }
     this.store.command(key, command);
     if (command.action === "disconnect" || command.action === "cancel") this.#cancel(key);
-    if (command.action === "retry") this.#close(command.id);
+    if (command.action === "retry") {
+      const session = this.#sessions.get(command.id);
+      if (session?.channel?.repair) {
+        session.channel.repair();
+        this.#check(key, command.id, session.bot);
+      } else {
+        this.#checks.delete(command.id);
+        this.#close(command.id);
+      }
+    }
     this.reconcile();
-    if (command.action === "disconnect") this.#syncProfiles();
+    if (command.action === "disconnect") {
+      this.#clearChecks(key);
+      this.#syncProfiles();
+    }
+  }
+
+  #check(key: string, id: string, bot: BotProfile) {
+    if (!this.transport.check) return;
+    // Only the most recent check object for a bot is visible to its owning key.
+    const entry: { key: string; result?: FeishuCapabilities } = { key };
+    this.#checks.set(id, entry);
+    void this.transport
+      .check(bot)
+      .then((checks) => {
+        entry.result = checks;
+      })
+      .catch(() => {
+        entry.result = {};
+      });
+  }
+  #clearChecks(key: string) {
+    for (const [id, entry] of this.#checks) if (entry.key === key) this.#checks.delete(id);
   }
 
   #close(id: string) {
     const session = this.#sessions.get(id);
     if (session) {
+      this.#checks.delete(id);
       this.#sessions.delete(id);
       session.controller.abort();
       session.close();
@@ -171,6 +246,7 @@ export class FeishuService {
   }
   stop() {
     this.#stopped = true;
+    this.#checks.clear();
     this.#verifying.clear();
     for (const key of this.#flows.keys()) this.#cancel(key);
     for (const id of this.#sessions.keys()) this.#close(id);
@@ -178,6 +254,7 @@ export class FeishuService {
   reconcile(inactiveKey?: string) {
     if (this.#stopped) return;
     if (inactiveKey) {
+      this.#clearChecks(inactiveKey);
       this.#cancel(inactiveKey);
       this.#syncProfiles();
     }
@@ -198,8 +275,15 @@ export class FeishuService {
       const connection: BotConnection = {
         status: (state) => {
           if (controller.signal.aborted) return;
+          if (
+            state === "ready" &&
+            this.#checks.get(bot.id)?.result &&
+            (session.state === "text" || session.state === "error")
+          ) {
+            this.#check(bot.keyId, bot.id, bot);
+          }
           session.state = state;
-          if (state === "error" || state === "text") session.reconnectAt = this.clock.now().getTime() + 120000;
+          if (state === "error" && !connection.repair) session.reconnectAt = this.clock.now().getTime() + 120000;
           else delete session.reconnectAt;
         },
         receive: async (value) => {
@@ -207,12 +291,15 @@ export class FeishuService {
           try {
             await this.#receive(session, fields(value));
           } catch {
-            connection.status("error");
+            // An individual event can fail independently of the subscription.
+            if (this.#sessions.get(bot.id) === session) this.#check(bot.keyId, bot.id, bot);
           }
         },
       };
       try {
+        session.channel = connection;
         session.close = this.transport.connect(bot, connection);
+        this.#check(bot.keyId, bot.id, bot);
       } catch {
         connection.status("error");
       }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRightIcon,
   CaretDownIcon,
@@ -19,7 +19,16 @@ import { finished, recipientName, statusLabel } from "./letter-format";
 import { MailEditor } from "./MailAttachments";
 import { LetterDetailView } from "./LetterDetailView";
 import { FeishuPanel } from "./FeishuPanel";
-import { addressId, LetterClient, LetterError, recipientFor, requestId } from "./letter-client";
+import {
+  addressId,
+  LetterClient,
+  LetterError,
+  recipientFor,
+  requestId,
+  rememberWriter,
+  rememberedWriter,
+  writerMarker,
+} from "./letter-client";
 import { useLetterList } from "./useLetterList";
 
 interface Session {
@@ -49,29 +58,17 @@ function Brand() {
 export function WriterApp() {
   const { locale } = useI18n();
   const [session, set] = useState<Session>();
-  const [busy, wait] = useState(false);
+  const [busy, wait] = useState(() => !!rememberedWriter());
+  const opening = useRef<AbortController | undefined>(undefined);
   const [error, fail] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const active = useRef<LetterClient | undefined>(undefined);
   useEffect(() => {
     document.title = "Joi · " + t("letters.title");
   }, [locale]);
-  useEffect(() => {
-    const close = () => {
-      active.current?.close();
-      active.current = undefined;
-      set(undefined);
-      if (input.current) input.current.value = "";
-      wait(false);
-    };
-    window.addEventListener("pagehide", close);
-    return () => {
-      window.removeEventListener("pagehide", close);
-      active.current?.close();
-    };
-  }, []);
-
-  function logout(message = "") {
+  function clear(message = "") {
+    opening.current?.abort();
+    opening.current = undefined;
     active.current?.close();
     active.current = undefined;
     set(undefined);
@@ -79,23 +76,67 @@ export function WriterApp() {
     wait(false);
     if (input.current) input.current.value = "";
   }
-  async function enter() {
-    const value = input.current?.value.trim();
-    if (!value || busy) return;
+  const enter = useCallback(async (value: string, existing = "") => {
+    if ((!value && !existing) || opening.current || active.current) return;
+    const controller = new AbortController();
+    opening.current = controller;
     wait(true);
     fail("");
-    const client = new LetterClient(value, () => logout(t("letters.invalid")));
-    active.current = client;
     try {
+      const client = await LetterClient.open(value, existing, controller.signal, () => clear(t("letters.invalid")));
+      if (controller.signal.aborted) return;
+      if (existing && rememberedWriter() !== existing) return clear();
+      rememberWriter(client.id);
+      active.current = client;
       const recipients = await client.recipients();
       if (!client.closed) set({ client, recipients });
-    } catch {
-      if (!client.closed) logout(t("letters.unavailable"));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof LetterError && error.status === 401) {
+        if (existing && rememberedWriter() === existing) rememberWriter("");
+        clear(t("letters.invalid"));
+      } else clear(t("letters.unavailable"));
     } finally {
-      if (active.current === client) wait(false);
+      if (opening.current === controller) {
+        opening.current = undefined;
+        wait(false);
+      }
     }
-  }
-  if (session) return <WritingDesk {...session} logout={() => logout()} />;
+  }, []);
+  useEffect(() => {
+    const restore = () => {
+      const saved = rememberedWriter();
+      if (saved) void enter("", saved);
+      else wait(false);
+    };
+    const close = () => clear();
+    const changed = (event: StorageEvent) => {
+      if (event.key === writerMarker && event.newValue !== active.current?.id) close();
+    };
+    restore();
+    window.addEventListener("pagehide", close);
+    window.addEventListener("pageshow", restore);
+    window.addEventListener("storage", changed);
+    return () => {
+      window.removeEventListener("pagehide", close);
+      window.removeEventListener("pageshow", restore);
+      window.removeEventListener("storage", changed);
+      opening.current?.abort();
+      opening.current = undefined;
+      active.current?.close();
+      active.current = undefined;
+    };
+  }, [enter]);
+  if (session)
+    return (
+      <WritingDesk
+        {...session}
+        logout={() => {
+          session.client.logout();
+          clear();
+        }}
+      />
+    );
   return (
     <div className="desktop-ui letters">
       <header id="headbar">
@@ -104,40 +145,46 @@ export function WriterApp() {
         </div>
       </header>
       <main id="paper">
-        <section className="gate">
-          <JoiArt size={86} mood="happy" />
-          <h1>{t("letters.access")}</h1>
-          <p>{t("letters.accessDetails")}</p>
-          <form
-            autoComplete="off"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void enter();
-            }}
-          >
-            <label>
-              {t("letters.key")}
-              <input
-                ref={input}
-                required
-                type="password"
-                autoComplete="off"
-                placeholder={t("letters.placeholderKey")}
-                spellCheck={false}
-              />
-            </label>
-            {error && (
-              <p className="letter-error" role="alert">
-                {error}
-              </p>
-            )}
-            <button type="submit" className="pill primary" disabled={busy}>
-              {t("letters.login")}
-              <ArrowRightIcon />
-            </button>
-          </form>
-          <small>{t("letters.keyNote")}</small>
-        </section>
+        {busy && rememberedWriter() ? (
+          <section className="gate" role="status">
+            {t("letters.loading")}
+          </section>
+        ) : (
+          <section className="gate">
+            <JoiArt size={86} mood="happy" />
+            <h1>{t("letters.access")}</h1>
+            <p>{t("letters.accessDetails")}</p>
+            <form
+              autoComplete="off"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void enter(input.current?.value.trim() ?? "");
+              }}
+            >
+              <label>
+                {t("letters.key")}
+                <input
+                  ref={input}
+                  required
+                  type="password"
+                  autoComplete="off"
+                  placeholder={t("letters.placeholderKey")}
+                  spellCheck={false}
+                />
+              </label>
+              {error && (
+                <p className="letter-error" role="alert">
+                  {error}
+                </p>
+              )}
+              <button type="submit" className="pill primary" disabled={busy}>
+                {t("letters.login")}
+                <ArrowRightIcon />
+              </button>
+            </form>
+            <small>{t("letters.keyNote")}</small>
+          </section>
+        )}
       </main>
     </div>
   );
