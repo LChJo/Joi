@@ -1,3 +1,8 @@
+import type { CredentialVault } from "../application/ports/a2a-ports.js";
+import type { JoiAttachmentService } from "../infrastructure/artifacts/joi-attachment-service.js";
+import { SqliteFeishu } from "../infrastructure/persistence/sqlite-feishu.js";
+import { SqliteLetters } from "../infrastructure/persistence/sqlite-letters.js";
+import { SqliteLetterOutbox } from "../infrastructure/persistence/sqlite-letter-outbox.js";
 import { SqliteJoiLeaderStore } from "../infrastructure/persistence/sqlite-joi-leader-store.js";
 import type { Clock } from "../application/ports/runtime-store.js";
 import { SqliteConversationStore } from "../infrastructure/persistence/sqlite-conversation-store.js";
@@ -40,6 +45,20 @@ import { WorkbenchWorkspaceProvisioner } from "../infrastructure/persistence/wor
 import { SqlitePartnerDispatchClaims } from "../infrastructure/a2a/partner-dispatch-delivery-adapter.js";
 import type { RuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
 import type { JoiHomeFeedRepository } from "../application/ports/joi-home-feed.js";
+
+export function wireLetterPersistence(
+  database: RuntimeDatabase,
+  clock: Clock,
+  vault: CredentialVault,
+  attachments: JoiAttachmentService,
+) {
+  const writers = new SqliteLetters(database, clock, vault, attachments);
+  return {
+    writers,
+    letterOutbox: new SqliteLetterOutbox(database, vault, writers),
+    botStore: new SqliteFeishu(database, clock, writers),
+  };
+}
 
 /**
  * Constructs every SQLite-backed repository and store. The composition root

@@ -11,6 +11,8 @@ const GOLDEN_ROUTES = [
   "POST /api/v1/auth/bootstrap",
   "POST /api/v1/auth/login",
   "POST /api/v1/auth/setup",
+  "POST /api/v1/letters/session",
+  "POST /api/v1/letters/logout",
   "GET /api/v1/letters",
   "POST /api/v1/letters",
   "GET /api/v1/letters/recipients",
@@ -204,6 +206,6 @@ describe("HTTP route manifest", () => {
     expect(AUTHENTICATED_ROUTES.find((route) => route.id === "POST /api/v1/workbenches/:workbenchId/artifacts/:artifactId/open")?.auth).toBe("write");
     expect(AUTHENTICATED_ROUTES.find((route) => route.id === "POST /api/v1/workbenches/:workbenchId/agents/:agentId/tool-traces/:toolCallId/reveal")?.auth).toBe("write");
     expect(AUTHENTICATED_ROUTES.find((route) => route.id === "GET /api/v1/desktop-mail/:id/attachments/:index")?.auth).toBe("read");
-    expect(PUBLIC_ROUTES.length).toBe(16);
+    expect(PUBLIC_ROUTES.length).toBe(18);
   });
 });

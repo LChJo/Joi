@@ -29,8 +29,16 @@ function vocabularySurface(): string[] {
   return roots.flatMap((entry) => entry.endsWith(".md") ? [entry] : productionFiles(entry));
 }
 
-function removeNonProductVocabulary(source: string): string {
-  return source
+// J33's public recipient field carries portrait role codes, never workbench identifiers.
+const recipientFields = new Map([
+  ["src/shared/letters.ts", /\bavatars\?: string\[\]/gu],
+  ["src/main/infrastructure/persistence/sqlite-letters.ts", /\bavatars:(?=[^\n]*\.map\(portraitRoleFor\))/gu],
+  ["src/renderer/LetterControls.tsx", /match\??\.avatars\b/gu],
+]);
+
+function removeNonProductVocabulary(source: string, file: string): string {
+  const field = recipientFields.get(file);
+  return (field ? source.replace(field, "portraits") : source)
     // Historical migration filenames remain stable for source references and database upgrades.
     .replace(/\b(?:019_avatar_change_confirmation|027_avatar_private_partner_results)\.sql\b/gu, "legacy-migration.sql")
     .replaceAll("joi-brand-avatar", "joi-brand-profile-image")
@@ -45,7 +53,7 @@ describe("Workbench terminology boundary", () => {
   it("uses Workbench as the only active product name for the persistent context entity", () => {
     const violations = vocabularySurface().flatMap((relativePath) => {
       const fileName = path.basename(relativePath);
-      const source = removeNonProductVocabulary(readFileSync(path.join(repositoryRoot, relativePath), "utf8"));
+      const source = removeNonProductVocabulary(readFileSync(path.join(repositoryRoot, relativePath), "utf8"), relativePath.replaceAll("\\", "/"));
       return formerProductTerm.test(fileName) || formerProductTerm.test(source) ? [relativePath.replaceAll("\\", "/")] : [];
     });
 

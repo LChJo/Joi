@@ -10,7 +10,7 @@ import { RemoteCommandService } from "../application/remote/remote-command-servi
 import { RemoteHomeQueryService } from "../application/remote/remote-home-queries.js";
 import type { RemoteAccessControl } from "../application/ports/remote-access.js";
 import type { SsePublisher } from "../application/ports/runtime-store.js";
-import { wirePersistence } from "./wire-persistence.js";
+import { wireLetterPersistence, wirePersistence } from "./wire-persistence.js";
 import { wireModelSources } from "./wire-model-sources.js";
 import { wirePartners } from "./wire-partners.js";
 import { wireWorkbenches } from "./wire-workbenches.js";
@@ -31,11 +31,8 @@ import { IrohSidecarTransport } from "../infrastructure/remote/iroh-sidecar-tran
 import { FeishuService } from "../application/remote/feishu-service.js";
 import { larkProcess } from "../infrastructure/remote/lark-process.js";
 import { LarkLetters } from "../infrastructure/remote/lark-letters.js";
-import { SqliteFeishu } from "../infrastructure/persistence/sqlite-feishu.js";
 import { LetterService } from "../application/remote/letter-service.js";
 import { LetterCallbacks } from "../application/remote/letter-callbacks.js";
-import { SqliteLetters } from "../infrastructure/persistence/sqlite-letters.js";
-import { SqliteLetterOutbox } from "../infrastructure/persistence/sqlite-letter-outbox.js";
 import { HttpLetterCallback } from "../infrastructure/remote/http-letter-callback.js";
 import { RemoteAccessHost } from "../infrastructure/remote/remote-access-host.js";
 import { RuntimeMarker, type StartupEvidence } from "../infrastructure/runtime/runtime-marker.js";
@@ -189,10 +186,10 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     const completeTitles=()=>{void joiStack.desktopChat.completeTitles().catch(()=>undefined);};
     const unwatch=persistence.modelSourceRepository.watchReady(completeTitles);
     const stopNaming=()=>{unwatch();joiStack.desktopChat.stopNaming();};
-    const writers=new SqliteLetters(database,clock,vault,joiStack.joiAttachmentStorage);
-    const callbacks = new LetterCallbacks(new SqliteLetterOutbox(database, vault, writers), new HttpLetterCallback(), clock);
+    const { writers, letterOutbox, botStore } = wireLetterPersistence(database, clock, vault, joiStack.joiAttachmentStorage);
+    const callbacks = new LetterCallbacks(letterOutbox, new HttpLetterCallback(), clock);
     const feishu = new FeishuService(
-      new SqliteFeishu(database, clock, writers),
+      botStore,
       new LarkLetters(larkProcess(path.join(userDataDirectory, "letter-feishu"),
         fields => emitRuntimeDiagnostic(runtimeDiagnostics, "joi.feishu.failure", fields))),
       clock,

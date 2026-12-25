@@ -3760,7 +3760,7 @@ const sourceMessageKeys = <String, Msg>{
   "请先核对已执行的操作，避免重复。可补充查询方式或缩小搜索范围后再试。": Msg.deskJoiStalledAdvice,
   "Joi couldn’t confirm that repeating an action was safe, so it didn’t retry automatically. Check what ran before continuing.": Msg.deskJoiStalledNoReplay,
   "无法确认重复操作是否安全，Joi 未自动重试。请核对已执行的操作后再继续。": Msg.deskJoiStalledNoReplay,
-  "Joi avatar animation": Msg.deskJoiMotion,
+  "Joi portrait animation": Msg.deskJoiMotion,
   "Joi 头像动画": Msg.deskJoiMotion,
   "On": Msg.deskJoiMotionOn,
   "开启": Msg.deskJoiMotionOn,

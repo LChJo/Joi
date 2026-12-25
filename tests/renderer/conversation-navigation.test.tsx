@@ -13,8 +13,11 @@ it("CHAT-01 J03 J04 J08 moves a direct task into the group and keeps its indepen
   vi.spyOn(api,"desktopChat").mockResolvedValue({groups:[group],goals:[],messages:[],reports:[]});
   vi.spyOn(api,"listWorkbenches").mockResolvedValue({items:[group]});
   for (const name of ["listModelSources","listPartners","listConversations"] as const) vi.spyOn(api,name).mockResolvedValue({ items: [] });
+  // A subscription holds its next revision until a progress event arrives.
+  const stopProgress = vi.fn();
+  vi.spyOn(api,"watchJoiProgress").mockReturnValue(stopProgress);
   vi.spyOn(api,"request").mockResolvedValue({ items: [] });
-  render(<ConsoleApp api={api} />);
+  const page = render(<ConsoleApp api={api} />);
   const originalWidth = window.innerWidth;
   try {
     const nav = await screen.findByRole("complementary",{name:"聊天"});
@@ -41,6 +44,8 @@ it("CHAT-01 J03 J04 J08 moves a direct task into the group and keeps its indepen
     expect(field()).toHaveValue("保留草稿");
     expect(document.querySelector(".conversation-history")).toBeNull();
   } finally {
+    page.unmount();
     Object.defineProperty(window,"innerWidth",{configurable:true,value:originalWidth});fireEvent.resize(window);
   }
+  expect(stopProgress).toHaveBeenCalled();
 });
