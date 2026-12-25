@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { WriterApp } from "../../src/renderer/WriterApp";
 import { LetterSettings } from "../../src/renderer/LetterSettings";
 import { DigitalLifeApi } from "../../src/renderer/api";
@@ -16,6 +16,7 @@ describe("J33–40 write-only service", () => {
   const feishuResponses: Response[] = [];
   beforeEach(() => {
     localStorage.clear();
+    feishuResponses.length = 0;
     detail = {};
     posts = [];
     grants = false;
@@ -95,6 +96,337 @@ describe("J33–40 write-only service", () => {
     press("进入写信页");
     await screen.findByRole("heading", { name: "新邮件" });
   };
+  it("J33 discards a stale tab on account changes, and restores only the saved session on pageshow", async () => {
+    await enter();
+    const { writerMarker } = await import("../../src/renderer/letter-client");
+    fireEvent(window, new Event("pagehide"));
+    expect(screen.getByLabelText("写信密钥")).toHaveValue("");
+    fireEvent(window, new Event("pageshow"));
+    await screen.findByLabelText("主题");
+    fireEvent(window, new StorageEvent("storage", { key: writerMarker, newValue: "tab-session" }));
+    expect(screen.getByLabelText("主题")).toBeEnabled();
+    localStorage.setItem(writerMarker, "replacement");
+    fireEvent(window, new StorageEvent("storage", { key: writerMarker, newValue: "replacement" }));
+    expect(screen.getByLabelText("写信密钥")).toHaveValue("");
+    fireEvent(window, new Event("pageshow"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("密钥无效");
+    expect(localStorage.getItem(writerMarker)).toBeNull();
+  });
+  it("J33 keeps the restore marker through outages but clears it when access is revoked", async () => {
+    localStorage.setItem("joi.writer.id", "tab-session");
+    request.mockRejectedValueOnce(new Error("offline"));
+    render(<WriterApp />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("暂时无法连接");
+    expect(localStorage.getItem("joi.writer.id")).toBe("tab-session");
+    fireEvent(window, new Event("pageshow"));
+    await screen.findByLabelText("主题");
+    request.mockResolvedValueOnce(json({}, 401));
+    press("Joi");
+    expect(await screen.findByRole("alert")).toHaveTextContent("密钥无效");
+    expect(localStorage.getItem("joi.writer.id")).toBeNull();
+  });
+  it("J33 ignores a delayed restore when a different key replaces the browser session", async () => {
+    localStorage.setItem("joi.writer.id", "tab-session");
+    request.mockImplementationOnce(() => {
+      localStorage.setItem("joi.writer.id", "other");
+      return Promise.resolve(json({ id: "tab-session" }));
+    });
+    render(<WriterApp />);
+    await screen.findByLabelText("写信密钥");
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("joi.writer.id")).toBe("other");
+  });
+  it("J34 keeps mobile drafts when switching to recent Feishu mail and marking a reply read", async () => {
+    const query = Object.assign(new EventTarget(), { matches: true });
+    vi.stubGlobal("matchMedia", () => query);
+    const original = request.getMockImplementation();
+    if (!original) throw Error("Missing transport");
+    const row = {
+      id: "M-1",
+      subject: "Reply A",
+      recipient: { kind: "group", id: "weekly" },
+      recipientName: "灵感周刊",
+      source: "feishu",
+      sourceBot: "Bot A",
+      acceptedAt: new Date().toISOString(),
+      state: "replied",
+      unread: true,
+    };
+    detail = { ...row, handler: "Support", reply: "**resolved**" };
+    const rows = [
+      row,
+      ...Array.from({ length: 99 }, (_, i) => ({
+        ...row,
+        id: "M-X" + String(i),
+        subject: "Other " + String(i),
+        recipient: { kind: "joi" },
+        recipientName: "Joi",
+        source: "web",
+        acceptedAt: "2024-01-01",
+        unread: false,
+        state: i ? "failed" : "queued",
+      })),
+    ];
+    request.mockImplementation((input, init) =>
+      asUrl(input).endsWith("/updates")
+        ? Promise.resolve(
+            new Response(
+              new ReadableStream({
+                start(controller) {
+                  controller.enqueue(
+                    new TextEncoder().encode(
+                      "event: snapshot\ndata: " + JSON.stringify(rows) + "\n\nevent: heartbeat\n\n",
+                    ),
+                  );
+                },
+              }),
+            ),
+          )
+        : original(input, init),
+    );
+    await enter();
+    fireEvent.change(screen.getByLabelText("正文"), { target: { value: "local draft" } });
+    press("新建邮件");
+    press("邮件1");
+    expect(screen.getByText(/仅显示最近 100 封/)).toBeInTheDocument();
+    expect(screen.getByText("1 封进行中")).toBeInTheDocument();
+    expect(screen.getByText("新回信")).toBeInTheDocument();
+    press("关闭");
+    press("邮件1");
+    fireEvent.click(screen.getByText("Reply A"));
+    expect(await screen.findByText("resolved")).toBeInTheDocument();
+    expect(screen.getByText(/承办群 · Support/)).toBeInTheDocument();
+    expect(request.mock.calls.some(([url]) => asUrl(url).endsWith("/M-1/read"))).toBe(true);
+    fireEvent(document, new Event("visibilitychange"));
+    query.matches = false;
+    act(() => {
+      query.dispatchEvent(new Event("change"));
+    });
+    press("未命名邮件");
+    expect(screen.getByLabelText("正文")).toHaveValue("local draft");
+  });
+  it("J34 looks up old receipts, distinguishes invalid IDs from service errors and retries", async () => {
+    await enter();
+    press("新建邮件");
+    press("Joi");
+    fireEvent.change(screen.getByLabelText("搜索群聊"), { target: { value: "unknown" } });
+    expect(screen.getByText("未找到匹配的群聊")).toBeVisible();
+    fireEvent.click(screen.getByRole("dialog"), { clientX: 10 });
+    press("凭回执查收");
+    fireEvent(screen.getByRole("dialog"), new Event("cancel", { cancelable: true }));
+    const lookup = (id: string) => {
+      press("凭回执查收");
+      expect(screen.getByRole("button", { name: "查收回信" })).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("回执编号"), { target: { value: id } });
+      press("查收回信");
+    };
+    lookup("../bad");
+    expect(await screen.findByRole("alert")).toHaveTextContent("没有找到这封信");
+    request.mockResolvedValueOnce(json({}, 503));
+    lookup(" M-1 ");
+    await screen.findByText(/暂时无法连接/);
+    detail = { state: "failed", recipient: { kind: "joi" }, recipientName: "Joi", acceptedAt: "bad" };
+    press("重试");
+    expect(await screen.findByText(/这封信未能完成/)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const writeText = vi.fn().mockRejectedValueOnce(new Error("blocked")).mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    press("复制");
+    fireEvent.click(await screen.findByText("请选中文字手动复制"));
+    await screen.findByText("已复制");
+    expect(writeText).toHaveBeenLastCalledWith("M-1");
+  });
+  it.each([
+    [413, "8 MB"],
+    [422, "无法读取附件"],
+    [404, "重新选择收件人"],
+  ] as const)("J34 makes a rejected %i draft editable", async (status, message) => {
+    await enter();
+    fireEvent.change(screen.getByLabelText("主题"), { target: { value: "Title" } });
+    fireEvent.change(screen.getByLabelText("正文"), { target: { value: "Check" } });
+    request.mockResolvedValueOnce(json({}, status));
+    press("发送");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    fireEvent.change(screen.getByLabelText("正文"), { target: { value: "Fixed" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    press("发送");
+    await screen.findByText("M-1");
+    expect(posts[0]?.body).toMatchObject({ body: "Fixed" });
+  });
+  const key = {
+    id: "team",
+    name: "Team",
+    tail: "test",
+    active: true,
+    copyReady: true,
+    createdAt: "2025-01-01",
+    usedAt: "2025-02-01",
+    webhook: "https://example.org/hook",
+    failedHooks: 2,
+  };
+  it.each([
+    ["停止投递", "stop"],
+    ["撤销", "revoke"],
+    ["更换密钥", "rotate"],
+    ["停用", "disable"],
+    ["启用", "enable"],
+    ["重试回调", "retry"],
+  ])("J35 scopes %s to the expanded key", async (label, action) => {
+    const api = new DigitalLifeApi("", true);
+    vi.spyOn(api, "letterKeys").mockResolvedValue([{ ...key, active: action !== "enable" }]);
+    const manage = vi.spyOn(api, "manageLetterKey").mockResolvedValue({});
+    render(<LetterSettings api={api} />);
+    await screen.findByText("Team");
+    press("管理");
+    expect(screen.getByText("2 封回调待重试")).toBeVisible();
+    press(label);
+    if (["stop", "revoke", "rotate"].includes(action)) {
+      expect(manage).not.toHaveBeenCalled();
+      press("取消");
+      press("管理");
+      press(label);
+      press("确认");
+    }
+    await waitFor(() => expect(manage).toHaveBeenCalledWith({ id: key.id, action }));
+    await screen.findByText("管理");
+  });
+  it("J35 recovers from list, copy and webhook failures and reveals the new signing key only once", async () => {
+    const api = new DigitalLifeApi("", true);
+    vi.spyOn(api, "letterKeys").mockRejectedValueOnce(new Error()).mockResolvedValue([key]);
+    const update = vi
+      .spyOn(api, "manageLetterKey")
+      .mockRejectedValueOnce(new Error())
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue({ signingKey: "new-signature" });
+    render(<LetterSettings api={api} />);
+    fireEvent.click(await screen.findByText("重试"));
+    await screen.findByText("Team");
+    press("复制密钥");
+    expect(await screen.findByRole("alert")).toHaveTextContent("未能复制密钥");
+    press("管理");
+    press("收起");
+    press("管理");
+    press("回调设置");
+    const field = screen.getByLabelText(/HTTPS 回调地址/);
+    expect(field).toHaveValue(key.webhook);
+    fireEvent.change(field, { target: { value: "https://example.org/new" } });
+    press("保存");
+    await screen.findByText(/操作未完成/);
+    expect(field).toHaveValue("https://example.org/new");
+    press("保存");
+    await screen.findByText("new-signature");
+    expect(update).toHaveBeenLastCalledWith({ action: "webhook", id: key.id, webhook: "https://example.org/new" });
+    press("完成");
+    expect(screen.queryByText("new-signature")).toBeNull();
+  });
+  const feishuCommands = () =>
+    request.mock.calls.flatMap(([url, init]) =>
+      asUrl(url).endsWith("/feishu") && typeof init?.body === "string" ? [JSON.parse(init.body) as unknown] : [],
+    );
+  it("J37 lets a user fix unavailable recipients and confirms before detaching the bot", async () => {
+    await enter();
+    const account = {
+      identity: "Studio",
+      managed: true,
+      requested: false,
+      bots: [
+        {
+          id: "b",
+          name: "News",
+          status: "error",
+          pendingRetry: true,
+          recipientUnavailable: true,
+          recipient: { kind: "group", id: "gone" },
+          checks: { published: false },
+        },
+      ],
+    };
+    feishuResponses.push(json(account), json({ ...account, bots: [] }));
+    press("绑定飞书");
+    await screen.findByText(/原收件群已归档/);
+    expect(screen.getByText(/回传失败/)).toBeVisible();
+    expect(screen.getByText(/还没有已发布/)).toBeInTheDocument();
+    press("编辑");
+    expect(screen.getByRole("button", { name: "确认绑定" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("邮件收件人"), { target: { value: "joi" } });
+    expect(screen.getByRole("button", { name: "确认绑定" })).toBeEnabled();
+    press("取消");
+    press("编辑");
+    press("解除绑定");
+    expect(feishuCommands()).toEqual([]);
+    press("取消");
+    press("解除绑定");
+    press("确认");
+    await screen.findByText("暂无已绑定的机器人");
+    expect(feishuCommands()).toEqual([{ action: "unbind", id: "b" }]);
+  });
+  it.each([
+    ["更换身份", "replace"],
+    ["断开身份", "disconnect"],
+  ])("J37 confirms %s and handles server refusal", async (label, action) => {
+    await enter();
+    feishuResponses.push(json({}, 503), json({ identity: "Studio", bots: [] }), json({}, 409));
+    press("绑定飞书");
+    await screen.findByRole("alert");
+    press("刷新");
+    await screen.findByText("Studio");
+    press(label);
+    press("确认");
+    expect(await screen.findByRole("alert")).toHaveTextContent("暂时无法更新");
+    expect(feishuCommands()).toEqual([{ action }]);
+    press("取消");
+    expect(screen.getByText("Studio")).toBeVisible();
+  });
+  it("J37 resumes an existing application and cancels while checking the identity", async () => {
+    await enter();
+    const stage = (stage: string) => json({ bots: [], connection: { stage, reason: "user", resume: true } });
+    feishuResponses.push(stage("error"), stage("starting"), stage("verifying"), json({ bots: [] }));
+    press("绑定飞书");
+    await screen.findByText("配置已有应用");
+    press("继续授权已有应用");
+    await screen.findByText(/正在获取飞书授权链接/);
+    press("刷新");
+    await screen.findByText(/正在核对身份/);
+    press("取消连接");
+    await screen.findByText("连接飞书");
+    expect(feishuCommands()).toEqual([{ action: "request" }, { action: "cancel" }]);
+  });
+  it("J37 rechecks bot permissions without changing the recipient and starts a second authorization", async () => {
+    await enter();
+    const account = {
+      identity: "Studio",
+      managed: true,
+      bots: [{ id: "bot", name: "News", recipient: { kind: "joi" }, status: "error" }],
+    };
+    feishuResponses.push(
+      json(account),
+      json({ ...account, bots: [{ ...account.bots[0], status: "ready", checks: { published: true } }] }),
+      json({ ...account, connection: { stage: "starting" } }),
+    );
+    press("绑定飞书");
+    await screen.findByText(/暂时无法核实/);
+    press("重新检测");
+    await screen.findByText("已连接");
+    expect(screen.getAllByText("未核实").length).toBeGreaterThan(0);
+    press("添加飞书机器人");
+    await screen.findByText(/正在获取飞书授权链接/);
+    expect(feishuCommands()).toEqual([{ action: "retry", id: "bot" }, { action: "request" }]);
+  });
+  it("J34 reconnects a broken inbox stream without dropping the current draft", async () => {
+    const original = request.getMockImplementation();
+    if (!original) throw Error("Missing transport");
+    let calls = 0;
+    request.mockImplementation((input, init) =>
+      asUrl(input).endsWith("/updates") && ++calls === 1 ? Promise.resolve(new Response(null)) : original(input, init),
+    );
+    await enter();
+    await screen.findByText(/连接已断开/);
+    fireEvent.change(screen.getByLabelText("主题"), { target: { value: "Resume" } });
+    press("重试");
+    await screen.findByText("发出的邮件会出现在这里。");
+    expect(calls).toBe(2);
+    expect(screen.getByLabelText("主题")).toHaveValue("Resume");
+  });
   it("J33 restores a browser session after closing and forgets it on logout", async () => {
     const page = render(<WriterApp />);
     fireEvent.change(screen.getByLabelText("写信密钥"), { target: { value: "sample" } });
