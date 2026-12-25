@@ -38,6 +38,196 @@ function setup() {
   return { ...app, read, write };
 }
 describe("J29–J32 mailbox in the desktop shell", () => {
+  async function openInbox(api: ReturnType<typeof setup>["api"]) {
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: "打开读者研究的邮箱" }));
+    const dialog = await screen.findByRole("dialog", { name: "邮箱" });
+    const box = within(dialog);
+    const click = (name: string | RegExp) => fireEvent.click(box.getByRole("button", { name }));
+    return { dialog, box, click };
+  }
+  it("J29 clamps drag, corner resizing and restoring the mailbox to the viewport", async () => {
+    const { api } = setup();
+    const { dialog, box } = await openInbox(api);
+    await box.findByRole("heading", { name: letter.subject });
+    const caption = box.getByText("邮箱");
+    const drag = (node: HTMLElement, x: number, y: number) => {
+      const handle = node === caption ? node.parentElement : node;
+      if (!handle) throw Error("Missing handle");
+      handle.setPointerCapture = vi.fn();
+      const point = { button: 0, pointerId: 2, clientX: 100, clientY: 100 };
+      fireEvent.pointerDown(node, point);
+      expect(dialog).toHaveClass("mail-dragging");
+      fireEvent.pointerMove(dialog, { ...point, pointerId: 3, clientX: 999 });
+      fireEvent.pointerMove(dialog, { ...point, clientX: 100 + x, clientY: 100 + y });
+      fireEvent.pointerUp(dialog, point);
+      expect(dialog).not.toHaveClass("mail-dragging");
+    };
+    drag(caption, -1000, -1000);
+    expect(dialog.style.left).toBe("0px");
+    expect(dialog.style.top).toBe("0px");
+    const edge = (name: string) => {
+      const handle = dialog.querySelector<HTMLElement>('[data-edge="' + name + '"]');
+      if (!handle) throw Error("Missing edge");
+      return handle;
+    };
+    drag(edge("se"), -2000, -2000);
+    expect(dialog.style.width).toBe("320px");
+    expect(dialog.style.height).toBe("360px");
+    drag(edge("se"), 230, 200);
+    drag(edge("nw"), 30, 20);
+    expect(dialog.style.width).toBe("520px");
+    expect(dialog.style.height).toBe("540px");
+    fireEvent.doubleClick(caption);
+    drag(caption, 1, 1);
+    expect(dialog).toHaveClass("maximized");
+    drag(caption, 40, 40);
+    expect(dialog).not.toHaveClass("maximized");
+    expect(dialog.style.width).toBe("520px");
+    fireEvent.mouseDown(dialog, { clientX: 0, clientY: 0 });
+    expect(dialog).toBeInTheDocument();
+    fireEvent.mouseDown(dialog, { clientX: 42 });
+    expect(dialog).not.toBeInTheDocument();
+  });
+  it("J29 preserves composition while handling narrow layout, keyboard back and native cancel", async () => {
+    vi.stubGlobal("innerWidth", 600);
+    try {
+      const { api } = setup();
+      const { dialog, box, click } = await openInbox(api);
+      await box.findByRole("heading", { name: letter.subject });
+      expect(dialog.style.width).toBe("580px");
+      click("写邮件");
+      fireEvent.keyDown(dialog, { key: "Escape", isComposing: true });
+      expect(box.getByLabelText("邮件正文")).toBeInTheDocument();
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      expect(box.queryByLabelText("邮件正文")).toBeNull();
+      vi.stubGlobal("innerWidth", 1440);
+      fireEvent(window, new Event("resize"));
+      for (const [name, max] of [
+        ["调整邮箱导航宽度", 320],
+        ["调整邮件列表宽度", 520],
+      ] as const) {
+        const splitter = box.getByRole("separator", { name });
+        fireEvent.keyDown(splitter, { key: "End" });
+        expect(splitter).toHaveAttribute("aria-valuenow", String(max));
+        fireEvent.doubleClick(splitter);
+        expect(splitter).not.toHaveAttribute("aria-valuenow", String(max));
+      }
+      fireEvent(dialog, new Event("cancel", { cancelable: true }));
+      expect(dialog).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it("J29 retries a failed read, searches by name, and archives then restores the selected letter", async () => {
+    const { api, read, write } = setup();
+    read.mockRejectedValueOnce(new Error("offline"));
+    const { box, click } = await openInbox(api);
+    expect(await box.findByRole("alert")).toHaveTextContent("暂时无法读取邮箱");
+    click("重试");
+    await box.findByRole("heading", { name: letter.subject });
+    const filter = box.getByLabelText("搜索邮件");
+    fireEvent.change(filter, { target: { value: "not found" } });
+    expect(box.getByText("没有匹配的邮件")).toBeVisible();
+    fireEvent.change(filter, { target: { value: " 灵感 " } });
+    expect(box.getByRole("heading", { name: letter.subject })).toBeVisible();
+    read.mockResolvedValue({ owner: "research", letters: [{ ...letter, archived: true }], drafts: [] });
+    click("归档");
+    await box.findByText("没有匹配的邮件");
+    click(/已归档/);
+    expect(filter).toHaveValue("");
+    click("移回");
+    await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
+    expect(write.mock.calls.map(([command]) => command)).toEqual(
+      [true, false].map((archived) => ({ action: "archive", id: letter.id, owner: "research", archived })),
+    );
+  });
+  it("J29 keeps replies linked through autosave, explicit save and discard", async () => {
+    const { api, write, read } = setup();
+    const { box, click } = await openInbox(api);
+    await box.findByRole("heading", { name: letter.subject });
+    click("回复");
+    expect(box.getByLabelText("收件人")).toBeDisabled();
+    expect(box.getByLabelText("主题")).toHaveValue("回复：" + letter.subject);
+    fireEvent.change(box.getByLabelText("邮件正文"), { target: { value: "Friday" } });
+    await box.findByText("已存草稿", {}, { timeout: 4000 });
+    const saved = write.mock.calls[0]?.[0];
+    if (saved?.action !== "draft") throw Error("Expected draft");
+    expect(saved).toMatchObject({ replyTo: letter.id, to: letter.from, body: "Friday" });
+    read.mockResolvedValue({ owner: "research", letters: [letter], drafts: [{ ...saved, at: now }] });
+    click("存草稿");
+    fireEvent.click(await box.findByText(saved.subject));
+    expect(box.getByLabelText("邮件正文")).toHaveValue("Friday");
+    click("丢弃");
+    await waitFor(() => expect(write).toHaveBeenLastCalledWith({ action: "discard", owner: "research", id: saved.id }));
+    expect(box.queryByLabelText("邮件正文")).toBeNull();
+  });
+  it("J29 follows related originals across folders and switches to the recipient's inbox", async () => {
+    const { api, read, write } = setup();
+    const original = {
+      ...letter,
+      id: "a",
+      from: "research",
+      to: "weekly",
+      files: ["notes.md"],
+      replyIds: ["missing", "b"],
+    };
+    const reply = { ...letter, id: "b", subject: "Re:", sourceIds: ["a"], body: "**answer**" };
+    read.mockImplementation((owner) => Promise.resolve({ owner, letters: [original, reply], drafts: [] }));
+    const { box, click } = await openInbox(api);
+    await box.findByRole("heading", { name: reply.subject });
+    click(/确认发布时间/);
+    expect(box.getByText("notes.md")).toBeVisible();
+    expect(box.getByText("answer", { selector: "strong" })).toBeVisible();
+    click("查看回信");
+    expect(box.getByRole("heading", { name: "Re:" })).toBeVisible();
+    await waitFor(() => expect(write).toHaveBeenCalledWith({ action: "read", owner: "research", id: "b" }));
+    click(/发件箱/);
+    click("切换到灵感周刊的收件箱");
+    await waitFor(() => expect(write).toHaveBeenCalledWith({ action: "read", owner: "weekly", id: "a" }));
+    fireEvent.change(screen.getByLabelText("切换邮箱"), { target: { value: "joi" } });
+    await waitFor(() => expect(read).toHaveBeenCalledWith("joi"));
+  });
+  it("J30 retries a failed dispatch without creating another letter", async () => {
+    const { api, read, write } = setup();
+    read.mockResolvedValue({
+      owner: "research",
+      nextCheckAt: new Date(Date.now() + 30000).toISOString(),
+      letters: [{ ...letter, phase: "pending", reason: "dispatch" }],
+      drafts: [],
+    });
+    const { box, click } = await openInbox(api);
+    await box.findByText(/暂时无法创建任务/);
+    click("重试");
+    await waitFor(() => expect(write).toHaveBeenCalledWith({ action: "retry", owner: "research", id: letter.id }));
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+  it("J29 rejects an oversized upload and allows saving again after a write failure", async () => {
+    const { api, write } = setup();
+    vi.spyOn(api, "uploadJoiAttachment").mockResolvedValue({
+      attachmentId: "bad",
+      filename: "big",
+      size: 8388609,
+      mimeType: "image/png",
+      createdAt: now,
+    });
+    const { box, click } = await openInbox(api);
+    await box.findByRole("heading", { name: letter.subject });
+    click("写邮件");
+    click("发送邮件");
+    expect(box.getByRole("alert")).toHaveTextContent("请选择收件人");
+    fireEvent.paste(box.getByLabelText("邮件正文"), { clipboardData: { files: [new File(["x"], "x.png")] } });
+    await box.findByText(/附件合计不能超过/);
+    expect(box.queryByText("big")).toBeNull();
+    write.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.change(box.getByLabelText("邮件正文"), { target: { value: "keep" } });
+    click("返回列表");
+    await box.findByText(/操作未完成/);
+    expect(box.getByLabelText("邮件正文")).toHaveValue("keep");
+    click("返回列表");
+    await waitFor(() => expect(box.queryByLabelText("邮件正文")).toBeNull());
+    expect(write).toHaveBeenLastCalledWith(expect.objectContaining({ action: "draft", body: "keep" }));
+  });
   it("opens a different room's inbox without changing the active conversation or marking a passive preview", async () => {
     const { api, write } = setup();
     render(<ConsoleApp api={api} />);
