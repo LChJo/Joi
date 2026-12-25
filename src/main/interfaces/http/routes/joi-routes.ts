@@ -5,6 +5,7 @@ import {
   optionalStringArray,
   readJson,
   sendJson,
+  sessionToken,
   stringField,
 } from "../http-core.js";
 import { joiHomeFeedService, joiInboxService, modelSourceService } from "../api-dependencies.js";
@@ -60,6 +61,35 @@ export const JOI_READ_ROUTES: RouteDefinition[] = [
     handle: async (ctx) => {
       if (ctx.dependencies.joiActivity === undefined) throw new HttpError("joi_activity_unavailable", "joi activity is unavailable.", 503);
       sendJson(ctx.response, 200, { items: await ctx.dependencies.joiActivity.listActivity(100) });
+    },
+  },
+  {
+    auth: "read",
+    id: "GET /api/v1/joi/turn-progress",
+    match: exact("GET", "/api/v1/joi/turn-progress"),
+    handle: async ctx => {
+      const progress = ctx.dependencies.joiTurnProgress;
+      if (!progress) throw new HttpError("joi_progress_unavailable", "Turn progress is unavailable.", 503);
+      const after = ctx.url.searchParams.get("after");
+      if (after !== null) {
+        const started = performance.now();
+        const controller = new AbortController();
+        const cancel = () => controller.abort();
+        const disconnected = () => ctx.response.destroyed;
+        const timer = setTimeout(cancel, 6500);
+        ctx.response.once("close", cancel);
+        try {
+          if (disconnected()) return;
+          await progress.waitForChange(after, controller.signal);
+        } finally {
+          ctx.idleWaitMs = performance.now() - started;
+          clearTimeout(timer);
+          ctx.response.off("close", cancel);
+        }
+        if (disconnected()) return;
+        await ctx.dependencies.auth.authenticate(sessionToken(ctx.request));
+      }
+      sendJson(ctx.response, 200, progress.snapshot());
     },
   },
   {

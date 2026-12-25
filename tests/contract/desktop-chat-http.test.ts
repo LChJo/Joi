@@ -3,6 +3,7 @@ import { mkdir, rmdir } from "node:fs/promises";
 import { join } from "node:path";
 import { DesktopChatService } from "../../src/main/application/joi/desktop-chat-service.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
+import { JoiTurnProgress } from "../../src/main/application/joi/joi-turn-progress.js";
 import { SqliteDesktopChat } from "../../src/main/infrastructure/persistence/sqlite-desktop-chat.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { createApiHandler } from "../../src/main/interfaces/http/api-handler.js";
@@ -26,13 +27,14 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
     model: { decide: () => Promise.resolve(null) },
   });
   const emit = vi.fn();
+  const progress = new JoiTurnProgress(clock);
   const invalidateDesktopChat = vi.fn();
   const loadDesktopChat = vi.fn(async () => {
     await new Promise(resolve => setTimeout(resolve, 1050));
     return desktopChat.read();
   });
   const listeners = await startRuntimeListeners({ handler: createApiHandler({
-    ...fixture, desktopChat, directoryPicker: picker, runtimeDiagnostics: { emit },
+    ...fixture, desktopChat, joiTurnProgress: progress, directoryPicker: picker, runtimeDiagnostics: { emit },
     desktopOverview: { loadDesktopChat, invalidateDesktopChat },
   }), loopbackPort: 0 });
   try {
@@ -57,6 +59,18 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
         method: "POST",
       });
     expect((await fetch(url + "/desktop-chat")).ok).toBe(false);
+    const progressUrl = url + "/joi/turn-progress";
+    expect((await fetch(progressUrl)).status).toBe(401);
+    const initial = await fetch(progressUrl, { headers });
+    expect(initial.status).toBe(200);
+    const { revision } = await initial.json() as { revision: number };
+    const waiting = fetch(progressUrl + "?after=" + String(revision), { headers });
+    const owner = progress.open("goal", "turn");
+    owner.event({ type: "tool_started", turnId: "turn", toolName: "bash", toolCallId: "private" });
+    const snapshot = await (await waiting).json() as { items: unknown[] };
+    expect(snapshot.items).toEqual([expect.objectContaining({ goalId: "goal", phase: "TOOL", tool: "bash" })]);
+    expect(JSON.stringify(snapshot)).not.toContain("private");
+    owner.close();
     const select = async () => {
       const picked = await fetch(url + "/desktop-chat/directory", { method: "POST", headers, body: "{}" });
       expect(picked.status).toBe(200);

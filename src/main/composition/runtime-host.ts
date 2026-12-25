@@ -281,6 +281,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       instances: partnerStack.partnerInstances,
       interactions: runtimeStack.interactions,
       joiActivity: persistence.joiInboxRepository,
+      joiTurnProgress: joiStack.joiTurnProgress,
       joiHomeFeed: workbenchStack.joiHomeFeed,
       resultExports: runtimeStack.resultExports,
       joiAttachments: joiStack.joiAttachmentStorage,

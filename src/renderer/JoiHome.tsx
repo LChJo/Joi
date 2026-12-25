@@ -1493,9 +1493,10 @@ export function GoalFailureNotice({ failure, completedWork }: { failure: NonNull
   const { title, action } = goalFailureAdvice(failure);
   return <section className="joi-goal-failure" role="alert">
     <strong>{title}</strong>
-    <p>{t("home.automaticAttempts")} {String(failure.attempts)}  {t("home.retriesHaveNowStopped")}{completedWork === 0
-      ? failure.executionStarted ? t("home.executionHasStartedAndSomeWorkMayAlreadyHave") : t("home.noAgentsHaveStartedAndNoWorkHasBeen")
-      : null}</p>
+    {failure.reasonCode === "main_turn_data_stalled" ? <p>{t("desk.joiAttemptCount", { count: failure.attempts })}</p>
+      : <p>{t("home.automaticAttempts")} {String(failure.attempts)}  {t("home.retriesHaveNowStopped")}{completedWork === 0
+        ? failure.executionStarted ? t("home.executionHasStartedAndSomeWorkMayAlreadyHave") : t("home.noAgentsHaveStartedAndNoWorkHasBeen")
+        : null}</p>}
     {completedWork > 0 ? <p>{t("home.completedWorkPreserved", { count: completedWork })}</p> : null}
     <p>{action}</p>
     <small>{t("home.diagnosticCode")}{failure.reasonCode}</small>

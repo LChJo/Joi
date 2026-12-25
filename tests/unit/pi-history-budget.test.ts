@@ -263,6 +263,26 @@ describe("AC-43/48/53/67 context soft budget", () => {
     expect(JSON.stringify(request)).toContain("MANDATORY_TASK");
     expect(JSON.stringify(request)).toContain("CURRENT_REQUIRED_TASK");
   });
+  it("indexes successful methods from one retained turn without exposing private arguments, answers or failed calls", async () => {
+    const source = [
+      { role: "assistant", content: [
+        { type: "toolCall", id: "1", name: "bash", arguments: { command: "lark-cli im +chat-messages-list --chat-id private" } },
+        { type: "toolCall", id: "2", name: "bash", arguments: { command: "lark-cli im +threads-messages-list --thread-id private" } },
+        { type: "toolCall", id: "3", name: "bash", arguments: { command: "private-tool --input private" } },
+        { type: "toolCall", id: "4", name: "read", arguments: { path: "private" } },
+        { type: "toolCall", id: "5", name: "private", arguments: {} },
+      ] },
+      ...["1","2","3","4","5"].map(toolCallId => ({ role: "toolResult", toolCallId, toolName: toolCallId === "4" ? "read" : toolCallId === "5" ? "private" : "bash", isError: toolCallId === "2", content: [{ type: "text", text: "private" }] })),
+    ];
+    const tool = createContextHistoryTool(() => { throw new Error("unscoped"); }, id => Promise.resolve(id === "known" ? source : null));
+    const methods = await tool.execute("m", { turnId: "known", methodsOnly: true });
+    expect(JSON.stringify(methods.content)).toContain("lark-cli im +chat-messages-list");
+    expect(JSON.stringify(methods.content)).toContain("read");
+    expect(JSON.stringify(methods.content)).not.toMatch(/private|threads-messages-list/u);
+    expect(await tool.execute("x", { turnId: "other", methodsOnly: true })).toMatchObject({ isError: true });
+    expect(await tool.execute("y", { methodsOnly: true })).toMatchObject({ isError: true });
+  });
+
   it("pages one stable history view while new messages arrive and serializes each source only once", async () => {
     let serialized = 0;
     const source = Array.from({ length: 1000 }, (_, index) => ({ toJSON: () => { serialized += 1; return { evidence: String(index).padEnd(100, "x") }; } }));

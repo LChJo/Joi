@@ -4,7 +4,7 @@ import {
 } from "../../ports/runtime-diagnostics.js";
 import type { ActorComponent, ActorTickContext } from "../../ports/actor-runtime.js";
 import type { JoiTaskInbox, JoiTaskPendingInput, JoiTurnDriver, ModelSourceGate } from "../../ports/joi-task.js";
-import { GOAL_SYNTHESIS_YIELD } from "../../ports/joi-task.js";
+import { GOAL_SYNTHESIS_YIELD, MAIN_TURN_DATA_STALLED } from "../../ports/joi-task.js";
 import { MainTurnSupervisor } from "../main-turn-supervisor.js";
 import { MAIN_TURN_DATA_SILENCE_MILLIS } from "../../../domain/work/goal-lifecycle.js";
 import { isSynthesisOutputFailure, isTerminalTurnFailure, JOI_TURN_FAILURE_LIMIT, JOI_TURN_RETRY_BASE_MILLIS, JOI_TURN_RETRY_MAX_MILLIS } from "../../../domain/work/joi-turn-recovery.js";
@@ -120,8 +120,8 @@ export class JoiTaskComponent implements ActorComponent {
         turn.supervisor.stopping(monotonicNow);
         try {
           if (turn.supervisedTurnId !== undefined) await this.dependencies.inbox.requestTurnStop?.(turn.inputId, turn.supervisedTurnId,
-            { state: "STOPPING", at: ctx.now.toISOString(), reasonCode: "main_turn_data_stalled" });
-        } finally { turn.abortController.abort(); }
+            { state: "STOPPING", at: ctx.now.toISOString(), reasonCode: MAIN_TURN_DATA_STALLED });
+        } finally { turn.abortController.abort(MAIN_TURN_DATA_STALLED); }
         emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.turn_cancel_requested", {
           inputId: turn.inputId,
           reason: "stalled",
@@ -132,7 +132,8 @@ export class JoiTaskComponent implements ActorComponent {
     }
     if (turn.supervisedTurnId !== undefined) await this.dependencies.inbox.confirmTurnStopped?.(turn.inputId, turn.supervisedTurnId);
     const outcome = turn.settled ?? "failed";
-    const errorCode = outcome === "failed" ? turn.errorCode ?? "joi_task_turn_stalled" : undefined;
+    const errorCode = outcome !== "failed" ? undefined : turn.abortController.signal.reason === MAIN_TURN_DATA_STALLED
+      ? MAIN_TURN_DATA_STALLED : turn.errorCode ?? "joi_task_turn_stalled";
     if (turn.userCanceled === true) {
       // A canceled goal is a user decision, not a scheduler fault: never count it toward
       // the crash-loop breaker and never park the (already terminal) input.

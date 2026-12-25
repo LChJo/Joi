@@ -473,6 +473,15 @@ function saveTitle(db: DatabaseSync, source: PendingTitle, title: string) {
 
 export class SqliteDesktopChat implements DesktopChatStore {
   constructor(private readonly database: { transaction<T>(operation: (db: DatabaseSync) => T): T }) {}
+  visibleProgressGoals(ids: string[]): Set<string> {
+    return this.database.transaction(db => {
+      const rows = db.prepare(`SELECT i.input_id FROM joi_inbox_messages i
+        LEFT JOIN desktop_groups g ON g.workbench_id=i.workbench_id
+        WHERE i.input_id IN (SELECT value FROM json_each(?)) AND ${root}
+          AND i.dismissed_at IS NULL AND g.deleted_at IS NULL`).all(JSON.stringify(ids));
+      return new Set(rows.map(row => String(row.input_id)));
+    });
+  }
   read(view?: "groups" | "routing", timings?: { deliveryMs: number }) {
     return this.database.transaction((db) => overview(db, view, timings));
   }

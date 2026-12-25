@@ -182,6 +182,7 @@ describe("JoiTaskComponent traversal scheduling", () => {
     await harness.component.update(ctxAt(1_190_000));
     expect(harness.signals.get("input_a")?.aborted).toBe(true);
     expect(requestTurnStop).toHaveBeenCalledWith("input_a", "current-turn", expect.objectContaining({ state: "STOPPING", reasonCode: "main_turn_data_stalled" }));
+    expect(harness.signals.get("input_a")?.reason).toBe("main_turn_data_stalled");
   });
 
   it("lets a persisted answer yield its own synthesis without releasing the goal early", async () => {

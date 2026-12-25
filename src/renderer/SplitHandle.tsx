@@ -1,15 +1,16 @@
 import { createContext, useContext, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { usePanelSizes } from "./usePanelSizes";
+import type { JoiMotion } from "./useTheme";
 import { t } from "./i18n";
 
 const Layout = createContext<ReturnType<typeof usePanelSizes> | null>(null);
 
 // The handles and CSS widths own drag updates. Keep the conversation subtree stable while resizing.
-export function DesktopFrame({ open, dark, children }: { open: boolean; dark: boolean; children: ReactNode }) {
+export function DesktopFrame({ open, dark, motion = "system", children }: { open: boolean; dark: boolean; motion?: JoiMotion; children: ReactNode }) {
   const sizes = usePanelSizes(open);
   return (
     <Layout.Provider value={sizes}>
-      <div className={"desktop-ui" + (dark ? " dark" : "")}>{children}</div>
+      <div className={"desktop-ui" + (dark ? " dark" : "")} data-joi-motion={motion}>{children}</div>
     </Layout.Provider>
   );
 }

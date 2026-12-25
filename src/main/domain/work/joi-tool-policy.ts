@@ -84,6 +84,20 @@ export function isJoiInternalToolName(name: string): name is JoiInternalToolName
   return Object.hasOwn(JOI_INTERNAL_CAPABILITIES, name);
 }
 
+const displayTools = new Set(["bash", "edit", "find", "git_read", "grep", "ls", "read", "write", "web_search", "fetch_content"]);
+
+/** Only fixed tool identifiers may leave a private tool trace as method or progress labels. */
+export function isJoiDisplayToolName(name: string): boolean {
+  return displayTools.has(name) || isJoiInternalToolName(name);
+}
+
+// Names are advisory. A returned shell call cannot establish scope, delivery or coverage.
+const queryLabels = ["lark-cli im +chat-search", "lark-cli im +chat-messages-list", "lark-cli im +threads-messages-list"];
+
+export function safeJoiQueryHints(value: unknown): string[] {
+  return Array.isArray(value) ? queryLabels.filter(label => value.includes(label)) : [];
+}
+
 // Scoped host tools still require factory provenance. Only known local observations
 // can be projected into an evidence-only turn; external or unknown effects stay actions.
 const leaderCapabilities: Readonly<Record<string, JoiToolCapability>> = {

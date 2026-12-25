@@ -13,6 +13,7 @@ export interface JoiGoalContext {
   originalRequest: string;
   destination?: string;
   completion?: { summary: string; disposition: string };
+  previousDirectTurn?: { turnId: string; sessionId: string; completedAt: string; queryHints?: string[] };
   decisions: { kind: string; summary: string; detail: string }[];
   fogNotes: string[];
   totalResults?: number;
@@ -28,6 +29,7 @@ export interface JoiGoalContext {
 }
 
 export interface JoiPendingInput {
+  previousDataStall?: true;
   gapFocus?: GoalGapFocus;
   pendingReplySources?: number[];
   goalEpoch?: number;

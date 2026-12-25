@@ -3,12 +3,28 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import type { JoiReasoningSessionSnapshot, ReasoningSessionStore } from "../../application/ports/primary-reasoning-runtime.js";
+import { safeJoiQueryHints } from "../../domain/work/joi-tool-policy.js";
+
+function projectedHints(value: unknown): { queryHints?: string[] } {
+  const queryHints = safeJoiQueryHints(value);
+  return queryHints.length ? { queryHints } : {};
+}
+
+/** Read the metadata row only. History pages and native transcripts stay on demand. */
+export function readTurnQueryHints(db: DatabaseSync, workbenchId: string, sessionId: string, turnId: string) {
+  const row = db.prepare(`SELECT CASE WHEN json_valid(message_json) THEN
+      CASE WHEN json_type(message_json, '$.queryHints')='array' THEN json_extract(message_json, '$.queryHints') END
+    END AS hints FROM joi_reasoning_projections WHERE session_id=? AND sequence=0 AND workbench_id=?`)
+    .get(JSON.stringify([sessionId, turnId]), workbenchId);
+  return typeof row?.hints === "string" ? projectedHints(JSON.parse(row.hints)) : {};
+}
 
 interface TransactionalDatabase {
   transaction<T>(operation: (database: DatabaseSync) => T): T;
 }
 
 interface StoredMetadata {
+  queryHints?: string[];
   piSession?: JoiReasoningSessionSnapshot["piSession"];
   piNativeSession?: JoiReasoningSessionSnapshot["piNativeSession"];
   summaryRetry?: JoiReasoningSessionSnapshot["summaryRetry"];
@@ -76,6 +92,7 @@ function metadata(value: unknown): StoredMetadata {
     throw new Error("pi_session_record_invalid");
   }
   return {
+    ...projectedHints(record.queryHints),
     ...(record.piSession === undefined ? {} : { piSession: record.piSession as JoiReasoningSessionSnapshot["piSession"] }),
     ...(record.piNativeSession === undefined ? {} : { piNativeSession: record.piNativeSession as JoiReasoningSessionSnapshot["piNativeSession"] }),
     ...(summaryRetry === undefined ? {} : { summaryRetry }),
@@ -135,6 +152,7 @@ export class SqlitePiReasoningSessionStore implements ReasoningSessionStore {
         return row.message_json;
       });
       const snapshot: JoiReasoningSessionSnapshot = {
+        ...(stored.queryHints === undefined ? {} : { queryHints: stored.queryHints }),
         ...(stored.piSession === undefined ? {} : { piSession: stored.piSession }),
         ...(stored.piNativeSession === undefined ? {} : { piNativeSession: stored.piNativeSession }),
         ...(stored.summaryRetry === undefined ? {} : { summaryRetry: stored.summaryRetry }),
@@ -160,6 +178,7 @@ export class SqlitePiReasoningSessionStore implements ReasoningSessionStore {
       const coverage = validCoverage(snapshot.compaction?.coverage);
       if (coverage !== undefined && (coverage.transcriptId !== snapshot.sessionId || coverage.coveredTo !== archiveValues.length)) throw new Error("pi_session_record_invalid");
       const metadataJson = JSON.stringify({
+          ...projectedHints(snapshot.queryHints),
           piSession: snapshot.piSession,
           piNativeSession: snapshot.piNativeSession,
           summaryRetry: snapshot.summaryRetry,

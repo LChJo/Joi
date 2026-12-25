@@ -2,6 +2,10 @@ import type { JoiGoalFailureDto } from "../shared/joi";
 import { errorNotice, t, translateNotice } from "./i18n";
 
 export function goalFailureAdvice(failure: JoiGoalFailureDto) {
+  if (failure.reasonCode === "main_turn_data_stalled") return {
+    title: t("desk.joiStalled"),
+    action: t(failure.replaySafetyUnknown ? "desk.joiStalledNoReplay" : "desk.joiStalledAdvice"),
+  };
   const reason = errorNotice(failure.reasonCode);
   const synthesisValidationFailed = failure.reasonCode.startsWith("goal_synthesis_");
   const action = failure.reasonCode === "goal_requirements_user_correction_required" || failure.reasonCode === "goal_requirements_reply_impact"

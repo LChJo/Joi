@@ -537,6 +537,18 @@ export interface MessageParameters {
   "desk.joiSummarizing": undefined;
   "desk.joiNext": undefined;
   "desk.joiProcessing": undefined;
+  "desk.joiModel": undefined;
+  "desk.joiThinking": undefined;
+  "desk.joiStopping": undefined;
+  "desk.joiStalled": undefined;
+  "desk.joiStalledAdvice": undefined;
+  "desk.joiStalledNoReplay": undefined;
+  "desk.joiAttemptCount": { "count": number };
+  "desk.joiElapsed": { "duration": string };
+  "desk.joiLastUpdate": { "time": string };
+  "desk.joiMotion": undefined;
+  "desk.joiMotionOn": undefined;
+  "desk.joiMotionOff": undefined;
   "desk.turnIncomplete": undefined;
   "desk.turnNoResult": undefined;
   "desk.turnReviewAgain": undefined;
@@ -3077,6 +3089,18 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.joiSummarizing": "I’m putting the report together",
     "desk.joiNext": "I’m planning the next step",
     "desk.joiProcessing": "I’m working on it",
+    "desk.joiModel": "Waiting for the model",
+    "desk.joiThinking": "Thinking",
+    "desk.joiStopping": "Stopping",
+    "desk.joiStalled": "This round stopped after a long period without new data",
+    "desk.joiStalledAdvice": "Check what already ran to avoid repeating actions. Try specifying the query method or narrowing the search.",
+    "desk.joiStalledNoReplay": "Joi couldn’t confirm that repeating an action was safe, so it didn’t retry automatically. Check what ran before continuing.",
+    "desk.joiAttemptCount": "Attempts this round · {count}",
+    "desk.joiElapsed": "Elapsed {duration}",
+    "desk.joiLastUpdate": "Last update {time}",
+    "desk.joiMotion": "Joi avatar animation",
+    "desk.joiMotionOn": "On",
+    "desk.joiMotionOff": "Off",
     "desk.turnIncomplete": "Turn incomplete",
     "desk.turnNoResult": "I didn’t get a usable result this time.",
     "desk.turnReviewAgain": "Retry to review your latest request against the saved work.",
@@ -5615,6 +5639,18 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.joiSummarizing": "我在整理结论",
     "desk.joiNext": "我在安排下一步",
     "desk.joiProcessing": "我在处理这条消息",
+    "desk.joiModel": "等待模型响应",
+    "desk.joiThinking": "正在思考",
+    "desk.joiStopping": "正在停止",
+    "desk.joiStalled": "长时间未收到新数据，本轮已停止",
+    "desk.joiStalledAdvice": "请先核对已执行的操作，避免重复。可补充查询方式或缩小搜索范围后再试。",
+    "desk.joiStalledNoReplay": "无法确认重复操作是否安全，Joi 未自动重试。请核对已执行的操作后再继续。",
+    "desk.joiAttemptCount": "本轮尝试次数 {count}",
+    "desk.joiElapsed": "已用 {duration}",
+    "desk.joiLastUpdate": "最近更新 {time}",
+    "desk.joiMotion": "Joi 头像动画",
+    "desk.joiMotionOn": "开启",
+    "desk.joiMotionOff": "关闭",
     "desk.turnIncomplete": "本轮未完成",
     "desk.turnNoResult": "这次我没拿到有效结果。",
     "desk.turnReviewAgain": "重试时，我会结合已有工作重新核对你的最新要求。",
@@ -8286,8 +8322,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "加载更早消息": "chat.loadEarlier",
   "Subagents": "chat.subagents",
   "子代理": "chat.subagents",
-  "Thinking": "chat.thinkingStarted",
-  "正在思考": "chat.thinkingStarted",
+  "Thinking": "desk.joiThinking",
+  "正在思考": "desk.joiThinking",
   "Thinking complete": "chat.thinkingCompleted",
   "思考完成": "chat.thinkingCompleted",
   "Thinking interrupted": "chat.thinkingInterrupted",
@@ -8351,7 +8387,7 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Open": "home.mapPathOpen",
   "打开": "common.open",
   "Close": "desk.close",
-  "关闭": "desk.close",
+  "关闭": "desk.joiMotionOff",
   "Retry": "desk.retry",
   "重试": "desk.retry",
   "Remove “": "common.remove",
@@ -8543,6 +8579,21 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "我在安排下一步": "desk.joiNext",
   "I’m working on it": "desk.joiProcessing",
   "我在处理这条消息": "desk.joiProcessing",
+  "Waiting for the model": "desk.joiModel",
+  "等待模型响应": "desk.joiModel",
+  "Stopping": "desk.joiStopping",
+  "正在停止": "desk.joiStopping",
+  "This round stopped after a long period without new data": "desk.joiStalled",
+  "长时间未收到新数据，本轮已停止": "desk.joiStalled",
+  "Check what already ran to avoid repeating actions. Try specifying the query method or narrowing the search.": "desk.joiStalledAdvice",
+  "请先核对已执行的操作，避免重复。可补充查询方式或缩小搜索范围后再试。": "desk.joiStalledAdvice",
+  "Joi couldn’t confirm that repeating an action was safe, so it didn’t retry automatically. Check what ran before continuing.": "desk.joiStalledNoReplay",
+  "无法确认重复操作是否安全，Joi 未自动重试。请核对已执行的操作后再继续。": "desk.joiStalledNoReplay",
+  "Joi avatar animation": "desk.joiMotion",
+  "Joi 头像动画": "desk.joiMotion",
+  "On": "desk.joiMotionOn",
+  "开启": "desk.joiMotionOn",
+  "Off": "evolution.learningOffBadge",
   "Turn incomplete": "desk.turnIncomplete",
   "本轮未完成": "desk.turnIncomplete",
   "I didn’t get a usable result this time.": "desk.turnNoResult",
@@ -9203,7 +9254,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "模型响应不符合评测要求，已暂停自动进化；请检查模型源后重新启用": "evolution.theModelResponseDidNotMeetEvaluationRequirementsAutomatic",
   "The response did not meet evaluation requirements. This round has ended. Check the model connection to evaluate again": "evolution.theResponseDidNotMeetEvaluationRequirementsThisRound",
   "模型响应不符合评测要求，本轮已终止；检查模型源后可立即重新评测": "evolution.theResponseDidNotMeetEvaluationRequirementsThisRound",
-  "Off": "evolution.learningOffBadge",
   "关": "evolution.off",
   "Low": "evolution.low",
   "低": "evolution.low",

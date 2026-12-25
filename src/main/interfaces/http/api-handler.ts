@@ -45,7 +45,7 @@ export function createApiHandler(dependencies: ApiDependencies): ApiHandler {
           await route.handle(ctx, match);
         } finally {
           if (route.auth === "write") dependencies.desktopOverview?.invalidateDesktopChat();
-          const durationMs = performance.now() - started;
+          const durationMs = performance.now() - started - (ctx.idleWaitMs ?? 0);
           if (method === "GET" && durationMs >= 1000) {
             // Only the static route template may enter diagnostics.
             emitRuntimeDiagnostic(dependencies.runtimeDiagnostics, "joi.http.read_slow", { route: route.id, durationMs });

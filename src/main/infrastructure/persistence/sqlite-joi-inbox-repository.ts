@@ -30,7 +30,7 @@ import { harnessReviewInputIdSql, harnessReviewResultRevision } from "./sqlite-j
 import { composeReviewBody } from "../../application/joi/joi-harness-review-body.js";
 import { consumeSupersededGoalSynthesis, enqueueGoalResultSynthesis } from "./sqlite-goal-result-synthesis.js";
 import { consumeSatisfiedRequirementsReviews, enqueueGoalRequirementsReview } from "./sqlite-goal-requirements-review.js";
-import { loadJoiGoalContext } from "./sqlite-joi-goal-context.js";
+import { lastTurnStall, loadJoiGoalContext } from "./sqlite-joi-goal-context.js";
 import { coverageSynthesisSql, goalSynthesisInstruction, loadGoalSynthesisContext } from "./sqlite-goal-result-synthesis.js";
 import { appendGoalRequirementSource, assertGoalRequirementsReady, goalRequirementsCurrentSql } from "./sqlite-goal-requirements-repository.js";
 import { applyReplyHistoryCorrections, markReplyAsExecution, consumeGoalReplyInput, fullGoalDisplayText } from "./sqlite-goal-requirement-history.js";
@@ -1067,6 +1067,8 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
           typeof row.automation_routine_id === "string" ? "settled-summary" : manualReply ? "settled-references" : "with-bodies");
       })
       : undefined;
+    const previousDataStall = inputId === goalId && typeof row.reopened_at === "string" &&
+      this.database.transaction(db => lastTurnStall(db, inputId, false) !== undefined);
     const executionPrompt = typeof row.automation_routine_id !== "string" ? undefined : this.database.transaction(db => {
       const source = db.prepare(`SELECT body FROM joi_goal_requirement_sources WHERE goal_input_id = ? AND kind = 'ROUTINE'
         AND source_key IS ? ORDER BY source_revision DESC LIMIT 1`).get(typeof row.goal_input_id === "string" ? row.goal_input_id : inputId,
@@ -1075,6 +1077,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
     });
     return {
       ...(pendingReplySources.length ? { pendingReplySources } : {}),
+      ...(previousDataStall ? { previousDataStall: true } : {}),
       ...(typeof row.goal_epoch==='number' ? { goalEpoch: row.goal_epoch } : {}),
       ...(typeof row.intent_kind==='string' ? { intent: { kind: row.intent_kind as GoalIntentKind,epoch: Number(row.intent_epoch) } } : {}),
       retryState: joiTurnRetryState(row),

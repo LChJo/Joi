@@ -153,7 +153,8 @@ function FailedTurn({ task }: { task: DeskTask }) {
   const key = "retry:" + goal.goalId;
   const retrying = sending.has(key);
   const noResult = failure.reasonCode === "joi_turn_outcome_uncommitted";
-  const retrySuggested = failure.suggestedAction === "RETRY_OR_EXPORT_DIAGNOSTICS";
+  const stalled = failure.reasonCode === "main_turn_data_stalled";
+  const retrySuggested = !stalled && failure.suggestedAction === "RETRY_OR_EXPORT_DIAGNOSTICS";
   const retry = async () => {
     setError("");
     busy(key, true);
@@ -168,9 +169,9 @@ function FailedTurn({ task }: { task: DeskTask }) {
     <div className="turn-failure" role="alert">
       {!group && <strong>{task.title}</strong>}
       <div className="turn-problem">{noResult ? t("desk.turnNoResult") : title}</div>
-      <p>{goal.work.completed > 0
+      {(!stalled || goal.work.completed > 0 || failure.executionStarted) && <p>{goal.work.completed > 0
         ? t("desk.turnWorkSaved", { count: goal.work.completed })
-        : t(failure.executionStarted ? "home.executionHasStartedAndSomeWorkMayAlreadyHave" : "home.noAgentsHaveStartedAndNoWorkHasBeen")}</p>
+        : t(failure.executionStarted ? "home.executionHasStartedAndSomeWorkMayAlreadyHave" : "home.noAgentsHaveStartedAndNoWorkHasBeen")}</p>}
       {!retrySuggested && <p>{action}</p>}
       {error && <p role="status">{error}</p>}
       <div className="turn-actions">
@@ -183,7 +184,8 @@ function FailedTurn({ task }: { task: DeskTask }) {
       </div>
       <div className="turn-diagnostics" id={detailsId} hidden={!expanded}>
         {noResult && <p>{title}</p>}
-        <p>{t("home.automaticAttempts")} {failure.attempts} {t("home.retriesHaveNowStopped")}</p>
+        {stalled ? <p>{t("desk.joiAttemptCount", { count: failure.attempts })}</p>
+          : <p>{t("home.automaticAttempts")} {failure.attempts} {t("home.retriesHaveNowStopped")}</p>}
         {retrySuggested && <p>{action}</p>}
         <small>{t("home.diagnosticCode")} <code>{failure.reasonCode}</code></small>
       </div>
@@ -551,7 +553,7 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
         add(
           "thinking:" + item.turnId,
           item.startedAt,
-          <JoiActivity activity={thinkingActivity(item)} />,
+          <JoiActivity activity={thinkingActivity(item)} goalId={item.goalId} />,
         );
     }
     if (data?.feed.workbenchChanges?.length) add("changes", "z", <WorkbenchChanges />);
@@ -739,7 +741,7 @@ function Timeline() {
   const activity = current && taskActivity(current, scoped?.task.assignments,
     data?.feed.thinking.find(item => item.goalId === current.goal?.goalId));
   if (!desk.turnError && activity) {
-    items.push({ key: "pending", at: "z", body: <JoiActivity activity={activity} /> });
+    items.push({ key: "pending", at: "z", body: <JoiActivity activity={activity} goalId={current.live ? current.goal?.goalId : undefined} /> });
   } else if (sending.has(scope) && !desk.turnError && !items.some(item => item.key.startsWith("thinking:"))) {
     items.push({ key: "sending", at: "z", body: <JoiActivity activity="processing" /> });
   }

@@ -1,8 +1,31 @@
 import type { JoiGoalContext, JoiPendingInput } from "../ports/joi-coordinator.js";
 import type { GoalRepeatSource } from "../ports/goal-requirements.js";
+import { safeJoiQueryHints } from "../../domain/work/joi-tool-policy.js";
 
 export const JOI_CONTINUATION_CONTEXT_SOFT_CHARS = 24_000;
 export const JOI_CONTINUATION_CONTEXT_MAX_CHARS = 60_000;
+
+/** Session identity is a local lookup constraint. Neither it nor the prior transcript belongs in the request. */
+export function composeRunGuidance(input: JoiPendingInput, sessionId: string): string | undefined {
+  if (input.goalInputId !== undefined) return;
+  const prior = input.goalContext?.previousDirectTurn;
+  const scheduled = input.automationRoutineId !== undefined;
+  const stalled = input.previousDataStall;
+  if (!scheduled && !stalled && !(prior && input.continuationPrompt)) return;
+  const lines: string[] = [];
+  if (scheduled) lines.push("Scheduled occurrence: apply the current execution scope. Reuse an adequate READY contract. Use work_dispatch for multi-step work. Delegate shell operations, changes and external delivery to the owning Work. A bounded read-only check may finish directly when verified.");
+  if (stalled) lines.push("The last attempt was stopped after prolonged data silence. Check uncertain effects before acting. Change the approach that stalled. For local searches, target relevant files and prune irrelevant directories at traversal time. Piping a recursive find or grep into head does not bound a sparse search.");
+  if (prior?.sessionId === sessionId) {
+    const hints = safeJoiQueryHints(prior.queryHints);
+    lines.push(hints.length
+      ? "Query names from the last completed direct answer (private hints only): " + JSON.stringify(hints) + ". Use the relevant query with current parameters."
+      : "If the method is missing, first call context_read_history with these arguments for the last completed direct answer: " +
+        JSON.stringify({ turnId: prior.turnId, methodsOnly: true }) + ". Skip unavailable history.");
+    lines.push("Check current permissions. Completion time " + prior.completedAt + " does not establish coverage.");
+  }
+  lines.push("For repeated external checks, use the known service query or a selected Skill directly. Avoid rediscovering tools, local scripts or state with workspace scans. Pass the method to the owner when delegating. Reuse only verified coverage and cursors. Include missed intervals and updates such as new replies in older threads. Deduplicate by stable IDs, expand the query for missing coverage and verify delivery before repeating any effect.");
+  return lines.join("\n");
+}
 
 function excerpt(text: string, maxChars: number): string {
   if (JSON.stringify(text).length <= maxChars) return text;

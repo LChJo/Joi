@@ -5,6 +5,7 @@ import type { ApiDependencies } from "./api-dependencies.js";
 export type RouteMatch = RegExpExecArray | "exact";
 
 export interface RouteContext {
+  idleWaitMs?: number;
   dependencies: ApiDependencies;
   method: string;
   request: IncomingMessage;

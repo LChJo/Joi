@@ -42,6 +42,7 @@ export function goal(goalId: string, title: string): JoiGoalCardDto & { status: 
 }
 export function fixture() {
   const api = new DigitalLifeApi("http://localhost", true);
+  vi.spyOn(api, "watchJoiProgress").mockImplementation(() => () => undefined);
   const goals: JoiGoalCardDto[] = [goal("a", "采访提纲"), goal("b", "订阅页文案")];
   const data: DesktopChatDto = {
     groups: [group],

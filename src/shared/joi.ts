@@ -398,6 +398,8 @@ export type JoiFailureSuggestedActionDto = "CHECK_MODEL_SOURCE" | "RESTART_OR_UP
 export interface JoiGoalFailureDto {
   attempts: number;
   executionStarted: boolean;
+  /** The failed turn started an action and has no receipt establishing safe replay. */
+  replaySafetyUnknown?: true;
   reasonCode: string;
   suggestedAction: JoiFailureSuggestedActionDto;
 }
@@ -693,6 +695,23 @@ export interface JoiThinkingItemDto {
   startedAt: string;
   turnId: string;
   work: JoiGoalWorkDto;
+}
+
+/** Ephemeral observations in host milliseconds. Never carries command arguments or output. */
+export interface JoiTurnProgressDto {
+  goalId: string;
+  turnId: string;
+  phase: "PREPARING" | "MODEL" | "THINKING" | "TOOL" | "FINALIZING" | "STOPPING";
+  tool?: string;
+  startedAt: number;
+  phaseStartedAt: number;
+  lastDataAt: number;
+}
+
+export interface JoiTurnProgressSnapshotDto {
+  revision: number;
+  observedAt: number;
+  items: JoiTurnProgressDto[];
 }
 
 export interface JoiHomeFeedDto {

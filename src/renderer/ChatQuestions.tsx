@@ -1,5 +1,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react";
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { actionFor } from "./tool-actions";
+import { useLiveTurn, type LiveTurn } from "./useJoiProgress";
 import { needsWorkbenchChoice } from "../shared/workbench-choice";
 import { createForChoice, questionKey, routeAnswer } from "./useChatSend";
 import type { ChatMessage } from "../shared/desktop-chat";
@@ -37,12 +39,43 @@ export function JoiTurn({ children, label, ready, mood }: {
   );
 }
 
-export function JoiActivity({ activity }: { activity: Activity }) {
+const stages = {
+  PREPARING: "desk.joiPreparing",
+  MODEL: "desk.joiModel",
+  THINKING: "desk.joiThinking",
+  TOOL: "desk.actionTools",
+  FINALIZING: "desk.joiSummarizing",
+  STOPPING: "desk.joiStopping",
+} as const;
+
+const pad = (n: number) => String(n).padStart(2, "0");
+function TurnTime({ live }: { live: LiveTurn }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+  const seconds = Math.max(0, Math.floor((live.elapsedMs + Math.max(0, now - live.receivedAt)) / 1000));
+  const duration = [...(seconds >= 3600 ? [Math.floor(seconds / 3600)] : []),
+    Math.floor(seconds / 60) % 60, seconds % 60].map(pad).join(":");
+  const date = new Date(live.turn.lastDataAt);
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad).join(":");
+  return <small aria-live="off">{t("desk.joiElapsed", { duration })} · {t("desk.joiLastUpdate", { time })}</small>;
+}
+
+export function JoiActivity({ activity, goalId }: { activity: Activity; goalId?: string | undefined }) {
+  const live = useLiveTurn(useDesk().progress, goalId);
   const [mood, key] = expressions[activity];
+  const phase = live?.turn.phase;
+  const tool = live?.turn.tool;
+  const label = tool ? t(actionFor(tool)?.label ?? "desk.actionTools") + " · " + tool : t(phase ? stages[phase] : key);
   return (
-    <JoiTurn mood={mood}>
+    <JoiTurn mood={phase === "FINALIZING" || phase === "TOOL" ? "reading" : phase ? "thinking" : mood}>
       <div className="bubble joi-activity" role="status">
-        <span>{t(key)}</span>
+        <span className="activity-label">
+          <span>{label}</span>
+          {live && <TurnTime key={`${live.turn.turnId}:${String(live.turn.phaseStartedAt)}`} live={live} />}
+        </span>
         <span aria-hidden="true" className="activity-dots"><i /><i /><i /></span>
       </div>
     </JoiTurn>

@@ -59,6 +59,8 @@ export interface StartReasoningTurnInput {
 }
 
 export interface JoiReasoningSessionSnapshot {
+  /** Private method labels. Never include arguments, results or coverage claims. */
+  queryHints?: string[];
   piSession?: PartnerSessionState["piSession"];
   piNativeSession?: PartnerSessionState["piNativeSession"];
   summaryRetry?: SummaryRetryState | undefined;
