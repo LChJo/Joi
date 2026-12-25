@@ -115,3 +115,11 @@ export function starterRoleFor(partnerId: string): StarterRole | undefined {
   const role = partnerId.replace(/^scenario_starter_/u, "").replace(/(?:_replacement)+$/u, "");
   return partnerId.startsWith("scenario_starter_") && Object.hasOwn(starterRoles, role) ? (role as StarterRole) : undefined;
 }
+
+// Keep custom portraits stable when the starter catalog grows.
+const customFaces = ["lime", "tangerine", "rose", "violet", "mint", "blue", "note", "action", "route", "budget"] as const satisfies readonly StarterRole[];
+
+export function portraitRoleFor(id: string): StarterRole {
+  const hash = Array.from(id).reduce((total, letter) => (total * 31 + letter.charCodeAt(0)) >>> 0, 0);
+  return starterRoleFor(id) ?? customFaces[hash % customFaces.length] ?? "lime";
+}

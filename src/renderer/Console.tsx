@@ -11,7 +11,7 @@ import {
   DeviceMobileIcon,
   TrashIcon,
 } from "@phosphor-icons/react";
-import { type KeyboardEvent as ReactKeyboardEvent, type SyntheticEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, type SyntheticEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 
 import { ADMIN_PASSWORD_MIN_LENGTH } from "../shared/product";
@@ -20,6 +20,8 @@ import { ModelSourceManager } from "./JoiHome";
 import { PartnerPage } from "./PartnerPage";
 import { JoiSkillSettings } from "./JoiSkillSettings";
 import { AutomationPanel } from "./AutomationPanel";
+import { LetterSettings } from "./LetterSettings";
+import { scheduleGoals } from "./desktop-tasks";
 import { listenerStatusLabel } from "./copy";
 import type { DiagnosticsDto, InteractionDto } from "./types";
 import type { SystemSettingsDto } from "../shared/system-settings";
@@ -29,6 +31,7 @@ import { ChatHeader, Rail, RailFoot } from "./ChatNavigation";
 import { CreateGroup } from "./ChatComposer";
 import { ChatDrawer } from "./ChatDrawer";
 import { ChatTimeline } from "./ChatTimeline";
+import { MailboxHost } from "./MailboxWindow";
 import { DesktopContext, useDesktopController, useDesk } from "./useDesktopChat";
 import { DesktopFrame, SplitHandle } from "./SplitHandle";
 import { retainIfEqual } from "./desktop-cache";
@@ -363,6 +366,7 @@ export function SettingsPanel({ api, diagnostics, interactions = [], initialTab=
       {activeTab === "models" ? <ModelSourceManager api={api} desktop={desktop} {...(settings ? { leaderOrder:settings.joiModelSources ?? [],onLeaderSaved:(order:string[])=>setSettings(current=>current && ({...current,joiModelSources:order})) } : {})} /> : null}
       {activeTab === "skills" ? <JoiSkillSettings api={api} /> : null}
       {activeTab === "connections" ? <>
+        {api.desktop && <LetterSettings api={api} url={effective?.status === "listening" ? new URL("/write", effective.url).href : undefined} />}
         <RemoteAccessSettings api={api} />
         <section><NetworkIcon aria-hidden /><div><h2>{t("settings.accessFromOtherDevices")}</h2><p>{t("settings.devicesOnTheSameTrustedNetworkCanAccessJoi")}</p>{settings === null || lanDraft === null ? <span className="status-dot muted">{t("settings.loading")}</span> : <>
           <span className={`status-dot ${effective?.status === "blocked" ? "warn" : effective?.status === "listening" ? "ok" : "muted"}`}>{effectiveLabel}</span>
@@ -397,7 +401,7 @@ function ShellEscape() {
   const desk=useDesk();
   useEffect(()=>{
     const escape=(event:KeyboardEvent)=>{
-      if (event.key!=="Escape" || event.defaultPrevented || event.isComposing) return;
+      if (event.key!=="Escape" || event.defaultPrevented || event.isComposing || desk.mailTarget) return;
       if (desk.modal) {event.preventDefault();desk.setModal(null);desk.setError("");}
       else if (desk.menu) {desk.menu.trigger.focus();desk.setMenu(null);}
       else if (desk.railOpen) desk.showRail(false);
@@ -429,6 +433,8 @@ function ModelConnections({ api }: { api: DigitalLifeApi }) {
 function Management({interactions,appearance}:{interactions:InteractionDto[];appearance:React.ReactNode}) {
   const desk=useDesk();
   const {page,go,api,scheduleTarget}=desk;
+  const scheduleTasks = useMemo(() => page === "automations" && desk.data && !desk.offline
+    ? scheduleGoals(desk.active) : undefined, [page, desk.data, desk.offline, desk.active]);
   const counts=new Map<string,number>();
   for(const {group} of desk.active) counts.set(group.workbenchId,(counts.get(group.workbenchId)??0)+1);
   const [tab,setTab]=useState<"partners"|"scenarios">("partners");
@@ -446,8 +452,10 @@ function Management({interactions,appearance}:{interactions:InteractionDto[];app
             if(task)desk.openTask(task);else desk.home();
           }}/>
         : page==="models" ? <ModelConnections api={api}/>
-        : page==="automations" ? <AutomationPanel api={api} groupList={desk.groups} goalList={desk.offline ? undefined : desk.data?.feed.goals} {...scheduleTarget} onOpenJoi={desk.home}/>
-        : <div className="desk-native desk-panel desk-settings"><SettingsPanel key={page} api={api} diagnostics={null} interactions={interactions} initialTab={page==="version"?"version":"models"} appearance={appearance}/></div>}
+        : page==="automations" ? <AutomationPanel api={api} groupList={desk.groups} fallbackData={desk.data}
+            goalList={scheduleTasks} taskOrder={desk.order}
+            {...scheduleTarget} onOpenJoi={desk.home} onGoalBound={() => void desk.reload()}/>
+        : <div className="desk-native desk-panel desk-settings"><SettingsPanel key={page} api={api} diagnostics={null} interactions={interactions} initialTab={page==="version" || page==="connections" ? page : "models"} appearance={appearance}/></div>}
     </div>
     <RailFoot/>
   </div>;
@@ -523,6 +531,7 @@ export function ConsoleApp({ api, example }: { api: DigitalLifeApi;example?:Star
         </main>
         {desk.panelOpen && <ChatDrawer/>}
       </div>}
+      <MailboxHost/>
       {desk.menu && <ChatMenu menu={desk.menu}/>}
       {desk.modal && <ChatDialog key={desk.modal.kind} modal={desk.modal}/>}
     </DesktopFrame>

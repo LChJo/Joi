@@ -41,6 +41,7 @@ import { AgentMessageStream } from "./JoiHome";
 import { WorkspaceWait } from "./WorkspaceWait";
 import { ChatPanel } from "./SplitHandle";
 import { SafeMarkdown } from "./SafeMarkdown";
+import { MailContext } from "./ChatMail";
 import { useDesk, useEditorDraft } from "./useDesktopChat";
 import { t } from "./i18n";
 import { submitComposerOnEnter } from "./composer-keyboard";
@@ -290,6 +291,7 @@ function Goal() {
           </button>
         </div>
       )}
+      <MailContext />
       <Discussion items={notes} summary />
       {!!scoped?.task.files.length && (
         <details>

@@ -40,6 +40,25 @@ function seedLayer(fixture: RuntimeFixture, goalId: string, workbenchId: string,
 }
 
 describe("immutable goal result history (AC-37/48/57)", () => {
+  it("dates a failed continuation at its failure while keeping the preceding report's time", async () => {
+    const { fixture, inbox, reader, goal, workbench, complete } = await setup();
+    try {
+      const completedAt = fixture.clock.now().toISOString();
+      await complete("prior", "# Completed");
+      fixture.clock.advance(3_600_000);
+      await inbox.retry(goal.inputId, { text: "Continue synthetic goal" });
+      await inbox.createTurn({ inputId: goal.inputId, workbenchId: workbench.workbenchId, turnId: "next", sessionId: "synthetic-session", createdAt: fixture.clock.now().toISOString() });
+      await inbox.recordTurnProgress("next", { formalOutputStarted: false, sideEffectStarted: true });
+      fixture.clock.advance(300_000);
+      const failedAt = fixture.clock.now().toISOString();
+      await inbox.failTurn(goal.inputId, "next", { reasonCode: "goal_requirements_stale" });
+      expect((await reader.load(fixture.clock.now())).goals.find(g => g.goalId === goal.inputId)).toMatchObject({
+        status: "FAILED", updatedAt: failedAt, failure: { reasonCode: "goal_requirements_stale" },
+      });
+      expect((await reader.listGoalResults(goal.inputId, {}))?.items).toMatchObject([{ completedAt }]);
+    } finally { await fixture.close(); }
+  });
+
   it("retains repeated direct answers across restart and deduplicates completion delivery by turn", async () => {
     const { fixture, inbox, reader, goal, complete } = await setup();
     try {

@@ -1,10 +1,13 @@
 import {
   ArchiveIcon,
   ChartBarIcon,
+  DevicesIcon,
   CheckIcon,
   ClockClockwiseIcon,
   FolderOpenIcon,
   GearSixIcon,
+  EnvelopeSimpleIcon,
+  EyeSlashIcon,
   PencilSimpleIcon,
   PlugIcon,
   PlusIcon,
@@ -20,13 +23,15 @@ import { Badge, Blank, Face, GroupFace, JoiArt, Row, Team } from "./ChatIdentity
 import { t } from "./i18n";
 import { manageChatTarget, useDesk, useEditorDraft, type Modal, type PendingTarget } from "./useDesktopChat";
 import { groupMembers, taskList, type DeskTask } from "./desktop-tasks";
-import { mention, routeAnswer, tryScene, createForChoice, questionKey } from "./useChatSend";
+import { addressedBody, mention, routeAnswer, tryScene, createForChoice, questionKey } from "./useChatSend";
+import { useMailAction } from "./useMailbox";
 import { ArchivePreview } from "./ArchivePreview";
 import { CONVERSATION_TITLE_MAX_LENGTH, type ConversationSummaryDto } from "../shared/conversations";
 
 export function ChatMenu({ menu }: { menu: PendingTarget }) {
   const desk = useDesk();
   const { setMenu, setModal, onError } = desk;
+  const mailAction = useMailAction();
   const menuEl = useRef<HTMLDivElement>(null);
   const { trigger, ...target } = menu;
   const goalId = target.task?.goal?.goalId;
@@ -76,12 +81,12 @@ export function ChatMenu({ menu }: { menu: PendingTarget }) {
         <PencilSimpleIcon />
         {t("desk.edit")}
       </button>
-      {(!target.task || goalId) && (
+      {goalId && (
         <button
           role="menuitem"
           type="button"
           onClick={() => {
-            desk.setScheduleTarget(goalId ? { initialGoalId: goalId } : { initialGroup: target.group });
+            desk.setScheduleTarget({ initialGoalId: goalId, initialGroupId: target.group.workbenchId });
             desk.go("automations");
           }}
         >
@@ -89,6 +94,10 @@ export function ChatMenu({ menu }: { menu: PendingTarget }) {
           {t("desk.automations")}
         </button>
       )}
+      {target.task?.mail?.replyId && <button type="button" role="menuitem" onClick={() => {
+        setMenu(null);
+        if (target.task?.mail) void mailAction(target.task.mail,"hide");
+      }}><EyeSlashIcon />{t("mail.hide")}</button>}
       <button role="menuitem" type="button" onClick={() => act("archive")}>
         <ArchiveIcon />
         {t("desk.archive")}
@@ -115,6 +124,7 @@ function Features() {
           go("automations");
         }}
       />
+      <Row icon={<DevicesIcon />} title={t("settings.deviceConnections")} onClick={() => go("connections")} />
       <Row icon={<ChartBarIcon />} title={t("desk.statistics")} onClick={() => go("statistics")} />
       <Row
         icon={<ArchiveIcon />}
@@ -284,7 +294,14 @@ function DialogBody({ modal }: { modal: Modal }) {
   }
   if (modal.kind === "features") return <Features />;
   if (modal.kind === "scenes") return <Scenes />;
-  if (modal.kind === "members" && group)
+  if (modal.kind === "members" && group) {
+    const otherGroups = groups.filter(g => g.workbenchId !== group.workbenchId && !g.archived);
+    const names = new Set<string>();
+    const ambiguous = new Set<string>();
+    for (const room of otherGroups) {
+      if (names.has(room.name)) ambiguous.add(room.name);
+      names.add(room.name);
+    }
     return (
       <>
         {groupMembers(group, members).map((person) => (
@@ -304,8 +321,23 @@ function DialogBody({ modal }: { modal: Modal }) {
             desk.setDrawer({ type: "invite" });
           }}
         />
+        {!desk.data?.legacy && otherGroups.length > 0 && <section className="other-rooms">
+          <div><b>{t("mail.other")}</b><small>{t("mail.inChat")}</small></div>
+          {otherGroups.map(room => <Row key={room.workbenchId} title={room.name} end={<EnvelopeSimpleIcon />}
+            {...(ambiguous.has(room.name) ? { hint: room.scopeSummary || room.partnerIds.map(id => members.find(m => m.partnerId === id)?.displayName).filter(Boolean).join("、") } : {})}
+            icon={<GroupFace size={34} ids={room.partnerIds} />}
+            onClick={() => {
+              const next = { ...draft, text: addressedBody(draft.text,room.name) ?? draft.text, mailTo: room.workbenchId, newTask: false };
+              delete next.mention;
+              delete next.mentionWork;
+              desk.setDrafts(previous => ({ ...previous, [desk.scope]: next }));
+              close();
+              focusInput();
+            }} />)}
+        </section>}
       </>
     );
+  }
   if (modal.kind === "options" && group)
     return (
       <>

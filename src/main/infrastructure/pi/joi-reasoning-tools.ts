@@ -199,40 +199,31 @@ export function createJoiReasoningTools(input: {
     localTime: Type.Optional(Type.String()), rule: Type.Optional(Type.String()), unit: Type.Optional(Type.String()),
   });
   const automationParameters = Type.Object({
-    frequency: automationFrequencyParameters, name: Type.String(), preferredPartnerId: Type.Optional(Type.String()),
-    prompt: Type.String(), targetKind: Type.Optional(Type.Union([Type.Literal("NEW_GOAL"), Type.Literal("GOAL_CONTINUATION")])),
-    to: Type.Optional(Type.String()), from: Type.Optional(Type.String()), workbenchId: Type.Optional(Type.String()),
+    frequency: automationFrequencyParameters, name: Type.String(), prompt: Type.String(),
+    targetKind: Type.Optional(Type.Literal("GOAL_CONTINUATION")),
+    to: Type.Optional(Type.String()), from: Type.Optional(Type.String()),
   });
   const automationUpdateParameters = Type.Object({
     enabled: Type.Optional(Type.Boolean()), frequency: Type.Optional(automationFrequencyParameters), name: Type.Optional(Type.String()),
     preferredPartnerId: Type.Optional(Type.String()), prompt: Type.Optional(Type.String()), routineId: Type.String(),
-    targetKind: Type.Optional(Type.Union([Type.Literal("NEW_GOAL"), Type.Literal("GOAL_CONTINUATION")])),
+    targetKind: Type.Optional(Type.Literal("GOAL_CONTINUATION")),
     to: Type.Optional(Type.String()), from: Type.Optional(Type.String()), workbenchId: Type.Optional(Type.String()),
   });
   const automationMutation = (name: JoiInternalToolName, execute: (toolCallId: string, args: Record<string, unknown>) => Promise<unknown>): AgentTool => ({
-    description: "Manage a recurring Routine through the single joi scheduler. Calendar frequency uses kind=calendar, unit=day/week/month, daysOfWeek (Monday=0) or daysOfMonth, and daySchedule: {kind:times,times:[HH:mm,...]} or {kind:window,start:HH:mm,end:HH:mm,everyMinutes:integer>=5}. Window intervals reset each selected day; end is included only when aligned. Legacy cycle/interval/once/rrule remain supported.", execute: async (toolCallId, args) => {
+    description: "Schedule the supplied instruction to continue this same task. A trigger waits for the current task to finish. Calendar frequency uses kind=calendar, unit=day/week/month, daysOfWeek (Monday=0) or daysOfMonth, and daySchedule: {kind:times,times:[HH:mm,...]} or {kind:window,start:HH:mm,end:HH:mm,everyMinutes:integer>=5}. Window intervals reset each selected day; end is included only when aligned. Legacy cycle/interval/once/rrule remain supported.", execute: async (toolCallId, args) => {
       if (input.automation === undefined) throw new DomainError("automation_runtime_unavailable", "Automation runtime is unavailable.");
       return result(await execute(toolCallId, args as Record<string, unknown>));
     }, label: name, name, parameters: automationParameters,
   });
   const automation = input.automation;
-  const createAutomation = (args: Record<string, unknown>) => {
-    const shared = {
-      frequency: args.frequency as AutomationFrequency,
-      name: args.name as string,
-      prompt: args.prompt as string,
-      ...(typeof args.from === "string" ? { from: args.from } : {}),
-      ...(typeof args.to === "string" ? { to: args.to } : {}),
-    };
-    return args.targetKind === "GOAL_CONTINUATION"
-      ? { ...shared, target: { goalId: goalContext(), kind: "GOAL_CONTINUATION" as const } }
-      : {
-        ...shared,
-        target: { kind: "NEW_GOAL" as const },
-        workbenchId: (args.workbenchId as string | undefined) ?? input.workbenchId,
-        ...(typeof args.preferredPartnerId === "string" ? { preferredPartnerId: args.preferredPartnerId } : {}),
-      };
-  };
+  const createAutomation = (args: Record<string, unknown>) => ({
+    frequency: args.frequency as AutomationFrequency,
+    name: args.name as string,
+    prompt: args.prompt as string,
+    target: { goalId: goalContext(), kind: "GOAL_CONTINUATION" as const },
+    ...(typeof args.from === "string" ? { from: args.from } : {}),
+    ...(typeof args.to === "string" ? { to: args.to } : {}),
+  });
   const automationTools: AgentTool[] = automation === undefined ? [] : [
     automationMutation("create_automation", async (toolCallId, args) => automation.create(createAutomation(args), `${input.inputId}:${toolCallId}`)),
     automationMutation("schedule_plan", async (toolCallId, args) => automation.create(createAutomation(args), `${input.inputId}:${toolCallId}`)),
@@ -243,14 +234,14 @@ export function createJoiReasoningTools(input: {
       description: "Read one routine's safe configuration without prompt text.", execute: async (_toolCallId, raw) => { const args = raw as Record<string, unknown>; return result(await automation.get(args.routineId as string)); }, label: "Get routine", name: "get_automation" satisfies JoiInternalToolName, parameters: Type.Object({ routineId: Type.String() }),
     },
     {
-      description: "Update a routine. Prompt text is accepted but never echoed by this tool.", execute: async (toolCallId, raw) => {
+      description: "Update a routine. Omit targetKind to retain the saved target. Only specify GOAL_CONTINUATION to link it to this task. Prompt text is never echoed.", execute: async (toolCallId, raw) => {
         const args = raw as Record<string, unknown>;
         const { routineId, targetKind, ...patch } = args;
+        delete patch.target;
         return result(await automation.update(routineId as string, {
           ...patch,
           scheduleVersion: 2,
-          ...(targetKind === "GOAL_CONTINUATION" ? { target: { goalId: goalContext(), kind: "GOAL_CONTINUATION" as const } }
-            : targetKind === "NEW_GOAL" ? { target: { kind: "NEW_GOAL" as const } } : {}),
+          ...(targetKind === "GOAL_CONTINUATION" ? { target: { goalId: goalContext(), kind: "GOAL_CONTINUATION" as const } } : {}),
         }, `${input.inputId}:${toolCallId}`));
       }, label: "Update routine", name: "update_automation" satisfies JoiInternalToolName, parameters: automationUpdateParameters,
     },

@@ -15,7 +15,10 @@ import type {
   UserAttachmentDto,
 } from "./types";
 import type { AgentConversationMessagesDto, AgentConversationPageDto, CodexPermissionsDto, WorkbenchAgentCardDto, WorkbenchChangeRequestDto, WorkbenchDetailDto, WorkbenchDto, WorkbenchToolTraceDto, WorkbenchWorkspaceDto,GoalSupplementOptions, JoiRetryOptions, JoiAcceptedMessageDto, JoiActivityDto, JoiAttachmentDto, JoiHomeFeedDto, JoiSnapshotDto, ModelSourceAccessModeDto, ModelSourceDto, ModelSourceKindDto, ModelSourceProtocolDto, PartnerDto, PartnerEngineDto, PartnerKnowledgeDocDto, PartnerModelTestDto, PartnerPromptDto, ThinkingEffort } from "../shared/joi";
+import type { MailboxDto, MailCommand } from "../shared/mailbox";
 import type { ChatCommand, ChatConclusionDto, ChatManagement, ChatMessage, ChatTaskDetail, DesktopChatDto, GroupDirectoryChoice } from "../shared/desktop-chat";
+import type { FeishuAdmin, FeishuApproval } from "../shared/feishu";
+import type { IssuedLetterKey, KeyCommand, LetterKey } from "../shared/letters";
 import type { RemoteAccessStatusDto } from "../shared/remote";
 import type { InterjectionTarget, GoalInterjectionReceiptDto,GoalInterjectionsPageDto,JoiGoalTurnPage,JoiGoalTurnPageDto } from '../shared/joi';
 import type { AutomationDto, AutomationPreviewInput, AutomationPreviewDto, CreateAutomationInput, UpdateAutomationInput } from "../shared/automation";
@@ -233,6 +236,15 @@ export class DigitalLifeApi {
   chooseGroupDirectory(previous?: string, clear = false) {
     return this.request<GroupDirectoryChoice | null>("/api/v1/desktop-chat/directory", { method: "POST", body: { previous, clear } });
   }
+  mailbox(owner: string) { return this.request<MailboxDto>("/api/v1/desktop-mail?owner=" + encodeURIComponent(owner)); }
+  async mailAttachment(id: string, index: number) {
+    const response = await fetch(`${this.origin}/api/v1/desktop-mail/${encodeURIComponent(id)}/attachments/${String(index)}`, {
+      credentials: "include", cache: "no-store", redirect: "error",
+    });
+    if (!response.ok) throw new Error("mail_attachment_unavailable");
+    return response.blob();
+  }
+  writeMail(body: MailCommand) { return this.request<undefined>("/api/v1/desktop-mail", { method: "POST", body: { ...body } }); }
   desktopChat(view?: "groups") { return this.request<DesktopChatDto>(view ? "/api/v1/desktop-chat?view=groups" : "/api/v1/desktop-chat"); }
   chatTask(goalId: string, cards?: number) {
     const query = cards === undefined ? "" : "?cards=" + String(cards);
@@ -419,12 +431,12 @@ export class DigitalLifeApi {
       method: "POST",
     });
   }
-  async uploadJoiAttachment(file: File) {
+  async uploadJoiAttachment(file: File, purpose?: "mail") {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
     return this.request<JoiAttachmentDto>("/api/v1/joi/attachments", {
-      body: { bytes: btoa(binary), filename: file.name, mimeType: file.type || "application/octet-stream" },
+      body: { bytes: btoa(binary), filename: file.name, mimeType: file.type || "application/octet-stream", ...(purpose ? { purpose } : {}) },
       method: "POST",
     });
   }
@@ -668,6 +680,14 @@ export class DigitalLifeApi {
   updateSettings(body: UpdateSystemSettingsInput) { return this.request<SystemSettingsDto>("/api/v1/settings", { body: body as Record<string, unknown>, method: "POST" }); }
   desktopUpdate(signal?: AbortSignal) { return this.request<DesktopUpdateStatus>("/api/v1/desktop-update", { ...(signal === undefined ? {} : { signal }) }); }
   updateDesktop(body: DesktopUpdateCommand) { return this.request<DesktopUpdateStatus>("/api/v1/desktop-update", { body, method: "POST" }); }
+  letterKeys() { return this.request<LetterKey[]>("/api/v1/remote/letter-keys"); }
+  manageLetterKey(command: KeyCommand) {
+    return this.request<Partial<IssuedLetterKey>>("/api/v1/remote/letter-keys", { method: "POST", body: { ...command } });
+  }
+  feishuAdmin() { return this.request<FeishuAdmin>("/api/v1/remote/letter-keys/feishu"); }
+  approveFeishu(approval: FeishuApproval) {
+    return this.request<FeishuAdmin>("/api/v1/remote/letter-keys/feishu", { method: "POST", body: { ...approval } });
+  }
   remoteAccessStatus() { return this.request<RemoteAccessStatusDto>("/api/v1/remote"); }
   updateRemoteAccess(body: { enabled?: boolean; relayAuthentication?: string | null; relayUrl?: string }) {
     return this.request<RemoteAccessStatusDto>("/api/v1/remote", { body, method: "POST" });

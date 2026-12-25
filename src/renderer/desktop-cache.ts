@@ -53,6 +53,11 @@ export function afterDeletion(data: DeskData, group: ChatGroup, task?: DeskTask)
   const next: DeskData = {
     ...data,
     chat: {
+      ...(chat.mail ? { mail: {
+        ...chat.mail,
+        signals: Object.fromEntries(Object.entries(chat.mail.signals).filter(([owner]) => owner !== removedGroup)),
+        cards: chat.mail.cards.filter(card => card.from !== removedGroup && (!card.goalId || !goals.has(card.goalId))),
+      } } : {}),
       groups: chat.groups.filter(item => item.workbenchId !== removedGroup).map(item =>
         item.workbenchId === group.workbenchId && item.taskCount !== undefined
           ? { ...item, taskCount: Math.max(0, item.taskCount - 1) } : item),

@@ -16,6 +16,7 @@ export type RoutineFrequency =
 export type RoutineLifecycle = "ACTIVE" | "PAUSED" | "EXPIRED" | "BLOCKED" | "DELETED";
 export type RoutineTarget =
   | { kind: "NEW_GOAL" }
+  | { kind: "DEFAULT_CONTINUATION" }
   | { goalId: string; kind: "GOAL_CONTINUATION" };
 
 export interface Routine {
@@ -164,7 +165,7 @@ export function createRoutine(input: {
   if (from !== undefined && to !== undefined && from > to) throw new DomainError("routine_date_range_invalid", "Routine date range is invalid.");
   const target: RoutineTarget = input.target?.kind === "GOAL_CONTINUATION"
     ? { goalId: text(input.target.goalId, 160, "routine_goal_invalid"), kind: "GOAL_CONTINUATION" }
-    : { kind: "NEW_GOAL" };
+    : { kind: input.target?.kind ?? "NEW_GOAL" };
   const result: Routine = {
     createdAt, enabled: input.enabled ?? true, frequency: normalizeFrequency(input.frequency, createdAt),
     name: text(input.name, 120, "routine_name_invalid"), prompt: text(input.prompt, 32_000, "routine_prompt_invalid"),

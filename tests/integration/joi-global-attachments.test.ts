@@ -118,6 +118,9 @@ describe("global joi attachments", () => {
         mimeType: "image/png",
       });
 
+      const original = new Uint8Array([0x42, 0x4d, 0x20]);
+      const letter = await attachments.upload({ bytes: original, filename: "original.bmp", mimeType: "image/bmp", purpose: "mail" });
+      expect(await attachments.read(letter.attachmentId)).toEqual({ bytes: original, filename: "original.bmp", mimeType: "image/bmp" });
       const undecodable = await attachments.upload({ bytes: new TextEncoder().encode("not a real bitmap"), filename: "broken.bmp", mimeType: "image/bmp" });
       expect(undecodable).toMatchObject({ filename: "broken.bmp", mimeType: "image/bmp" });
     } finally {

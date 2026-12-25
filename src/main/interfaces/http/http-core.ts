@@ -131,7 +131,7 @@ export function optionalStringArray(body: Record<string, unknown>, key: string):
 
 export function base64Field(body: Record<string, unknown>, key: string): Uint8Array {
   const value = stringField(body, key);
-  if (value.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/u.test(value)) {
+  if (value.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/u.test(value)) {
     throw new HttpError("request_field_invalid", `${key} must be canonical base64.`, 400);
   }
   return Buffer.from(value, "base64");
@@ -153,7 +153,7 @@ export function errorDetails(error: unknown, requestId: string): { body: ApiErro
   }
   if (error instanceof Error && "code" in error && typeof error.code === "string") {
     const conflictCodes = ["workbench_choice_conflict", "workbench_change_active_work", "workbench_workspace_busy", "workbench_agent_resident_delete_forbidden", "workbench_agent_not_terminal","goal_interjection_unavailable","goal_interjection_idempotency_conflict"];
-    const status = error.code.endsWith("_not_found") ? 404 : conflictCodes.includes(error.code) ? 409 : 400;
+    const status = error.code === "mail_attachments_too_large" ? 413 : error.code.endsWith("_not_found") ? 404 : conflictCodes.includes(error.code) ? 409 : 400;
     return { body: { code: error.code, message: error.message, requestId }, status };
   }
   return { body: { code: "internal_error", message: "The request could not be completed.", requestId }, status: 500 };

@@ -28,6 +28,7 @@ const requiredFiles = [
   "dist/remote-relay/relay/index.js",
   "dist/renderer/icon.png",
   "dist/renderer/index.html",
+  "dist/renderer/write.html",
 ];
 const missing = requiredFiles.filter((file) => !relativeFiles.includes(file));
 const textContents = await Promise.all(

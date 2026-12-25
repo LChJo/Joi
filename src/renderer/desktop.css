@@ -1051,7 +1051,8 @@ html:has(.desktop-ui) {
     overflow: hidden;
   }
   .agent-progress .agent-actions {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
   .task p {
     margin: 5px 0;
@@ -4899,6 +4900,53 @@ html:has(.desktop-ui) {
   .report-detail .joi-export-options button:hover {
     background: var(--wash);
   }
+}
+.desktop-ui #stream .card-time {
+  display: block;
+  flex: none;
+  color: var(--sub);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  user-select: none;
+  text-align: end;
+  margin-block-start: 4px;
+}
+.desktop-ui #stream :is(.mine, .group-turn, .mini-letter) .card-time {
+  text-align: start;
+}
+.desktop-ui #stream .mine .card-time {
+  color: inherit;
+  opacity: 0.75;
+}
+.desktop-ui #stream :is(.actions, .turn-actions) > .card-time {
+  order: 1;
+  margin: 0 0 2px auto;
+  align-self: flex-end;
+}
+.desktop-ui #stream .group-turn :is(.actions, .turn-actions) > .card-time {
+  order: 0;
+  margin-inline: 0 auto;
+}
+.desktop-ui #stream .group-turn .turn-actions > .card-time {
+  order: -1;
+}
+.desktop-ui #stream .dispatch-foot > .card-time {
+  margin: 0 12px 0 0;
+}
+.desktop-ui #stream .dispatch-foot > small {
+  margin-inline-end: auto;
+}
+.desktop-ui #stream .dispatch-card > .card-time {
+  margin: -4px 0 9px;
+}
+.desktop-ui #stream .receipt:not(.joi-question) > .card-time {
+  margin: 0 11px 5px;
+}
+.desktop-ui #stream .mini-letter > .card-time {
+  margin: 0;
 }
 .desktop-ui .desk-question {
   background: var(--wash);

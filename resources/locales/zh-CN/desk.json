@@ -77,7 +77,7 @@
   "archiveNoMatch": "没有匹配的归档",
   "archiveTasksHint": "在群聊中打开任务的「…」菜单，选择「归档」。之后可以在这里查看或恢复。",
   "archiveGroupsHint": "打开群聊的「…」菜单，选择「归档」。恢复后，群聊会回到左侧列表。",
-  "scheduleHint": "例如，让 Joi 每周一整理待办。可以每次新建任务，也可以接着已有任务做。",
+  "scheduleHint": "选择群聊和任务，让 Joi 定期跟进。也可以从任务标签的「…」菜单设置。",
   "emptyUsageTitle": "最近 7 天没有用量记录",
   "archivedEmpty": "还没有归档内容",
   "busy": "正在处理…",

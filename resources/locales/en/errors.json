@@ -9,7 +9,7 @@
   "joiTurnOutcomeUncommitted": { "message": "The model did not submit a valid outcome", "errorCode": "joi_turn_outcome_uncommitted" },
   "goalRequirementsCapacity": { "message": "I couldn’t finish organizing this long set of requirements.", "errorCode": "goal_requirements_capacity_exceeded" },
   "goalRequirementsPending": { "message": "I couldn’t finish reviewing the latest requirements, so I couldn’t assign the work.", "errorCode": "goal_requirements_pending" },
-  "goalRequirementsStale": { "message": "The task changed while I was preparing the assignments.", "errorCode": "goal_requirements_stale" },
+  "goalRequirementsStale": { "message": "I couldn't verify the task version for these assignments.", "errorCode": "goal_requirements_stale" },
   "goalRequirementsCorrection": { "message": "I couldn’t confirm which earlier requirement to replace.", "errorCode": "goal_requirements_user_correction_required" },
   "goalRequirementsSource": { "message": "I couldn’t verify the original wording of this request.", "errorCode": "goal_requirements_source_invalid" },
   "goalRequirementsImpact": { "message": "I couldn’t tell which instructions should carry over to future runs.", "errorCode": "goal_requirements_reply_impact" },

@@ -8,7 +8,7 @@ function remoteAccess(dependencies: { remoteAccess?: RemoteAccessControl }): Rem
   return dependencies.remoteAccess;
 }
 
-async function requireDesktop(ctx: Parameters<RouteDefinition["handle"]>[0]): Promise<void> {
+export async function requireDesktop(ctx: Parameters<RouteDefinition["handle"]>[0]): Promise<void> {
   const session = await ctx.dependencies.auth.authenticate(sessionToken(ctx.request));
   if (session.kind !== "desktop") throw new AuthError("desktop_required", "Browser remote access can only be managed from this computer.", 403);
 }

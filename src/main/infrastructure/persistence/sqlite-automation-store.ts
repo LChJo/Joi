@@ -50,14 +50,13 @@ export class SqliteAutomationStore implements AutomationStore {
       }
       connection.prepare(`INSERT INTO joi_automations
         (routine_id, create_idempotency_key, name, prompt, frequency_json, workbench_id, preferred_partner_id, from_date, to_date,
-         next_run_at, last_run_at, pending_trigger_at, enabled, deleted_at, created_at, updated_at, target_kind, target_goal_input_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         next_run_at, last_run_at, pending_trigger_at, enabled, deleted_at, created_at, updated_at, target_kind, target_goal_input_id, bind_on_first_run)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(create_idempotency_key) DO NOTHING`).run(
         record.routineId, record.createIdempotencyKey ?? null, record.name, record.prompt, JSON.stringify(record.frequency), record.workbenchId,
         record.preferredPartnerId ?? null, record.from ?? null, record.to ?? null, record.nextRunAt ?? null,
         record.lastRunAt ?? null, record.pendingTriggerAt ?? null, record.enabled ? 1 : 0, record.deletedAt ?? null,
-        record.createdAt, record.createdAt, record.target.kind,
-        record.target.kind === "GOAL_CONTINUATION" ? record.target.goalId : null,
+        record.createdAt, record.createdAt, ...targetColumns(record.target),
       );
     });
     if (record.createIdempotencyKey !== undefined) {
@@ -107,10 +106,14 @@ export class SqliteAutomationStore implements AutomationStore {
       }
       const current = connection.prepare("SELECT * FROM joi_automations WHERE routine_id = ? AND deleted_at IS NULL").get(routineId) as Row | undefined;
       if (current === undefined) return null;
-      const currentTargetKind = optionalText(current, "target_kind") ?? "NEW_GOAL";
-      const currentTargetGoalId = optionalText(current, "target_goal_input_id");
-      const targetChanged = patch.target !== undefined && (patch.target.kind !== currentTargetKind
-        || (patch.target.kind === "GOAL_CONTINUATION" && patch.target.goalId !== currentTargetGoalId));
+      const currentTarget = mapTarget(current);
+      // Admission may have bound the goal while the editor was resolving the workbench.
+      const bound = currentTarget.kind === "GOAL_CONTINUATION" && patch.target?.kind === "DEFAULT_CONTINUATION"
+        && (patch.workbenchId ?? current.workbench_id) === current.workbench_id;
+      const target = bound ? currentTarget : patch.target ?? currentTarget;
+      const targetChanged = target.kind !== currentTarget.kind
+        || (target.kind === "GOAL_CONTINUATION" && target.goalId !== current.target_goal_input_id)
+        || (target.kind === "DEFAULT_CONTINUATION" && patch.workbenchId !== undefined && patch.workbenchId !== current.workbench_id);
       if (targetChanged && connection.prepare(`SELECT 1 FROM joi_automation_runs
         WHERE routine_id = ? AND status IN ('PENDING', 'RUNNING', 'BLOCKED') LIMIT 1`).get(routineId) !== undefined) {
         throw new DomainError("routine_target_busy", "Routine target cannot change while a run is active or waiting.");
@@ -123,7 +126,7 @@ export class SqliteAutomationStore implements AutomationStore {
       connection.prepare(`UPDATE joi_automations SET
         name = ?, prompt = ?, frequency_json = ?, workbench_id = ?, preferred_partner_id = ?,
         from_date = ?, to_date = ?, next_run_at = ?, last_run_at = ?, pending_trigger_at = ?, enabled = ?, updated_at = ?,
-        target_kind = ?, target_goal_input_id = ?
+        target_kind = ?, target_goal_input_id = ?, bind_on_first_run = ?
         WHERE routine_id = ? AND deleted_at IS NULL`).run(
         patch.name ?? text(current, "name"), patch.prompt ?? text(current, "prompt"), JSON.stringify(patch.frequency ?? JSON.parse(text(current, "frequency_json"))),
         patch.workbenchId ?? text(current, "workbench_id"), patch.preferredPartnerId === undefined ? currentValue("preferred_partner_id") : patch.preferredPartnerId,
@@ -131,8 +134,7 @@ export class SqliteAutomationStore implements AutomationStore {
         patch.nextRunAt === undefined ? currentValue("next_run_at") : patch.nextRunAt, patch.lastRunAt === undefined ? currentValue("last_run_at") : patch.lastRunAt,
         patch.pendingTriggerAt === undefined ? currentValue("pending_trigger_at") : patch.pendingTriggerAt,
         patch.enabled === undefined ? Number(current.enabled ?? 1) : patch.enabled ? 1 : 0, now,
-        patch.target?.kind ?? text(current, "target_kind"),
-        patch.target === undefined ? currentValue("target_goal_input_id") : patch.target.kind === "GOAL_CONTINUATION" ? patch.target.goalId : null,
+        ...targetColumns(target),
         routineId,
       );
       const updated = connection.prepare("SELECT * FROM joi_automations WHERE routine_id = ?").get(routineId) as Row;
@@ -204,6 +206,7 @@ export class SqliteAutomationStore implements AutomationStore {
       connection.prepare(`INSERT INTO joi_automation_runs
         (run_id, routine_id, occurrence_at, input_id, idempotency_key, triggered_at, queued_at, merge_count, status, result)
         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'PENDING', 'PENDING')`).run(runId, input.routineId, input.now, input.inputId, key, input.now, input.now);
+      bindFirstGoal(connection, record, input.inputId, runId, input.now);
       return { inputId: input.inputId, routineId: input.routineId, runId };
     });
   }
@@ -304,6 +307,7 @@ export class SqliteAutomationStore implements AutomationStore {
               VALUES (?, ?, ?, 'PENDING', ?, ?, ?, ?, ?)`).run(inputId, idempotencyKey, `Execute Routine once. routineId=${routine.routineId}`, routine.workbenchId, routine.routineId, routineGoalTitle(routine), input.now, input.now);
             connection.prepare(`UPDATE joi_automation_runs SET occurrence_at = ?, input_id = ?, idempotency_key = ?, triggered_at = ?, queued_at = ?, merge_count = merge_count + ?, status = 'PENDING', result = 'PENDING', reason_code = NULL WHERE run_id = ?`).run(latest.toISOString(), inputId, idempotencyKey, input.now, input.now, Math.max(0, count - 1), text(pending, "run_id"));
             connection.prepare("UPDATE joi_automations SET pending_trigger_at = ?, next_run_at = ?, last_run_at = ?, updated_at = ? WHERE routine_id = ?").run(latest.toISOString(), nextAt, latest.toISOString(), input.now, routine.routineId);
+            bindFirstGoal(connection, routine, inputId, text(pending, "run_id"), input.now);
             triggers.push({ inputId, routineId: routine.routineId, runId: text(pending, "run_id") });
             continue;
           }
@@ -330,11 +334,22 @@ export class SqliteAutomationStore implements AutomationStore {
           (run_id, routine_id, occurrence_at, input_id, idempotency_key, triggered_at, queued_at, merge_count, status, result)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', 'PENDING')`).run(runId, routine.routineId, occurrenceKey, inputId, idempotencyKey, input.now, input.now, Math.max(0, count - 1));
         connection.prepare("UPDATE joi_automations SET pending_trigger_at = ?, next_run_at = ?, last_run_at = ?, updated_at = ? WHERE routine_id = ?").run(latest.toISOString(), nextAt, latest.toISOString(), input.now, routine.routineId);
+        bindFirstGoal(connection, routine, inputId, runId, input.now);
         triggers.push({ inputId, routineId: routine.routineId, runId });
       }
       return triggers;
     });
   }
+}
+
+/** The first admitted occurrence owns the goal. Later occurrences must never pick a different task in the group. */
+function bindFirstGoal(connection: DatabaseSync, routine: AutomationRecord, inputId: string, runId: string, now: string): void {
+  if (routine.target.kind !== "DEFAULT_CONTINUATION") return;
+  const bound = connection.prepare(`UPDATE joi_automations
+    SET target_kind = 'GOAL_CONTINUATION', target_goal_input_id = ?, bind_on_first_run = 0, updated_at = ?
+    WHERE routine_id = ? AND bind_on_first_run = 1 AND deleted_at IS NULL`).run(inputId, now, routine.routineId);
+  if (bound.changes !== 1) throw new Error("automation_binding_conflict");
+  appendGoalRequirementSource(connection, inputId, routine.prompt, "ROUTINE", runId);
 }
 
 function queueDeferredContinuation(
@@ -398,7 +413,8 @@ function queueGoalContinuation(
       connection.prepare("UPDATE joi_automation_runs SET reason_code = ? WHERE run_id = ?")
         .run(reasonCode, text(waiting, "run_id"));
     }
-    return null;
+    // A deferred manual trigger was accepted. Only a runnable trigger carries an inbox input.
+    return { routineId: routine.routineId, runId: occurrence.runId };
   }
   // archived_at is cleared with the rest of the terminal state: a routine that fires on an archived
   // goal starts it running again, and an archived card is hidden from the home feed by definition.
@@ -460,10 +476,7 @@ function mapRecord(connection: DatabaseSync, row: Row): AutomationRecord {
   const pendingTriggerAt = optionalText(row, "pending_trigger_at");
   const preferredPartnerId = optionalText(row, "preferred_partner_id");
   const createIdempotencyKey = optionalText(row, "create_idempotency_key");
-  const targetKind = optionalText(row, "target_kind") ?? "NEW_GOAL";
-  const targetGoalId = optionalText(row, "target_goal_input_id");
-  if (targetKind !== "NEW_GOAL" && targetKind !== "GOAL_CONTINUATION") throw new Error("automation_record_invalid");
-  if (targetKind === "GOAL_CONTINUATION" && targetGoalId === undefined) throw new Error("automation_record_invalid");
+  const target = mapTarget(row);
   const routine = createRoutine({
     createdAt: text(row, "created_at"),
     ...(deletedAt === undefined ? {} : { deletedAt }),
@@ -476,7 +489,7 @@ function mapRecord(connection: DatabaseSync, row: Row): AutomationRecord {
     ...(preferredPartnerId === undefined ? {} : { preferredPartnerId }),
     prompt: text(row, "prompt",),
     routineId: text(row, "routine_id"),
-    target: mapTarget(targetKind, targetGoalId),
+    target,
     ...(to === undefined ? {} : { to }),
     workbenchId: text(row, "workbench_id"),
   });
@@ -486,14 +499,22 @@ function mapRecord(connection: DatabaseSync, row: Row): AutomationRecord {
     FROM joi_automation_runs r LEFT JOIN joi_inbox_messages i ON i.input_id = r.input_id
     LEFT JOIN joi_turns t ON t.input_id = r.input_id AND t.turn_id = (SELECT turn_id FROM joi_turns WHERE input_id = r.input_id ORDER BY created_at DESC LIMIT 1)
     LEFT JOIN joi_turn_completions c ON c.input_id = r.input_id
-     WHERE r.routine_id = ? ORDER BY r.occurrence_at DESC LIMIT ?`).all(routine.routineId, ROUTINE_RUN_HISTORY_LIMIT) as Row[]).map((run) => mapRun(run, targetKind === "GOAL_CONTINUATION"));
+     WHERE r.routine_id = ? ORDER BY r.occurrence_at DESC LIMIT ?`).all(routine.routineId, ROUTINE_RUN_HISTORY_LIMIT) as Row[]).map((run) => mapRun(run, target.kind === "GOAL_CONTINUATION"));
   const nextRunAt = optionalText(row, "next_run_at");
   return { ...routine, ...(createIdempotencyKey === undefined ? {} : { createIdempotencyKey }), ...(nextRunAt === undefined ? {} : { nextRunAt }), runs };
 }
 
-function mapTarget(kind: "NEW_GOAL" | "GOAL_CONTINUATION", goalId: string | undefined): AutomationRecord["target"] {
-  if (kind === "NEW_GOAL") return { kind };
-  if (goalId === undefined) throw new Error("automation_record_invalid");
+function targetColumns(target: AutomationRecord["target"]): [string, string | null, number] {
+  return target.kind === "GOAL_CONTINUATION"
+    ? [target.kind, target.goalId, 0]
+    : ["NEW_GOAL", null, target.kind === "DEFAULT_CONTINUATION" ? 1 : 0];
+}
+
+function mapTarget(row: Row): AutomationRecord["target"] {
+  const kind = optionalText(row, "target_kind") ?? "NEW_GOAL";
+  if (kind === "NEW_GOAL") return { kind: row.bind_on_first_run === 1 ? "DEFAULT_CONTINUATION" : "NEW_GOAL" };
+  const goalId = optionalText(row, "target_goal_input_id");
+  if (kind !== "GOAL_CONTINUATION" || goalId === undefined) throw new Error("automation_record_invalid");
   return { goalId, kind };
 }
 

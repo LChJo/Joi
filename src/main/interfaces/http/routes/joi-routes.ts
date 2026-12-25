@@ -337,6 +337,7 @@ export const JOI_WRITE_ROUTES: RouteDefinition[] = [
       if (ctx.dependencies.joiAttachments === undefined) throw new HttpError("joi_attachment_service_unavailable", "joi attachment storage is unavailable.", 503);
       const body = await readJson(ctx.request, MAX_ATTACHMENT_REQUEST_BYTES);
       sendJson(ctx.response, 201, await ctx.dependencies.joiAttachments.upload({
+        ...(body.purpose === "mail" ? { purpose: "mail" } : {}),
         bytes: base64Field(body, "bytes"),
         filename: stringField(body, "filename"),
         mimeType: stringField(body, "mimeType"),

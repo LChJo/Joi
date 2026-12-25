@@ -2,6 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { JoiGoalDetailDto, JoiGoalMapDetailDto, JoiGoalMapPathDto } from "../../../shared/joi.js";
 import type { goalDetailPage } from "../../application/joi/goal-detail-page.js";
 import { sanitizeAgentConversationText } from "../../application/partners/agent-conversation-presentation.js";
+import { readMailInput } from "./sqlite-mailbox-read.js";
 import { queryJoiGoalProgress } from "./sqlite-joi-goal-progress.js";
 import { fullGoalDisplayText, readGoalReplyHistory } from "./sqlite-goal-requirement-history.js";
 import { visibleHarnessPathSql } from "./sqlite-joi-harness-paths.js";
@@ -14,11 +15,13 @@ const display = (value: string | number | null | undefined): string => sanitizeA
 
 /** The caller holds one read snapshot; every relation is scoped to the same original goal. */
 export function queryJoiGoalDetail(db: DatabaseSync, goalId: string, page: ReturnType<typeof goalDetailPage>): JoiGoalDetailDto | null {
-  const goal = db.prepare(`SELECT COALESCE(automation_goal_title, body) AS display_title, workbench_id FROM joi_inbox_messages
+  const goal = db.prepare(`SELECT COALESCE(automation_goal_title, body) AS display_title, workbench_id,
+      (SELECT id FROM desktop_mail_jobs WHERE goal_id=joi_inbox_messages.input_id) AS mail_id FROM joi_inbox_messages
     WHERE input_id=? AND goal_input_id IS NULL AND dismissed_at IS NULL
       AND input_id NOT LIKE 'joi_result_input:%' AND input_id NOT LIKE 'joi_harness_review:%'`).get(goalId) as Row | undefined;
   if (goal === undefined) return null;
-  const result: JoiGoalDetailDto = { goalId, fullTitle: fullGoalDisplayText(db, goalId, String(goal.display_title ?? "").replace(/\r\n?/gu, "\n").trim() || "未命名目标") };
+  const original = goal.mail_id ? readMailInput(db, String(goal.mail_id)).text : goal.display_title;
+  const result: JoiGoalDetailDto = { goalId, fullTitle: fullGoalDisplayText(db, goalId, String(original ?? "").replace(/\r\n?/gu, "\n").trim() || "未命名目标") };
   if (page.view !== "map") {
     const lifecycle=queryGoalLifecycle(db,goalId,new Date().toISOString());
     const bound=typeof goal.workbench_id==='string'&&db.prepare(`SELECT 1 FROM workbenches w JOIN joi_inbox_messages i ON i.workbench_id=w.workbench_id WHERE i.input_id=? AND w.status='ACTIVE' AND i.archived_at IS NULL`).get(goalId)!==undefined;

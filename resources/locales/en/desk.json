@@ -112,7 +112,7 @@
   "archiveNoMatch": "No matches in this archive",
   "archiveTasksHint": "Open a task’s … menu and choose Archive. You can preview or restore it here.",
   "archiveGroupsHint": "Open a group’s … menu and choose Archive. Restoring a group returns it to the sidebar.",
-  "scheduleHint": "Try a Monday to-do review. Joi can start a new task each time or continue an existing one.",
+  "scheduleHint": "Choose a group and task for Joi to follow up on. You can also schedule from the task tab’s menu.",
   "emptyUsageTitle": "No usage recorded in the last 7 days",
   "archivedEmpty": "Nothing archived yet",
   "busy": "Working…",

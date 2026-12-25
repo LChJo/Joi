@@ -9,7 +9,7 @@
   "joiTurnOutcomeUncommitted": "模型没有提交有效的处理结果",
   "goalRequirementsCapacity": "这轮的任务要求较长，我没能整理完。",
   "goalRequirementsPending": "我还没整理完最新要求，暂时无法分发。",
-  "goalRequirementsStale": "准备分工时，任务要求有了变化。",
+  "goalRequirementsStale": "我没能核对本轮分工所用的任务版本。",
   "goalRequirementsCorrection": "我没能确认要替换哪条原有要求。",
   "goalRequirementsSource": "我没能核对这轮要求的原文。",
   "goalRequirementsImpact": "我没能分清哪些要求只用于本轮，哪些需要长期保留。",

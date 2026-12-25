@@ -25,6 +25,10 @@ describe("production package contents", () => {
     );
   });
 
+  it("requires the separate writing page in production bundles",()=>{
+    expect(readFileSync("scripts/package-verify.mjs","utf8")).toContain("dist/renderer/write.html");
+  });
+
   it("accepts the expected production shape", () => {
     const result = validatePackageContents(
       ["dist/electron/main/index.js", "dist/electron/preload/index.cjs", "dist/renderer/index.html"],

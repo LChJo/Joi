@@ -5,6 +5,10 @@ import { starterRoles } from "../../src/shared/starter-scenes";
 import type { ChatTaskDetail } from "../../src/shared/desktop-chat";
 import { actor, fixture, goal, group, now } from "./desktop-fixture";
 
+function messageBody(bubble: Element) {
+  return Array.from(bubble.childNodes, child => child instanceof HTMLTimeElement ? "" : child.textContent).join("");
+}
+
 function message() {
   return screen.getByRole("textbox", { name: "输入消息" });
 }
@@ -298,22 +302,11 @@ describe("desktop shell prototype", () => {
     expect(screen.getByText("定时任务")).toBeVisible();
     expect(screen.queryByText("过往对话")).toBeNull();
   });
-  it.each(["header", "rail"])("J07 J27 starts a fresh scheduled task in the chosen group from the %s", async entry => {
+  it.each(["header", "rail"])("J07 J27 keeps scheduling out of the group menu in the %s without losing the current draft", async entry => {
     const { api, data } = fixture();
     const other = { ...group, name: "会议跟进", workbenchId: "meetings" };
     data.groups.push(other);
     const target = entry === "header" ? group : other;
-    vi.spyOn(api, "listAutomations").mockResolvedValue({ items: [] });
-    vi.spyOn(api, "listWorkbenches").mockResolvedValue({ items: entry === "header" ? [other, group] : [group, other] });
-    vi.spyOn(api, "listPartners").mockResolvedValue({ items: [] });
-    vi.spyOn(api, "previewAutomation").mockImplementation(body => Promise.resolve({
-      calculatedAt: now, frequency: body.frequency, hostDate: "2026-12-04", timezone: "Asia/Shanghai", status: "READY", occurrences: [],
-    }));
-    const save = vi.spyOn(api, "createAutomation").mockResolvedValue({
-      routineId: "daily", name: "每日待办", workbenchId: target.workbenchId, target: { kind: "NEW_GOAL" },
-      enabled: true, lifecycle: "ACTIVE", promptConfigured: true, createdAt: now, runs: [],
-      frequency: { kind: "cycle", unit: "day", localTime: "09:00" },
-    });
     render(<ConsoleApp api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "灵感周刊" }));
     fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
@@ -321,27 +314,10 @@ describe("desktop shell prototype", () => {
     const menu = entry === "header" ? document.querySelector<HTMLElement>(".room-title") : screen.getByRole("complementary", { name: "聊天" });
     if (!menu) throw new Error("Missing group actions");
     fireEvent.click(within(menu).getByRole("button", { name: target.name + "的更多操作" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "定时任务" }));
-    expect(await screen.findByLabelText("任务类型")).toHaveValue("NEW_GOAL");
-    expect(screen.getByLabelText("群聊")).toHaveValue(target.workbenchId);
-    expect(screen.queryByLabelText("关联任务")).toBeNull();
-    expect(screen.getByText("每次运行都在所选群里新建任务，不续聊已有任务。")).toBeVisible();
-    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "每日待办" } });
-    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "检查待办事项" } });
-    press("保存");
-    await waitFor(() => expect(save).toHaveBeenCalledOnce());
-    expect(save.mock.calls[0]?.[0]).toMatchObject({
-      name: "每日待办", prompt: "检查待办事项", workbenchId: target.workbenchId,
-    });
-    expect(save.mock.calls[0]?.[0].target).toEqual({ kind: "NEW_GOAL" });
-    await waitFor(() => expect(screen.queryByLabelText("任务类型")).toBeNull());
-    press("返回聊天");
+    expect(screen.getAllByRole("menuitem").map(button => button.textContent)).toEqual(["编辑", "归档", "删除"]);
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(await screen.findByRole("tab", { name: /采访提纲/u })).toHaveAttribute("aria-selected", "true");
     expect(message()).toHaveValue("未发出的采访想法");
-    press("全部功能");
-    fireEvent.click(screen.getByText("定时任务"));
-    await screen.findByText("新建定时任务");
-    expect(screen.queryByLabelText("任务类型")).toBeNull();
   });
 
   it("J07 J27 schedules the chosen tab and has no group record browser", async () => {
@@ -361,7 +337,22 @@ describe("desktop shell prototype", () => {
     press("订阅页文案的更多操作");
     fireEvent.click(screen.getByRole("menuitem", { name: "定时任务" }));
     await waitFor(() => expect(document.querySelector("select[name=targetGoalId]")).toHaveValue("b"));
-    expect(document.querySelector("select[name=targetKind]")).toHaveValue("GOAL_CONTINUATION");
+    expect(screen.queryByLabelText("任务类型")).toBeNull();
+    expect(screen.getByLabelText("续聊指令")).toBeVisible();
+    press("返回聊天");
+    expect(await screen.findByRole("tab", { name: /采访提纲/u })).toHaveAttribute("aria-selected", "true");
+    press("全部功能");
+    fireEvent.click(screen.getByText("定时任务"));
+    await screen.findByText("新建定时任务");
+    expect(screen.queryByLabelText("关联任务")).toBeNull();
+  });
+  it("J07 opens device connections from the features menu", async () => {
+    const { api } = fixture();
+    render(<ConsoleApp api={api} />);
+    await screen.findByText("灵感周刊");
+    press("全部功能");
+    press("设备连接");
+    expect(await screen.findByRole("tab", { name: "设备连接" })).toHaveAttribute("aria-selected", "true");
   });
   it("J07 opens model connections directly between partners and automations", async () => {
     const { api } = fixture();
@@ -371,7 +362,7 @@ describe("desktop shell prototype", () => {
     press("全部功能");
     const modal = within(screen.getByRole("dialog"));
     const actions = modal.getAllByRole("button").map(button => button.textContent).filter(Boolean);
-    expect(actions.slice(0, 3)).toEqual(["查看伙伴", "模型连接", "定时任务"]);
+    expect(actions.slice(0, 4)).toEqual(["查看伙伴", "模型连接", "定时任务", "设备连接"]);
     fireEvent.click(modal.getByRole("button", { name: "模型连接" }));
     expect(await screen.findByRole("heading", { name: "模型连接" })).toBeVisible();
     expect(await screen.findByRole("button", { name: "添加连接" })).toBeVisible();
@@ -777,7 +768,7 @@ describe("desktop shell prototype", () => {
     const flow = document.querySelector<HTMLElement>("#stream");
     if (!flow) throw new Error("Missing chat stream");
     await within(flow).findByText("增补.csv");
-    expect(Array.from(flow.querySelectorAll(".mine .bubble"), el => el.textContent)).toEqual([
+    expect(Array.from(flow.querySelectorAll(".mine .bubble"), messageBody)).toEqual([
       "原始清单.csv", "再核对一次", "增补.csv",
     ]);
     expect(flow.querySelectorAll(".mine .sent-file")).toHaveLength(2);
@@ -795,8 +786,41 @@ describe("desktop shell prototype", () => {
     const { container } = render(<ConsoleApp api={api} />);
     await screen.findByText("已核对清单");
     expect(container.querySelector("#stream .receipt")).toHaveTextContent("灵感周刊");
-    expect(Array.from(container.querySelectorAll("#stream .mine .bubble"), el => el.textContent)).toEqual(["材料.md", "👩‍💻"]);
+    expect(Array.from(container.querySelectorAll("#stream .mine .bubble"), messageBody)).toEqual(["材料.md", "👩‍💻"]);
   });
+  it("J17–19 dates each card by its own event, including the same report on home and in the group", async () => {
+    const { api, chatTask, data } = fixture();
+    const task = await chatTask("a");
+    const assigned = "2026-12-04T12:01:00.000Z";
+    const finished = "2026-12-04T12:15:00.000Z";
+    const published = "2026-12-04T12:17:00.000Z";
+    chatTask.mockResolvedValue({
+      ...task,
+      assignments: task.assignments.map(work => ({
+        ...work, status: "COMPLETED", createdAt: assigned, updatedAt: finished,
+      })),
+    });
+    data.reports.push({ goalId: "a", resultId: "result", version: 1, status: "COMPLETED",
+      completedAt: published, summary: "本次发布" });
+    render(<ConsoleApp api={api} />);
+    const enter = await screen.findByRole("button", { name: /进入群聊/u });
+    const check = (card: string, at: string) => {
+      const time = document.querySelector<HTMLTimeElement>(card + " time");
+      expect(time).toHaveAttribute("datetime", at);
+      const local = new Date(at);
+      const clock = local.toTimeString().slice(0, 5);
+      expect(time?.textContent.endsWith(clock)).toBe(true);
+      expect(time?.title).toContain(clock + ":00");
+    };
+    check(".home-report .result-actions", published);
+    fireEvent.click(enter);
+    await screen.findByRole("button", { name: "查看结论" });
+    check(".mine .bubble", now);
+    check(".dispatch-card", assigned);
+    check(".agent-progress .agent-actions", finished);
+    check(".group-turn .result-actions", published);
+  });
+
   it("J17 J19 keeps Joi's dispatch before the member card when a completed task is reopened", async () => {
     const { api, chatTask } = fixture();
     const task = await chatTask("a");
@@ -946,6 +970,56 @@ describe("desktop shell prototype", () => {
     expect(document.body).not.toHaveTextContent("Execute Routine");
   });
 
+  it("J23 shows newer tasks first without renumbering repeated titles or promoting an older continuation", async () => {
+    const { api, goals, data } = fixture();
+    const title = "飞书消息汇总";
+    const ids = ["d", "c", "b", "a", "e"];
+    goals.splice(0, goals.length, ...ids.map(id => goal(id, title)));
+    data.goals = ids.map((goalId, index) => ({
+      goalId, title, workbenchId: group.workbenchId, archived: false, partnerIds: [],
+      createdAt: new Date(Date.parse(now) + index * 1000).toISOString(),
+    }));
+    goals[0] = { ...goal("d", title), updatedAt: "2026-12-05T10:00:00.000Z" };
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: group.name }));
+    await screen.findByText("Original d");
+    const expected = [title + " · 5", title + " · 4", title + " · 3", title + " · 2", title];
+    expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(expected);
+    expect(screen.getByRole("tab", { selected: true })).toHaveTextContent(/^飞书消息汇总$/u);
+    press("切换任务");
+    expect(screen.getAllByRole("option").map(option => option.querySelector(".option-title")?.textContent)).toEqual(expected);
+  });
+
+  it("J23 CHAT-49 prepends new tabs to a saved order without changing the current draft or breaking further moves", async () => {
+    const { api, goals, data } = fixture();
+    const storage = "joi.conversationHistoryOrder";
+    localStorage.setItem(storage, JSON.stringify({ weekly: ["goal:a", "goal:b"] }));
+    const titles = () => screen.getAllByRole("tab").map(tab => tab.textContent);
+    try {
+      const view = render(<ConsoleApp api={api} />);
+      fireEvent.click(await screen.findByRole("button", { name: group.name }));
+      await screen.findByText("Original a");
+      type("采访草稿");
+      const added = "2026-12-05T00:00:00.000Z";
+      goals.push({ ...goal("c", "本期排版"), updatedAt: added });
+      data.goals.push({ goalId: "c", workbenchId: group.workbenchId, createdAt: added, archived: false, partnerIds: [] });
+      fireEvent(document, new Event("visibilitychange"));
+      const tab = await screen.findByRole("tab", { name: /本期排版/u });
+      expect(titles()).toEqual(["本期排版", "采访提纲", "订阅页文案"]);
+      expect(screen.getByRole("tab", { selected: true })).toHaveTextContent("采访提纲");
+      expect(message()).toHaveValue("采访草稿");
+      fireEvent.keyDown(tab, { key: "ArrowDown", altKey: true });
+      expect(titles()).toEqual(["采访提纲", "本期排版", "订阅页文案"]);
+      view.unmount();
+      render(<ConsoleApp api={api} />);
+      fireEvent.click(await screen.findByRole("button", { name: group.name }));
+      await screen.findByText("Original c");
+      expect(titles()).toEqual(["采访提纲", "本期排版", "订阅页文案"]);
+    } finally {
+      localStorage.removeItem(storage);
+    }
+  });
+
   it("J23 J27 opens only this group's unarchived tasks, preserving selection and drafts on dismissal", async () => {
     const { api, goals, data } = fixture();
     data.groups = [{ ...group, partnerIds: Array.from({ length: 32 }, (_, i) => "member" + String(i)) }];
@@ -987,7 +1061,7 @@ describe("desktop shell prototype", () => {
     fireEvent.click(toggle);
     const second = screen.getByRole("option", { selected: true });
     expect(second).toHaveTextContent("已完成");
-    fireEvent.keyDown(second, { key: "ArrowUp" });
+    fireEvent.keyDown(second, { key: "ArrowDown" });
     expect(screen.getByRole("option", { name: /采访提纲/u })).toHaveFocus();
     fireEvent.click(screen.getByRole("option", { name: /采访提纲/u }));
     expect(message()).toHaveValue("采访草稿");
@@ -1037,7 +1111,7 @@ describe("desktop shell prototype", () => {
     render(<ConsoleApp api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: group.name }));
     const tabs = within(await screen.findByRole("tablist", { name: "任务对话" }));
-    expect(tabs.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["采访提纲", "订阅页文案", "本期排版"]);
+    expect(tabs.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["本期排版", "订阅页文案", "采访提纲"]);
     expect(tabs.getByRole("tab", { name: /本期排版/u })).toHaveAttribute("aria-selected", "true");
     await screen.findByText("Original c");
     type("排版草稿");
@@ -1950,7 +2024,7 @@ describe("desktop prototype recheck", () => {
     fireEvent.click(
       within(screen.getByRole("complementary", { name: "聊天" })).getByRole("button", { name: "灵感周刊的更多操作" }),
     );
-    expect(screen.getByRole("menuitem", { name: "定时任务" })).toBeVisible();
+    expect(screen.queryByRole("menuitem", { name: "定时任务" })).toBeNull();
     fireEvent.click(screen.getByRole("menuitem", { name: "归档" }));
     await waitFor(() => expect(change).toHaveBeenCalledWith({ action: "archive", workbenchId: "weekly" }));
   });
@@ -1959,6 +2033,7 @@ describe("desktop prototype recheck", () => {
 it.each([
   ["goal_requirements_capacity_exceeded", "这轮的任务要求较长，我没能整理完。"],
   ["goal_requirements_pending", "我还没整理完最新要求，暂时无法分发。"],
+  ["goal_requirements_stale", "我没能核对本轮分工所用的任务版本。"],
   ["goal_requirements_user_correction_required", "我没能确认要替换哪条原有要求。"],
   ["goal_requirements_source_invalid", "我没能核对这轮要求的原文。"],
 ] as const)("J08 J19 explains %s on the Joi card and keeps the diagnostic private until expanded", async (reasonCode, description) => {

@@ -1,5 +1,6 @@
 import {
   ArrowUpIcon,
+  PaperPlaneTiltIcon,
   ArrowsSplitIcon,
   AtIcon,
   CaretDownIcon,
@@ -18,11 +19,13 @@ import { useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
 import { localGroupMember } from "../shared/desktop-chat";
 import { randomUuid } from "./random-uuid";
 import { starterScenes, starterRoleFor, type StarterScene } from "../shared/starter-scenes";
+import { MailFace, MailTaskBar } from "./ChatMail";
 import { Face, JoiArt, Team } from "./ChatIdentity";
-import { activeTask, completedTask, emptyDraft, groupMembers, type Draft, type DraftUpload } from "./desktop-tasks";
+import { MAX_MAIL_ATTACHMENT_BYTES } from "../shared/mailbox";
+import { activeTask, completedTask, draftFileSize, emptyDraft, groupMembers, type Draft, type DraftUpload } from "./desktop-tasks";
 import { type Desk, useDesk, useEditorDraft } from "./useDesktopChat";
 import { t } from "./i18n";
-import { questionKey, selectedAssignment, useChatSend } from "./useChatSend";
+import { addressedBody, questionKey, selectedAssignment, useChatSend } from "./useChatSend";
 import { submitComposerOnEnter } from "./composer-keyboard";
 
 function growing(field: HTMLTextAreaElement | null) {
@@ -31,23 +34,35 @@ function growing(field: HTMLTextAreaElement | null) {
   if (field.scrollHeight) field.style.height = String(Math.min(186, field.scrollHeight)) + "px";
 }
 
-function parseMention(desk: Desk, text: string) {
-  if (!desk.group || !text.startsWith("@")) return { text };
-  const matches = groupMembers(desk.group, desk.members).filter(
-    (p) => text.startsWith("@" + p.displayName) && /^[\s,，]/u.test(text.slice(p.displayName.length + 1)),
-  );
-  const found = matches[0];
-  return found && matches.length === 1
-    ? { mention: found.partnerId, text: text.slice(found.displayName.length + 1).replace(/^[\s,，]+/u, "") }
-    : { text };
+function mentionCandidates(desk: Desk, text: string) {
+  if (!desk.group || desk.draft.mailTo || !/^[@＠]/u.test(text)) return;
+  const match = (name: string) => addressedBody(text,name) !== undefined;
+  const people = groupMembers(desk.group,desk.members).filter(person => match(person.displayName));
+  const rooms = desk.draft.mention || desk.data?.legacy ? [] : desk.groups.filter(room =>
+    !room.archived && room.workbenchId !== desk.group?.workbenchId && match(room.name));
+  return { people, rooms };
 }
 
-function without(draft: Draft, key: "mention" | "to") {
+function parseMention(desk: Desk, text: string): Partial<Draft> {
+  const candidates = mentionCandidates(desk,text);
+  if (!candidates) return { text };
+  const { people, rooms } = candidates;
+  if (people.length + rooms.length !== 1) return { text };
+  const member = people[0], room = rooms[0];
+  const name = member?.displayName ?? room?.name;
+  if (!name) return { text };
+  const rest = addressedBody(text,name) ?? text;
+  return room ? { text: rest, mailTo: room.workbenchId, newTask: false }
+    : member ? { text: rest, mention: member.partnerId } : { text };
+}
+
+function without(draft: Draft, key: "mention" | "to" | "mailTo") {
   const next = { ...draft };
   if (key === "mention") {
     delete next.mentionWork;
     delete next.mention;
-  } else delete next.to;
+  } else if (key === "mailTo") delete next.mailTo;
+  else delete next.to;
   return next;
 }
 export function ChatComposer() {
@@ -55,9 +70,17 @@ export function ChatComposer() {
   const { current, group, update, scope, input, members, api } = desk;
   const draft = useEditorDraft(desk);
   const { send } = useChatSend();
+  const candidates = mentionCandidates(desk, draft.text);
+  const ambiguousRoom = !!candidates?.rooms.length && candidates.rooms.length + candidates.people.length > 1;
   const fileInput = useRef<HTMLInputElement>(null);
   const busy = desk.sending.has(scope);
   const uploading = draft.files.some((file) => "uploading" in file && file.uploading);
+  const submitDraft = () => {
+    if (uploading || busy) return;
+    if (ambiguousRoom) desk.setModal({ kind: "members" });
+    else void send();
+  };
+  const mailGroup = desk.groups.find((item) => item.workbenchId === draft.mailTo && !item.archived);
   const target = desk.groups.find((item) => item.workbenchId === draft.to && !item.archived);
   const person = members.find((item) => item.partnerId === draft.mention);
   const job = person && selectedAssignment(desk, person.partnerId, draft.mentionWork);
@@ -91,7 +114,8 @@ export function ChatComposer() {
   const upload = async (item: DraftUpload) => {
     try {
       const file =
-        typeof item.source === "string" ? await api.importJoiAttachment(item.source) : await api.uploadJoiAttachment(item.source);
+        typeof item.source === "string" ? await api.importJoiAttachment(item.source) :
+          await api.uploadJoiAttachment(item.source, draft.mailTo ? "mail" : undefined);
       editFiles((files) => files.map((current) => (current === item ? { ...file, key: item.key } : current)));
     } catch {
       editFiles((files) => files.map((current) => (current === item ? { ...item, uploading: false } : current)));
@@ -104,6 +128,10 @@ export function ChatComposer() {
       uploading: true,
       filename: typeof source === "string" ? (source.split(/[\\/]/u).at(-1) ?? t("desk.attachment")) : source.name,
     }));
+    if (draft.mailTo && draftFileSize([...draft.files, ...batch]) > MAX_MAIL_ATTACHMENT_BYTES) {
+      desk.setError(t("mail.fileLimit"));
+      return;
+    }
     editFiles((files) => [...files, ...batch]);
     for (const item of batch) void upload(item);
   };
@@ -126,7 +154,7 @@ export function ChatComposer() {
     }
   };
   useLayoutEffect(() => growing(input.current), [input, draft.text, scope]);
-  const remove = (key: "mention" | "to") => desk.setDrafts((prev) => ({ ...prev, [scope]: without(draft, key) }));
+  const remove = (key: "mention" | "to" | "mailTo") => desk.setDrafts((prev) => ({ ...prev, [scope]: without(draft, key) }));
   const stop = async () => {
     if (!current?.goal) return;
     try {
@@ -139,6 +167,7 @@ export function ChatComposer() {
   const resumeId = current?.state === "paused" && !draft.newTask && desk.panel.type !== "goal" ? current.goal?.goalId : undefined;
   return (
     <footer>
+      {current?.mail && <MailTaskBar job={current.mail} />}
       {resumeId && (
         <div className="connection-note">
           <small>{t("desk.paused")}</small>
@@ -174,8 +203,16 @@ export function ChatComposer() {
             {t("desk.newHint")}
           </div>
         )}
-        {(!!draft.to || !!draft.mention || !!draft.files.length) && (
+        {(!!draft.mailTo || !!draft.to || !!draft.mention || !!draft.files.length) && (
           <div className="attachments">
+            {draft.mailTo && <>
+              <button type="button" className={"pill mention-tag" + (!mailGroup ? " unavailable" : "")}
+                aria-label={t("mail.cancel")} onClick={() => remove("mailTo")}>
+                {mailGroup ? <><MailFace owner={draft.mailTo} size={21} />@{mailGroup.name}</> : t("desk.roomUnavailable")}
+                <XIcon />
+              </button>
+              <small>{t("mail.mention")}</small>
+            </>}
             {draft.to && !target && (
               <button type="button" className="pill unavailable" onClick={() => remove("to")}>
                 {t("desk.roomUnavailable")}
@@ -245,20 +282,21 @@ export function ChatComposer() {
             })}
           </div>
         )}
+        {ambiguousRoom && (
+          <button type="button" className="link mail-choose" onClick={() => desk.setModal({ kind: "members" })}>
+            {t("mail.choose")}
+          </button>
+        )}
         <textarea
           aria-label={t("desk.input")}
           id="text"
           ref={input}
           rows={1}
           value={draft.text}
-          placeholder={hint}
+          placeholder={mailGroup ? t("mail.hint",{ name: mailGroup.name }) : hint}
           onChange={(event) => update(parseMention(desk, event.target.value))}
           onPaste={paste}
-          onKeyDown={(event) =>
-            submitComposerOnEnter(event, () => {
-              if (!uploading) void send();
-            })
-          }
+          onKeyDown={(event) => submitComposerOnEnter(event, submitDraft)}
         />
         <div className="line controls">
           <button className="icon" type="button" aria-label={t("desk.attachment")} onClick={() => fileInput.current?.click()}>
@@ -292,7 +330,7 @@ export function ChatComposer() {
               >
                 <SlidersHorizontalIcon />
               </button>
-              {current ? (
+              {draft.mailTo ? null : current ? (
                 <div className="send-choices" role="group" aria-label={t("desk.tabs")}>
                   <button type="button" aria-pressed={!draft.newTask} onClick={() => update({ newTask: false })}>
                     {t("desk.continue")}
@@ -314,7 +352,7 @@ export function ChatComposer() {
             </button>
           )}
           <span className="spacer" />
-          {current?.goal && activeTask(current) && !draft.newTask && (
+          {current?.goal && activeTask(current) && !draft.newTask && !draft.mailTo && (
             <button
               className="icon stop-goal"
               type="button"
@@ -328,11 +366,11 @@ export function ChatComposer() {
           <button
             className="icon send"
             type="button"
-            aria-label={t("desk.send")}
+            aria-label={draft.mailTo ? t("mail.send") : t("desk.send")}
             disabled={busy || uploading}
-            onClick={() => void send()}
+            onClick={submitDraft}
           >
-            <ArrowUpIcon />
+            {draft.mailTo ? <PaperPlaneTiltIcon /> : <ArrowUpIcon />}
           </button>
         </div>
       </div>

@@ -30,6 +30,7 @@ import {
 } from "./desktop-tasks";
 import { useDesk } from "./useDesktopChat";
 import { useHorizontalSelection, useTabPan } from "./useHorizontalSelection";
+import { MailEntry, MailTaskIcon } from "./ChatMail";
 import { TaskSwitcher } from "./TaskSwitcher";
 import { ChatPanel } from "./SplitHandle";
 import { applyHistoryOrder } from "./useConversationHistoryOrder";
@@ -173,6 +174,7 @@ export function Rail({ status }: { status: ReactNode }) {
             >
               <GroupSummary room={g} tasks={byGroup.get(g.workbenchId) ?? noTasks} />
             </button>
+            <MailEntry group={g} shortcut />
             <More group={g} />
           </div>
         ))}
@@ -287,6 +289,7 @@ function Tabs() {
               {...sortable(group.workbenchId, taskOrderKey(item), taskIds, taskIds)}
             >
               <span className={"flow-dot " + item.state} aria-label={t(`desk.${item.state}`)} />
+              {item.mail && <MailTaskIcon />}
               <span>{item.title}</span>
             </button>
             <More group={group} task={item} />
@@ -344,6 +347,7 @@ export function ChatHeader() {
           </div>
           <span className="spacer" />
           {!panelOpen && <GroupTools />}
+          <MailEntry group={group} />
         </>
       ) : (
         <>
@@ -363,6 +367,7 @@ export function ChatHeader() {
               {!activity && <CaretDownIcon />}
             </button>
           )}
+          <MailEntry />
         </>
       )}
     </header>
@@ -397,7 +402,7 @@ export function TaskRow({ item }: { item: DeskTask }) {
       title={item.title}
       hint={[item.group.name, names].filter(Boolean).join(" · ")}
       icon={item.participantIds.length ? <Team ids={item.participantIds} size={27} /> : <JoiArt size={27} />}
-      end={<Badge state={item.state} />}
+      end={<>{item.mail && <MailTaskIcon />}<Badge state={item.state} /></>}
       onClick={() => (hasQuestion(item) ? desk.jump(item.key, item) : desk.openTask(item))}
     />
   );

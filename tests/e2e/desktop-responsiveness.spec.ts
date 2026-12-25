@@ -286,7 +286,7 @@ test("J23 J27 compact task tabs fit the chat width and the switcher stays inside
       expect(metrics).toEqual({ adjacent: true, fullWidth: true, nameVisible: true });
     };
     await checkRows();
-    await expect(tabs.getByRole("tab")).toHaveCount(tasks.length);
+    await expect(tabs.getByRole("tab")).toHaveText(["采访提纲", "第 07 期 · 封面提案", "订阅页文案", "第 07 期 · AI 协作"]);
     await expect(tabs.getByRole("tab", { selected: true })).toHaveText("采访提纲");
     await page.setViewportSize({ width: 1360, height: 690 });
     await page.mouse.move(5, 5);
@@ -315,10 +315,11 @@ test("J23 J27 compact task tabs fit the chat width and the switcher stays inside
     await expect(options).toHaveCount(tasks.length);
     await expect(list).toBeInViewport({ ratio: 0.99 });
     await page.screenshot({ path: "tmp/desktop-review/task-tabs-open.png", animations: "disabled" });
-    await options.first().dragTo(options.last());
-    await expect(tabs.getByRole("tab").last()).toHaveText("第 07 期 · AI 协作");
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    await options.last().dragTo(options.first());
+    await expect(tabs.getByRole("tab").first()).toHaveText("第 07 期 · AI 协作");
     await expect(tabs.getByRole("tab", { selected: true })).toHaveText("采访提纲");
-    await options.last().click();
+    await options.first().click();
     await expect(tabs.getByRole("tab", { selected: true })).toHaveText("第 07 期 · AI 协作");
     for (const width of [1180, 980, 840, 560, 390, 320]) {
       await page.setViewportSize({ width, height: 690 });
@@ -382,47 +383,47 @@ test("J23 J27 a long task strip keeps the selected tab and distant menus reachab
       await page.mouse.move(start + distance, y, { steps: 12 });
       await page.mouse.up();
     };
-    // Partial tabs at the left edge can put a fixed drag point on the overflow menu.
+    // Start on a fully visible title with enough room to drag toward the older tabs.
     const x = await strip.evaluate(el => {
       const bounds = el.getBoundingClientRect();
-      const firstVisible = [...el.querySelectorAll(".flow-tab")].map(tab => tab.getBoundingClientRect())
-        .find(rect => rect.left >= bounds.left && rect.right <= bounds.right);
-      if (!firstVisible) throw new Error("Missing a fully visible task tab");
-      return firstVisible.left + firstVisible.width / 2;
+      const visible = [...el.querySelectorAll(".flow-tab")].map(tab => tab.getBoundingClientRect())
+        .findLast(rect => rect.left >= bounds.left && rect.right <= bounds.right);
+      if (!visible) throw new Error("Missing a fully visible task tab");
+      return visible.left + visible.width / 2;
     });
     await page.mouse.move(x, y);
     expect(await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest(".flow-tab"), { x, y })).toBe(true);
-    await pan(x, drag);
-    expect(before - await strip.evaluate(el => el.scrollLeft)).toBeGreaterThan(drag * 0.8);
+    await pan(x, -drag);
+    expect((await strip.evaluate(el => el.scrollLeft)) - before).toBeGreaterThan(drag * 0.8);
     const action = await strip.evaluate(el => {
       const { left, right } = el.getBoundingClientRect();
       const visible = [...el.querySelectorAll(".item-more")].map(item => item.getBoundingClientRect())
-        .find(rect => rect.left > left + (right - left) / 2 && rect.right < right);
+        .find(rect => rect.left > left && rect.right < left + (right - left) / 2);
       if (!visible) throw new Error("Missing visible task action");
       return visible.x + visible.width / 2;
     });
-    await pan(action, -drag);
+    await pan(action, drag);
     expect(Math.abs(before - await strip.evaluate(el => el.scrollLeft))).toBeLessThan(2);
     await expect(page.getByRole("menu")).toHaveCount(0);
-    await pan(x, drag);
+    await pan(x, -drag);
     await expect(current).toHaveText(/239$/u);
-    await expect(tabs.last()).toHaveText(/239$/u);
+    await expect(tabs.first()).toHaveText(/239$/u);
     const toggle = page.getByRole("button", { name: "切换任务", exact: true });
     await expect(toggle).toBeInViewport({ ratio: 0.99 });
     await toggle.click();
     const list = page.getByRole("listbox", { name: "任务对话" });
     const options = list.getByRole("option");
     await expect(options).toHaveCount(tasks.length);
-    await expect(options.last()).toHaveAttribute("aria-selected", "true");
-    await expect(options.last()).toBeInViewport({ ratio: 0.98 });
+    await expect(options.first()).toHaveAttribute("aria-selected", "true");
+    await expect(options.first()).toBeInViewport({ ratio: 0.98 });
     await page.keyboard.press("Escape");
     await expect(list).toHaveCount(0);
     await expect(toggle).toBeFocused();
     await expect(page.locator("#drawer")).toBeVisible();
     await toggle.click();
-    await options.last().click();
+    await options.first().click();
     await expect(current).toBeInViewport({ ratio: 0.98 });
-    await tabs.nth(238).getByRole("tab").click();
+    await tabs.nth(1).getByRole("tab").click();
     await expect(current).toHaveText(/238$/u);
     await toggle.click();
     await expect(list).toBeInViewport({ ratio: 0.99 });
@@ -453,6 +454,68 @@ test("J23 J27 a long task strip keeps the selected tab and distant menus reachab
     await expect(page.getByRole("menuitem", { name: "删除" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(first).toHaveAttribute("aria-selected", "true");
+  } finally {
+    await app.close();
+  }
+});
+
+test("J17–19 card times stay opposite the actions in wide and narrow chats", async () => {
+  const app = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } });
+  try {
+    expect(await app.evaluate(({ app }) => app.getPath("userData"))).toContain("joi-e2e");
+    const page = await app.firstWindow();
+    await setDesktopTestLocale(page, "zh-CN");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const updatedAt = "2025-11-24T07:00:00.000Z";
+    const goalId = "timed";
+    const tasks = [{
+      goalId, updatedAt, title: "整理周报", status: "COMPLETED", agentCount: 1,
+      workbench: { workbenchId: "weekly", name: "周报组" },
+      work: { active: 0, total: 1, completed: 1, failed: 0 },
+    }];
+    await mockTaskRooms(page, () => tasks, () => [{
+      goalId, resultId: "report", version: 1, hasFiles: true, summary: "周报已整理完成",
+      status: "COMPLETED", completedAt: "2025-11-24T07:15:00.000Z",
+    }]);
+    await page.route("**/api/v1/joi/home-feed", route => route.fulfill({
+      json: { goals: tasks, unassignedActions: [], thinking: [] },
+    }));
+    await page.route("**/api/v1/joi/goals/timed/interjections**", route => route.fulfill({ json: { items: [] } }));
+    await page.route("**/api/v1/desktop-chat/tasks/timed**", route => route.fulfill({
+      json: { goalId, original: "帮我整理周报", files: [], answers: [], assignments: [{
+        workId: "weekly-report", title: "整理本周的工作记录", partnerId: "writer", name: "飞书操作搭档",
+        status: "COMPLETED", dependencies: [], result: "已完成整理", latest: [], createdAt: updatedAt, updatedAt,
+      }] },
+    }));
+    await page.route("**/api/v1/joi/goals/timed/artifacts?**", route => route.fulfill({
+      json: { items: ["report.md", "notes.md"].map(name => ({
+        artifactId: name, name, kind: "FILE", mimeType: "text/markdown", size: 16,
+      })) },
+    }));
+    await enterDesktop(page);
+    await page.locator("#groups .group").filter({ hasText: "周报组" }).click();
+    const thread = page.locator("#stream .thread");
+    await expect(thread.locator(".result-file")).toHaveCount(2);
+    await expect(thread.locator(".agent-actions time")).toHaveAttribute("datetime", updatedAt);
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const side of ["agent", "result"]) {
+        const actions = thread.locator("." + side + "-actions");
+        const layout = await actions.evaluate(row => {
+          const bounds = row.getBoundingClientRect();
+          const time = row.querySelector("time")?.getBoundingClientRect();
+          if (!time) throw new Error("Missing card timestamp");
+          const buttons = [...row.querySelectorAll(":scope > button")].map(button => button.getBoundingClientRect());
+          return {
+            atEdge: Math.abs(row.classList.contains("agent-actions") ? time.right - bounds.right : time.left - bounds.left) < 1,
+            separate: buttons.every(b => time.right <= b.left || b.right <= time.left || b.bottom <= time.top || time.bottom <= b.top),
+            fits: row.scrollWidth <= row.clientWidth,
+          };
+        });
+        expect(layout).toEqual({ atEdge: true, separate: true, fits: true });
+      }
+      await page.screenshot({ path: test.info().outputPath("cards-" + String(width) + ".png"), animations: "disabled" });
+    }
   } finally {
     await app.close();
   }
@@ -517,13 +580,13 @@ test("J07 J18 cached report files and scroll position return with the first fram
     await expect(page.locator(".room-title small")).toHaveText("0 位伙伴");
     await expect(page.getByRole("button", { name: "切换任务", exact: true })).toBeVisible();
     const topics = page.locator(".flow-tab");
-    await expect(topics).toHaveText(["月度整理", "复盘组周报"]);
+    await expect(topics).toHaveText(["复盘组周报", "月度整理"]);
     await expect(topics.first()).toBeInViewport({ ratio: 0.98 });
     await expect(topics.last()).toBeInViewport({ ratio: 0.98 });
-    await topics.first().click();
+    await topics.last().click();
     await expect(files).toHaveCount(0);
     await expect(topics).toHaveCount(2);
-    expect(await topics.last().evaluate(firstFrame)).toEqual({ count: items.length, top: position });
+    expect(await topics.first().evaluate(firstFrame)).toEqual({ count: items.length, top: position });
     const allTasks = page.getByRole("button", { name: "全部任务", exact: true });
     const task = (name: string) => page.locator("#drawer .drawer-body button").filter({ hasText: name });
     await allTasks.click();

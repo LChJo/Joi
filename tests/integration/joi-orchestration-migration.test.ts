@@ -36,6 +36,28 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("J37 upgrades pending requests without disturbing an already linked bot", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-feishu-upgrade-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const old = path.join(root, "previous");
+    try {
+      await copyMigrationsThrough(old, 150);
+      const previous = await openRuntimeDatabase({ databasePath, migrationsDirectory: old });
+      try {
+        previous.transaction(db => db.exec(`
+          INSERT INTO letter_keys(id,name,verifier,tail,created_at) VALUES('a','one','mock','mock','2026-01-01');
+          INSERT INTO feishu_accounts(key_id,label,requested) VALUES('a','Team',1);
+          INSERT INTO feishu_bots(id,key_id,app,profile,open_id,name,recipient,binding)
+            VALUES('b','a','cli_test','legacy','ou_test','News','joi','bound');`));
+      } finally { previous.close(); }
+      const db = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve("resources/migrations") });
+      try {
+        expect(db.transaction(c => c.prepare("SELECT principal,requested,binding FROM feishu_accounts JOIN feishu_bots USING(key_id)").get()))
+          .toMatchObject({principal:null,requested:0,binding:"bound"});
+      } finally { db.close(); }
+    } finally { await rm(root, { force: true, recursive: true }); }
+  });
+
   it("J03 J07 projects 0.1.23 workbenches as distinct groups without copying history or reviving archives", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-group-upgrade-"));
     const databasePath = path.join(root, "runtime.sqlite");
@@ -484,7 +506,7 @@ describe("JOI-01 non-destructive migration", () => {
             "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql","132_joi_leader_directions.sql","133_leader_execution_receipts.sql","134_goal_reply_history.sql",
             "135_work_planned_layer.sql","136_goal_reply_work.sql","137_goal_interjections.sql","138_goal_completion_receipts.sql","139_goal_obligation_governance.sql","140_joi_turn_failure_reason.sql",
             "141_full_turn_completions.sql", "142_desktop_chat.sql", "143_result_publication.sql", "144_supplement_files.sql",
-            "145_desktop_titles.sql", "146_desktop_deliveries.sql",
+            "145_desktop_titles.sql", "146_desktop_deliveries.sql", "147_group_mail.sql", "148_routine_first_goal.sql", "149_remote_letters.sql", "150_feishu_letters.sql", "151_feishu_self_service.sql", "152_letter_key_copy.sql", "153_mail_draft_files.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

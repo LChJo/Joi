@@ -267,6 +267,12 @@ Settings live in SQLite (`src/shared/system-settings.ts`):
 - `joiSkills` — selected local skill names.
 - Model sources, workbench bindings, personas, routines and budgets.
 
+### Remote writing
+
+In the desktop app, open **Settings → Device connections → Remote writing** and create a key for each audience. Save the key when it appears. Share the existing HTTPS Web address with `/write` appended and deliver the key separately. The desktop shows the local address when LAN access is enabled. Creating a key leaves network settings unchanged.
+
+A key holder can write a new letter to Joi or a group, watch multiple replies and retrieve an older letter by receipt. The recent list covers 100 accepted letters per key. Mailboxes check for work every 33 seconds. Share keys only with trusted users. Group tasks from any valid writing key can use the receiving group’s history, workspace and tools under the usual approval rules. On the writing page, key holders can set up a Feishu bot, authorize their account and choose Joi or a group for each bot. The service runs `lark-cli` with an isolated profile for each application. No desktop approval is required. See the [HTTP, SSE, webhook and Feishu guide](design/ui-redesign/remote-write.md).
+
 ---
 
 ## Usage

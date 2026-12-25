@@ -9,7 +9,7 @@ import {
   WarningCircleIcon,
 } from "@phosphor-icons/react";
 import type { CSSProperties, ReactNode } from "react";
-import { starterRoleFor, type StarterRole } from "../shared/starter-scenes";
+import { portraitRoleFor } from "../shared/starter-scenes";
 import { t } from "./i18n";
 import type { ChatStatus } from "./desktop-tasks";
 
@@ -41,12 +41,8 @@ export function JoiArt({ size, mood = "idle" }: { size: number; mood?: string })
   );
 }
 
-// Keep custom portraits stable when the starter catalog grows.
-const customFaces = ["lime", "tangerine", "rose", "violet", "mint", "blue", "note", "action", "route", "budget"] as const satisfies readonly StarterRole[];
-
 export function Face({ id, size = 34, state = "idle" }: { id: string; size?: number; state?: string }) {
-  const hash = Array.from(id).reduce((total, letter) => (total * 31 + letter.charCodeAt(0)) >>> 0, 0);
-  const shape = starterRoleFor(id) ?? customFaces[hash % customFaces.length] ?? "lime";
+  const shape = portraitRoleFor(id);
   return (
     <span className={["face", shape, state].join(" ")} style={{ "--size": String(size) + "px" } as CSSProperties} aria-hidden>
       <i className="shape" />

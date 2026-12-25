@@ -88,15 +88,19 @@ export class AutomationService {
     if (current.frequency.kind === "calendar" && input.frequency !== undefined && input.frequency.kind !== "calendar" && input.scheduleVersion !== 2) {
       throw new DomainError("routine_schedule_upgrade_required", "Update Joi before editing this schedule.");
     }
-    const target = normalizeTarget(input.target ?? current.target);
-    const targetChanged = JSON.stringify(target) !== JSON.stringify(current.target);
+    // A draft can remain open across the first run. Saving it must retain the newly bound goal.
+    const keepBinding = current.target.kind === "GOAL_CONTINUATION" && input.target?.kind === "DEFAULT_CONTINUATION"
+      && (input.workbenchId ?? current.workbenchId) === current.workbenchId;
+    const target = keepBinding ? current.target : normalizeTarget(input.target ?? current.target);
+    const targetChanged = JSON.stringify(target) !== JSON.stringify(current.target)
+      || (target.kind === "DEFAULT_CONTINUATION" && input.workbenchId !== undefined && input.workbenchId !== current.workbenchId);
     if (targetChanged && await this.dependencies.store.hasLiveRun(current.routineId)) {
       throw new DomainError("routine_target_busy", "Routine target cannot change while a run is active or waiting.");
     }
     const targetWorkbenchId = target.kind === "GOAL_CONTINUATION"
       ? (await this.assertContinuationGoal(target.goalId)).workbenchId
       : input.workbenchId ?? current.workbenchId;
-    if (target.kind === "NEW_GOAL" && input.workbenchId !== undefined) await this.assertWorkbench(input.workbenchId);
+    if (target.kind !== "GOAL_CONTINUATION" && input.workbenchId !== undefined) await this.assertWorkbench(input.workbenchId);
     if (target.kind === "NEW_GOAL") await this.assertPartner(input.preferredPartnerId === null ? undefined : input.preferredPartnerId);
     const candidate = createRoutine({
       createdAt: current.createdAt,
@@ -126,7 +130,7 @@ export class AutomationService {
       nextRunAt: nextRun ?? null,
       ...(input.from === null ? { from: null } : candidate.from === undefined ? {} : { from: candidate.from }),
       ...(candidate.pendingTriggerAt === undefined ? {} : { pendingTriggerAt: candidate.pendingTriggerAt }),
-      ...(target.kind === "GOAL_CONTINUATION" || input.preferredPartnerId === null
+      ...(target.kind !== "NEW_GOAL" || input.preferredPartnerId === null
         ? { preferredPartnerId: null }
         : candidate.preferredPartnerId === undefined ? {} : { preferredPartnerId: candidate.preferredPartnerId }),
       ...(input.to === null ? { to: null } : candidate.to === undefined ? {} : { to: candidate.to }),
@@ -238,7 +242,7 @@ function toDto(record: AutomationRecord): AutomationDto {
 function normalizeTarget(value: AutomationTarget | undefined): RoutineTarget {
   return value?.kind === "GOAL_CONTINUATION"
     ? { goalId: value.goalId, kind: "GOAL_CONTINUATION" }
-    : { kind: "NEW_GOAL" };
+    : { kind: value?.kind ?? "NEW_GOAL" };
 }
 
 function toRunDto(run: AutomationRecord["runs"][number]): AutomationRunDto {

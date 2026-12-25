@@ -1,0 +1,170 @@
+{
+  "title": "Mailbox",
+  "addFiles": "Attach files",
+  "fileHint": "Paste or drop files, up to 8 MB total",
+  "fileLimit": "Attachments exceed 8 MB in total. Remove some files and try again.",
+  "fileReadError": "Couldn’t read the attachment. Choose the file again.",
+  "fileDownloadError": "Couldn’t download the file. Try again.",
+  "removeFile": {
+    "message": "Remove {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "downloadFile": {
+    "message": "Download {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "addProgress": "Adding files…",
+  "dropFiles": "Drop to attach files",
+  "open": {
+    "message": "Open mailbox for {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "close": "Close mailbox",
+  "maximize": "Maximize mailbox",
+  "restore": "Restore mailbox",
+  "identity": "Switch mailbox",
+  "navWidth": "Resize mailbox navigation",
+  "listWidth": "Resize message list",
+  "inbox": "Inbox",
+  "sent": "Sent",
+  "drafts": "Drafts",
+  "archived": "Archived",
+  "compose": "Compose",
+  "send": "Send email",
+  "from": "From",
+  "recipient": "To",
+  "to": {
+    "message": "To {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "subject": "Subject",
+  "body": "Message",
+  "recipientHint": "Choose a group or Joi",
+  "subjectHint": "Give your request a short title",
+  "bodyHint": "What would you like the recipient to do?",
+  "replyHint": "This reply will be delivered without starting another task.",
+  "untitled": "No subject",
+  "unknown": "Former group",
+  "noRecipient": "No recipient",
+  "invalidRecipient": "This recipient is unavailable. Choose another.",
+  "invalid": "Choose a recipient and enter a subject and message.",
+  "search": "Search mail",
+  "archive": "Archive",
+  "moveBack": "Restore",
+  "reply": "Reply",
+  "replySubject": {
+    "message": "Re: {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "theirReply": {
+    "message": "Reply from {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "related": "Related mail",
+  "openOther": {
+    "message": "Go to the inbox for {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "check": "Checks every 33 seconds",
+  "checking": "Waiting for Joi",
+  "checkHint": "Joi groups compatible requests and starts independent tasks in parallel.",
+  "next": "Next check",
+  "pending": "Pending",
+  "running": "In progress",
+  "done": "Completed, unseen",
+  "read": "Viewed",
+  "mark": "Mark as viewed",
+  "delivered": "Delivered",
+  "replied": "Replied",
+  "supplement": "Additional reply",
+  "save": "Save draft",
+  "discard": "Discard",
+  "saved": "Draft saved",
+  "select": "Select a message",
+  "emptyInbox": "No incoming mail yet",
+  "emptySent": "No sent messages yet",
+  "emptyDrafts": "No drafts",
+  "emptyArchived": "No archived messages",
+  "noMatch": "No matching messages",
+  "readFailed": "Cannot load this mailbox.",
+  "writeFailed": "Could not save the change. Your text is here. Try again.",
+  "retry": "Retry",
+  "back": "Back to list",
+  "openTask": "View task",
+  "return": "Back to email",
+  "task": "Mail task",
+  "taskFrom": {
+    "message": "From {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "merged": {
+    "message": "{n} requests grouped",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "kept": "Kept",
+  "hide": "Hide now",
+  "cancelHide": "Stop the countdown and keep this task",
+  "remaining": {
+    "message": "Hides in {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "gone": "The original task is unavailable. You can still read the message.",
+  "published": {
+    "message": "Result sent to {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "other": "Other groups",
+  "mention": "Group mail · Replies are added to this task",
+  "cancel": "Cancel group mail",
+  "hint": {
+    "message": "Write to {name}…",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "context": "Added to task context",
+  "viewReply": "View reply",
+  "responses": {
+    "message": "Group mail · {n} replies",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "inChat": "Group mail",
+  "dependency": "Waiting for a prerequisite. Joi will check again next time.",
+  "conflict": "Another task may conflict. Joi will check again next time.",
+  "planning": "Could not plan this batch. Joi will retry at the next check.",
+  "model": "No model available. Connect one for the next check.",
+  "members": "Invite an available agent to this group.",
+  "missing": "The original group is gone and cannot receive tasks.",
+  "dispatch": "Could not create the task. Dispatch will retry.",
+  "delivery": "Delivery failed. The result has been saved.",
+  "retryDelivery": "Retry delivery",
+  "showArchive": "View archive",
+  "connect": "Connect a model",
+  "choose": "More than one match. Choose a recipient from the list.",
+  "archivedReason": "This group is archived. Restore it for the next check.",
+  "pendingContext": "The first task will include this reply"
+}
