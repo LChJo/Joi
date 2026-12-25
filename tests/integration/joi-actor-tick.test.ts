@@ -10,6 +10,7 @@ import { JoiTaskComponent } from "../../src/main/application/actors/components/j
 import type { HarnessReviewDigest, HarnessReviewRecoveryCandidate } from "../../src/main/application/ports/joi-harness";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository";
 import { SqliteJoiTaskReader } from "../../src/main/infrastructure/persistence/sqlite-joi-task-reader";
+import { watchJoiInputs } from "../../src/main/infrastructure/persistence/sqlite-joi-input-wake";
 
 const NOW = "2026-08-05T10:00:00.000Z";
 const OLD = "2026-08-05T09:40:00.000Z";
@@ -104,6 +105,69 @@ function insertTurn(database: DatabaseSync, turnId: string, inputId: string, sta
 }
 
 describe("joi actor tick over persisted facts", () => {
+  it("wakes the same input owner on commit and reopen without starting maintenance or replaying a busy goal", async () => {
+    const database = makeDatabase();
+    const wrapper = { transaction: <T,>(operation: (connection: DatabaseSync) => T): T => operation(database) };
+    const clock = { now: () => new Date(NOW) };
+    const maintenance = vi.fn(async () => []);
+    const finish = Promise.withResolvers<undefined>();
+    const handle = vi.fn(() => finish.promise);
+    const background = vi.fn(() => []);
+    const task = new JoiTaskComponent({
+      driver: { handle }, gate: { hasReadySource: async () => true },
+      inbox: new SqliteJoiTaskReader({
+        database: wrapper, failTurn: async () => undefined, park: async () => undefined,
+        background: { pending: background, canceled: () => false },
+        reconcileFinalizations: async () => { await maintenance(); },
+      }),
+    });
+    const started: Record<string, unknown>[] = [];
+    const tree = new ActorTree({ clock, diagnostics: { emit(event, fields) {
+      if (event === "joi.task.input_started") started.push(fields);
+    } }, roots: [new JoiActor({
+      workbenchComponent: new JoiWorkbenchComponent({ workbenches: { listSummaries: maintenance } }),
+      components: [task], createChild: workbenchId => new WorkbenchActor({ workbenchId }),
+    })] });
+    const onWake = vi.fn(() => tree.wakeInputs());
+    const onError = vi.fn();
+    const stop = watchJoiInputs(wrapper, onWake, onError);
+    const flush = async () => {
+      await new Promise<void>(resolve => setImmediate(resolve));
+      await Promise.all(onWake.mock.results.map(result => result.value as Promise<void>));
+    };
+    try {
+      database.exec("BEGIN");
+      insertInput(database, "rolled_back", "PENDING", NOW);
+      database.exec("ROLLBACK");
+      await flush();
+      expect(onWake).not.toHaveBeenCalled();
+      insertInput(database, "primary", "PENDING", new Date(Date.parse(NOW) - 86_400_000).toISOString());
+      expect(handle).not.toHaveBeenCalled();
+      await flush();
+      expect(handle).toHaveBeenCalledTimes(1);
+      await tree.wakeInputs();
+      expect(handle).toHaveBeenCalledTimes(1);
+      database.exec("UPDATE joi_inbox_messages SET status='CONSUMED'");
+      finish.resolve(undefined);
+      await flush();
+      await tree.wakeInputs();
+      expect(background).not.toHaveBeenCalled();
+      database.prepare("UPDATE joi_inbox_messages SET status='PENDING',reopened_at=?").run(new Date(Date.parse(NOW) - 35).toISOString());
+      await flush();
+      expect(handle).toHaveBeenCalledTimes(2);
+      expect(started).toEqual([
+        { inputId: "primary", queueAgeMs: 86_400_000, wake: true },
+        { inputId: "primary", queueAgeMs: 35, wake: true },
+      ]);
+      expect(maintenance).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+      insertInput(database, "later", "PENDING", NOW);
+      stop();
+      await flush();
+      expect(onWake).toHaveBeenCalledTimes(2);
+    } finally { stop(); database.close(); }
+  });
+
   it("drives independent goal syntheses from the same workbench on one tick", async () => {
     const database = makeDatabase();
     try {

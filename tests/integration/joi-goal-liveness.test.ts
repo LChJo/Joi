@@ -10,6 +10,27 @@ import { createGoalEvidenceFixture } from "../support/goal-evidence-fixture.js";
 import { createWorkResult } from "../../src/main/domain/work/work-result.js";
 
 describe("durable goal liveness", () => {
+  it("reuses the observation statement while reading fresh facts on every goal and round", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const now = fixture.clock.now().toISOString();
+      const prepare = fixture.database.transaction(db => {
+        const insert = db.prepare("INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,created_at,updated_at) VALUES (?,?,'fixture','CONSUMED',?,?)");
+        for (const id of ["first", "second"]) insert.run(id, id, now, now);
+        return vi.spyOn(db, "prepare");
+      });
+      try {
+        const store = new SqliteGoalLivenessStore(fixture.database);
+        const initial = await store.load("first", now);
+        expect(initial?.policyClass).not.toBe("PAUSED");
+        fixture.database.transaction(db => db.prepare("UPDATE joi_goal_liveness SET user_paused=1 WHERE goal_input_id='first'").run());
+        expect((await store.load("first", now))?.policyClass).toBe("PAUSED");
+        expect((await store.load("second", now))?.policyClass).toEqual(initial?.policyClass);
+        expect(prepare.mock.calls.filter(([sql]) => sql.includes("gate.status AS gate_status"))).toHaveLength(1);
+      } finally { prepare.mockRestore(); }
+    } finally { await fixture.close(); }
+  });
+
   it("updates business progress at authoritative Work settlement without waiting for inspection", async () => {
     const fixture = await createGoalEvidenceFixture([{}]);
     try {

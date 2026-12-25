@@ -84,13 +84,14 @@ export function wireJoi(input: {
     rootDirectory: path.join(userDataDirectory, "artifacts"),
     transcodeBitmap: input.transcodeBitmap,
   });
+  const preferences = () => input.settings.joiPreferences?.() ?? input.settings.get();
   const joiReasoning = new ConfiguredPiReasoningRuntime({
     recordEvidenceContext: (turnId, toolCallIds) => methodLearningStore.recordEvidenceContext(turnId,toolCallIds),
     memory: persistence.historicalMemory,
     nativeSessions: partnerStack.nativeSessions,
     diagnostics,
     usage: modelSourceStack.statistics,
-    skills: new JoiSkillRuntime({ catalog: partnerStack.partnerSkillCatalog, settings: input.settings }),
+    skills: new JoiSkillRuntime({ catalog: partnerStack.partnerSkillCatalog, settings: { get: preferences } }),
     resolver: modelSourceStack.configuredModelResolver,
     sessionStore: persistence.piReasoningSessionStore,
     tools: (turn) => selectJoiReasoningToolsForInput(createJoiReasoningTools({
@@ -130,7 +131,7 @@ export function wireJoi(input: {
       workbenchId:turn.workbenchId,goalId:turn.goalInputId ?? turn.inputId,turnId:turn.turnId,
     }, joiLeaderInspectionOnly(turn.inputId),environmentKeys),
   });
-  const leaderSources = modelSourceStack.leaderSources(async () => (await input.settings.get()).joiModelSources ?? []);
+  const leaderSources = modelSourceStack.leaderSources(async () => (await preferences()).joiModelSources ?? []);
   const desktopStore=new SqliteDesktopChat(database);
   const desktopChat = new DesktopChatService({
     resolveDirectory: resolveGroupDirectory,

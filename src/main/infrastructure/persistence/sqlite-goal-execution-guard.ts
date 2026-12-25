@@ -9,9 +9,11 @@ export const GOAL_UNSETTLED_TURN_SQL = `(s.state IN ('STOPPING','STOP_UNCONFIRME
 /** Retire only a waiting label with no current user-facing obligation or pending answer delivery. */
 export function retireOrphanedGoalWaits(db: DatabaseSync, scope: {goalId:string}|{workbenchId:string}, now:string): number {
   const byGoal="goalId" in scope;
-  const match=byGoal?"i.input_id=?":"i.workbench_id=?";
+  const match=byGoal?"AND goal_input_id=?":"";
   return Number(db.prepare(`UPDATE joi_goal_execution_gates SET status='OPEN',resume_input_id=NULL,updated_at=?
-    WHERE status='WAITING_INPUT' AND goal_input_id IN (SELECT i.input_id FROM joi_inbox_messages i WHERE ${match}
+    WHERE status='WAITING_INPUT' ${match} AND EXISTS (
+      SELECT 1 FROM joi_inbox_messages i WHERE i.input_id=joi_goal_execution_gates.goal_input_id
+        ${byGoal ? "" : "AND i.workbench_id=?"}
       AND i.status<>'CLARIFICATION_REQUIRED' AND i.canceled_at IS NULL AND i.failed_at IS NULL AND i.dismissed_at IS NULL
       AND NOT EXISTS(SELECT 1 FROM user_questions q WHERE q.scope_kind='GOAL' AND q.scope_id=i.input_id
         AND q.status IN ('ACTIVE','QUEUED','ANSWERED') AND q.delivery='PENDING')

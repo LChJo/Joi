@@ -20,12 +20,16 @@ export class JoiActor implements Actor {
 
   async update(ctx: ActorTickContext): Promise<void> {
     for (const component of this.dependencies.components) {
+      if (ctx.inputsOnly && !component.handlesInputs) continue;
       await updateComponentSafely(ctx, this.actorId, component);
+      await ctx.checkpoint?.();
     }
+    if (ctx.inputsOnly) return;
     await updateComponentSafely(ctx, this.actorId, this.dependencies.workbenchComponent);
     this.#reconcileChildren();
     for (const child of this.workbenchActors) {
       await updateActorSafely(ctx, child);
+      await ctx.checkpoint?.();
     }
   }
 

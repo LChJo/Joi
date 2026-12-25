@@ -29,11 +29,11 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
     park: (inputId: string, failure: { failureCount: number; reasonCode: string }) => Promise<void>;
   }) {}
 
-  async listPendingInputs(): Promise<JoiTaskPendingInput[]> {
+  async listPendingInputs(inputsOnly = false): Promise<JoiTaskPendingInput[]> {
     // Each lane has its own scan window so a backlog in one cannot hide the other.
     const pending = (this.dependencies.database.transaction((connection) => connection.prepare(`
       WITH runnable AS NOT MATERIALIZED (
-        SELECT i.input_id, i.goal_input_id, i.created_at, (i.workbench_id IS NOT NULL AND ${joiUserGoalRootSql("i")}) AS bound_goal, i.status,i.turn_failure_count,i.turn_failed_at,
+        SELECT i.input_id, i.goal_input_id, i.created_at, i.reopened_at, (i.workbench_id IS NOT NULL AND ${joiUserGoalRootSql("i")}) AS bound_goal, i.status,i.turn_failure_count,i.turn_failed_at,
                i.turn_failure_reason_code,i.turn_retry_at,i.session_generation,i.turn_retry_epoch,
                (i.goal_input_id IS NOT NULL AND i.workbench_id IS NOT NULL
                  AND instr(i.input_id,'joi_harness_review:goal:' || i.goal_input_id || ':r') = 1
@@ -59,6 +59,7 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
       ORDER BY goal_resume DESC, created_at, input_id`).all()) as Row[])
       .map((row) => ({
         createdAt: textValue(row, "created_at"),
+        ...(typeof row.reopened_at === "string" ? { reopenedAt: row.reopened_at } : {}),
         inputId: textValue(row, "input_id"),
         ...(typeof row.goal_input_id === "string" ? { goalInputId: row.goal_input_id } : {}),
         ...(row.bound_goal === 1 ? { boundGoal: true } : {}),
@@ -68,7 +69,7 @@ export class SqliteJoiTaskReader implements JoiTaskInbox {
         requiresModelSource: row.requires_model_source !== 0,
         retryState: joiTurnRetryState(row),
       }));
-    return pending.length === 0 ? this.dependencies.background?.pending() ?? [] : pending;
+    return !inputsOnly && pending.length === 0 ? this.dependencies.background?.pending() ?? [] : pending;
   }
 
   async reconcileFinalizations(): Promise<void> { await this.dependencies.reconcileFinalizations?.(); }

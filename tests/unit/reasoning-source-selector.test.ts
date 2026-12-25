@@ -22,6 +22,29 @@ const repository: ModelSourceRepository = {
 };
 
 describe("deterministic-source-fallback-classification", () => {
+  it("checks candidate presence without resolving or probing, but pins only a freshly validated eligible source", async () => {
+    const list = vi.fn(() => repository.list());
+    const readySourceIds = vi.fn(async () => ["first"]);
+    let routes = ["other"];
+    const validate = vi.fn(async () => ({ status: "READY" as const, validatedAt: "2026-09-03T10:00:00.000Z" }));
+    const selector = new ReasoningSourceSelector({ ...repository, list, readySourceIds }, {
+      routeOrder: async () => routes, validator: { validate }, clock: { now: () => new Date("2026-09-03T10:00:00Z") },
+    });
+    expect(await selector.hasReadyCandidate()).toBe(false);
+    routes = ["first"];
+    expect(await selector.hasReadyCandidate()).toBe(true);
+    expect(validate).not.toHaveBeenCalled();
+    expect(list).not.toHaveBeenCalled();
+    await expect(selector.selectInitial("bound")).resolves.toMatchObject({ sourceId: "first" });
+    expect(validate).toHaveBeenCalledOnce();
+    expect(list).toHaveBeenCalledOnce();
+    routes = [];
+    expect(await selector.hasReadyCandidate()).toBe(true);
+    readySourceIds.mockResolvedValueOnce([]);
+    expect(await selector.hasReadyCandidate()).toBe(false);
+    expect(await new ReasoningSourceSelector(repository).hasReadyCandidate()).toBe(true);
+  });
+
   it("reuses a fresh READY source without probing", async () => {
     const fresh = { ...first, lastValidatedAt: "2026-09-03T10:00:00.000Z" };
     const validate = vi.fn();

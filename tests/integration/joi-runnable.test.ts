@@ -12,7 +12,7 @@ describe("foreground runnable facts and evolution idle", () => {
     connection.exec(`
       CREATE TABLE workbenches (workbench_id TEXT PRIMARY KEY, status TEXT);
       CREATE TABLE joi_inbox_messages (input_id TEXT PRIMARY KEY, status TEXT, workbench_id TEXT,
-        goal_input_id TEXT, result_revision INTEGER, requirements_revision INTEGER, canceled_at TEXT, dismissed_at TEXT, failed_at TEXT, created_at TEXT,
+        goal_input_id TEXT, result_revision INTEGER, requirements_revision INTEGER, canceled_at TEXT, dismissed_at TEXT, failed_at TEXT, created_at TEXT, reopened_at TEXT,
         turn_failure_count INTEGER NOT NULL DEFAULT 0,turn_failed_at TEXT,turn_failure_reason_code TEXT,
         turn_retry_at TEXT,session_generation INTEGER NOT NULL DEFAULT 0,turn_retry_epoch INTEGER NOT NULL DEFAULT 0);
       CREATE TABLE joi_goal_interjections (goal_input_id TEXT NOT NULL, reviewed_at TEXT);

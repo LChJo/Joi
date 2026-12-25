@@ -235,6 +235,7 @@ export class JoiCoordinator {
 
   async handle(inputId: string, signal?: AbortSignal): Promise<void> {
     if (signal?.aborted) throw new DomainError("joi_turn_aborted", "joi turn was canceled before it started.");
+    const readStartedAt = this.dependencies.clock.now().getTime();
     if (inputId.startsWith("joi_result_input:goal:") && await this.dependencies.store.deferObsoleteSynthesis?.(inputId)) return;
     if (inputId.startsWith("joi_stability:answer:") && await this.dependencies.store.consumeObsoletePartnerAnswerReview?.(inputId)) return;
     const input = await this.dependencies.store.loadInput(inputId);
@@ -285,6 +286,7 @@ export class JoiCoordinator {
       return;
     }
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.workbench.resolved", { workbenchId, inputId, resolution: workbenchResolution });
+    const routedAt = this.dependencies.clock.now().getTime();
     const turnId = this.dependencies.ids.next("turn");
     const goalSynthesis = input.goalInputId !== undefined && input.resultRevision !== undefined
       ? { goalInputId: input.goalInputId, resultRevision: input.resultRevision }
@@ -412,7 +414,9 @@ export class JoiCoordinator {
         // The session may not exist yet; the turn's catch block will retry the cleanup.
       }
     };
+    const selectingAt = this.dependencies.clock.now().getTime();
     let pin = await this.dependencies.sources.selectInitial(turnId);
+    const selectedAt = this.dependencies.clock.now().getTime();
     await this.dependencies.store.createTurn({
       ...(input.goalEpoch===undefined ? {} : { expectedGoalEpoch: input.goalEpoch }),
       workbenchId,
@@ -433,6 +437,11 @@ export class JoiCoordinator {
     emitRuntimeDiagnostic(this.dependencies.diagnostics, "joi.turn.started", {
       workbenchId,
       inputId,
+      readMs: Math.max(0, handleStartedAt - readStartedAt),
+      routeMs: Math.max(0, routedAt - handleStartedAt),
+      requirementsMs: Math.max(0, selectingAt - routedAt),
+      sourceSelectMs: Math.max(0, selectedAt - selectingAt),
+      turnCommitMs: Math.max(0, this.dependencies.clock.now().getTime() - selectedAt),
       modelRevisionId: pin.modelRevisionId,
       sourceId: pin.sourceId,
       sourceRevisionId: pin.sourceRevisionId,

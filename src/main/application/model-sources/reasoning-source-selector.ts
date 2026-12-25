@@ -6,7 +6,7 @@ import type { Clock } from "../ports/runtime-store.js";
 import { classifyHttp403Detail, classifyPartnerRunFailure } from "../partners/partner-run-failure.js";
 
 type SourcePin = ReturnType<typeof pinModelSourceForTurn> & { selectionReason?: "preferred_source_unavailable" };
-type SelectorRepository = Pick<ModelSourceRepository, "list"> & Partial<Pick<ModelSourceRepository, "get" | "recordToolProof" | "save" | "saveHealthIfCurrent">>;
+type SelectorRepository = Pick<ModelSourceRepository, "list" | "readySourceIds"> & Partial<Pick<ModelSourceRepository, "get" | "recordToolProof" | "save" | "saveHealthIfCurrent">>;
 
 /** A route that rejected a run for lacking completion budget stays skipped for this window. */
 const CAPACITY_AVOIDANCE_MILLIS = 30 * 60_000;
@@ -29,6 +29,13 @@ export class ReasoningSourceSelector {
     private readonly repository: SelectorRepository,
     private readonly options?: { routeOrder?: () => Promise<readonly string[]>; clock?: Pick<Clock, "now">; freshnessMillis?: number; validator?: ModelSourceValidator; diagnostics?: RuntimeDiagnostics },
   ) {}
+
+  /** An admission hint only. The turn selects and freshness-checks its route before use. */
+  async hasReadyCandidate(): Promise<boolean> {
+    if (!this.repository.readySourceIds) return this.hasReadySource();
+    const [order, ready] = await Promise.all([this.options?.routeOrder?.(), this.repository.readySourceIds()]);
+    return order?.length ? order.some(id => ready.includes(id)) : ready.length > 0;
+  }
 
   async hasReadySource(): Promise<boolean> {
     try {

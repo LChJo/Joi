@@ -31,7 +31,12 @@ export class SystemSettingsService implements SystemSettingsPort {
   async get(): Promise<SystemSettingsSnapshot> {
     const persisted = await this.readPersisted();
     const availableAddresses = await this.availableAddresses();
-    return this.snapshot(persisted, availableAddresses);
+    return this.snapshot({ ...persisted, launchAtLogin: await this.dependencies.getLaunchAtLogin() }, availableAddresses);
+  }
+
+  async joiPreferences() {
+    const { joiModelSources, joiSkills } = await this.readPersisted();
+    return { joiModelSources, joiSkills };
   }
 
   async update(input: { lan?: Partial<LanSettings>; joiModelSources?: string[]; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }> {
@@ -44,7 +49,7 @@ export class SystemSettingsService implements SystemSettingsPort {
     const current = await this.readPersisted();
     if (input.uiLocale !== undefined && !isLocalePreference(input.uiLocale)) throw new DomainError("ui_locale_invalid", "Unsupported interface language.");
     const lan = { ...current.lan, ...(input.lan ?? {}) };
-    const uiLocale = input.uiLocale ?? current.uiLocale ?? "system";
+    const uiLocale = input.uiLocale ?? current.uiLocale;
     if (!isLocalePreference(uiLocale)) throw new DomainError("ui_locale_invalid", "Unsupported interface language.");
     const applyLan = input.lan !== undefined || (input.joiModelSources === undefined && input.joiSkills === undefined && input.uiLocale === undefined);
     if (applyLan && (!Number.isInteger(lan.port) || lan.port < 1024 || lan.port > 65_535)) {
@@ -61,7 +66,7 @@ export class SystemSettingsService implements SystemSettingsPort {
       throw new DomainError("lan_address_unavailable", "所选局域网地址当前不在本机网卡上。");
     }
 
-    const joiSkills = input.joiSkills ?? current.joiSkills ?? [];
+    const joiSkills = input.joiSkills ?? current.joiSkills;
     if (input.joiSkills !== undefined) {
       if (!Array.isArray(joiSkills) || joiSkills.length > 100 || joiSkills.some((ref) => typeof ref !== "string" || ref.length > 256)
         || new Set(joiSkills).size !== joiSkills.length) {
@@ -72,7 +77,7 @@ export class SystemSettingsService implements SystemSettingsPort {
       }
       this.dependencies.validateJoiSkills?.(joiSkills);
     }
-    const joiModelSources = input.joiModelSources ?? current.joiModelSources ?? [];
+    const joiModelSources = input.joiModelSources ?? current.joiModelSources;
     if (!validRoutes(joiModelSources)) throw new DomainError("joi_model_sources_invalid", "Expected distinct model source identifiers in priority order.");
     await this.persist(lan, joiSkills, uiLocale, joiModelSources);
     if (input.uiLocale !== undefined) await this.dependencies.setUiLocale?.(uiLocale);
@@ -92,7 +97,7 @@ export class SystemSettingsService implements SystemSettingsPort {
     };
   }
 
-  private async readPersisted(): Promise<SystemSettings> {
+  private async readPersisted() {
     let lan = DEFAULT_LAN;
     let joiModelSources: string[] = [];
     let joiSkills: string[] = [];
@@ -121,7 +126,7 @@ export class SystemSettingsService implements SystemSettingsPort {
       const code = error !== null && typeof error === "object" && "code" in error ? error.code : undefined;
       if (code !== "ENOENT" && !(error instanceof SyntaxError)) throw error;
     }
-    return { lan, joiSkills, joiModelSources, uiLocale, launchAtLogin: await this.dependencies.getLaunchAtLogin() };
+    return { lan, joiSkills, joiModelSources, uiLocale };
   }
 
   private async availableAddresses(): Promise<LanAddressOption[]> {

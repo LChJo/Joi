@@ -184,6 +184,11 @@ export class SqliteModelSourceRepository implements ModelSourceRepository {
       .map((row) => mapRow(row as Row));
   }
 
+  async readySourceIds(): Promise<string[]> {
+    return this.database.transaction(db => db.prepare("SELECT source_id FROM model_sources WHERE status='READY'").all())
+      .map(row => text(row, "source_id"));
+  }
+
   async save(record: ModelSourceRecord): Promise<void> {
     this.database.transaction((connection) => {
       connection.prepare("UPDATE model_sources SET status = ?, updated_at = ? WHERE source_id = ?").run(

@@ -16,6 +16,47 @@ function recordingActor(name: string, log: string[], options?: { throw?: boolean
 }
 
 describe("ActorTree single root tick", () => {
+  it("keeps an input wake received during a pass, coalesces hints and lets maintenance finish", async () => {
+    const calls: string[] = [];
+    const wait = Promise.withResolvers<undefined>();
+    const tree = new ActorTree({ clock: { now: () => NOW }, roots: [{
+      actorId: "root",
+      update: async ctx => {
+        if (ctx.inputsOnly) { calls.push("inputs"); return; }
+        calls.push("start");
+        await wait.promise;
+        await ctx.checkpoint?.();
+        calls.push("end");
+      },
+    }] });
+    const tick = tree.tick(NOW);
+    const wake = tree.wakeInputs();
+    expect(tree.wakeInputs()).toBe(wake);
+    expect(calls).toEqual(["start"]);
+    wait.resolve(undefined);
+    await Promise.all([tick, wake]);
+    expect(calls).toEqual(["start", "inputs", "end"]);
+  });
+
+  it("never loses a regular tick or a second admission while the input pass is busy", async () => {
+    const calls: string[] = [];
+    const wait = Promise.withResolvers<undefined>();
+    const tree = new ActorTree({ clock: { now: () => NOW }, roots: [{
+      actorId: "root",
+      update: async ctx => {
+        calls.push(ctx.inputsOnly ? "inputs" : "full");
+        await wait.promise;
+      },
+    }] });
+    const wake = tree.wakeInputs();
+    const second = tree.wakeInputs();
+    const tick = tree.tick(NOW);
+    expect(calls).toEqual(["inputs"]);
+    wait.resolve(undefined);
+    await Promise.all([tick, wake, second]);
+    expect(calls).toEqual(["inputs", "full", "inputs"]);
+  });
+
   it("records slow component timing without actor or business identifiers", async () => {
     const emit = vi.fn();
     const time = vi.spyOn(performance, "now").mockReturnValueOnce(10).mockReturnValueOnce(960);

@@ -28,6 +28,7 @@ export class WorkbenchAgentComponent implements ActorComponent {
   readonly componentName = "workbench-agent";
   readonly #agentActors = new Map<string, AgentActor>();
   #lastSweepAt = 0;
+  #emptyRevision: string | undefined;
 
   constructor(private readonly dependencies: {
     attention: WorkbenchAttentionReconciler;
@@ -55,6 +56,11 @@ export class WorkbenchAgentComponent implements ActorComponent {
   }
 
   async update(ctx: ActorTickContext): Promise<void> {
+    const revision = this.dependencies.scan.revision?.();
+    // Empty scans depend only on persisted facts. A timed sweep or an existing
+    // actor must still run even if nothing was written since the last pass.
+    if (revision !== undefined && revision === this.#emptyRevision && !this.#sweepDue(ctx)) return;
+    this.#emptyRevision = undefined;
     const repaired = await this.dependencies.attention.reconcile({
       prompt: WAITING_RECOVERY_PROMPT,
       reasonCode: WAITING_RECOVERY_REASON,
@@ -64,12 +70,13 @@ export class WorkbenchAgentComponent implements ActorComponent {
       repaired,
       workbenchId: this.dependencies.workbenchId,
     });
-    await this.#synthesize(ctx);
+    const foundResults = await this.#synthesize(ctx);
     await this.#sweep(ctx);
     await this.#reconcile();
+    if (!foundResults && repaired === 0 && this.#agentActors.size === 0) this.#emptyRevision = revision;
   }
 
-  async #synthesize(ctx: ActorTickContext): Promise<void> {
+  async #synthesize(ctx: ActorTickContext): Promise<boolean> {
     const results = await this.dependencies.scan.listUnsynthesizedResults(this.dependencies.workbenchId);
     for (const result of results) {
       // Persist the retryable side work before synthesis consumes the discoverable result.
@@ -102,10 +109,15 @@ export class WorkbenchAgentComponent implements ActorComponent {
         });
       }
     }
+    return results.length > 0;
+  }
+
+  #sweepDue(ctx: ActorTickContext): boolean {
+    return ctx.now.getTime() - this.#lastSweepAt >= (this.dependencies.sweepEveryMillis ?? DEFAULT_SWEEP_EVERY_MILLIS);
   }
 
   async #sweep(ctx: ActorTickContext): Promise<void> {
-    if (ctx.now.getTime() - this.#lastSweepAt < (this.dependencies.sweepEveryMillis ?? DEFAULT_SWEEP_EVERY_MILLIS)) return;
+    if (!this.#sweepDue(ctx)) return;
     this.#lastSweepAt = ctx.now.getTime();
     await this.dependencies.instances.sweepIdleFor(this.dependencies.workbenchId, ctx.now);
   }
