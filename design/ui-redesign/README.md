@@ -4,6 +4,21 @@
 
 用 Edge 打开 `prototypes/index.html`。评审只需这一份原型，保留同目录脚本、样式和角色资源即可离线使用。默认展示有历史的对话。安装体验从空白用户开始，左下角「全部功能 → 原型导览 → 重置演示」可切回历史示例。
 
+## 远程写信
+
+实际使用时，在桌面「设置 → 设备连接 → 远程写信」创建密钥。浏览器打开已有 Web 地址下的 `/write`，用密钥验证。接入方法见[规格与 HTTP 接口](remote-write.md)。下方入口用于离线评审。
+
+**[打开写信页](prototypes/write.html)**　[并发写信](prototypes/write.html#compose)　[独立列表 B](prototypes/write.html#other)　[超过 100 封](prototypes/write.html#hundred)　[管理写信密钥](prototypes/mail-keys.html)　[规格与 HTTP 接口](remote-write.md)
+
+**[绑定飞书](prototypes/write.html#feishu)**　[模拟群内 @ 和查看回信](prototypes/write.html#feishu-card)　[按 Key 隔离身份](remote-write.md#feishu)
+
+在「写信」右侧点「绑定飞书」。示例 A 的两个机器人分别交给 Joi 和灵感周刊。可添加机器人，选择收件群，再点「模拟飞书消息」试单聊或群聊。通过「演示场景」切到 B，再打开绑定面板，可看到另一套飞书身份、机器人和独立邮件。模拟操作不连接飞书。
+
+1. 点「使用示例密钥」。点击收件人可以搜索群聊。选择 Joi，点「填入示例」并发送，等待「灵感周刊」处理和 Joi 回信。也可直接看[等待](prototypes/write.html#waiting)和[回信](prototypes/write.html#reply)。
+2. 第一封还在处理时，点左侧「新建邮件」发第二封。切换列表项可找回未发的草稿。在同一页打开「演示场景」，切换密钥 A 和 B，核对两份独立列表。选择「超过 100 封」，用「凭回执查收」输入 `M-OLD101` 可查看已隐藏的旧信。原型刷新后恢复示例。
+3. 对比[指定群回信](prototypes/write.html#group)、[Joi 独立回答](prototypes/write.html#direct)、[资料不足](prototypes/write.html#problem)和[断线重连](prototypes/write.html#offline)。[演示 HTTP](prototypes/write.html#http)可分别模拟事件流和 HTTP 回调。
+4. 从[设置 → 设备连接](prototypes/index.html#settings/connections)管理多组写信密钥，演示创建、停用、更换与撤销。原型不连接真实服务，请勿填写真实密钥。管理页的「重置示例」可恢复样本。
+
 ## 在任务里 @ 其他群聊
 
 [打开灵感周刊](prototypes/index.html#group/weekly/flow/story)　[看提及菜单](previews/joi-mail-mention.png)　[看回信卡片](previews/joi-mail-mini.png)　[看任务下拉](previews/joi-mail-switcher.png)
@@ -21,7 +36,7 @@
 ![灵感周刊的收件箱，分别显示待处理来信和已完成未查看的来信](previews/joi-mail-inbox.png)
 
 1. 在「灵感周刊」点击信封，邮箱子窗口默认显示收件箱。左栏的小信封也能直接打开。四封新信带红点，另有一封已完成的历史来信带绿点。打开历史信可以直接重看任务单。
-2. 选择「订阅页需要一张横版封面」，点「演示下次检查」或等两分钟。小绘合并封面和署名需求，小播同时确认排期。角标依赖封面定稿，保留红点。对照[合并后的任务卡](previews/joi-mail-running.png)。
+2. 选择「订阅页需要一张横版封面」，点「演示下次检查」或等 33 秒。小绘合并封面和署名需求，小播同时确认排期。角标依赖封面定稿，保留红点。对照[合并后的任务卡](previews/joi-mail-running.png)。
 3. 点「查看任务单」，在[群聊页签和全部任务](previews/joi-mail-task.png)找到两项带信封的任务。点「模拟完成并回复」再「返回邮件」，查看[统一回复和倒计时](previews/joi-mail-result.png)。切换到「官网改版」邮箱，可看到两封需求只收到一封回信。
 4. 在桌面左下角展开「原型演示」，点「快进 5 分钟」。封面任务从群中消失，角标任务在下一次检查时接手。打开[仍保留的邮件卡片](previews/joi-mail-hidden.png)，点「查看任务单」重开同一个页签，默认重新计时。点「立即隐藏」可提前收起。
 5. 要留下这个任务，点邮件卡片或群聊底栏倒计时旁的 ×，也可以直接发送一句续聊。试试「顺便再做一个正方形版本」，底栏会显示[已保留](previews/joi-mail-kept.png)。再快进 5 分钟或手动隐藏后重开，都不会恢复倒计时。
@@ -67,7 +82,7 @@
 
 ## 管理群聊和任务
 
-在[灵感周刊](prototypes/index.html#parallel)里，把鼠标移到左栏群名、顶部群名或「订阅页文案」标签上。点击浮现的「…」即可编辑名称、归档或删除。从群名菜单选「定时任务」，默认在这个群里[每次新建任务](previews/group-schedule.png)。从任务页签选「定时任务」，默认续聊所选任务。操作另一项任务时，当前对话和草稿仍然保留。
+在[灵感周刊](prototypes/index.html#parallel)里，把鼠标移到左栏群名、顶部群名或「订阅页文案」标签上。点击浮现的「…」即可编辑名称、归档或删除。从任务页签选「定时任务」，[表单](previews/group-schedule.png)会带入该群和任务。也可以在[定时任务](prototypes/index.html#routines)里先选群聊，再按页签标题选择任务。[空群](previews/schedule-default.png)显示「默认」，首次运行会创建并绑定任务。操作另一项任务时，当前对话和草稿仍然保留。
 
 [群聊菜单](previews/group-menu.png)　[任务菜单](previews/task-menu.png)　[归档预览](previews/archive.png)
 
