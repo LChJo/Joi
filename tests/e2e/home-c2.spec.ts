@@ -380,6 +380,7 @@ test("J19 animates Joi while a new round is preparing and respects reduced motio
   try {
     expect(await app.evaluate(({ app }) => app.getPath("userData"))).toContain("joi-e2e");
     const page = await app.firstWindow();
+    await setDesktopTestLocale(page, "zh-CN");
     const goal: JoiGoalCardDto = {
       goalId: "weekly", title: "读者反馈整理", agentCount: 1, canDelete: false, status: "ARRANGING",
       updatedAt: "2026-12-24T04:01:00Z", workbench: { workbenchId: "test", name: "灵感周刊" },
@@ -397,8 +398,8 @@ test("J19 animates Joi while a new round is preparing and respects reduced motio
       goalId: goal.goalId, resultId: "prior", version: 5, status: "COMPLETED", completedAt: "2026-12-24T04:00:00Z",
       summary: "收到 27 条读者反馈，已整理成 8 项待办。",
     }]);
-    await setDesktopTestLocale(page, "zh-CN");
     await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await page.setViewportSize({ width: 1060, height: 800 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.locator("#rail .group").click();
