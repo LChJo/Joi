@@ -35,6 +35,7 @@ export type DeskPage =
   | "chat"
   | "create"
   | "agents"
+  | "connections"
   | "models"
   | "automations"
   | "statistics"
@@ -57,6 +58,7 @@ export interface DeskTask {
   archived: boolean;
   participantIds: string[];
   reports: ChatReport[];
+  mail?: ChatGoal["mail"];
   routine?: ChatGoal["routine"];
   goal?: JoiGoalCardDto;
   conversation?: ConversationSummaryDto;
@@ -79,11 +81,16 @@ export interface Draft {
   files: ((JoiAttachmentDto & { key: string }) | DraftUpload)[];
   mention?: string;
   mentionWork?: string;
+  mailTo?: string;
   to?: string;
   onlyChat?: boolean;
   scene?: string;
   newTask?: boolean;
 }
+export function draftFileSize(files: Draft["files"]): number {
+  return files.reduce((size, file) => size + ("size" in file ? file.size : typeof file.source === "string" ? 0 : file.source.size), 0);
+}
+
 export const emptyDraft: Draft = { text: "", files: [] };
 const workingStates = ["running", "preparing", "queued"] as const;
 export const activeTask = (task: DeskTask) => workingStates.some((state) => state === task.state);
@@ -207,6 +214,20 @@ export function taskRequestText(task: DeskTask, original: string) {
   return name && original.startsWith(name + "：") ? original.slice(name.length + 1) : original;
 }
 
+export function goalTabTitle(goal: JoiGoalCardDto, info?: ChatGoal) {
+  if (info?.title !== undefined) return info.title;
+  if (info?.routine) return info.routine.name ?? t("desk.scheduledTask");
+  const title = goal.title.trim();
+  return info?.titlePending || title.length > 32 || !title ? t("desk.newTask") : title;
+}
+
+export type ScheduleGoal = Pick<JoiGoalCardDto, "goalId" | "title" | "workbench">;
+
+export function scheduleGoals(tasks: DeskTask[]): ScheduleGoal[] {
+  return tasks.flatMap(task => task.goal && !task.archived && !task.group.archived
+    ? [{ goalId: task.goal.goalId, workbench: task.goal.workbench, title: task.title }] : []).reverse();
+}
+
 export function taskList(data: DeskData, locale = currentLocale(), liveGoals?: ReadonlySet<string>): DeskTask[] {
   const groups = new Map(data.chat.groups.map((item) => [item.workbenchId, item]));
   const meta = new Map(data.chat.goals.map((item) => [item.goalId, item]));
@@ -244,10 +265,9 @@ export function taskList(data: DeskData, locale = currentLocale(), liveGoals?: R
       state,
       ...(live ? { live: true } : {}),
       participantIds: info?.partnerIds ?? [],
+      ...(info?.mail ? { mail: info.mail } : {}),
       ...(info?.routine ? { routine: info.routine } : {}),
-      title: info?.title ?? (info?.routine
-        ? info.routine.name ?? t("desk.scheduledTask")
-        : info?.titlePending || goal.title.trim().length > 32 ? t("desk.newTask") : goal.title.trim() || t("desk.newTask")),
+      title: goalTabTitle(goal, info),
       summary: conclusionPreview(goal.completionSummary ?? goal.clarification?.prompt ?? ""),
       updatedAt: goal.updatedAt,
       createdAt: info?.createdAt ?? goal.updatedAt,

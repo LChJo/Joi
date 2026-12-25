@@ -28,6 +28,15 @@ import { emitRuntimeDiagnostic, runtimeDiagnosticErrorCode } from "../applicatio
 import { JsonLineRuntimeDiagnostics } from "../infrastructure/runtime/json-line-runtime-diagnostics.js";
 import { FileRemoteAccessStore } from "../infrastructure/remote/file-remote-access-store.js";
 import { IrohSidecarTransport } from "../infrastructure/remote/iroh-sidecar-transport.js";
+import { FeishuService } from "../application/remote/feishu-service.js";
+import { larkProcess } from "../infrastructure/remote/lark-process.js";
+import { LarkLetters } from "../infrastructure/remote/lark-letters.js";
+import { SqliteFeishu } from "../infrastructure/persistence/sqlite-feishu.js";
+import { LetterService } from "../application/remote/letter-service.js";
+import { LetterCallbacks } from "../application/remote/letter-callbacks.js";
+import { SqliteLetters } from "../infrastructure/persistence/sqlite-letters.js";
+import { SqliteLetterOutbox } from "../infrastructure/persistence/sqlite-letter-outbox.js";
+import { HttpLetterCallback } from "../infrastructure/remote/http-letter-callback.js";
 import { RemoteAccessHost } from "../infrastructure/remote/remote-access-host.js";
 import { RuntimeMarker, type StartupEvidence } from "../infrastructure/runtime/runtime-marker.js";
 import {
@@ -56,6 +65,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
   let emergencyStopAll: (() => Promise<void>) | null = null;
   let drainRuntime: (() => Promise<void>) | null = null;
   let rootTickInFlight: Promise<void> | null = null;
+  let stopLetters: (()=>void)|undefined;
   let stopInputWakes: (() => void) | undefined;
   let inputPass: Promise<void> | undefined;
   let homeFeedReader: WorkerHomeFeedRepository | null = null;
@@ -179,7 +189,30 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     const completeTitles=()=>{void joiStack.desktopChat.completeTitles().catch(()=>undefined);};
     const unwatch=persistence.modelSourceRepository.watchReady(completeTitles);
     const stopNaming=()=>{unwatch();joiStack.desktopChat.stopNaming();};
-    drainRuntime = async () => { stopNaming(); await modelSourceStack.codexLogin.close(); await modelSourceStack.antigravityLogin.close(); await conversationStack.close(); userQuestions.close(); await runtimeStack.drain(); };
+    const writers=new SqliteLetters(database,clock,vault,joiStack.joiAttachmentStorage);
+    const callbacks = new LetterCallbacks(new SqliteLetterOutbox(database, vault, writers), new HttpLetterCallback(), clock);
+    const feishu = new FeishuService(
+      new SqliteFeishu(database, clock, writers),
+      new LarkLetters(larkProcess(path.join(userDataDirectory, "letter-feishu"))),
+      clock,
+    );
+    const letters = new LetterService(writers, clock, key => {
+      callbacks.cancel(key);
+      feishu.reconcile(writers.active(key) ? undefined : key);
+    }, desktop.copyLetterKey);
+    stopLetters = () => {
+      letters.stop();
+      callbacks.stop();
+      feishu.stop();
+    };
+    const checkMail = () => {
+      const onError=(error:unknown)=>emitRuntimeDiagnostic(runtimeDiagnostics,"joi.runtime.tick_failed",{errorCode:runtimeDiagnosticErrorCode(error)});
+      try { letters.tick(); } catch(error){onError(error);}
+      void callbacks.tick().catch(onError);
+      void feishu.tick().catch(onError);
+      void joiStack.mailbox.tick().catch(onError);
+    };
+    drainRuntime = async () => { joiStack.mailbox.stop(); stopNaming(); await modelSourceStack.codexLogin.close(); await modelSourceStack.antigravityLogin.close(); await conversationStack.close(); userQuestions.close(); await runtimeStack.drain(); };
     await partnerStack.partnerInstances.recoverOnBoot();
     await persistence.joiInboxRepository.recoverOnBoot();
     await persistence.dispatchClaims.recoverOnBoot();
@@ -286,6 +319,8 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       resultExports: runtimeStack.resultExports,
       joiAttachments: joiStack.joiAttachmentStorage,
       desktopChat: joiStack.desktopChat,
+      mailbox: joiStack.mailbox,
+      letters,feishu,
       desktopOverview: homeFeedReader,
       runtimeDiagnostics,
       joiInbox: joiStack.joiInbox,
@@ -311,6 +346,8 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       work: workbenchStack.workRepository,
     };
     emergencyStopAll = async () => {
+      stopLetters?.();
+      joiStack.mailbox.stop();
       stopNaming();
       await partnerStack.stopPiUsageReconciliation();
       await conversationStack.emergencyStop();
@@ -346,12 +383,14 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       runtimeListeners = listeners;
       integrity.start();
       if(await modelSourceStack.modelSources.hasReadySource())completeTitles();
+      checkMail();
       let lastTimerAt=performance.now();
       outboxTimer = setInterval(() => {
         const cycleStartedAt=performance.now();
         const delayMs=Math.max(0,cycleStartedAt-lastTimerAt-2_000);
         lastTimerAt=cycleStartedAt;
         if(delayMs>=1_000) emitRuntimeDiagnostic(runtimeDiagnostics,"joi.runtime.timer_delayed",{delayMs,cycleInFlight:rootTickInFlight!==null});
+        checkMail();
         if (rootTickInFlight !== null) return;
         let actorDurationMs=0;
         const pass = (async () => {
@@ -389,6 +428,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
   }
 
   async function shutdownRuntime(): Promise<void> {
+    stopLetters?.();
     stopInputWakes?.();
     if (outboxTimer !== null) {
       clearInterval(outboxTimer);

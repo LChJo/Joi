@@ -1494,7 +1494,10 @@ body:has(.remote-joi-shell) { min-width: 0; background: radial-gradient(circle a
 .automation-form-section { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
 .automation-form-section h2 { margin: 0; color: var(--ink); font-size: 16px; font-weight: 650; }
 .automation-task-content { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.automation-task-content > h2, .automation-task-content > p, .automation-task-content > label:has(textarea) { grid-column: 1 / -1; }
+.automation-task-content > h2, .automation-task-content > p, .automation-task-content > label:has(textarea, input[name=name]) { grid-column: 1 / -1; }
+.automation-task-content select { width: 100%; text-overflow: ellipsis; }
+.automation-task-content .field-hint { margin: -6px 0 0; line-height: 1.6; }
+.automation-task-content .field-hint button { margin-inline-start: 8px; }
 .automation-editor label, .automation-editor input, .automation-editor select { min-width: 0; }
 .automation-editor input, .automation-editor select { min-height: 38px; border-radius: var(--radius-sm); }
 .automation-editor fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }

@@ -56,6 +56,7 @@ export interface ResponseDraft {
   text: string;
   options?: string[];
 }
+export interface MailTarget { owner: string; id?: string; previewOnly?: boolean }
 export interface PendingTarget {
   group: ChatGroup;
   task?: DeskTask;
@@ -65,6 +66,7 @@ const emptyData: DesktopChatDto = { messages: [], groups: [], goals: [], reports
 
 export function chatFailure(error: unknown): string {
   if (error instanceof ApiError) {
+    if (error.code === "mail_recipient_unavailable") return t("mail.invalidRecipient");
     if (error.code === "chat_directory_unavailable") return t("desk.chooseDirectoryAgain");
     if (error.code === "workbench_busy" || error.code === "joi_dismiss_unavailable") return t("desk.deleteBusy");
     if (error.code === "chat_question_stale" || error.code.includes("stale")) return t("desk.stale");
@@ -181,6 +183,8 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const [error, setError] = useState("");
   const [turnErrors, setTurnErrors] = useState(() => new Map<string, string>());
   const [page, setPage] = useState<DeskPage>("chat");
+  const [mailTarget, setMailTarget] = useState<MailTarget | null>(null);
+  const [mailSources, setMailSources] = useState<Record<string,string>>({});
   const [modal, setModal] = useState<Modal | null>(null);
   const [menu, setMenu] = useState<PendingTarget | null>(null);
   const [snapshot, setSnapshot] = useState<ConversationDto | null>(null);
@@ -201,7 +205,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const [visited, setVisited] = useState(() => new Map<string, SelectedWork>());
   const [offlineTask, setOfflineTask] = useState("");
   const [tasksArchived, setTasksArchived] = useState(false);
-  const [scheduleTarget, setScheduleTarget] = useState<{ initialGroup: ChatGroup } | { initialGoalId: string }>();
+  const [scheduleTarget, setScheduleTarget] = useState<{ initialGroupId: string; initialGoalId: string }>();
   const [locate, setLocate] = useState<{ id: string }>();
   const [refreshId, refreshWork] = useState(0);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -210,6 +214,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const offsets = useRef(new Map<string, number>());
   const requestIds = useRef(new Map<string, { data: string; key: string }>());
+  const activeScope = useRef({ page, scope: "home" });
   const fetchId = useRef(0);
   const lastRead = useRef<DeskData | null>(null);
   const [initialGroups, setInitialGroups] = useState<ChatGroup[]>([]);
@@ -226,6 +231,17 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
         if (stable === lastRead.current) return stable;
         if (!next.offline) {
           const visible = new Set(next.data.chat.goals.filter(goal => !goal.archived).map(goal => goal.goalId));
+          const expired = lastRead.current?.chat.goals.filter(goal => goal.mail && !visible.has(goal.goalId));
+          if (expired?.length) {
+            setDrawer(previous => {
+              if (previous.type === "report" && expired.some(goal => goal.goalId === previous.report.goalId))
+                return { type: "default" };
+              if ((previous.type === "member" || previous.type === "conclusion") &&
+                expired.some(goal => "goal:" + goal.goalId === activeScope.current.scope))
+                return { type: "default" };
+              return previous;
+            });
+          }
           setVisited(previous => {
             if (previous.size === 0 || [...previous.keys()].every(id => visible.has(id))) return previous;
             return new Map([...previous].filter(([id]) => visible.has(id)));
@@ -245,20 +261,23 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const reportFiles = useMemo(() => createReportFileCache(api), [api]);
   useEffect(() => reportFiles.retain(all), [all, reportFiles]);
   const active = useMemo(() => all.filter((item) => !item.group.archived && !item.archived), [all]);
+  // taskList numbers duplicate titles oldest first. Only the tab strip and its picker run newest first.
   const available = applyHistoryOrder(
-    active.filter((item) => item.group === group),
+    active.filter((item) => item.group === group).reverse(),
     order[groupId],
     taskOrderKey,
+    "first",
   );
   const direct = !!group && directGroup === group.workbenchId;
   const recent = [...available].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  const current = direct
+  // An asynchronous mail dispatch must not redirect a draft in the group's empty conversation.
+  const composingFirstTask = selected[groupId] === "initial:" + groupId && available.every(item => item.mail);
+  const current = direct || composingFirstTask
     ? undefined
     : (available.find((item) => item.key === selected[groupId]) ?? recent.find(activeTask) ?? recent[0]);
   const scope = direct ? "direct:" + groupId : (current?.key ?? (group ? "initial:" + group.workbenchId : "home"));
   const [windows, setWindows] = useState(() => new Map<string, number>());
   const cards = windows.get(scope) ?? CHAT_CARD_PAGE;
-  const activeScope = useRef({ page, scope });
   useLayoutEffect(() => {
     activeScope.current = { page, scope };
   }, [page, scope]);
@@ -345,6 +364,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const panelOpen = panel.type !== "closed" && page === "chat";
   const focusInput = () => requestAnimationFrame(() => input.current?.focus());
   const go = (next: DeskPage) => {
+    setMailTarget(null);
     setModal(null);
     setMenu(null);
     showRail(false);
@@ -379,7 +399,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
           inRoom.find((entry) => entry.key === selected[room.workbenchId])?.key ??
           inRoom.find(activeTask)?.key ??
           inRoom[0]?.key);
-    if (key) setSelected((prior) => ({ ...prior, [room.workbenchId]: key }));
+    setSelected((prior) => ({ ...prior, [room.workbenchId]: key ?? "initial:" + room.workbenchId }));
   };
   const closePanel = () => {
     if (panel.type === "report" && !group) setDrawer({ type: "default" });
@@ -511,6 +531,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
       if (reason instanceof ApiError && (reason.code.includes("stale") || reason.code === "workbench_not_found")) void refresh();
     },
     refresh,
+    reload,
     deleted,
     configured,
     readyForCreation,
@@ -574,6 +595,10 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     submit,
     order,
     sortable,
+    mailTarget,
+    setMailTarget,
+    mailSources,
+    setMailSources,
     modal,
     setModal,
     menu,

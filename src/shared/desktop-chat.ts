@@ -1,3 +1,4 @@
+import type { MailOverview, MailTask } from "./mailbox.js";
 import type { WorkbenchDto, WorkbenchWorkspaceDto } from "./joi.js";
 import type { GoalResultSummaryDto } from "./goal-results.js";
 
@@ -62,6 +63,7 @@ export interface ChatManagement {
 }
 
 export interface ChatGoal {
+  mail?: MailTask;
   goalId: string;
   workbenchId: string;
   createdAt: string;
@@ -83,6 +85,7 @@ export interface ChatReport extends GoalResultSummaryDto {
 }
 
 export interface DesktopChatDto {
+  mail?: MailOverview;
   groups: ChatGroup[];
   goals: ChatGoal[];
   messages: ChatMessage[];
@@ -122,6 +125,7 @@ export interface ChatAssignment {
 export const CHAT_CARD_PAGE = 100;
 
 export interface ChatTaskDetail {
+  mailSubject?: string;
   hasEarlier?: boolean;
   goalId: string;
   original: string;

@@ -1,5 +1,6 @@
 import { CaretDownIcon } from "@phosphor-icons/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
+import { CardTime } from "./CardTime";
 import { actionFor } from "./tool-actions";
 import { useLiveTurn, type LiveTurn } from "./useJoiProgress";
 import { needsWorkbenchChoice } from "../shared/workbench-choice";
@@ -82,7 +83,7 @@ export function JoiActivity({ activity, goalId }: { activity: Activity; goalId?:
   );
 }
 
-export function Mine({ children, note }: { children: ReactNode; note?: string }) {
+export function Mine({ children, note, at }: { at: string; children: ReactNode; note?: string }) {
   const content = typeof children === "string" ? visibleMessageText(children) : children;
   if (!content) return null;
   return (
@@ -90,12 +91,13 @@ export function Mine({ children, note }: { children: ReactNode; note?: string })
       <div className="bubble">
         {note && <small>{note}</small>}
         {content}
+        <CardTime at={at} />
       </div>
     </div>
   );
 }
 
-function RoomQuestion({ message, anchor }: { message: PendingChoice; anchor: string }) {
+function RoomQuestion({ message, anchor, at }: { at: string; message: PendingChoice; anchor: string }) {
   const desk = useDesk();
   const key = questionKey(message);
   const proposed = desk.groups.find((group) => !group.archived && group.workbenchId === desk.proposedRooms[key]);
@@ -138,6 +140,7 @@ function RoomQuestion({ message, anchor }: { message: PendingChoice; anchor: str
           </>
         )}
       </div>
+      <CardTime at={at} />
     </article>
   );
 }
@@ -146,12 +149,13 @@ export function HomeQuestion({ message }: { message: ChatMessage }) {
   const desk = useDesk();
   const key = questionKey(message);
   const choose = () => desk.setModal({ kind: "choose", question: message });
-  if (message.answered) return <div className="bubble">{message.reply ?? t("desk.chooseTarget")}</div>;
-  if (message.kind === "choose") return <RoomQuestion message={message} anchor={message.requestId} />;
+  if (message.answered) return <div className="bubble">{message.reply ?? t("desk.chooseTarget")}<CardTime at={message.createdAt} /></div>;
+  if (message.kind === "choose") return <RoomQuestion at={message.createdAt} message={message} anchor={message.requestId} />;
   const proposed = desk.groups.find((g) => g.workbenchId === desk.proposedRooms[key] && !g.archived);
   const target = proposed ?? desk.groups.find((g) => g.workbenchId === message.workbenchId && !g.archived);
   return (
     <AnswerForm
+      at={message.createdAt}
       title={message.reply ?? t("desk.question")}
       anchor={message.requestId}
       draftKey={key}
@@ -165,6 +169,7 @@ export function HomeQuestion({ message }: { message: ChatMessage }) {
 }
 
 interface AnswerFormProps {
+  at: string;
   title: string;
   hint: string;
   anchor: string;
@@ -179,6 +184,7 @@ interface AnswerFormProps {
 }
 
 function AnswerForm({
+  at,
   title,
   hint,
   anchor,
@@ -295,6 +301,7 @@ function AnswerForm({
           </button>
         </details>
       )}
+      {!inline && <CardTime at={at} />}
     </Container>
   );
 }
@@ -351,9 +358,11 @@ export function GoalQuestion({
           </section>
         )}
       <UserQuestionCard compact question={question} onAnswer={onAnswer} />
+      {!inline && <CardTime at={question.createdAt} />}
     </div>
   ) : (
     <AnswerForm
+      at={question.createdAt}
       inline={inline}
       title={question.question}
       hint={hint}
@@ -388,6 +397,7 @@ export function GroupQuestions({ goal, embedded }: { goal: JoiGoalCardDto; embed
     return (
       <JoiTurn label={t("desk.question")}>
         <RoomQuestion
+          at={goal.updatedAt}
           anchor={anchor}
           message={{
             inputId: goal.goalId,
@@ -428,6 +438,7 @@ export function GroupQuestions({ goal, embedded }: { goal: JoiGoalCardDto; embed
             continuationSummary={goal.completionSummary}
             autoContinueAt={q.autoContinueAt}
           />
+          <CardTime at={goal.updatedAt} />
         </div>
       </JoiTurn>
     )
@@ -439,10 +450,10 @@ export function Unassigned({ item }: { item: Desk["unassigned"][number] }) {
   const questions = item.questions?.filter((q) => q.status === "ACTIVE" || q.status === "QUEUED") ?? [];
   return (
     <>
-      {item.textPreview && <Mine>{item.textPreview}</Mine>}
+      {item.textPreview && <Mine at={item.acceptedAt}>{item.textPreview}</Mine>}
       {!data?.legacy && needsWorkbenchChoice(item.clarificationReasonCode) ? (
         <JoiTurn label={t("desk.question")}>
-          <RoomQuestion message={item} anchor={item.inputId} />
+          <RoomQuestion at={item.acceptedAt} message={item} anchor={item.inputId} />
           <div className="desk-native">
             <CancelInputButton api={api} inputId={item.inputId} onCanceled={() => void refresh()} />
           </div>
@@ -466,6 +477,7 @@ export function Unassigned({ item }: { item: Desk["unassigned"][number] }) {
               {...(item.textPreview ? { suggestionSeed: item.textPreview } : {})}
             />
             <CancelInputButton api={api} inputId={item.inputId} onCanceled={() => void refresh()} />
+            <CardTime at={item.acceptedAt} />
           </div>
         </JoiTurn>
       )}

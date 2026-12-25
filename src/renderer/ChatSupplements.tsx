@@ -6,6 +6,7 @@ import { Face } from "./ChatIdentity";
 import { t } from "./i18n";
 import { useDesk, type Supplement } from "./useDesktopChat";
 import { JoiTurn, Mine } from "./ChatQuestions";
+import { CardTime } from "./CardTime";
 
 export function SentFiles({ files }: { files?: readonly string[] | undefined }) {
   return files?.map((name, index) => (
@@ -263,14 +264,14 @@ export function Exchange({ note, batch }: { note: Supplement; batch: Supplement[
                 <b>{note.question.name}</b>
                 <small>{t("desk.answered")}</small>
               </div>
-              <div className="bubble">{note.question.prompt}</div>
+              <div className="bubble">{note.question.prompt}<CardTime at={note.acceptedAt} /></div>
             </div>
           </div>
-          <Mine note={t("desk.replyTo", { name: note.question.name })}>{note.text}</Mine>
+          <Mine at={note.acceptedAt} note={t("desk.replyTo", { name: note.question.name })}>{note.text}</Mine>
         </>
       ) : (
         <>
-          <Mine note={t("desk.noteFor", { name: name ?? current?.title ?? t("desk.currentGoal") })}>
+          <Mine at={note.acceptedAt} note={t("desk.noteFor", { name: name ?? current?.title ?? t("desk.currentGoal") })}>
             {note.text}
             <SentFiles files={note.files} />
           </Mine>
@@ -279,6 +280,7 @@ export function Exchange({ note, batch }: { note: Supplement; batch: Supplement[
               {acknowledged(note)}
               <DeliveryReceipt item={note} />
               {target && !!note.files?.length && <small>{t("desk.fileReview")}</small>}
+              <CardTime at={note.receivedAt ?? note.acceptedAt} />
             </div>
           </JoiTurn>
         </>

@@ -121,6 +121,31 @@ describe("J03 J07 J08 desktop feedback", () => {
     expect(conversations.mock.calls.filter(([archived]) => archived)).toHaveLength(1);
   });
 
+  it.each(["newest", "custom"])("J27 uses %s tab order, renames and numbering, never the original instructions", async order => {
+    const { api, data, goals } = fixture();
+    if (order === "custom") localStorage.setItem("joi.conversationHistoryOrder", JSON.stringify({ weekly: ["goal:a", "goal:b"] }));
+    for (const goal of goals) goal.title = "原始任务正文".repeat(16);
+    for (const goal of data.goals) goal.title = "采访提纲";
+    vi.spyOn(api, "listAutomations").mockResolvedValue({ items: [] });
+    vi.spyOn(api, "listWorkbenches").mockResolvedValue({ items: [group] });
+    vi.spyOn(api, "listPartners").mockResolvedValue({ items: [] });
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByText(group.name));
+    await screen.findByRole("tab", { name: /采访提纲 · 2/u });
+    const titles = screen.getAllByRole("tab").map(tab => tab.textContent);
+    localStorage.removeItem("joi.conversationHistoryOrder");
+    expect(titles[0]).toBe(order === "custom" ? "采访提纲" : "采访提纲 · 2");
+    fireEvent.click(screen.getByRole("button", { name: "全部功能" }));
+    fireEvent.click(screen.getByText("定时任务"));
+    fireEvent.click(await screen.findByRole("button", { name: "新建定时任务" }));
+    const choices = screen.getByLabelText("关联任务");
+    expect(choices).toBeDisabled();
+    expect(choices).not.toHaveTextContent("采访提纲");
+    fireEvent.change(screen.getByLabelText("群聊"), { target: { value: group.workbenchId } });
+    expect(Array.from(choices.querySelectorAll("option[value]:not([value=''])"), item => item.textContent)).toEqual(titles);
+    expect(choices).not.toHaveTextContent("原始任务正文");
+  });
+
   it("opens the selected schedule from the live task list without waiting on another feed read", async () => {
     const { api, feed } = fixture();
     const list = vi.spyOn(api, "listAutomations").mockResolvedValue({ items: [] });
@@ -138,7 +163,8 @@ describe("J03 J07 J08 desktop feedback", () => {
   });
 
   it("loads schedule destinations independently after an unavailable desktop feed", async () => {
-    const { api, feed } = fixture();
+    const { api, feed, goals } = fixture();
+    for (const goal of goals) goal.title = "不在选择器里展示的原始任务提示词".repeat(5);
     feed.mockRejectedValueOnce(new Error("offline"));
     vi.spyOn(api, "listAutomations").mockResolvedValue({ items: [] });
     vi.spyOn(api, "listWorkbenches").mockResolvedValue({ items: [] });
@@ -148,7 +174,8 @@ describe("J03 J07 J08 desktop feedback", () => {
     fireEvent.click(screen.getByRole("button", { name: "全部功能" }));
     fireEvent.click(screen.getByText("定时任务"));
     fireEvent.click(await screen.findByRole("button", { name: "新建定时任务" }));
-    fireEvent.change(screen.getByLabelText("任务类型"), { target: { value: "GOAL_CONTINUATION" } });
+    expect(screen.queryByLabelText("任务类型")).toBeNull();
+    fireEvent.change(screen.getByLabelText("群聊"), { target: { value: group.workbenchId } });
     expect(await screen.findByRole("option", { name: "采访提纲" })).toBeInTheDocument();
     expect(feed).toHaveBeenCalledTimes(2);
   });

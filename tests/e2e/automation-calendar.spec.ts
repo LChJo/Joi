@@ -23,9 +23,12 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     }, workbenchId), { timeout: 30_000 }).toBe("READY");
     await feature(page,"定时任务");
     await page.getByRole("button", { name: "新建定时任务", exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "关联任务", exact: true })).toBeDisabled();
+    await expect(page.locator('select[name="targetKind"]')).toHaveCount(0);
     await page.locator('.automation-editor select[name="workbenchId"]').selectOption(workbenchId);
+    await expect(page.locator('select[name="targetGoalId"] option:checked')).toHaveText("默认");
     await page.getByLabel("名称", { exact: true }).fill("Calendar fixture");
-    await page.getByLabel("提示词", { exact: true }).fill("Check synthetic fixture facts.");
+    await page.getByRole("textbox", { name: "续聊指令", exact: true }).fill("Check synthetic fixture facts.");
     await expect(page.locator(".automation-preview li")).toHaveCount(5);
     await page.getByRole("radio", { name: "每周", exact: true }).check();
     await page.getByRole("button", { name: "清空星期", exact: true }).click();
@@ -44,10 +47,13 @@ test("calendar schedules save through HTTP and remain usable across desktop size
     const created = await createdResponse;
     const creationCode = created.ok() ? undefined : (await created.json() as { code?: string }).code;
     expect(created.status(), `Automations create error code: ${creationCode ?? "none"}`).toBe(201);
+    expect((await created.json() as { target: unknown }).target).toEqual({ kind: "DEFAULT_CONTINUATION" });
     const row = page.locator(".scheduled-item").filter({ hasText: "Calendar fixture" });
     await expect(row.locator(".row small")).toContainText("08:00");
     await expect(row.locator(".row small")).toContainText("14:00");
     await row.getByRole("button", { name: "编辑", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "续聊指令", exact: true })).toHaveValue("Check synthetic fixture facts.");
+    await page.getByRole("textbox", { name: "续聊指令", exact: true }).fill("Follow up on the synthetic fixture.");
     await expect(page.getByRole("checkbox", { name: "周三", exact: true })).toBeChecked();
     await page.getByRole("radio", { name: "每月", exact: true }).check();
     await page.getByRole("button", { name: "清空月日期", exact: true }).click();
@@ -68,6 +74,7 @@ test("calendar schedules save through HTTP and remain usable across desktop size
       }
       await page.locator(".scheduled-item").getByRole("button", { name: locale === "en" ? "Edit" : "编辑", exact: true }).click();
       const editor = page.locator(".automation-editor");
+      await expect(editor.locator("textarea[name=prompt]")).toHaveValue("Follow up on the synthetic fixture.");
       await expect(editor.locator(".automation-preview li")).toHaveCount(5);
       for (const width of [1280, 960, 768]) {
         await page.setViewportSize({ width, height: 1500 });
@@ -114,8 +121,11 @@ test("AC-63 the schedule run opens its saved instructions in the group without t
     const prompt = "检查本周的待办事项，按负责人和截止日期整理。优先列出即将到期的事项。";
     await page.getByRole("button", { name: "新建定时任务", exact: true }).click();
     await page.locator('.automation-editor select[name="workbenchId"]').selectOption(workbenchId);
+    await expect(page.locator('select[name="targetGoalId"] option:checked')).toHaveText("默认");
     await page.getByLabel("名称", { exact: true }).fill(name);
-    await page.getByLabel("提示词", { exact: true }).fill(prompt);
+    await page.getByRole("textbox", { name: "续聊指令", exact: true }).fill(prompt);
+    await page.getByRole("textbox", { name: "续聊指令", exact: true }).blur();
+    await page.screenshot({ path: "tmp/desktop-review/schedule-default.png", animations: "disabled" });
     await expect(page.locator(".automation-preview li")).toHaveCount(5);
     const saving = page.waitForResponse(response =>
       response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/automations");
@@ -123,9 +133,18 @@ test("AC-63 the schedule run opens its saved instructions in the group without t
     expect((await saving).status()).toBe(201);
     const row = page.locator(".scheduled-item").filter({ hasText: name });
     await row.locator("button.row").click();
+    await expect(row.getByRole("button", { name: "查看提示词", exact: true })).toHaveCount(0);
     const started = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/run-now"));
     await row.getByRole("button", { name: "立即执行", exact: true }).click();
-    expect((await started).ok()).toBe(true);
+    const run = await started;
+    expect(run.ok()).toBe(true);
+    const { target } = await run.json() as { target: { kind: string; goalId: string } };
+    expect(target.kind).toBe("GOAL_CONTINUATION");
+    await expect(row.locator(".row small")).toContainText("继续：" + name);
+    await row.getByRole("button", { name: "编辑", exact: true }).click();
+    await expect(page.locator("select[name=targetGoalId]")).toHaveValue(target.goalId);
+    await expect(page.locator("select[name=targetGoalId] option:checked")).toHaveText(name);
+    await expect(page.getByRole("textbox", { name: "续聊指令", exact: true })).toHaveValue(prompt);
     await page.reload();
     await page.locator("#groups .group").filter({ hasText: "项目跟进" }).click();
     const request = page.locator("#stream .mine .bubble").first();
@@ -135,6 +154,22 @@ test("AC-63 the schedule run opens its saved instructions in the group without t
     await expect(page.locator("#drawer .goal-heading")).toContainText(name);
     await expect(page.locator(".desktop-ui")).not.toContainText(/Execute Routine|routineId=/u);
     await page.screenshot({ path: "tmp/desktop-review/desktop-schedule.png", animations: "disabled" });
+    await feature(page, "定时任务");
+    await page.getByRole("button", { name: "新建定时任务", exact: true }).click();
+    const tasks = page.locator("select[name=targetGoalId]");
+    await expect(tasks).toBeDisabled();
+    await expect(tasks).not.toContainText(name);
+    await page.locator("select[name=workbenchId]").selectOption(workbenchId);
+    await expect(tasks.locator("option")).toHaveText(["请选择任务", name]);
+    await tasks.selectOption(target.goalId);
+    await page.getByLabel("名称", { exact: true }).fill("每周跟进");
+    await page.getByRole("textbox", { name: "续聊指令", exact: true }).fill("只看未完成的待办");
+    const continued = page.waitForResponse(response =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/automations");
+    await page.getByRole("button", { name: "保存", exact: true }).click();
+    const linked = await continued;
+    expect(linked.status()).toBe(201);
+    expect((await linked.json() as { target: unknown }).target).toEqual(target);
   } finally {
     await app.close();
   }

@@ -70,9 +70,49 @@
     "description": "automation: Keep work moving",
     "placeholders": {}
   },
-  "automationStartANewTaskOnScheduleOrContinueAn": "Start a new task on schedule, or continue an existing card after it finishes.",
-  "@automationStartANewTaskOnScheduleOrContinueAn": {
-    "description": "automation: Start a new task on schedule, or continue an existing card after it finishes.",
+  "automationScheduleIntro": "Choose a group and a task for Joi to continue on schedule.",
+  "@automationScheduleIntro": {
+    "description": "Scheduled tasks: Choose a group and a task for Joi to continue on schedule.",
+    "placeholders": {}
+  },
+  "automationDefaultTask": "Default",
+  "@automationDefaultTask": {
+    "description": "Scheduled tasks: Default",
+    "placeholders": {}
+  },
+  "automationDefaultTaskHint": "The first run creates and links a task. Later runs continue that same task.",
+  "@automationDefaultTaskHint": {
+    "description": "Scheduled tasks: The first run creates and links a task. Later runs continue that same task.",
+    "placeholders": {}
+  },
+  "automationFirstRunPending": "Default · Links on first run",
+  "@automationFirstRunPending": {
+    "description": "Scheduled tasks: Default · Links on first run",
+    "placeholders": {}
+  },
+  "automationChooseGroupFirst": "Choose a group first",
+  "@automationChooseGroupFirst": {
+    "description": "Scheduled tasks: Choose a group first",
+    "placeholders": {}
+  },
+  "automationNoGroups": "Create a group before scheduling a task.",
+  "@automationNoGroups": {
+    "description": "Scheduled tasks: Create a group before scheduling a task.",
+    "placeholders": {}
+  },
+  "automationChooseATaskCard": "Choose a task",
+  "@automationChooseATaskCard": {
+    "description": "Scheduled tasks: Choose a task",
+    "placeholders": {}
+  },
+  "automationWhatShouldJoiDoNextWithThisTaskWhen": "What should Joi do when the schedule runs?",
+  "@automationWhatShouldJoiDoNextWithThisTaskWhen": {
+    "description": "Scheduled tasks: What should Joi do when the schedule runs?",
+    "placeholders": {}
+  },
+  "automationWhatShouldThisTaskDoWhenTheTimeComes": "What should Joi do when the schedule runs?",
+  "@automationWhatShouldThisTaskDoWhenTheTimeComes": {
+    "description": "Scheduled tasks: What should Joi do when the schedule runs?",
     "placeholders": {}
   },
   "automationNewScheduledTask": "New scheduled task",
@@ -80,19 +120,14 @@
     "description": "automation: New scheduled task",
     "placeholders": {}
   },
-  "automationTaskType": "Task type",
-  "@automationTaskType": {
-    "description": "automation: Task type",
+  "automationUnlinked": "Not linked",
+  "@automationUnlinked": {
+    "description": "Automation scheduling: Not linked",
     "placeholders": {}
   },
-  "automationCreateANewTask": "Create a new task",
-  "@automationCreateANewTask": {
-    "description": "automation: Create a new task",
-    "placeholders": {}
-  },
-  "automationNewGroupTaskHint": "Each run starts a new task in the selected group without continuing an existing conversation.",
-  "@automationNewGroupTaskHint": {
-    "description": "How a scheduled group task starts on each run",
+  "automationUnlinkedHint": "Select a task to continue it on future runs. Leave this field unchanged to keep the current schedule.",
+  "@automationUnlinkedHint": {
+    "description": "Automation scheduling: Select a task to continue it on future runs. Leave this field unchanged to keep the current schedule.",
     "placeholders": {}
   },
   "automationContinueAnExistingTask": "Continue an existing task",
@@ -103,11 +138,6 @@
   "automationLinkedTask": "Linked task",
   "@automationLinkedTask": {
     "description": "automation: Linked task",
-    "placeholders": {}
-  },
-  "automationChooseATaskCard": "Choose a task card",
-  "@automationChooseATaskCard": {
-    "description": "automation: Choose a task card",
     "placeholders": {}
   },
   "automationRunningTasksContinueAfterTheyFinishMissedTriggersAre": "Running tasks continue after they finish. Missed triggers are merged into one.",
@@ -130,29 +160,9 @@
     "description": "automation: Prompt",
     "placeholders": {}
   },
-  "automationWhatShouldJoiDoNextWithThisTaskWhen": "What should joi do next with this task when the time comes?",
-  "@automationWhatShouldJoiDoNextWithThisTaskWhen": {
-    "description": "automation: What should joi do next with this task when the time comes?",
-    "placeholders": {}
-  },
-  "automationWhatShouldThisTaskDoWhenTheTimeComes": "What should this task do when the time comes?",
-  "@automationWhatShouldThisTaskDoWhenTheTimeComes": {
-    "description": "automation: What should this task do when the time comes?",
-    "placeholders": {}
-  },
-  "automationLeaveBlankToKeepTheSavedPrompt": "Leave blank to keep the saved prompt",
-  "@automationLeaveBlankToKeepTheSavedPrompt": {
-    "description": "automation: Leave blank to keep the saved prompt",
-    "placeholders": {}
-  },
-  "automationPreferredPartner": "Preferred partner",
-  "@automationPreferredPartner": {
-    "description": "automation: Preferred partner",
-    "placeholders": {}
-  },
-  "automationUseTheCurrentJoiPolicy": "Use the current joi policy",
-  "@automationUseTheCurrentJoiPolicy": {
-    "description": "automation: Use the current joi policy",
+  "automationLinkAfterRun": "You can link a task once this run finishes.",
+  "@automationLinkAfterRun": {
+    "description": "Automation scheduling: You can link a task once this run finishes.",
     "placeholders": {}
   },
   "automationFrequency": "Frequency",
@@ -295,11 +305,6 @@
   "automationPromptMissing": "Prompt missing",
   "@automationPromptMissing": {
     "description": "automation: Prompt missing",
-    "placeholders": {}
-  },
-  "automationThePromptIsNowVisibleInTheEditor": "The prompt is now visible in the editor.",
-  "@automationThePromptIsNowVisibleInTheEditor": {
-    "description": "automation: The prompt is now visible in the editor.",
     "placeholders": {}
   },
   "automationThePromptCouldNotBeLoaded": "The prompt could not be loaded.",
@@ -2625,7 +2630,7 @@
     "description": "desk.archiveGroupsHint",
     "placeholders": {}
   },
-  "deskScheduleHint": "Try a Monday to-do review. Joi can start a new task each time or continue an existing one.",
+  "deskScheduleHint": "Choose a group and task for Joi to follow up on. You can also schedule from the task tab’s menu.",
   "@deskScheduleHint": {
     "description": "desk.scheduleHint",
     "placeholders": {}
@@ -4556,7 +4561,7 @@
     "description": "errors.goalRequirementsPending",
     "placeholders": {}
   },
-  "errorsGoalRequirementsStale": "The task changed while I was preparing the assignments.",
+  "errorsGoalRequirementsStale": "I couldn''t verify the task version for these assignments.",
   "@errorsGoalRequirementsStale": {
     "description": "errors.goalRequirementsStale",
     "placeholders": {}
@@ -9862,6 +9867,1385 @@
         "type": "String"
       }
     }
+  },
+  "lettersTitle": "Write",
+  "@lettersTitle": {
+    "description": "letters.title",
+    "placeholders": {}
+  },
+  "lettersAccess": "Write to Joi or a group",
+  "@lettersAccess": {
+    "description": "letters.access",
+    "placeholders": {}
+  },
+  "lettersAccessDetails": "Enter your writing key to send new letters and check replies.",
+  "@lettersAccessDetails": {
+    "description": "letters.accessDetails",
+    "placeholders": {}
+  },
+  "lettersKey": "Writing key",
+  "@lettersKey": {
+    "description": "letters.key",
+    "placeholders": {}
+  },
+  "lettersPlaceholderKey": "Paste your key",
+  "@lettersPlaceholderKey": {
+    "description": "letters.placeholderKey",
+    "placeholders": {}
+  },
+  "lettersLogin": "Start writing",
+  "@lettersLogin": {
+    "description": "letters.login",
+    "placeholders": {}
+  },
+  "lettersKeyNote": "You’ll need the key again if you refresh or close this page.",
+  "@lettersKeyNote": {
+    "description": "letters.keyNote",
+    "placeholders": {}
+  },
+  "lettersInvalid": "Invalid or inactive key. Enter your key again.",
+  "@lettersInvalid": {
+    "description": "letters.invalid",
+    "placeholders": {}
+  },
+  "lettersUnavailable": "Can’t connect right now. Please try again.",
+  "@lettersUnavailable": {
+    "description": "letters.unavailable",
+    "placeholders": {}
+  },
+  "lettersLogout": "Sign out",
+  "@lettersLogout": {
+    "description": "letters.logout",
+    "placeholders": {}
+  },
+  "lettersLookup": "Find by receipt",
+  "@lettersLookup": {
+    "description": "letters.lookup",
+    "placeholders": {}
+  },
+  "lettersLookupShort": "Find",
+  "@lettersLookupShort": {
+    "description": "letters.lookupShort",
+    "placeholders": {}
+  },
+  "lettersReceipt": "Receipt ID",
+  "@lettersReceipt": {
+    "description": "letters.receipt",
+    "placeholders": {}
+  },
+  "lettersCopy": "Copy",
+  "@lettersCopy": {
+    "description": "letters.copy",
+    "placeholders": {}
+  },
+  "lettersCopyKey": "Copy key",
+  "@lettersCopyKey": {
+    "description": "letters.copyKey",
+    "placeholders": {}
+  },
+  "lettersCopyMissing": "No encrypted copy on this device. Sign in to the writing page with the original key and refresh here. If you lost it, use Manage to rotate it.",
+  "@lettersCopyMissing": {
+    "description": "letters.copyMissing",
+    "placeholders": {}
+  },
+  "lettersCopyFailed": "Could not copy the key. Check the system credential store and clipboard, then refresh and try again.",
+  "@lettersCopyFailed": {
+    "description": "letters.copyFailed",
+    "placeholders": {}
+  },
+  "lettersCopied": "Copied",
+  "@lettersCopied": {
+    "description": "letters.copied",
+    "placeholders": {}
+  },
+  "lettersManualCopy": "Select the text to copy it manually",
+  "@lettersManualCopy": {
+    "description": "letters.manualCopy",
+    "placeholders": {}
+  },
+  "lettersCheck": "Check reply",
+  "@lettersCheck": {
+    "description": "letters.check",
+    "placeholders": {}
+  },
+  "lettersMissing": "No letter found. Check the receipt ID and writing key.",
+  "@lettersMissing": {
+    "description": "letters.missing",
+    "placeholders": {}
+  },
+  "lettersMail": "Mail",
+  "@lettersMail": {
+    "description": "letters.mail",
+    "placeholders": {}
+  },
+  "lettersNew": "New letter",
+  "@lettersNew": {
+    "description": "letters.new",
+    "placeholders": {}
+  },
+  "lettersCompose": "New letter",
+  "@lettersCompose": {
+    "description": "letters.compose",
+    "placeholders": {}
+  },
+  "lettersDrafts": "Unsent",
+  "@lettersDrafts": {
+    "description": "letters.drafts",
+    "placeholders": {}
+  },
+  "lettersUntitled": "Untitled letter",
+  "@lettersUntitled": {
+    "description": "letters.untitled",
+    "placeholders": {}
+  },
+  "lettersRecent": "Recent letters",
+  "@lettersRecent": {
+    "description": "letters.recent",
+    "placeholders": {}
+  },
+  "lettersEmpty": "Sent letters will appear here.",
+  "@lettersEmpty": {
+    "description": "letters.empty",
+    "placeholders": {}
+  },
+  "lettersLastHundred": "Showing the latest 100. Use a receipt to find older letters.",
+  "@lettersLastHundred": {
+    "description": "letters.lastHundred",
+    "placeholders": {}
+  },
+  "lettersInProgress": "{count} in progress",
+  "@lettersInProgress": {
+    "description": "letters.inProgress",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "lettersUnread": "{count} unread",
+  "@lettersUnread": {
+    "description": "letters.unread",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "lettersQueued": "Delivered",
+  "@lettersQueued": {
+    "description": "letters.queued",
+    "placeholders": {}
+  },
+  "lettersProcessing": "In progress",
+  "@lettersProcessing": {
+    "description": "letters.processing",
+    "placeholders": {}
+  },
+  "lettersWaiting": "Waiting",
+  "@lettersWaiting": {
+    "description": "letters.waiting",
+    "placeholders": {}
+  },
+  "lettersReplied": "Replied",
+  "@lettersReplied": {
+    "description": "letters.replied",
+    "placeholders": {}
+  },
+  "lettersFailed": "Failed",
+  "@lettersFailed": {
+    "description": "letters.failed",
+    "placeholders": {}
+  },
+  "lettersUnseen": "New reply",
+  "@lettersUnseen": {
+    "description": "letters.unseen",
+    "placeholders": {}
+  },
+  "lettersTo": "To",
+  "@lettersTo": {
+    "description": "letters.to",
+    "placeholders": {}
+  },
+  "lettersChoose": "Choose recipient",
+  "@lettersChoose": {
+    "description": "letters.choose",
+    "placeholders": {}
+  },
+  "lettersSearch": "Search groups",
+  "@lettersSearch": {
+    "description": "letters.search",
+    "placeholders": {}
+  },
+  "lettersGroups": "Groups",
+  "@lettersGroups": {
+    "description": "letters.groups",
+    "placeholders": {}
+  },
+  "lettersNoGroups": "No matching groups",
+  "@lettersNoGroups": {
+    "description": "letters.noGroups",
+    "placeholders": {}
+  },
+  "lettersSubject": "Subject",
+  "@lettersSubject": {
+    "description": "letters.subject",
+    "placeholders": {}
+  },
+  "lettersSubjectHint": "A short description of your request",
+  "@lettersSubjectHint": {
+    "description": "letters.subjectHint",
+    "placeholders": {}
+  },
+  "lettersBody": "Message",
+  "@lettersBody": {
+    "description": "letters.body",
+    "placeholders": {}
+  },
+  "lettersBodyHint": "Describe your request, the context and what you’d like to receive…",
+  "@lettersBodyHint": {
+    "description": "letters.bodyHint",
+    "placeholders": {}
+  },
+  "lettersJoiHint": "Joi looks for a suitable group, then replies.",
+  "@lettersJoiHint": {
+    "description": "letters.joiHint",
+    "placeholders": {}
+  },
+  "lettersGroupHint": "The group will handle your request and reply directly.",
+  "@lettersGroupHint": {
+    "description": "letters.groupHint",
+    "placeholders": {}
+  },
+  "lettersConcurrent": "Letters can run in parallel. New replies appear in your list.",
+  "@lettersConcurrent": {
+    "description": "letters.concurrent",
+    "placeholders": {}
+  },
+  "lettersSend": "Send",
+  "@lettersSend": {
+    "description": "letters.send",
+    "placeholders": {}
+  },
+  "lettersSending": "Sending",
+  "@lettersSending": {
+    "description": "letters.sending",
+    "placeholders": {}
+  },
+  "lettersVerify": "Check delivery",
+  "@lettersVerify": {
+    "description": "letters.verify",
+    "placeholders": {}
+  },
+  "lettersUncertain": "No receipt yet. Checking delivery won’t send a duplicate.",
+  "@lettersUncertain": {
+    "description": "letters.uncertain",
+    "placeholders": {}
+  },
+  "lettersUnaccepted": "Not delivered. Check the message and select a recipient again.",
+  "@lettersUnaccepted": {
+    "description": "letters.unaccepted",
+    "placeholders": {}
+  },
+  "lettersOffline": "Disconnected. Reconnecting…",
+  "@lettersOffline": {
+    "description": "letters.offline",
+    "placeholders": {}
+  },
+  "lettersOnline": "Connected",
+  "@lettersOnline": {
+    "description": "letters.online",
+    "placeholders": {}
+  },
+  "lettersRetry": "Retry",
+  "@lettersRetry": {
+    "description": "letters.retry",
+    "placeholders": {}
+  },
+  "lettersLoading": "Loading…",
+  "@lettersLoading": {
+    "description": "letters.loading",
+    "placeholders": {}
+  },
+  "lettersHandler": "Handling group",
+  "@lettersHandler": {
+    "description": "letters.handler",
+    "placeholders": {}
+  },
+  "lettersOriginal": "Original letter",
+  "@lettersOriginal": {
+    "description": "letters.original",
+    "placeholders": {}
+  },
+  "lettersAnswer": "Reply",
+  "@lettersAnswer": {
+    "description": "letters.answer",
+    "placeholders": {}
+  },
+  "lettersWaitingHint": "Keep writing or close the page and check back later with your receipt.",
+  "@lettersWaitingHint": {
+    "description": "letters.waitingHint",
+    "placeholders": {}
+  },
+  "lettersFailHint": "This request could not be completed. Send a new letter if needed.",
+  "@lettersFailHint": {
+    "description": "letters.failHint",
+    "placeholders": {}
+  },
+  "lettersClose": "Close",
+  "@lettersClose": {
+    "description": "letters.close",
+    "placeholders": {}
+  },
+  "lettersCancel": "Cancel",
+  "@lettersCancel": {
+    "description": "letters.cancel",
+    "placeholders": {}
+  },
+  "lettersFeishu": "Feishu",
+  "@lettersFeishu": {
+    "description": "letters.feishu",
+    "placeholders": {}
+  },
+  "lettersBind": "Connect Feishu",
+  "@lettersBind": {
+    "description": "letters.bind",
+    "placeholders": {}
+  },
+  "lettersConnect": "Connect Feishu",
+  "@lettersConnect": {
+    "description": "letters.connect",
+    "placeholders": {}
+  },
+  "lettersChange": "Change account",
+  "@lettersChange": {
+    "description": "letters.change",
+    "placeholders": {}
+  },
+  "lettersDisconnect": "Disconnect",
+  "@lettersDisconnect": {
+    "description": "letters.disconnect",
+    "placeholders": {}
+  },
+  "lettersDisconnectWarning": "All bots will stop receiving and delivering. Accepted letters remain available on the web.",
+  "@lettersDisconnectWarning": {
+    "description": "letters.disconnectWarning",
+    "placeholders": {}
+  },
+  "lettersPending": "Preparing the Feishu link…",
+  "@lettersPending": {
+    "description": "letters.pending",
+    "placeholders": {}
+  },
+  "lettersNoIdentity": "No Feishu account linked",
+  "@lettersNoIdentity": {
+    "description": "letters.noIdentity",
+    "placeholders": {}
+  },
+  "lettersAuthHint": "Set up a bot in Feishu, authorize your account, then choose Joi or a group to receive mail.",
+  "@lettersAuthHint": {
+    "description": "letters.authHint",
+    "placeholders": {}
+  },
+  "lettersCancelRequest": "Cancel setup",
+  "@lettersCancelRequest": {
+    "description": "letters.cancelRequest",
+    "placeholders": {}
+  },
+  "lettersRefresh": "Refresh",
+  "@lettersRefresh": {
+    "description": "letters.refresh",
+    "placeholders": {}
+  },
+  "lettersBots": "Bots",
+  "@lettersBots": {
+    "description": "letters.bots",
+    "placeholders": {}
+  },
+  "lettersAddBot": "Link bot",
+  "@lettersAddBot": {
+    "description": "letters.addBot",
+    "placeholders": {}
+  },
+  "lettersNoBot": "No bots linked yet",
+  "@lettersNoBot": {
+    "description": "letters.noBot",
+    "placeholders": {}
+  },
+  "lettersBot": "Feishu bot",
+  "@lettersBot": {
+    "description": "letters.bot",
+    "placeholders": {}
+  },
+  "lettersRecipient": "Letter recipient",
+  "@lettersRecipient": {
+    "description": "letters.recipient",
+    "placeholders": {}
+  },
+  "lettersEdit": "Edit",
+  "@lettersEdit": {
+    "description": "letters.edit",
+    "placeholders": {}
+  },
+  "lettersUnbind": "Unlink",
+  "@lettersUnbind": {
+    "description": "letters.unbind",
+    "placeholders": {}
+  },
+  "lettersUnbindWarning": "Delivery to the original chat will stop. Accepted letters are still available on the web.",
+  "@lettersUnbindWarning": {
+    "description": "letters.unbindWarning",
+    "placeholders": {}
+  },
+  "lettersConfirmBind": "Link bot",
+  "@lettersConfirmBind": {
+    "description": "letters.confirmBind",
+    "placeholders": {}
+  },
+  "lettersConfirm": "Confirm",
+  "@lettersConfirm": {
+    "description": "letters.confirm",
+    "placeholders": {}
+  },
+  "lettersBotHint": "Message a bot directly or mention it in a Feishu group. Each message sends a new letter.",
+  "@lettersBotHint": {
+    "description": "letters.botHint",
+    "placeholders": {}
+  },
+  "lettersEditHint": "Changing the recipient applies to future letters only.",
+  "@lettersEditHint": {
+    "description": "letters.editHint",
+    "placeholders": {}
+  },
+  "lettersAvailable": "Available",
+  "@lettersAvailable": {
+    "description": "letters.available",
+    "placeholders": {}
+  },
+  "lettersConnecting": "Connecting",
+  "@lettersConnecting": {
+    "description": "letters.connecting",
+    "placeholders": {}
+  },
+  "lettersReady": "Connected",
+  "@lettersReady": {
+    "description": "letters.ready",
+    "placeholders": {}
+  },
+  "lettersText": "Text only. Check card permissions.",
+  "@lettersText": {
+    "description": "letters.text",
+    "placeholders": {}
+  },
+  "lettersError": "Connection failed. Check app permissions and subscriptions.",
+  "@lettersError": {
+    "description": "letters.error",
+    "placeholders": {}
+  },
+  "lettersDeliveryError": "Delivery failed",
+  "@lettersDeliveryError": {
+    "description": "letters.deliveryError",
+    "placeholders": {}
+  },
+  "lettersRecheck": "Check again",
+  "@lettersRecheck": {
+    "description": "letters.recheck",
+    "placeholders": {}
+  },
+  "lettersBindError": "Could not update the binding. Refresh and try again.",
+  "@lettersBindError": {
+    "description": "letters.bindError",
+    "placeholders": {}
+  },
+  "lettersUnavailableGroup": "Group unavailable",
+  "@lettersUnavailableGroup": {
+    "description": "letters.unavailableGroup",
+    "placeholders": {}
+  },
+  "lettersSendAgain": "Try again",
+  "@lettersSendAgain": {
+    "description": "letters.sendAgain",
+    "placeholders": {}
+  },
+  "lettersSettings": "Remote writing",
+  "@lettersSettings": {
+    "description": "letters.settings",
+    "placeholders": {}
+  },
+  "lettersShareHint": "Key holders can run tasks with the receiving group’s history, tools and approval rules. Share only with trusted users. Share the address and key separately. Use HTTPS for remote access.",
+  "@lettersShareHint": {
+    "description": "letters.shareHint",
+    "placeholders": {}
+  },
+  "lettersNoUrl": "Enable device access below to get a writing address.",
+  "@lettersNoUrl": {
+    "description": "letters.noUrl",
+    "placeholders": {}
+  },
+  "lettersKeyHint": "Each key has its own mail and Feishu settings. Connect Feishu and manage bots on the writing page. People sharing a key can see each other’s replies.",
+  "@lettersKeyHint": {
+    "description": "letters.keyHint",
+    "placeholders": {}
+  },
+  "lettersCreate": "New key",
+  "@lettersCreate": {
+    "description": "letters.create",
+    "placeholders": {}
+  },
+  "lettersName": "Name",
+  "@lettersName": {
+    "description": "letters.name",
+    "placeholders": {}
+  },
+  "lettersIssue": "Create key",
+  "@lettersIssue": {
+    "description": "letters.issue",
+    "placeholders": {}
+  },
+  "lettersNothing": "No writing keys yet.",
+  "@lettersNothing": {
+    "description": "letters.nothing",
+    "placeholders": {}
+  },
+  "lettersOnce": "Save these details securely. This is the only plaintext display. Callback signing keys cannot be copied again.",
+  "@lettersOnce": {
+    "description": "letters.once",
+    "placeholders": {}
+  },
+  "lettersSigning": "Webhook signing key",
+  "@lettersSigning": {
+    "description": "letters.signing",
+    "placeholders": {}
+  },
+  "lettersDone": "Done",
+  "@lettersDone": {
+    "description": "letters.done",
+    "placeholders": {}
+  },
+  "lettersSave": "Save",
+  "@lettersSave": {
+    "description": "letters.save",
+    "placeholders": {}
+  },
+  "lettersManageError": "Could not save. Check the name and HTTPS callback address and retry.",
+  "@lettersManageError": {
+    "description": "letters.manageError",
+    "placeholders": {}
+  },
+  "lettersUsed": "Last used",
+  "@lettersUsed": {
+    "description": "letters.used",
+    "placeholders": {}
+  },
+  "lettersNever": "Never used",
+  "@lettersNever": {
+    "description": "letters.never",
+    "placeholders": {}
+  },
+  "lettersDisabled": "Disabled",
+  "@lettersDisabled": {
+    "description": "letters.disabled",
+    "placeholders": {}
+  },
+  "lettersEnabled": "Active",
+  "@lettersEnabled": {
+    "description": "letters.enabled",
+    "placeholders": {}
+  },
+  "lettersEnable": "Enable",
+  "@lettersEnable": {
+    "description": "letters.enable",
+    "placeholders": {}
+  },
+  "lettersDisable": "Disable",
+  "@lettersDisable": {
+    "description": "letters.disable",
+    "placeholders": {}
+  },
+  "lettersRotate": "Rotate key",
+  "@lettersRotate": {
+    "description": "letters.rotate",
+    "placeholders": {}
+  },
+  "lettersRotateHint": "The old key will stop working immediately. Receipts and bots won’t transfer. Save replies first.",
+  "@lettersRotateHint": {
+    "description": "letters.rotateHint",
+    "placeholders": {}
+  },
+  "lettersRevoke": "Revoke",
+  "@lettersRevoke": {
+    "description": "letters.revoke",
+    "placeholders": {}
+  },
+  "lettersRevokeHint": "Permanently disable access, deliveries and connected bots. Letters received on the desktop are kept.",
+  "@lettersRevokeHint": {
+    "description": "letters.revokeHint",
+    "placeholders": {}
+  },
+  "lettersWebhook": "Webhook",
+  "@lettersWebhook": {
+    "description": "letters.webhook",
+    "placeholders": {}
+  },
+  "lettersEndpoint": "HTTPS webhook URL (optional)",
+  "@lettersEndpoint": {
+    "description": "letters.endpoint",
+    "placeholders": {}
+  },
+  "lettersHookHint": "Only requested HTTP callbacks are delivered. Use a public HTTPS URL without credentials.",
+  "@lettersHookHint": {
+    "description": "letters.hookHint",
+    "placeholders": {}
+  },
+  "lettersChangeEndpoint": "Saving rotates the signing key and stops existing subscriptions. Leave blank to disable callbacks.",
+  "@lettersChangeEndpoint": {
+    "description": "letters.changeEndpoint",
+    "placeholders": {}
+  },
+  "lettersHookFailed": "{count} callbacks pending",
+  "@lettersHookFailed": {
+    "description": "letters.hookFailed",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "lettersRetryHooks": "Retry callbacks",
+  "@lettersRetryHooks": {
+    "description": "letters.retryHooks",
+    "placeholders": {}
+  },
+  "lettersStop": "Stop deliveries",
+  "@lettersStop": {
+    "description": "letters.stop",
+    "placeholders": {}
+  },
+  "lettersStopHint": "Stop all pending callbacks for this key. Receipts still work.",
+  "@lettersStopHint": {
+    "description": "letters.stopHint",
+    "placeholders": {}
+  },
+  "lettersGrant": "Feishu access",
+  "@lettersGrant": {
+    "description": "letters.grant",
+    "placeholders": {}
+  },
+  "lettersRequested": "Requested",
+  "@lettersRequested": {
+    "description": "letters.requested",
+    "placeholders": {}
+  },
+  "lettersGrantHint": "Writers can connect Feishu on the web. Assigning local profiles here replaces their current bindings.",
+  "@lettersGrantHint": {
+    "description": "letters.grantHint",
+    "placeholders": {}
+  },
+  "lettersIdentity": "Organization and identity",
+  "@lettersIdentity": {
+    "description": "letters.identity",
+    "placeholders": {}
+  },
+  "lettersChooseProfile": "App profiles",
+  "@lettersChooseProfile": {
+    "description": "letters.chooseProfile",
+    "placeholders": {}
+  },
+  "lettersUninstalled": "No profiles available. Install lark-cli and add a named profile for a bot-enabled app.",
+  "@lettersUninstalled": {
+    "description": "letters.uninstalled",
+    "placeholders": {}
+  },
+  "lettersGrantError": "Check lark-cli configuration, app permissions and whether another key is already using the bot.",
+  "@lettersGrantError": {
+    "description": "letters.grantError",
+    "placeholders": {}
+  },
+  "lettersGrantWarning": "Removing a profile stops its bot and updates to existing chats.",
+  "@lettersGrantWarning": {
+    "description": "letters.grantWarning",
+    "placeholders": {}
+  },
+  "lettersConfirmGrant": "Approve",
+  "@lettersConfirmGrant": {
+    "description": "letters.confirmGrant",
+    "placeholders": {}
+  },
+  "lettersRemoveGrant": "Disconnect",
+  "@lettersRemoveGrant": {
+    "description": "letters.removeGrant",
+    "placeholders": {}
+  },
+  "lettersProfileTaken": "Assigned",
+  "@lettersProfileTaken": {
+    "description": "letters.profileTaken",
+    "placeholders": {}
+  },
+  "lettersSource": "External sender",
+  "@lettersSource": {
+    "description": "letters.source",
+    "placeholders": {}
+  },
+  "lettersDeskFeishu": "From Feishu",
+  "@lettersDeskFeishu": {
+    "description": "letters.deskFeishu",
+    "placeholders": {}
+  },
+  "lettersManage": "Manage",
+  "@lettersManage": {
+    "description": "letters.manage",
+    "placeholders": {}
+  },
+  "lettersFold": "Collapse",
+  "@lettersFold": {
+    "description": "letters.fold",
+    "placeholders": {}
+  },
+  "lettersConfigured": "Webhook set",
+  "@lettersConfigured": {
+    "description": "letters.configured",
+    "placeholders": {}
+  },
+  "lettersSetupApp": "Step 1 · Create an app and enable its bot in Feishu. Return here to authorize your account.",
+  "@lettersSetupApp": {
+    "description": "letters.setupApp",
+    "placeholders": {}
+  },
+  "lettersSetupUser": "Step 2 · Authorize with the same Feishu account. Return here to choose a recipient.",
+  "@lettersSetupUser": {
+    "description": "letters.setupUser",
+    "placeholders": {}
+  },
+  "lettersOpenApp": "Set up bot in Feishu",
+  "@lettersOpenApp": {
+    "description": "letters.openApp",
+    "placeholders": {}
+  },
+  "lettersOpenUser": "Authorize Feishu account",
+  "@lettersOpenUser": {
+    "description": "letters.openUser",
+    "placeholders": {}
+  },
+  "lettersVerifying": "Checking account and bot…",
+  "@lettersVerifying": {
+    "description": "letters.verifying",
+    "placeholders": {}
+  },
+  "lettersNewBot": "Add another Feishu bot",
+  "@lettersNewBot": {
+    "description": "letters.newBot",
+    "placeholders": {}
+  },
+  "lettersReplaceWarning": "Once authorized, the previous bots will stop receiving and replying. Cancelling or failing preserves the current setup.",
+  "@lettersReplaceWarning": {
+    "description": "letters.replaceWarning",
+    "placeholders": {}
+  },
+  "lettersSetupUnavailable": "No authorization link available. Retry or check the service’s lark-cli installation and network.",
+  "@lettersSetupUnavailable": {
+    "description": "letters.setupUnavailable",
+    "placeholders": {}
+  },
+  "lettersSetupAppError": "Bot setup was interrupted or expired. Reconnect and finish app setup in Feishu.",
+  "@lettersSetupAppError": {
+    "description": "letters.setupAppError",
+    "placeholders": {}
+  },
+  "lettersSetupUserError": "Account authorization failed or expired. Reconnect and grant basic profile access.",
+  "@lettersSetupUserError": {
+    "description": "letters.setupUserError",
+    "placeholders": {}
+  },
+  "lettersSetupIdentityError": "Could not read your Feishu identity. Reconnect and grant access to your basic profile.",
+  "@lettersSetupIdentityError": {
+    "description": "letters.setupIdentityError",
+    "placeholders": {}
+  },
+  "lettersSetupProfileError": "Could not find the authorized Feishu app. Reconnect and finish app setup. If this persists, ask the administrator to check lark-cli on the desktop.",
+  "@lettersSetupProfileError": {
+    "description": "letters.setupProfileError",
+    "placeholders": {}
+  },
+  "lettersSetupBotError": "Could not read bot information. Check that the Feishu app has bot capabilities enabled and is published, then reconnect.",
+  "@lettersSetupBotError": {
+    "description": "letters.setupBotError",
+    "placeholders": {}
+  },
+  "lettersSetupCheckError": "Could not verify the account or bot. Check bot features and permissions in Feishu and try again.",
+  "@lettersSetupCheckError": {
+    "description": "letters.setupCheckError",
+    "placeholders": {}
+  },
+  "lettersSetupConflict": "Use the current account and an unassigned bot. Choose Change account to switch identities.",
+  "@lettersSetupConflict": {
+    "description": "letters.setupConflict",
+    "placeholders": {}
+  },
+  "mailTitle": "Mailbox",
+  "@mailTitle": {
+    "description": "mail.title",
+    "placeholders": {}
+  },
+  "mailAddFiles": "Attach files",
+  "@mailAddFiles": {
+    "description": "mail.addFiles",
+    "placeholders": {}
+  },
+  "mailFileHint": "Paste or drop files, up to 8 MB total",
+  "@mailFileHint": {
+    "description": "mail.fileHint",
+    "placeholders": {}
+  },
+  "mailFileLimit": "Attachments exceed 8 MB in total. Remove some files and try again.",
+  "@mailFileLimit": {
+    "description": "mail.fileLimit",
+    "placeholders": {}
+  },
+  "mailFileReadError": "Couldn’t read the attachment. Choose the file again.",
+  "@mailFileReadError": {
+    "description": "mail.fileReadError",
+    "placeholders": {}
+  },
+  "mailFileDownloadError": "Couldn’t download the file. Try again.",
+  "@mailFileDownloadError": {
+    "description": "mail.fileDownloadError",
+    "placeholders": {}
+  },
+  "mailRemoveFile": "Remove {name}",
+  "@mailRemoveFile": {
+    "description": "mail.removeFile",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailDownloadFile": "Download {name}",
+  "@mailDownloadFile": {
+    "description": "mail.downloadFile",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailAddProgress": "Adding files…",
+  "@mailAddProgress": {
+    "description": "mail.addProgress",
+    "placeholders": {}
+  },
+  "mailDropFiles": "Drop to attach files",
+  "@mailDropFiles": {
+    "description": "mail.dropFiles",
+    "placeholders": {}
+  },
+  "mailOpen": "Open mailbox for {name}",
+  "@mailOpen": {
+    "description": "mail.open",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailClose": "Close mailbox",
+  "@mailClose": {
+    "description": "mail.close",
+    "placeholders": {}
+  },
+  "mailMaximize": "Maximize mailbox",
+  "@mailMaximize": {
+    "description": "mail.maximize",
+    "placeholders": {}
+  },
+  "mailRestore": "Restore mailbox",
+  "@mailRestore": {
+    "description": "mail.restore",
+    "placeholders": {}
+  },
+  "mailIdentity": "Switch mailbox",
+  "@mailIdentity": {
+    "description": "mail.identity",
+    "placeholders": {}
+  },
+  "mailNavWidth": "Resize mailbox navigation",
+  "@mailNavWidth": {
+    "description": "mail.navWidth",
+    "placeholders": {}
+  },
+  "mailListWidth": "Resize message list",
+  "@mailListWidth": {
+    "description": "mail.listWidth",
+    "placeholders": {}
+  },
+  "mailInbox": "Inbox",
+  "@mailInbox": {
+    "description": "mail.inbox",
+    "placeholders": {}
+  },
+  "mailSent": "Sent",
+  "@mailSent": {
+    "description": "mail.sent",
+    "placeholders": {}
+  },
+  "mailDrafts": "Drafts",
+  "@mailDrafts": {
+    "description": "mail.drafts",
+    "placeholders": {}
+  },
+  "mailArchived": "Archived",
+  "@mailArchived": {
+    "description": "mail.archived",
+    "placeholders": {}
+  },
+  "mailCompose": "Compose",
+  "@mailCompose": {
+    "description": "mail.compose",
+    "placeholders": {}
+  },
+  "mailSend": "Send email",
+  "@mailSend": {
+    "description": "mail.send",
+    "placeholders": {}
+  },
+  "mailFrom": "From",
+  "@mailFrom": {
+    "description": "mail.from",
+    "placeholders": {}
+  },
+  "mailRecipient": "To",
+  "@mailRecipient": {
+    "description": "mail.recipient",
+    "placeholders": {}
+  },
+  "mailTo": "To {name}",
+  "@mailTo": {
+    "description": "mail.to",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailSubject": "Subject",
+  "@mailSubject": {
+    "description": "mail.subject",
+    "placeholders": {}
+  },
+  "mailBody": "Message",
+  "@mailBody": {
+    "description": "mail.body",
+    "placeholders": {}
+  },
+  "mailRecipientHint": "Choose a group or Joi",
+  "@mailRecipientHint": {
+    "description": "mail.recipientHint",
+    "placeholders": {}
+  },
+  "mailSubjectHint": "Give your request a short title",
+  "@mailSubjectHint": {
+    "description": "mail.subjectHint",
+    "placeholders": {}
+  },
+  "mailBodyHint": "What would you like the recipient to do?",
+  "@mailBodyHint": {
+    "description": "mail.bodyHint",
+    "placeholders": {}
+  },
+  "mailReplyHint": "This reply will be delivered without starting another task.",
+  "@mailReplyHint": {
+    "description": "mail.replyHint",
+    "placeholders": {}
+  },
+  "mailUntitled": "No subject",
+  "@mailUntitled": {
+    "description": "mail.untitled",
+    "placeholders": {}
+  },
+  "mailUnknown": "Former group",
+  "@mailUnknown": {
+    "description": "mail.unknown",
+    "placeholders": {}
+  },
+  "mailNoRecipient": "No recipient",
+  "@mailNoRecipient": {
+    "description": "mail.noRecipient",
+    "placeholders": {}
+  },
+  "mailInvalidRecipient": "This recipient is unavailable. Choose another.",
+  "@mailInvalidRecipient": {
+    "description": "mail.invalidRecipient",
+    "placeholders": {}
+  },
+  "mailInvalid": "Choose a recipient and enter a subject and message.",
+  "@mailInvalid": {
+    "description": "mail.invalid",
+    "placeholders": {}
+  },
+  "mailSearch": "Search mail",
+  "@mailSearch": {
+    "description": "mail.search",
+    "placeholders": {}
+  },
+  "mailArchive": "Archive",
+  "@mailArchive": {
+    "description": "mail.archive",
+    "placeholders": {}
+  },
+  "mailMoveBack": "Restore",
+  "@mailMoveBack": {
+    "description": "mail.moveBack",
+    "placeholders": {}
+  },
+  "mailReply": "Reply",
+  "@mailReply": {
+    "description": "mail.reply",
+    "placeholders": {}
+  },
+  "mailReplySubject": "Re: {name}",
+  "@mailReplySubject": {
+    "description": "mail.replySubject",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailTheirReply": "Reply from {name}",
+  "@mailTheirReply": {
+    "description": "mail.theirReply",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailRelated": "Related mail",
+  "@mailRelated": {
+    "description": "mail.related",
+    "placeholders": {}
+  },
+  "mailOpenOther": "Go to the inbox for {name}",
+  "@mailOpenOther": {
+    "description": "mail.openOther",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailCheck": "Checks every 33 seconds",
+  "@mailCheck": {
+    "description": "mail.check",
+    "placeholders": {}
+  },
+  "mailChecking": "Waiting for Joi",
+  "@mailChecking": {
+    "description": "mail.checking",
+    "placeholders": {}
+  },
+  "mailCheckHint": "Joi groups compatible requests and starts independent tasks in parallel.",
+  "@mailCheckHint": {
+    "description": "mail.checkHint",
+    "placeholders": {}
+  },
+  "mailNext": "Next check",
+  "@mailNext": {
+    "description": "mail.next",
+    "placeholders": {}
+  },
+  "mailPending": "Pending",
+  "@mailPending": {
+    "description": "mail.pending",
+    "placeholders": {}
+  },
+  "mailRunning": "In progress",
+  "@mailRunning": {
+    "description": "mail.running",
+    "placeholders": {}
+  },
+  "mailDone": "Completed, unseen",
+  "@mailDone": {
+    "description": "mail.done",
+    "placeholders": {}
+  },
+  "mailRead": "Viewed",
+  "@mailRead": {
+    "description": "mail.read",
+    "placeholders": {}
+  },
+  "mailMark": "Mark as viewed",
+  "@mailMark": {
+    "description": "mail.mark",
+    "placeholders": {}
+  },
+  "mailDelivered": "Delivered",
+  "@mailDelivered": {
+    "description": "mail.delivered",
+    "placeholders": {}
+  },
+  "mailReplied": "Replied",
+  "@mailReplied": {
+    "description": "mail.replied",
+    "placeholders": {}
+  },
+  "mailSupplement": "Additional reply",
+  "@mailSupplement": {
+    "description": "mail.supplement",
+    "placeholders": {}
+  },
+  "mailSave": "Save draft",
+  "@mailSave": {
+    "description": "mail.save",
+    "placeholders": {}
+  },
+  "mailDiscard": "Discard",
+  "@mailDiscard": {
+    "description": "mail.discard",
+    "placeholders": {}
+  },
+  "mailSaved": "Draft saved",
+  "@mailSaved": {
+    "description": "mail.saved",
+    "placeholders": {}
+  },
+  "mailSelect": "Select a message",
+  "@mailSelect": {
+    "description": "mail.select",
+    "placeholders": {}
+  },
+  "mailEmptyInbox": "No incoming mail yet",
+  "@mailEmptyInbox": {
+    "description": "mail.emptyInbox",
+    "placeholders": {}
+  },
+  "mailEmptySent": "No sent messages yet",
+  "@mailEmptySent": {
+    "description": "mail.emptySent",
+    "placeholders": {}
+  },
+  "mailEmptyDrafts": "No drafts",
+  "@mailEmptyDrafts": {
+    "description": "mail.emptyDrafts",
+    "placeholders": {}
+  },
+  "mailEmptyArchived": "No archived messages",
+  "@mailEmptyArchived": {
+    "description": "mail.emptyArchived",
+    "placeholders": {}
+  },
+  "mailNoMatch": "No matching messages",
+  "@mailNoMatch": {
+    "description": "mail.noMatch",
+    "placeholders": {}
+  },
+  "mailReadFailed": "Cannot load this mailbox.",
+  "@mailReadFailed": {
+    "description": "mail.readFailed",
+    "placeholders": {}
+  },
+  "mailWriteFailed": "Could not save the change. Your text is here. Try again.",
+  "@mailWriteFailed": {
+    "description": "mail.writeFailed",
+    "placeholders": {}
+  },
+  "mailRetry": "Retry",
+  "@mailRetry": {
+    "description": "mail.retry",
+    "placeholders": {}
+  },
+  "mailBack": "Back to list",
+  "@mailBack": {
+    "description": "mail.back",
+    "placeholders": {}
+  },
+  "mailOpenTask": "View task",
+  "@mailOpenTask": {
+    "description": "mail.openTask",
+    "placeholders": {}
+  },
+  "mailReturn": "Back to email",
+  "@mailReturn": {
+    "description": "mail.return",
+    "placeholders": {}
+  },
+  "mailTask": "Mail task",
+  "@mailTask": {
+    "description": "mail.task",
+    "placeholders": {}
+  },
+  "mailTaskFrom": "From {name}",
+  "@mailTaskFrom": {
+    "description": "mail.taskFrom",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailMerged": "{n} requests grouped",
+  "@mailMerged": {
+    "description": "mail.merged",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "mailKept": "Kept",
+  "@mailKept": {
+    "description": "mail.kept",
+    "placeholders": {}
+  },
+  "mailHide": "Hide now",
+  "@mailHide": {
+    "description": "mail.hide",
+    "placeholders": {}
+  },
+  "mailCancelHide": "Stop the countdown and keep this task",
+  "@mailCancelHide": {
+    "description": "mail.cancelHide",
+    "placeholders": {}
+  },
+  "mailRemaining": "Hides in {name}",
+  "@mailRemaining": {
+    "description": "mail.remaining",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailGone": "The original task is unavailable. You can still read the message.",
+  "@mailGone": {
+    "description": "mail.gone",
+    "placeholders": {}
+  },
+  "mailPublished": "Result sent to {name}",
+  "@mailPublished": {
+    "description": "mail.published",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailOther": "Other groups",
+  "@mailOther": {
+    "description": "mail.other",
+    "placeholders": {}
+  },
+  "mailMention": "Group mail · Replies are added to this task",
+  "@mailMention": {
+    "description": "mail.mention",
+    "placeholders": {}
+  },
+  "mailCancel": "Cancel group mail",
+  "@mailCancel": {
+    "description": "mail.cancel",
+    "placeholders": {}
+  },
+  "mailHint": "Write to {name}…",
+  "@mailHint": {
+    "description": "mail.hint",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mailContext": "Added to task context",
+  "@mailContext": {
+    "description": "mail.context",
+    "placeholders": {}
+  },
+  "mailViewReply": "View reply",
+  "@mailViewReply": {
+    "description": "mail.viewReply",
+    "placeholders": {}
+  },
+  "mailResponses": "Group mail · {n} replies",
+  "@mailResponses": {
+    "description": "mail.responses",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "mailInChat": "Group mail",
+  "@mailInChat": {
+    "description": "mail.inChat",
+    "placeholders": {}
+  },
+  "mailDependency": "Waiting for a prerequisite. Joi will check again next time.",
+  "@mailDependency": {
+    "description": "mail.dependency",
+    "placeholders": {}
+  },
+  "mailConflict": "Another task may conflict. Joi will check again next time.",
+  "@mailConflict": {
+    "description": "mail.conflict",
+    "placeholders": {}
+  },
+  "mailPlanning": "Could not plan this batch. Joi will retry at the next check.",
+  "@mailPlanning": {
+    "description": "mail.planning",
+    "placeholders": {}
+  },
+  "mailModel": "No model available. Connect one for the next check.",
+  "@mailModel": {
+    "description": "mail.model",
+    "placeholders": {}
+  },
+  "mailMembers": "Invite an available agent to this group.",
+  "@mailMembers": {
+    "description": "mail.members",
+    "placeholders": {}
+  },
+  "mailMissing": "The original group is gone and cannot receive tasks.",
+  "@mailMissing": {
+    "description": "mail.missing",
+    "placeholders": {}
+  },
+  "mailDispatch": "Could not create the task. Dispatch will retry.",
+  "@mailDispatch": {
+    "description": "mail.dispatch",
+    "placeholders": {}
+  },
+  "mailDelivery": "Delivery failed. The result has been saved.",
+  "@mailDelivery": {
+    "description": "mail.delivery",
+    "placeholders": {}
+  },
+  "mailRetryDelivery": "Retry delivery",
+  "@mailRetryDelivery": {
+    "description": "mail.retryDelivery",
+    "placeholders": {}
+  },
+  "mailShowArchive": "View archive",
+  "@mailShowArchive": {
+    "description": "mail.showArchive",
+    "placeholders": {}
+  },
+  "mailConnect": "Connect a model",
+  "@mailConnect": {
+    "description": "mail.connect",
+    "placeholders": {}
+  },
+  "mailChoose": "More than one match. Choose a recipient from the list.",
+  "@mailChoose": {
+    "description": "mail.choose",
+    "placeholders": {}
+  },
+  "mailArchivedReason": "This group is archived. Restore it for the next check.",
+  "@mailArchivedReason": {
+    "description": "mail.archivedReason",
+    "placeholders": {}
+  },
+  "mailPendingContext": "The first task will include this reply",
+  "@mailPendingContext": {
+    "description": "mail.pendingContext",
+    "placeholders": {}
   },
   "mobileHomeSyncFailedRetrying": "Home sync failed. Retrying automatically; pull down to retry now.",
   "@mobileHomeSyncFailedRetrying": {

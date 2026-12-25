@@ -1,4 +1,5 @@
 import type { ChatDispatch } from "../../application/ports/desktop-chat.js";
+import { adoptGroupMail, linkMailTask } from "./sqlite-mailbox-commands.js";
 import {existing as chatReceipt,insertReceipt,receiptConflict} from "./sqlite-chat-receipts.js";
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
@@ -505,13 +506,17 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
         record.inputId, record.idempotencyKey, record.body, record.status, record.workbenchId ?? null, record.automationRoutineId ?? null, record.createdAt, record.updatedAt,
       );
       if (record.automationRoutineId === undefined) appendGoalRequirementSource(connection, record.inputId, record.body);
-      bindFiles(connection,record.inputId,record.attachmentIds);
+      bindFiles(connection,record.inputId,record.attachmentIds,null,dispatch?.mailJobId);
       if(dispatch){
         for(const sibling of dispatch.siblings??[]){
           connection.prepare(`INSERT INTO joi_inbox_messages
             (input_id,idempotency_key,body,status,workbench_id,created_at,updated_at) VALUES(?,?,?,'PENDING',?,?,?)`)
             .run(sibling.goalId,"delivery:"+sibling.goalId,sibling.body,record.workbenchId??null,record.createdAt,record.updatedAt);
           appendGoalRequirementSource(connection,sibling.goalId,sibling.body);
+        }
+        if (record.workbenchId) {
+          if (dispatch.mailJobId) linkMailTask(connection,dispatch.mailJobId,record.inputId,record.workbenchId);
+          else adoptGroupMail(connection,record.workbenchId,record.inputId);
         }
         insertReceipt(connection,dispatch.command,{...dispatch.message,kind:"dispatched",goalId:record.inputId},dispatch.siblings);
       }

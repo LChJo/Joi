@@ -1,0 +1,448 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { BotConnection, BoundBot, FeishuDelivery, FeishuTransport } from "../../application/ports/feishu.js";
+import { DomainError } from "../../domain/errors.js";
+import { managedProfile } from "./lark-process.js";
+
+export interface CliRunner {
+  interact(args: string[], signal: AbortSignal, line: (text: string) => void): Promise<void>;
+  run(args: string[], input?: string, signal?: AbortSignal): Promise<unknown>;
+  listen(args: string[], handlers: { ready: () => void; event: (value: unknown) => void; exit: () => void }): () => void;
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : {};
+}
+function string(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+function result(value: unknown) {
+  const data = record(value);
+  if (data.ok === false || (typeof data.code === "number" && data.code !== 0)) throw new Error("lark_request_rejected");
+  return record(data.data ?? data);
+}
+const invalid = () => new DomainError("letter_profile_missing", "Check the approved lark-cli profile and bot permissions.");
+const commands = (profile: string, args: string[]) => ["--profile", profile, ...args, "--as", "bot"];
+const messagesPath = "/open-apis/im/v1/messages";
+const uuidWindowMs = 60 * 60 * 1000;
+const messagePath = (id: string) => {
+  if (!/^om_[\w-]+$/u.test(id)) throw new Error("lark_message_invalid");
+  return messagesPath + "/" + id;
+};
+const labels = {
+  queued: "已送达",
+  processing: "处理中",
+  waiting: "等待处理",
+  replied: "已回信",
+  failed: "未完成",
+  empty: "请补充内容",
+  unavailable: "收件群不可用",
+};
+const plain = (content: string) => ({ tag: "plain_text", content });
+const detail = (text: string) => ({ tag: "div", text: plain(text) });
+
+function deliveryText(item: FeishuDelivery) {
+  switch (item.state) {
+    case "unavailable":
+      return "收件群已不可用，消息未投递。请联系设备主人更新绑定后重新发送。";
+    case "empty":
+      return "请补充消息内容后重新发送。";
+    case "replied":
+      return item.reply?.trim() ? item.reply : "回信暂无正文。";
+    case "failed":
+      return item.reply?.trim() ? item.reply : labels.failed;
+    default:
+      return labels[item.state];
+  }
+}
+
+// Split the rendered text on code point boundaries. Envelope and navigation bytes also count.
+function pages(text: string, available: number) {
+  const parts: string[] = [];
+  let part = "",
+    bytes = 0;
+  for (const ch of text) {
+    const size = Buffer.byteLength(JSON.stringify(ch)) - 2;
+    if (bytes + size > available && part) {
+      parts.push(part);
+      part = "";
+      bytes = 0;
+    }
+    part += ch;
+    bytes += size;
+  }
+  parts.push(part);
+  return parts;
+}
+
+function card(item: FeishuDelivery) {
+  const done = item.state === "replied";
+  const button = (text: string, action: string, page?: number) => ({
+    tag: "button",
+    text: plain(text),
+    type: "primary_filled",
+    width: "fill",
+    behaviors: [{ type: "callback", value: { action, nonce: item.nonce, ...(page !== undefined ? { page } : {}) } }],
+  });
+  const elements: unknown[] = [];
+  if (item.state === "failed") elements.push(detail("未能完成本次处理，请联系设备主人。"));
+  if (item.state === "processing" || item.state === "waiting") {
+    elements.push(detail(item.handler ? "由" + item.handler + "处理，Joi 回信" : "收件人 · " + item.recipient));
+  }
+  const footer = done
+    ? button(item.expanded ? "收起回信" : "查看回信", item.expanded ? "hide" : "show")
+    : button("刷新状态", "refresh");
+  const encode = () =>
+    JSON.stringify({
+      schema: "2.0",
+      config: { update_multi: true, width_mode: "default" },
+      header: done
+        ? undefined
+        : { template: item.state === "failed" ? "red" : "blue", title: plain(labels[item.state]) },
+      body: { elements: item.state === "failed" ? elements : [...elements, footer] },
+    });
+  if (done && item.expanded) {
+    const reply = deliveryText(item);
+    const nav = [
+      detail("999999999 / 999999999"),
+      button("上一页", "page", 999999999),
+      button("下一页", "page", 999999999),
+      detail(""),
+    ];
+    const room = 30000 - Buffer.byteLength(encode()) - Buffer.byteLength(JSON.stringify(nav));
+    const pieces = pages(reply, room);
+    const index = Math.min(item.page ?? 0, pieces.length - 1);
+    elements.push(detail(pieces[index] ?? ""));
+    if (pieces.length > 1) {
+      elements.push(detail(String(index + 1) + " / " + String(pieces.length)));
+      if (index > 0) elements.push(button("上一页", "page", index - 1));
+      if (index + 1 < pieces.length) elements.push(button("下一页", "page", index + 1));
+    }
+  }
+  return encode();
+}
+
+function authorizationLink(stage: "app" | "user", line: string) {
+  try {
+    let url: URL;
+    if (stage === "app") {
+      const link = /https:\/\/open\.feishu\.cn\/page\/cli\?[^\s]+/u.exec(line)?.[0];
+      if (!link) return;
+      url = new URL(link);
+      if (!url.searchParams.get("user_code")) return;
+    } else {
+      const data = record(JSON.parse(line) as unknown);
+      if (data.event !== "device_authorization") return;
+      url = new URL(string(data.verification_uri_complete));
+    }
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password ||
+      url.port ||
+      !["open.feishu.cn", "accounts.feishu.cn", "open.larksuite.com", "accounts.larksuite.com"].includes(url.hostname)
+    )
+      return;
+    if (["access_token", "refresh_token", "device_code", "app_secret"].some((field) => url.searchParams.has(field))) return;
+    return url.href;
+  } catch {
+    return;
+  }
+}
+
+export class LarkLetters implements FeishuTransport {
+  constructor(private readonly runner: CliRunner) {}
+
+  async authorize(signal: AbortSignal, progress: Parameters<FeishuTransport["authorize"]>[1]) {
+    const profile = "joi_web_" + randomUUID().replaceAll("-", "");
+    try {
+      for (const stage of ["app", "user"] as const) {
+        signal.throwIfAborted();
+        const args =
+          stage === "app"
+            ? ["config", "init", "--new", "--brand", "feishu", "--name", profile]
+            : ["--profile", profile, "auth", "login", "--scope", "contact:user.base:readonly", "--json"];
+        const step = { shown: false };
+        await this.runner.interact(args, signal, (line) => {
+          if (step.shown) return;
+          const url = authorizationLink(stage, line);
+          if (url) {
+            step.shown = true;
+            progress({ stage, url });
+          }
+        });
+        if (!step.shown) throw invalid();
+      }
+      signal.throwIfAborted();
+      progress({ stage: "checking", check: "identity" });
+      const user = result(
+        await this.runner.run(
+          ["--profile", profile, "api", "GET", "/open-apis/authen/v1/user_info", "--as", "user"],
+          undefined,
+          signal,
+        ),
+      );
+      const identity = string(user.name) || string(user.en_name);
+      const union = string(user.union_id);
+      const open = string(user.open_id);
+      if (!identity || (!union && !open)) throw invalid();
+      progress({ stage: "checking", check: "profile" });
+      const bot = await this.inspect(profile, () => progress({ stage: "checking", check: "bot" }));
+      signal.throwIfAborted();
+      const principal = createHash("sha256")
+        .update(JSON.stringify([string(user.tenant_key), union || [bot.app, open]]))
+        .digest("hex");
+      return { identity, principal, bot };
+    } catch {
+      this.release(profile);
+      throw invalid();
+    }
+  }
+
+  release(profile: string) {
+    if (!managedProfile(profile)) return;
+    void this.runner
+      .interact(["--profile", profile, "config", "remove"], AbortSignal.timeout(30000), () => undefined)
+      .catch(() => undefined);
+  }
+
+  async #profiles(profile?: string) {
+    const selector = profile && managedProfile(profile) ? ["--profile", profile] : [];
+    const raw = await this.runner.run([...selector, "profile", "list"]);
+    const list = Array.isArray(raw) ? raw : record(raw).data;
+    if (!Array.isArray(list)) throw invalid();
+    return list
+      .map((entry: unknown) => ({ name: string(record(entry).name), app: string(record(entry).appId) }))
+      .filter((item) => item.name && /^cli_[\w-]+$/u.test(item.app));
+  }
+  async profiles() {
+    return (await this.#profiles()).filter((p) => !managedProfile(p.name)).map((p) => p.name);
+  }
+  async #verify(bot: BoundBot) {
+    const match = await this.inspect(bot.profile);
+    if (match.app !== bot.app || match.openId !== bot.openId) throw invalid();
+  }
+  async inspect(profile: string, onBotCheck?: () => void) {
+    try {
+      const app = (await this.#profiles(profile)).find((p) => p.name === profile)?.app;
+      if (!app) throw invalid();
+      onBotCheck?.();
+      // The bot endpoint puts "bot" beside "code". CLI JSON output keeps only "data".
+      const info = await this.runner
+        .run(commands(profile, ["api", "GET", "/open-apis/bot/v3/info", "--format", "ndjson"]))
+        .then(result)
+        .catch(() => null);
+      let bot = record(info?.bot ?? info);
+      if (!/^ou_[\w-]+$/u.test(string(bot.open_id))) {
+        const appData = result(
+          await this.runner.run(
+            commands(profile, [
+              "api",
+              "GET",
+              "/open-apis/application/v6/applications/" + app,
+              "--params",
+              JSON.stringify({ lang: "zh_cn" }),
+            ]),
+          ),
+        );
+        const details = record(appData.app);
+        bot = { ...details, open_id: record(details.bot_info).open_id ?? details.open_id };
+      }
+      const openId = string(bot.open_id);
+      if (!/^ou_[\w-]+$/u.test(openId)) throw invalid();
+      return { profile, app, openId, name: string(bot.app_name) || string(bot.name) || "Bot" };
+    } catch {
+      throw invalid();
+    }
+  }
+
+  connect(bot: BoundBot, channel: BotConnection) {
+    const stop: (() => void)[] = [];
+    let closed = false,
+      im = false,
+      cardState: "waiting" | "ready" | "absent" = "waiting",
+      failed = false;
+    const status = () => {
+      if (closed) return;
+      channel.status(
+        failed ? "error" : !im || cardState === "waiting" ? "connecting" : cardState === "ready" ? "ready" : "text",
+      );
+    };
+    void this.inspect(bot.profile)
+      .then((info) => {
+        if (closed) return;
+        if (info.app !== bot.app || info.openId !== bot.openId) throw invalid();
+        for (const key of ["im.message.receive_v1", "card.action.trigger"]) {
+          const incoming = key === "im.message.receive_v1";
+          stop.push(
+            this.runner.listen(commands(bot.profile, ["event", "consume", key]), {
+              ready: () => {
+                if (incoming) im = true;
+                else cardState = "ready";
+                status();
+              },
+              exit: () => {
+                if (incoming) failed = true;
+                else cardState = "absent";
+                status();
+              },
+              event: (data) => {
+                if (closed || failed) return;
+                const event = record(data);
+                if (event.type === key) void channel.receive(event);
+              },
+            }),
+          );
+        }
+      })
+      .catch(() => {
+        failed = true;
+        status();
+      });
+    return () => {
+      closed = true;
+      for (const close of stop) close();
+    };
+  }
+
+  async mentions(bot: BoundBot, origin: string) {
+    await this.#verify(bot);
+    const data = result(await this.runner.run(commands(bot.profile, ["api", "GET", messagePath(origin)])));
+    const message = Array.isArray(data.items) ? record(data.items[0]) : {};
+    if (message.message_id !== origin || !Array.isArray(message.mentions)) return [];
+    return message.mentions.map((value: unknown) => {
+      const entry = record(value);
+      return { id: string(entry.id) || string(record(entry.id).open_id), key: string(entry.key), name: string(entry.name) };
+    });
+  }
+
+  async #recover(item: FeishuDelivery, signal: AbortSignal, textParts?: Map<string, string[]>) {
+    if (!item.attemptAt || !item.chat) return;
+    const at = Date.parse(item.attemptAt);
+    const params = {
+      container_id_type: "chat",
+      container_id: item.chat,
+      sort_type: "ByCreateTimeDesc",
+      start_time: String(Math.floor(at / 1000) - 1),
+    };
+    let cursor = "";
+    try {
+      do {
+        const page = result(
+          await this.runner.run(
+            commands(item.bot.profile, [
+              "api",
+              "GET",
+              messagesPath,
+              "--params",
+              JSON.stringify({ ...params, ...(cursor ? { page_token: cursor } : {}) }),
+            ]),
+            undefined,
+            signal,
+          ),
+        );
+        if (!Array.isArray(page.items)) throw new Error("lark_history_unavailable");
+        for (const entry of page.items) {
+          const m = record(entry);
+          const author = record(m.sender);
+          if (author.id !== item.bot.app && author.id !== item.bot.openId) continue;
+          if (m.chat_id && m.chat_id !== item.chat) continue;
+          const id = string(m.message_id);
+          if (!id || id === item.cardId) continue;
+          const original = m.parent_id === item.origin;
+          if (!original && (item.inThread || m.parent_id || m.thread_id)) continue;
+          const content = string(record(m.body).content);
+          if (!textParts) {
+            if (m.msg_type && m.msg_type !== "interactive") continue;
+            if (content.includes(item.nonce) || (original && item.receipt && content.includes(item.receipt))) return id;
+            continue;
+          }
+          // Identical acknowledgements can belong to different requests in the same chat.
+          if (!original || (m.msg_type && m.msg_type !== "text")) continue;
+          let text: string;
+          try {
+            text = string(record(JSON.parse(content) as unknown).text);
+          } catch {
+            continue;
+          }
+          if (
+            item.receipt &&
+            text.startsWith(item.subject + " · " + labels[item.state] + "\n") &&
+            text.endsWith("\n回执 · " + item.receipt)
+          ) return id;
+          textParts.get(JSON.stringify({ text }))?.push(id);
+        }
+        const next = page.has_more ? string(page.page_token) : "";
+        if (cursor && cursor === next) throw new Error("lark_history_unavailable");
+        cursor = next;
+      } while (cursor);
+    } catch (error) {
+      // Feishu de-duplicates a reply UUID for one hour. Beyond that, a missing receipt requires checking history.
+      if (signal.aborted || Date.now() - at >= uuidWindowMs) throw error;
+    }
+    return undefined;
+  }
+
+  async deliver(item: FeishuDelivery, signal: AbortSignal) {
+    const textOnly = item.textOnly || item.state === "empty" || item.state === "unavailable";
+    if (textOnly && item.cardId && item.state !== "replied" && item.state !== "failed") return item.cardId;
+    await this.#verify(item.bot);
+    signal.throwIfAborted();
+    const call = async (method: string, path: string, data: unknown) =>
+      result(
+        await this.runner.run(
+          commands(item.bot.profile, ["api", method, path, "--data", "-"]),
+          JSON.stringify(data),
+          signal,
+        ),
+      );
+    const finalText = textOnly && (item.state === "replied" || item.state === "failed");
+    if (!textOnly) {
+      const existing = item.cardId ?? (await this.#recover(item, signal));
+      if (existing) {
+        await call("PATCH", messagePath(existing), { content: card(item) });
+        return existing;
+      }
+    }
+    const uuid = finalText
+      ? createHash("sha256")
+          .update(item.nonce + ":result")
+          .digest("hex")
+          .slice(0, 32)
+      : item.nonce;
+    const contents = textOnly
+      ? pages(deliveryText(item), 150000 - Buffer.byteLength(JSON.stringify({ text: "" }))).map((part) =>
+          JSON.stringify({ text: part }),
+        )
+      : [card(item)];
+    // A text acknowledgement and a later reply are different posts. Reconcile each confirmed part separately.
+    const textParts = new Map<string, string[]>();
+    if (textOnly && item.attemptAt) {
+      for (const part of contents) textParts.set(part, []);
+      const existing = await this.#recover(item, signal, textParts);
+      if (existing) return existing;
+    }
+    let id = "";
+    for (const [i, content] of contents.entries()) {
+      const confirmed = textParts.get(content)?.pop();
+      if (confirmed) {
+        id = confirmed;
+        continue;
+      }
+      const response = await call("POST", messagePath(item.origin) + "/reply", {
+        msg_type: textOnly ? "text" : "interactive",
+        content,
+        reply_in_thread: item.inThread,
+        uuid:
+          i === 0
+            ? uuid
+            : createHash("sha256")
+                .update(uuid + ":" + String(i))
+                .digest("hex")
+                .slice(0, 32),
+      });
+      id = string(response.message_id);
+      if (!id) throw new Error("lark_receipt_unavailable");
+    }
+    return id;
+  }
+}

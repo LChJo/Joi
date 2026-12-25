@@ -27,6 +27,7 @@ import { coverageSynthesisSql } from "./sqlite-goal-result-synthesis.js";
 import { unresolvedWorkFailureSql, workRecoveryHighWaterSql } from "./sqlite-work-recovery-state.js";
 import { goalLifecycleDto, queryActiveGoalLifecycle } from "./sqlite-goal-lifecycle.js";
 import { interjectionProjection } from "./sqlite-goal-interjections.js";
+import { visibleMailGoal } from "./sqlite-mailbox-read.js";
 import { JOI_RUNNABLE_INPUT_SQL, joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { GOAL_UNSETTLED_TURN_SQL } from "./sqlite-goal-execution-guard.js";
 
@@ -293,30 +294,37 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
   readonly #artifactPreviews = new GoalArtifactPreviewCache();
   constructor(private readonly database: TransactionalDatabase) {}
 
+  #visibleGoal<T>(goalId: string, project: (db: DatabaseSync) => T): T | null {
+    return this.database.transaction(db => {
+      if (db.prepare("SELECT 1 FROM desktop_mail_jobs WHERE goal_id=? AND hidden=1").get(goalId)) return null;
+      return project(db);
+    });
+  }
+
   async loadGoalDetail(goalId: string, page: JoiGoalDetailPage): Promise<JoiGoalDetailDto | null> {
     const normalized = goalDetailPage(page);
-    return this.database.transaction((connection) => queryJoiGoalDetail(connection, goalId, normalized));
+    return this.#visibleGoal(goalId,connection => queryJoiGoalDetail(connection, goalId, normalized));
   }
 
   async listGoalTurns(goalId: string, page: JoiGoalTurnPage = {}): Promise<JoiGoalTurnPageDto | null> {
-    return this.database.transaction(connection => queryJoiGoalTurns(connection,goalId,page));
+    return this.#visibleGoal(goalId,connection => queryJoiGoalTurns(connection,goalId,page));
   }
 
   async listGoalResults(goalId: string, page: GoalResultPage = {}): Promise<GoalResultPageDto | null> {
-    return this.database.transaction(connection => queryGoalResults(connection, goalId, page));
+    return this.#visibleGoal(goalId,connection => queryGoalResults(connection, goalId, page));
   }
 
   async getGoalResult(goalId: string, resultId: string): Promise<GoalResultDto | null> {
-    return this.database.transaction(connection => queryGoalResult(connection, goalId, resultId));
+    return this.#visibleGoal(goalId,connection => queryGoalResult(connection, goalId, resultId));
   }
 
   async listGoalArtifacts(goalId: string, page: GoalArtifactPage = {}): Promise<GoalArtifactPageDto | null> {
-    return this.database.transaction(connection => queryGoalArtifacts(connection, goalId, page));
+    return this.#visibleGoal(goalId,connection => queryGoalArtifacts(connection, goalId, page));
   }
 
   async load(now: Date): Promise<JoiHomeFeedDto> {
     return this.database.transaction((connection) => {
-      const rows = connection.prepare(`SELECT i.input_id, COALESCE(i.automation_goal_title, i.body) AS display_title, i.status AS inbox_status, i.archived_at, i.clarification_reason_code, i.clarification_prompt,
+      const rows = connection.prepare(`SELECT i.input_id, COALESCE(i.automation_goal_title, (SELECT title FROM desktop_mail_jobs WHERE goal_id=i.input_id), i.body) AS display_title, i.status AS inbox_status, i.archived_at, i.clarification_reason_code, i.clarification_prompt,
         gate.status AS gate_status, gate.question_id, gate.question_version,
         (SELECT a.created_at FROM joi_user_action_requests a WHERE a.input_id=i.input_id
           AND a.kind='GOAL_CONTINUATION' AND a.status='OPEN' AND ${AUTO_CONTINUATION_GATE_SQL}
@@ -425,7 +433,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
               AND resume.status = 'CONSUMED' AND resume.canceled_at IS NULL AND resume.failed_at IS NULL
           ))
           ORDER BY completion.completed_at DESC, completion.input_id DESC LIMIT 1)
-        WHERE i.dismissed_at IS NULL AND ${joiUserGoalRootSql("i")}
+        WHERE i.dismissed_at IS NULL AND ${joiUserGoalRootSql("i")} AND ${visibleMailGoal("i")}
           AND NOT (i.workbench_id IS NULL AND i.status = 'CLARIFICATION_REQUIRED')
         GROUP BY i.input_id ORDER BY COALESCE(i.last_opened_at, i.created_at) DESC, i.input_id DESC`).all() as Row[];
       const harnessByGoal = new Map(queryHarnessGoalProjections(connection).map((projection) => [projection.goalInputId, projection]));
@@ -449,6 +457,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         const terminalStatus = ["COMPLETED", "COMPLETED_WITH_GAPS", "FAILED", "CANCELED"].includes(status);
         const historicalFailure = historicalStoppedGoal(row) || stoppedRequirements(row);
         const synthesisFailure = stoppedSynthesis(row, harnessProjection?.mapStatus === "ACTIVE");
+        const failedAt = synthesisFailure ? row.synthesis_failed_at ?? row.synthesis_turn_failed_at : row.failed_at;
         const failureCode = synthesisFailure ? row.synthesis_failure_reason_code ?? row.synthesis_turn_failure_reason_code : row.failure_reason_code;
         const failureCount = synthesisFailure ? row.synthesis_failure_count ?? row.synthesis_turn_failure_count : row.failure_count;
         const stall = !synthesisFailure && (failureCode === "joi_turn_aborted" || failureCode === "main_turn_data_stalled")
@@ -511,7 +520,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
               ? { completedAt: row.turn_completed_at }
               : {}),
           title: title === "" ? "未命名目标" : title,
-          updatedAt: text(row, "projection_updated_at"),
+          updatedAt: status === "FAILED" && typeof failedAt === "string" ? failedAt : text(row, "projection_updated_at"),
           work: {
             executing: number(row, "running_count"),
             resourceWaiting: number(row, "arranged_count") + number(row, "write_queued_count"),
@@ -548,7 +557,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         FROM joi_turns t JOIN joi_inbox_messages i ON i.input_id = t.input_id
         JOIN joi_inbox_messages goal ON goal.input_id = COALESCE(i.goal_input_id, i.input_id)
         LEFT JOIN joi_main_turn_supervision s ON s.turn_id=t.turn_id
-        WHERE ${joiUserGoalRootSql("goal")}
+        WHERE ${joiUserGoalRootSql("goal")} AND ${visibleMailGoal("goal")}
           AND i.canceled_at IS NULL AND goal.canceled_at IS NULL
           AND (${GOAL_UNSETTLED_TURN_SQL}
             OR (t.status='PENDING' AND ${JOI_RUNNABLE_INPUT_SQL})
@@ -558,7 +567,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
           FROM joi_inbox_messages i
           JOIN joi_inbox_messages goal ON goal.input_id = COALESCE(i.goal_input_id, i.input_id)
          WHERE ${JOI_RUNNABLE_INPUT_SQL}
-           AND ${joiUserGoalRootSql("goal")}
+           AND ${joiUserGoalRootSql("goal")} AND ${visibleMailGoal("goal")}
            AND i.canceled_at IS NULL AND goal.canceled_at IS NULL
            AND i.dismissed_at IS NULL AND goal.dismissed_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM joi_turns t WHERE t.input_id = i.input_id

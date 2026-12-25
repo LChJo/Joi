@@ -1,6 +1,9 @@
 import { resolveGroupDirectory } from "../../src/main/infrastructure/workspace/group-directory.js";
 import { mkdir, rmdir } from "node:fs/promises";
 import { join } from "node:path";
+import { MailboxService } from "../../src/main/application/joi/mailbox-service.js";
+import { JoiAttachmentService } from "../../src/main/infrastructure/artifacts/joi-attachment-service.js";
+import { SqliteMailbox } from "../../src/main/infrastructure/persistence/sqlite-mailbox.js";
 import { DesktopChatService } from "../../src/main/application/joi/desktop-chat-service.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
 import { JoiTurnProgress } from "../../src/main/application/joi/joi-turn-progress.js";
@@ -33,8 +36,11 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
     await new Promise(resolve => setTimeout(resolve, 1050));
     return desktopChat.read();
   });
+  const joiAttachments = new JoiAttachmentService({ database, clock, ids, rootDirectory: join(fixture.root, "artifacts") });
   const listeners = await startRuntimeListeners({ handler: createApiHandler({
-    ...fixture, desktopChat, joiTurnProgress: progress, directoryPicker: picker, runtimeDiagnostics: { emit },
+    ...fixture, desktopChat, joiAttachments, joiTurnProgress: progress,
+    mailbox: new MailboxService({ clock, ids, inbox, store: new SqliteMailbox(database), planner: { plan: () => Promise.resolve([]) } }),
+    directoryPicker: picker, runtimeDiagnostics: { emit },
     desktopOverview: { loadDesktopChat, invalidateDesktopChat },
   }), loopbackPort: 0 });
   try {
@@ -108,6 +114,30 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
     const group = (await creation.json()) as ChatMessage;
     expect(group.kind).toBe("created");
     const workbenchId = group.workbenchId;
+    const mailbox = url + "/desktop-mail";
+    const save = (body: object) => fetch(mailbox, { method: "POST", headers, body: JSON.stringify(body) });
+    const upload = await joiAttachments.upload({ filename: "brief.txt", mimeType: "text/plain", bytes: Buffer.from("brief") });
+    const letter = { id: "letter1", attachmentIds: [upload.attachmentId], from: "joi", to: workbenchId, subject: "Cover", body: "Please create a cover" };
+    expect((await fetch(mailbox + "?owner=joi")).ok).toBe(false);
+    expect((await fetch(mailbox + "?owner=joi", { headers })).status).toBe(200);
+    expect((await save({ ...letter, action: "draft", to: "" })).status).toBe(204);
+    expect(await (await fetch(mailbox + "?owner=joi", { headers })).json()).toMatchObject({
+      drafts: [{ attachments: [{ filename: "brief.txt", size: 5 }] }],
+    });
+    const download = mailbox + "/letter1/attachments/0";
+    expect((await fetch(download, { headers })).status).toBe(404);
+    expect((await save({ ...letter, action: "send", origin: { goalId: 42 } })).ok).toBe(false);
+    expect((await save({ ...letter, action: "send", to: "no-such-group" })).ok).toBe(false);
+    expect((await save({ ...letter, action: "send" })).status).toBe(204);
+    expect((await save({ ...letter, action: "send" })).status).toBe(204);
+    expect(await (await fetch(mailbox + "?owner=" + String(workbenchId), { headers })).json()).toMatchObject({
+      letters: [{ id: letter.id, subject: letter.subject, body: letter.body, from: letter.from, to: letter.to,
+        phase: "pending", attachments: [{ filename: "brief.txt", size: 5 }] }],
+    });
+    expect((await fetch(download)).status).toBe(401);
+    expect(await (await fetch(download, { headers })).text()).toBe("brief");
+    expect((await save({ action: "archive", id: "letter1", owner: workbenchId, archived: true })).status).toBe(204);
+    expect((await save({ action: "classify_mail", id: "letter1", owner: workbenchId })).status).toBe(400);
     const task = (await (await post({ intent: "TASK", workbenchId, text: "Prepare a draft" }, "draft")).json()) as ChatMessage;
     expect(task.goalId).toBeTruthy();
     const detail = (await (

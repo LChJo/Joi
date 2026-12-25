@@ -43,11 +43,14 @@ export interface ChatRecord {
 }
 
 export interface ChatDispatch {
+  mailJobId?: string;
   command: ChatCommand;
   message: Omit<ChatMessage, "kind" | "goalId">;
   siblings?: { goalId: string; body: string; title?: string }[];
 }
 export interface GroupContext {
+  mailReplies?: { id: string; from: string; body: string; round: number }[];
+  mailRequest?: { from: string; count: number; external?: boolean };
   sharedRequest?: string;
   members: { partnerId: string; name: string; role: string; status: string }[];
   selectedPartnerId?: string;

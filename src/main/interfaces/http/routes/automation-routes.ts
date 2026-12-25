@@ -38,6 +38,7 @@ function target(body: Record<string, unknown>): AutomationTarget | undefined {
   }
   const record = value as Record<string, unknown>;
   if (record.kind === "NEW_GOAL") return { kind: "NEW_GOAL" };
+  if (record.kind === "DEFAULT_CONTINUATION" && record.goalId === undefined) return { kind: "DEFAULT_CONTINUATION" };
   if (record.kind === "GOAL_CONTINUATION" && typeof record.goalId === "string" && record.goalId.trim() !== "") {
     return { kind: "GOAL_CONTINUATION", goalId: record.goalId.trim() };
   }

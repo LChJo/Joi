@@ -24,6 +24,7 @@ export interface RuntimeDesktopCapabilities {
   vault: CredentialVault;
   getLaunchAtLogin(): boolean | Promise<boolean>;
   setLaunchAtLogin(enabled: boolean): void | Promise<void>;
+  copyLetterKey?: (encrypted: Uint8Array) => Promise<void>;
   directoryPicker(): Promise<string | null>;
   artifactOpen(input: { mode: string; targetPath: string }): Promise<void>;
   transcodeBitmap(input: BitmapTranscodeInput): Promise<BitmapTranscodeResult | undefined>;

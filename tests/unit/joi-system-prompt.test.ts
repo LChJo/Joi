@@ -9,6 +9,15 @@ const base = {
 };
 
 describe("joi system prompt", () => {
+  it("J34 provides normal group context and approval rules during external mail execution",()=>{
+    const prompt=buildJoiSystemPrompt({...base, externalMail:true,
+      workspace:{displayName:"PRIVATE_LOCATION",kind:"BOUND",status:"READY"}});
+    expect(prompt).toContain("external mail");
+    expect(prompt).toContain("TASK_SENTINEL");
+    for(const item of ["PRIVATE_LOCATION","digital-life","PERSONA_SENTINEL","SCOPE_SENTINEL","group history","workbench_read_history","approvals"])expect(prompt).toContain(item);
+    expect(prompt).not.toContain("only this request and public sources");
+  });
+
   it("prioritizes delegation when the current scope, evidence and members are already known", () => {
     const prompt = buildJoiSystemPrompt(base);
     expect(prompt).toContain("Dispatch before inspecting files or running shell commands");

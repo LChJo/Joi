@@ -25,7 +25,7 @@ function mockApi() {
   const api = new DigitalLifeApi("");
   const listAutomations = vi.spyOn(api, "listAutomations").mockResolvedValue({ items: [routine] });
   vi.spyOn(api, "listWorkbenches").mockResolvedValue({ items: [{ name: "产品工作", scopeSummary: "scope", updatedAt: routine.createdAt, workbenchId: "workbench_1" }] });
-  vi.spyOn(api, "listPartners").mockResolvedValue({ items: [{
+  const listPartners = vi.spyOn(api, "listPartners").mockResolvedValue({ items: [{
     capabilities: [], createdBy: "user", displayName: "研究搭档", engine: "pi-core", inFlightCount: 0, kind: "a2a", knowledgeDocCount: 0,
     lifecyclePolicy: "DRAIN", partnerId: "partner_1", partnerRevisionId: "revision_1", registryRevision: 1, skills: [], status: "ACTIVE", tools: [],
   }] });
@@ -46,7 +46,14 @@ function mockApi() {
   const revealAutomationPrompt = vi.spyOn(api, "revealAutomationPrompt").mockResolvedValue({ prompt: "秘密提示词" });
   const runAutomationNow = vi.spyOn(api, "runAutomationNow").mockResolvedValue(routine);
   const deleteAutomation = vi.spyOn(api, "deleteAutomation").mockResolvedValue(undefined);
-  return { api, createAutomation, deleteAutomation, listAutomations, previewAutomation, revealAutomationPrompt, runAutomationNow, updateAutomation };
+  return { api, createAutomation, deleteAutomation, listAutomations, listPartners, previewAutomation, revealAutomationPrompt, runAutomationNow, updateAutomation };
+}
+
+async function chooseExistingTask() {
+  await screen.findByRole("option", { name: "产品工作" });
+  fireEvent.change(screen.getByLabelText("群聊"), { target: { value: "workbench_1" } });
+  await screen.findByRole("option", { name: "持续研究登录方案" });
+  fireEvent.change(screen.getByLabelText("关联任务"), { target: { value: "goal-running" } });
 }
 
 function formOf(element: HTMLElement): HTMLFormElement {
@@ -68,6 +75,246 @@ function rowOf(element: HTMLElement): HTMLElement {
 }
 
 describe("AutomationPanel", () => {
+  it("AC-63 creates only a continuation from the schedules page, with an explicitly chosen goal", async () => {
+    const { api, createAutomation, revealAutomationPrompt, listAutomations } = mockApi();
+    listAutomations.mockResolvedValue({ items: [] });
+    render(<AutomationPanel api={api} groupList={[]} />);
+    await screen.findByText("还没有定时任务。");
+    expect(screen.queryByText(/每次新建任务/u)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    expect(screen.queryByLabelText("任务类型")).toBeNull();
+    expect(screen.queryByText("创建新任务")).toBeNull();
+    expect(screen.getByLabelText("群聊")).toHaveValue("");
+    expect(screen.getByLabelText("关联任务")).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("群聊"), { target: { value: "workbench_1" } });
+    expect(screen.getByLabelText("关联任务")).toHaveValue("");
+    expect(screen.getByLabelText("关联任务")).toBeRequired();
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "每周一跟进" } });
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "同步最新情况" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(createAutomation).not.toHaveBeenCalled();
+    await screen.findByRole("option", { name: "持续研究登录方案" });
+    fireEvent.change(screen.getByLabelText("关联任务"), { target: { value: "goal-running" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(createAutomation).toHaveBeenCalledOnce());
+    const payload = createAutomation.mock.calls[0]?.[0];
+    expect(payload?.target).toEqual({ kind: "GOAL_CONTINUATION", goalId: "goal-running" });
+    expect(payload).not.toHaveProperty("workbenchId");
+    expect(payload).not.toHaveProperty("preferredPartnerId");
+    expect(revealAutomationPrompt).not.toHaveBeenCalled();
+  });
+
+  it("AC-63 filters tasks by group, resets stale choices and offers 默认 only for an empty group", async () => {
+    const { api, createAutomation } = mockApi();
+    const groups = ["产品工作", "设计", "新群"].map((name, i) => ({
+      name, workbenchId: "workbench_" + String(i + 1), partnerIds: [], scopeSummary: "", updatedAt: routine.createdAt, archived: false,
+    }));
+    const [goal] = (await api.joiHomeFeed()).goals;
+    if (!goal) throw new Error("Expected a linked task");
+    render(<AutomationPanel api={api} groupList={groups} goalList={[goal, {
+      ...goal, goalId: "design", title: "整理封面", workbench: { name: "设计", workbenchId: "workbench_2" },
+    }]} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    const group = screen.getByLabelText("群聊");
+    const target = screen.getByLabelText("关联任务");
+    fireEvent.change(group, { target: { value: "workbench_1" } });
+    expect(within(target).getByRole("option", { name: goal.title })).toBeVisible();
+    expect(within(target).queryByRole("option", { name: "整理封面" })).toBeNull();
+    fireEvent.change(target, { target: { value: goal.goalId } });
+    fireEvent.change(group, { target: { value: "workbench_2" } });
+    expect(target).toHaveValue("");
+    expect(within(target).getByRole("option", { name: "整理封面" })).toBeVisible();
+    expect(within(target).queryByRole("option", { name: goal.title })).toBeNull();
+    expect(within(target).queryByRole("option", { name: "默认" })).toBeNull();
+    fireEvent.change(group, { target: { value: "workbench_3" } });
+    expect(target).toHaveDisplayValue("默认");
+    expect(screen.getByText(/首次运行时.*绑定/u)).toBeVisible();
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "跟进发布" } });
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "同步最新进展" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(createAutomation).toHaveBeenCalledOnce());
+    expect(createAutomation.mock.calls[0]?.[0]).toMatchObject({
+      workbenchId: "workbench_3", target: { kind: "DEFAULT_CONTINUATION" }, name: "跟进发布", prompt: "同步最新进展",
+    });
+  });
+
+  it("AC-63 distinguishes a delayed or failed task list from a confirmed empty group", async () => {
+    const { api, createAutomation } = mockApi();
+    const group = { workbenchId: "workbench_1", name: "产品工作", partnerIds: [], scopeSummary: "", updatedAt: routine.createdAt, archived: false };
+    const feed = await api.joiHomeFeed();
+    let fail!: () => void;
+    vi.spyOn(api, "joiHomeFeed").mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject(new Error("offline")); }))
+      .mockResolvedValueOnce(feed);
+    render(<AutomationPanel api={api} groupList={[group]} />);
+    await screen.findByText(routine.name);
+    fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
+    fireEvent.change(screen.getByLabelText("群聊"), { target: { value: group.workbenchId } });
+    expect(screen.getByLabelText("关联任务")).toBeDisabled();
+    expect(screen.queryByRole("option", { name: "默认" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "草稿" } });
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "保留指令" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    fail();
+    await screen.findByText("没能读取定时任务。");
+    expect(screen.queryByRole("option", { name: "默认" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    expect(createAutomation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    await screen.findByRole("option", { name: "持续研究登录方案" });
+    expect(screen.getByLabelText("名称")).toHaveValue("草稿");
+    expect(screen.getByLabelText("关联任务")).toHaveValue("");
+  });
+
+  it("AC-63 refreshes a default binding after its first manual run and keeps the open editor on that task", async () => {
+    const { api, listAutomations, runAutomationNow, updateAutomation } = mockApi();
+    const pending = { ...routine, target: { kind: "DEFAULT_CONTINUATION" as const }, runs: [] };
+    const bound = { ...pending, target: continuationRoutine.target };
+    const feed = await api.joiHomeFeed();
+    const reload = vi.spyOn(api, "joiHomeFeed").mockClear().mockResolvedValueOnce({ ...feed, goals: [] }).mockResolvedValueOnce(feed);
+    listAutomations.mockResolvedValueOnce({ items: [pending] }).mockResolvedValue({ items: [bound] });
+    runAutomationNow.mockResolvedValue(bound);
+    render(<AutomationPanel api={api} groupList={[]} />);
+    await screen.findByText(/首次运行时绑定/u);
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    await screen.findByDisplayValue("秘密提示词");
+    expect(screen.getByLabelText("关联任务")).toHaveDisplayValue("默认");
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "每周核对" } });
+    fireEvent.click(screen.getByText(pending.name));
+    fireEvent.click(screen.getByRole("button", { name: "立即执行" }));
+    await waitFor(() => expect(screen.getByLabelText("关联任务")).toHaveDisplayValue("持续研究登录方案"));
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText("名称")).toHaveValue("每周核对");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateAutomation).toHaveBeenCalledWith(routine.routineId, expect.objectContaining({ target: bound.target })));
+  });
+
+  it("AC-63 follows a scheduled first run while the editor is open without reloading unrelated groups", async () => {
+    const { api, listAutomations, revealAutomationPrompt } = mockApi();
+    const pending = { ...routine, target: { kind: "DEFAULT_CONTINUATION" as const }, runs: [] };
+    const group = { workbenchId: routine.workbenchId, name: "产品工作", partnerIds: [], scopeSummary: "", updatedAt: routine.createdAt, archived: false };
+    const task = { workbench: group, title: "早间核对", goalId: "new" };
+    const other = { workbench: { ...group, workbenchId: "elsewhere" }, title: "其他群的任务", goalId: "other" };
+    listAutomations.mockResolvedValueOnce({ items: [pending] }).mockResolvedValue({
+      items: [{ ...pending, target: { kind: "GOAL_CONTINUATION", goalId: task.goalId } }],
+    });
+    const view = render(<AutomationPanel api={api} groupList={[group]} goalList={[]} />);
+    await screen.findByText(/首次运行时绑定/u);
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    const field = await screen.findByDisplayValue("秘密提示词");
+    fireEvent.change(field, { target: { value: "保留编辑中的指令" } });
+    view.rerender(<AutomationPanel api={api} groupList={[group]} goalList={[other]} />);
+    expect(listAutomations).toHaveBeenCalledTimes(1);
+    view.rerender(<AutomationPanel api={api} groupList={[group]} goalList={[other, task]} />);
+    await waitFor(() => expect(screen.getByLabelText("关联任务")).toHaveDisplayValue(task.title));
+    expect(screen.getByLabelText("续聊指令")).toHaveValue("保留编辑中的指令");
+    expect(screen.getByText(/继续：早间核对/u)).toBeVisible();
+    view.rerender(<AutomationPanel api={api} groupList={[group]} goalList={[other, { ...task, title: "改名" }]} />);
+    expect(screen.getByLabelText("关联任务")).toHaveDisplayValue("改名");
+    expect(listAutomations).toHaveBeenCalledTimes(2);
+    expect(revealAutomationPrompt).toHaveBeenCalledOnce();
+  });
+
+  it("AC-63 keeps existing independent schedules editable through one action and preserves their mode", async () => {
+    const { api, listAutomations, updateAutomation, createAutomation, revealAutomationPrompt } = mockApi();
+    listAutomations.mockResolvedValue({ items: [{ ...routine, preferredPartnerId: "partner_1" }] });
+    render(<AutomationPanel api={api} groupList={[]} goalList={[]} />);
+    fireEvent.click(await screen.findByText(routine.name));
+    expect(screen.queryByRole("button", { name: "查看提示词" })).toBeNull();
+    expect(screen.getByRole("button", { name: "立即执行" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "暂停" })).toBeVisible();
+    expect(revealAutomationPrompt).not.toHaveBeenCalled();
+    expect(updateAutomation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    const field = await screen.findByDisplayValue("秘密提示词");
+    expect(field).toBe(screen.getByLabelText("提示词"));
+    expect(revealAutomationPrompt).toHaveBeenCalledExactlyOnceWith(routine.routineId);
+    expect(screen.queryByLabelText("任务类型")).toBeNull();
+    expect(screen.queryByLabelText("偏好搭档")).toBeNull();
+    expect(screen.getByLabelText("关联任务")).toHaveDisplayValue("未关联");
+    expect(screen.getByLabelText("关联任务")).toBeDisabled();
+    fireEvent.change(field, { target: { value: "修改后的提示词" } });
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateAutomation).toHaveBeenCalledOnce());
+    expect(updateAutomation.mock.calls[0]?.[0]).toBe(routine.routineId);
+    expect(updateAutomation.mock.calls[0]?.[1]).toMatchObject({
+      prompt: "修改后的提示词",
+    });
+    expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("target");
+    expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("preferredPartnerId");
+    expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("enabled");
+    expect(createAutomation).not.toHaveBeenCalled();
+    expect(screen.queryByDisplayValue("修改后的提示词")).toBeNull();
+  });
+
+  it("AC-63 links an unassigned schedule to a task tab without exposing an independent target", async () => {
+    const { api, listAutomations, updateAutomation } = mockApi();
+    listAutomations.mockResolvedValue({ items: [{ ...routine, runs: [], preferredPartnerId: "partner_1" }] });
+    const [goal] = (await api.joiHomeFeed()).goals;
+    if (!goal) throw new Error("Missing test goal");
+    render(<AutomationPanel api={api} groupList={[]} goalList={[goal]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    const prompt = await screen.findByDisplayValue("秘密提示词");
+    const task = screen.getByLabelText("关联任务");
+    expect(task).toBeEnabled();
+    expect(task).toHaveDisplayValue("未关联");
+    expect(screen.queryByLabelText("偏好搭档")).toBeNull();
+    expect(screen.queryByText(/新建任务|创建新任务/u)).toBeNull();
+    expect(within(task).getAllByRole("option").map(o => o.textContent)).toEqual([goal.title]);
+    fireEvent.change(prompt, { target: { value: "保留已编辑内容" } });
+    fireEvent.change(task, { target: { value: goal.goalId } });
+    expect(screen.getByLabelText("续聊指令")).toHaveValue("保留已编辑内容");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateAutomation).toHaveBeenCalledWith(routine.routineId, expect.objectContaining({
+      target: { kind: "GOAL_CONTINUATION", goalId: goal.goalId }, prompt: "保留已编辑内容",
+    })));
+    expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("preferredPartnerId");
+  });
+
+  it("AC-63 only binds an unassigned empty-group schedule on explicit default selection", async () => {
+    const { api, listAutomations, updateAutomation } = mockApi();
+    listAutomations.mockResolvedValue({ items: [{ ...routine, runs: [] }] });
+    render(<AutomationPanel api={api} groupList={[]} goalList={[]} />);
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
+    await screen.findByDisplayValue("秘密提示词");
+    const task = screen.getByLabelText("关联任务");
+    expect(task).toHaveDisplayValue("未关联");
+    const option = within(task).getByRole<HTMLOptionElement>("option", { name: "默认" });
+    fireEvent.change(task, { target: { value: option.value } });
+    expect(task).toHaveDisplayValue("默认");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateAutomation).toHaveBeenCalledWith(routine.routineId, expect.objectContaining({
+      target: { kind: "DEFAULT_CONTINUATION" }, workbenchId: routine.workbenchId,
+    })));
+  });
+
+  it("AC-63 discards stale prompt reads and retries in place without replacing other edits", async () => {
+    const { api, listAutomations, revealAutomationPrompt, updateAutomation } = mockApi();
+    listAutomations.mockResolvedValue({ items: [routine, continuationRoutine] });
+    let finish!: (data: { prompt: string }) => void;
+    revealAutomationPrompt.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }))
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ prompt: "本轮续聊" });
+    render(<AutomationPanel api={api} groupList={[]} />);
+    const editItem = (name: string) => fireEvent.click(within(rowOf(screen.getByText(name))).getByRole("button", { name: "编辑" }));
+    await screen.findByText(routine.name);
+    editItem(routine.name);
+    expect(screen.getByLabelText("提示词")).toBeDisabled();
+    editItem(continuationRoutine.name);
+    await screen.findByText("提示词未读取。");
+    fireEvent.change(screen.getByLabelText("名称"), { target: { value: "更新计划" } });
+    fireEvent.click(screen.getByRole("button", { name: "重试" }));
+    await screen.findByDisplayValue("本轮续聊");
+    await act(() => { finish({ prompt: "上一个计划的指令" }); return Promise.resolve(); });
+    expect(screen.getByLabelText("名称")).toHaveValue("更新计划");
+    expect(screen.getByLabelText("续聊指令")).toHaveValue("本轮续聊");
+    expect(screen.queryByDisplayValue("上一个计划的指令")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateAutomation).toHaveBeenCalledOnce());
+    expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("prompt");
+    expect(screen.queryByDisplayValue("本轮续聊")).toBeNull();
+  });
+
   it("J07 presents schedules as group rows and preserves the full actions in details",async()=>{
     const {api,runAutomationNow}=mockApi();
     render(<AutomationPanel api={api} groupList={[{workbenchId:"workbench_1",name:"产品工作",scopeSummary:"",partnerIds:["scenario_starter_lime"],updatedAt:routine.createdAt,archived:false}]}/>);
@@ -142,7 +389,8 @@ describe("AutomationPanel", () => {
     await screen.findByText(routine.name);
     fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "每周检查" } });
-    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "检查合成数据" } });
+    await chooseExistingTask();
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "检查合成数据" } });
     await screen.findByText(/Asia\/Shanghai/);
     fireEvent.click(screen.getByRole("radio", { name: "每周" }));
     fireEvent.click(screen.getByRole("button", { name: "清空星期" }));
@@ -172,7 +420,8 @@ describe("AutomationPanel", () => {
     await screen.findByText(routine.name);
     fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "月度检查" } });
-    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "合成检查" } });
+    await chooseExistingTask();
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "合成检查" } });
     fireEvent.click(screen.getByRole("button", { name: "添加时间" }));
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     expect(screen.getByText("此时间已添加，请修改。")).toBeInTheDocument();
@@ -216,7 +465,8 @@ describe("AutomationPanel", () => {
     await screen.findByText(routine.name);
     fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "保留草稿" } });
-    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "合成检查" } });
+    await chooseExistingTask();
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "合成检查" } });
     expect(await screen.findByText("暂时无法预览，请重试。")).toBeInTheDocument();
     fixture.previewAutomation.mockImplementationOnce(body => Promise.resolve({ calculatedAt: routine.createdAt, frequency: body.frequency, hostDate: "2026-12-07", timezone: "Asia/Shanghai", status: "EMPTY", occurrences: [] }));
     fireEvent.click(screen.getByRole("button", { name: "重试预览" }));
@@ -301,17 +551,18 @@ describe("AutomationPanel", () => {
     expect(editForm.compareDocumentPosition(within(pausedRow).getByText(paused.name)) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(within(activeRow).queryByLabelText("名称")).not.toBeInTheDocument();
 
-    fireEvent.click(within(pausedRow).getByRole("button", { name: "查看提示词" }));
+    expect(screen.queryByRole("button", { name: "查看提示词" })).toBeNull();
     await waitFor(() => expect(within(pausedRow).getByLabelText("提示词")).toHaveValue("秘密提示词"));
 
-    fireEvent.click(within(activeRow).getByRole("button", { name: "查看提示词" }));
-    expect(await within(activeRow).findByLabelText("续聊指令")).toHaveValue("秘密提示词");
+    fireEvent.click(within(activeRow).getByRole("button", { name: "编辑" }));
+    await waitFor(() => expect(within(activeRow).getByLabelText("续聊指令")).toHaveValue("秘密提示词"));
     expect(fixture.revealAutomationPrompt).toHaveBeenCalledWith(continuationRoutine.routineId);
     expect(within(pausedRow).queryByLabelText("名称")).not.toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "保存" })).toHaveLength(1);
+    fireEvent.change(within(activeRow).getByLabelText("续聊指令"), { target: { value: "新的续聊指令" } });
     fireEvent.change(within(activeRow).getByLabelText("名称"), { target: { value: "调整续聊" } });
     fireEvent.click(within(activeRow).getByRole("button", { name: "保存" }));
-    await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalledWith(continuationRoutine.routineId, expect.objectContaining({ name: "调整续聊", prompt: "秘密提示词" })));
+    await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalledWith(continuationRoutine.routineId, expect.objectContaining({ name: "调整续聊", prompt: "新的续聊指令" })));
     await waitFor(() => expect(screen.queryByRole("button", { name: "保存" })).not.toBeInTheDocument());
 
     fireEvent.click(within(pausedRow).getByRole("button", { name: "编辑" }));
@@ -333,12 +584,13 @@ describe("AutomationPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "新的任务" } });
-    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "每周检查" } });
+    await chooseExistingTask();
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "每周检查" } });
     fireEvent.submit(formOf(screen.getByRole("button", { name: "保存" })));
     await waitFor(() => expect(fixture.createAutomation).toHaveBeenCalledWith(expect.objectContaining({ name: "新的任务", prompt: "每周检查" })));
 
-    fireEvent.click(screen.getByRole("button", { name: "查看提示词" }));
-    const editor = await screen.findByLabelText("提示词");
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+    const editor = await screen.findByDisplayValue("秘密提示词");
     expect(editor).toHaveValue("秘密提示词");
     fireEvent.submit(formOf(editor));
     await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalled());
@@ -389,39 +641,38 @@ describe("AutomationPanel", () => {
     const hold = new Promise<void>(resolve => { release = resolve; });
     vi.spyOn(api, "joiHomeFeed").mockImplementation(async () => { await hold; return feed; });
     render(<AutomationPanel api={api} groupList={[]} initialGoalId="goal-running" />);
-    expect(screen.getByLabelText("任务类型")).toHaveValue("GOAL_CONTINUATION");
+    expect(screen.queryByLabelText("任务类型")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
     const name = screen.getByLabelText("名称");
     fireEvent.change(name, { target: { value: "新的排期" } });
     release();
     await act(async () => { await hold; });
     expect(screen.getByLabelText("名称")).toHaveValue("新的排期");
-    expect(screen.getByLabelText("任务类型")).toHaveValue("NEW_GOAL");
+    expect(screen.getByLabelText("群聊")).toHaveValue("workbench_1");
+    expect(screen.getByLabelText("关联任务")).toHaveDisplayValue("未关联");
   });
 
-  it("keeps the saved destination and partner while the desktop editor loads its choices", async () => {
-    const { api, listAutomations, updateAutomation } = mockApi();
-    listAutomations.mockResolvedValue({ items: [{ ...routine, preferredPartnerId: "partner_1" }] });
-    const partners = await api.listPartners();
+  it("preserves an unlinked schedule during slow lookups without requesting the directory of partners", async () => {
+    const { api, listAutomations, listPartners, updateAutomation } = mockApi();
+    listAutomations.mockResolvedValue({ items: [{ ...routine, runs: [], preferredPartnerId: "partner_1" }] });
     const groups = await api.listWorkbenches();
     let release!: () => void;
     const hold = new Promise<void>(resolve => { release = resolve; });
-    vi.spyOn(api, "listPartners").mockImplementation(async () => { await hold; return partners; });
     vi.spyOn(api, "listWorkbenches").mockImplementation(async () => { await hold; return {
       items: [{ workbenchId: "another", name: "另一个群", scopeSummary: "", updatedAt: routine.createdAt }, ...groups.items],
     }; });
     render(<AutomationPanel api={api} groupList={[]} />);
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
-    const editor = formOf(screen.getByRole("button", { name: "保存" }));
-    const pending = new FormData(editor);
+    expect(screen.getByLabelText("群聊")).toHaveValue("workbench_1");
+    expect(screen.getByLabelText("关联任务")).toHaveDisplayValue("未关联");
     release();
-    await screen.findByRole("option", { name: "研究搭档" });
-    expect(pending.get("workbenchId")).toBe("workbench_1");
-    expect(pending.get("preferredPartnerId")).toBe("partner_1");
-    fireEvent.submit(editor);
-    await waitFor(() => expect(updateAutomation).toHaveBeenCalledWith(routine.routineId, expect.objectContaining({
-      workbenchId: "workbench_1", preferredPartnerId: "partner_1",
-    })));
+    await screen.findByRole("option", { name: "另一个群" });
+    expect(listPartners).not.toHaveBeenCalled();
+    expect(screen.getByLabelText("群聊")).toHaveValue("workbench_1");
+    fireEvent.click(screen.getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateAutomation).toHaveBeenCalledOnce());
+    expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("target");
+    expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("preferredPartnerId");
   });
 
   it("acknowledges a successful desktop trigger without asking for the task history again", async () => {
@@ -458,7 +709,8 @@ describe("AutomationPanel", () => {
     fixture.listAutomations.mockRejectedValueOnce(new Error("offline"));
     fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "失败任务" } });
-    fireEvent.change(screen.getByLabelText("提示词"), { target: { value: "检查" } });
+    await chooseExistingTask();
+    fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "检查" } });
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() => expect(screen.getByText("定时任务未保存。")).toBeInTheDocument());
   });
@@ -467,7 +719,8 @@ describe("AutomationPanel", () => {
     const fixture = mockApi();
     render(<AutomationPanel api={fixture.api} initialGoalId="goal-running" />);
 
-    expect(await screen.findByLabelText("任务类型")).toHaveValue("GOAL_CONTINUATION");
+    await screen.findByRole("option", { name: "持续研究登录方案" });
+    expect(screen.getByLabelText("群聊")).toHaveValue("workbench_1");
     expect(screen.getByLabelText("关联任务")).toHaveValue("goal-running");
     expect(screen.getByText("运行中的任务会等到收官后再继续，错过的触发会合并一次。")).toBeInTheDocument();
     expect(screen.queryByLabelText("Workbench")).not.toBeInTheDocument();
@@ -487,18 +740,21 @@ describe("AutomationPanel", () => {
   it("edits an idle continuation target and locks a waiting target", async () => {
     const fixture = mockApi();
     fixture.listAutomations.mockResolvedValue({ items: [continuationRoutine] });
+    const feed = await fixture.api.joiHomeFeed();
+    const [goal] = feed.goals;
+    if (!goal) throw new Error("Expected a linked task");
+    vi.spyOn(fixture.api, "joiHomeFeed").mockResolvedValue({ ...feed, goals: [...feed.goals, { ...goal, goalId: "another", title: "另一项任务" }] });
     const view = render(<AutomationPanel api={fixture.api} />);
 
     expect(await screen.findByText("继续：持续研究登录方案", { exact: false })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "编辑" }));
-    expect(screen.getByLabelText("任务类型")).toHaveValue("GOAL_CONTINUATION");
+    expect(screen.queryByLabelText("任务类型")).toBeNull();
     expect(screen.getByLabelText("关联任务")).toHaveValue("goal-running");
-    fireEvent.change(screen.getByLabelText("任务类型"), { target: { value: "NEW_GOAL" } });
-    expect(screen.getByLabelText("Workbench")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("关联任务"), { target: { value: "another" } });
+    expect(screen.getByLabelText("群聊")).toHaveValue("workbench_1");
     fireEvent.submit(formOf(screen.getByRole("button", { name: "保存" })));
     await waitFor(() => expect(fixture.updateAutomation).toHaveBeenCalledWith("routine_continuation", expect.objectContaining({
-      target: { kind: "NEW_GOAL" },
-      workbenchId: "workbench_1",
+      target: { kind: "GOAL_CONTINUATION", goalId: "another" },
     })));
 
     view.unmount();
@@ -508,7 +764,7 @@ describe("AutomationPanel", () => {
     }] });
     render(<AutomationPanel api={fixture.api} />);
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
-    expect(screen.getByLabelText("任务类型")).toBeDisabled();
+    expect(screen.getByLabelText("群聊")).toBeDisabled();
     expect(screen.getByLabelText("关联任务")).toBeDisabled();
   });
 
@@ -521,8 +777,9 @@ describe("AutomationPanel", () => {
     }] });
     render(<AutomationPanel api={fixture.api} />);
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }));
-    expect(screen.getByLabelText("任务类型")).toBeDisabled();
+    expect(screen.getByLabelText("群聊")).toBeDisabled();
     expect(screen.getByLabelText("关联任务")).toBeDisabled();
+    await screen.findByDisplayValue("秘密提示词");
     fireEvent.change(screen.getByLabelText("名称"), { target: { value: "定期检查" } });
     fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: "继续核对最新证据" } });
     fireEvent.change(screen.getByLabelText("间隔小时"), { target: { value: "6" } });
@@ -546,7 +803,8 @@ describe("AutomationPanel", () => {
     const submitNew = async (kind: string, extra: (form: HTMLFormElement) => void = () => undefined) => {
       fireEvent.click(screen.getByRole("button", { name: "新建定时任务" }));
       fireEvent.change(screen.getByLabelText("名称"), { target: { value: `${kind} task` } });
-      fireEvent.change(screen.getByLabelText("提示词"), { target: { value: `${kind} prompt` } });
+      await chooseExistingTask();
+      fireEvent.change(screen.getByLabelText("续聊指令"), { target: { value: `${kind} prompt` } });
       await screen.findByText(/Asia\/Shanghai/);
       if (kind === "once") fireEvent.click(screen.getByRole("radio", { name: "单次执行" }));
       else {
@@ -570,7 +828,7 @@ describe("AutomationPanel", () => {
     });
 
     fixture.revealAutomationPrompt.mockRejectedValueOnce(new Error("denied"));
-    fireEvent.click(screen.getByRole("button", { name: "查看提示词" }));
+    fireEvent.click(screen.getByRole("button", { name: "编辑" }));
     await waitFor(() => expect(screen.getByText("提示词未读取。")).toBeInTheDocument());
     fixture.updateAutomation.mockRejectedValueOnce(new Error("offline"));
     fireEvent.click(screen.getByRole("button", { name: "暂停" }));

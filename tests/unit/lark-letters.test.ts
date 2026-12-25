@@ -1,0 +1,372 @@
+import { LarkLetters, type CliRunner } from "../../src/main/infrastructure/remote/lark-letters.js";
+import type { FeishuDelivery } from "../../src/main/application/ports/feishu.js";
+
+describe("J38–J40 lark-cli binding", () => {
+  const bot = {
+    id: "bot",
+    keyId: "key",
+    binding: "binding",
+    name: "Assistant",
+    app: "cli_one",
+    profile: "profile-A",
+    openId: "ou_one",
+    target: "joi",
+  };
+  const item: FeishuDelivery = {
+    bot,
+    nonce: "b53442be-b613-4b1e-9517-df50cc8a251a",
+    origin: "om_1",
+    inThread: true,
+    state: "queued",
+    subject: "Check weekly report",
+    recipient: "Joi",
+    version: 0,
+    expanded: false,
+    textOnly: false,
+  };
+  const run = vi.fn<CliRunner["run"]>();
+  const listen = vi.fn<CliRunner["listen"]>();
+  const interact = vi.fn<CliRunner["interact"]>();
+  const transport = new LarkLetters({ run, listen, interact });
+  const letter = { ...item, chat: "oc_chat", inThread: false, subject: "hi", receipt: "M-example" };
+  const lastMessage = () => {
+    const [args, data] = run.mock.calls.at(-1) ?? [];
+    if (!args || !data) throw Error("Missing Feishu message");
+    const payload = JSON.parse(data) as { content: string; uuid?: string };
+    return { args, payload, content: JSON.parse(payload.content) as unknown };
+  };
+  beforeEach(() => {
+    listen.mockReset().mockReturnValue(() => undefined);
+    run.mockReset().mockImplementation((args) => {
+      if (args.includes("list")) return Promise.resolve([{ name: bot.profile, appId: bot.app }]);
+      if (args.includes("/open-apis/bot/v3/info"))
+        return Promise.resolve({ ok: true, data: { bot: { open_id: bot.openId, app_name: bot.name } } });
+      return Promise.resolve({ ok: true, data: { message_id: "om_2" } });
+    });
+  });
+
+  it("J37 exposes only the two official verification URLs and pins subsequent commands to a fresh bot", async () => {
+    const notify = vi.fn<(state: unknown) => void>();
+    let profile = "";
+    interact.mockImplementation((args, signal, line) => {
+      signal.throwIfAborted();
+      if (args.includes("init")) {
+        profile = args[args.indexOf("--name") + 1] ?? "";
+        line("https://open.feishu.cn.evil.example/page/cli?user_code=no");
+        line("  https://open.feishu.cn/page/cli?user_code=abc&lpv=1");
+      } else {
+        expect(args).toContain(profile);
+        expect(args).not.toContain("--device-code");
+        line(
+          JSON.stringify({
+            event: "device_authorization",
+            verification_uri_complete: "https://accounts.feishu.cn/activate?user_code=xyz",
+            device_code: "private",
+          }),
+        );
+      }
+      return Promise.resolve();
+    });
+    run.mockImplementation((args) => {
+      expect(args).toContain(profile);
+      if (args.includes("list")) return Promise.resolve([{ name: profile, appId: "cli_demo" }]);
+      if (args.includes("/open-apis/authen/v1/user_info"))
+        return Promise.resolve({ data: { union_id: "on_one", tenant_key: "tenant", name: "Lin" } });
+      return Promise.resolve({ data: { bot: { open_id: "ou_demo", app_name: "Studio" } } });
+    });
+    const grant = await transport.authorize(new AbortController().signal, notify);
+    expect(grant).toMatchObject({ identity: "Lin", bot: { profile, name: "Studio" } });
+    expect(profile).toMatch(/^joi_web_/);
+    expect(notify.mock.calls.map((c) => c[0])).toEqual([
+      { stage: "app", url: "https://open.feishu.cn/page/cli?user_code=abc&lpv=1" },
+      { stage: "user", url: "https://accounts.feishu.cn/activate?user_code=xyz" },
+      { stage: "checking", check: "identity" },
+      { stage: "checking", check: "profile" },
+      { stage: "checking", check: "bot" },
+    ]);
+  });
+  it("J37 refuses untrusted authorization links and clears only the temporary web profile", async () => {
+    const notify = vi.fn();
+    interact.mockReset().mockImplementation((args, _signal, line) => {
+      if (args.includes("init")) line("https://open.feishu.cn/page/cli?user_code=test");
+      if (args.includes("login"))
+        line(
+          JSON.stringify({
+            event: "device_authorization",
+            verification_uri_complete: "https://accounts.feishu.cn.evil.example/login",
+          }),
+        );
+      return Promise.resolve();
+    });
+    await expect(transport.authorize(new AbortController().signal, notify)).rejects.toMatchObject({
+      code: "letter_profile_missing",
+    });
+    expect(notify).toHaveBeenCalledTimes(1);
+    const first = interact.mock.calls[0]?.[0];
+    expect(interact.mock.calls[2]?.[0]).toEqual(["--profile", first?.at(-1), "config", "remove"]);
+    transport.release("local");
+    expect(interact).toHaveBeenCalledTimes(3);
+  });
+  it("J37 reads the raw top-level bot without requiring application directory access", async () => {
+    run.mockImplementation(args => {
+      if (args.includes("list")) return Promise.resolve([{ name: bot.profile, appId: bot.app }]);
+      if (!args.includes("/open-apis/bot/v3/info")) return Promise.reject(new Error("permission denied"));
+      return Promise.resolve(args[args.indexOf("--format") + 1] === "ndjson"
+        ? { code: 0, bot: { open_id: bot.openId, app_name: bot.name } }
+        : { ok: true, data: {} });
+    });
+    expect(await transport.inspect(bot.profile)).toMatchObject({ openId: bot.openId, name: bot.name });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1]?.[0]).toEqual(expect.arrayContaining(["--profile", bot.profile, "--as", "bot"]));
+  });
+  it("J37 checks application metadata if the bot endpoint rejects a request or returns an invalid ID", async () => {
+    for (const response of [{ code: 999, bot: { open_id: "ou_ignore" } }, { bot: { open_id: "cli_app" } }]) {
+      run.mockResolvedValueOnce([{ name: bot.profile, appId: bot.app }])
+        .mockResolvedValueOnce(response)
+        .mockResolvedValueOnce({ data: { app: { app_name: bot.name, bot_info: { open_id: bot.openId } } } });
+      expect(await transport.inspect(bot.profile)).toMatchObject({ openId: bot.openId, name: bot.name });
+    }
+  });
+  it("pins both consumers to the selected profile, waits for readiness and tears down both subscriptions", async () => {
+    expect(await transport.profiles()).toEqual([bot.profile]);
+    expect(await transport.inspect(bot.profile)).toMatchObject({ app: bot.app, name: bot.name, openId: bot.openId });
+    const channel = { receive: vi.fn(), status: vi.fn() };
+    const stop = transport.connect(bot, channel);
+    await vi.waitFor(() => expect(listen).toHaveBeenCalledTimes(2));
+    for (const call of listen.mock.calls) {
+      expect(call[0]).toEqual(expect.arrayContaining(["--profile", bot.profile, "event", "consume", "--as", "bot"]));
+      call[1].ready();
+    }
+    expect(channel.status).toHaveBeenLastCalledWith("ready");
+    stop();
+    expect(run.mock.calls.flatMap((call) => call[0])).not.toContain("use");
+  });
+  it("J39 quotes the user's original message on both the compact acknowledgement and the final answer", async () => {
+    const signal = new AbortController().signal;
+    const message = { ...letter, textOnly: true };
+    const ack = await transport.deliver(message, signal);
+    const first = lastMessage();
+    expect(first.content).toEqual({ text: "已送达" });
+    const reply = "你好！👋\n\n第二行保留原样。";
+    await transport.deliver({ ...message, cardId: ack, state: "replied", reply }, signal);
+    const last = lastMessage();
+    expect(last.content).toEqual({ text: reply });
+    for (const { args, payload } of [first, last]) {
+      expect(args).toContain("/open-apis/im/v1/messages/om_1/reply");
+      expect(args).not.toContain("--params");
+      expect(payload).toMatchObject({ msg_type: "text", reply_in_thread: false });
+      expect(payload).not.toHaveProperty("receive_id");
+    }
+    expect(first.payload.uuid).toBe(item.nonce);
+    expect(last.payload.uuid).not.toBe(first.payload.uuid);
+  });
+  it("J39 keeps the original thread and useful failure notices without a receipt", async () => {
+    const signal = new AbortController().signal;
+    const message = { ...letter, textOnly: true, inThread: true };
+    await transport.deliver(message, signal);
+    expect(lastMessage().args).toContain("/open-apis/im/v1/messages/om_1/reply");
+    expect(lastMessage().payload).toMatchObject({ reply_in_thread: true });
+    expect(lastMessage().content).toEqual({ text: "已送达" });
+    await transport.deliver({ ...message, state: "failed", cardId: "om_ack" }, signal);
+    expect(lastMessage().content).toEqual({ text: "未完成" });
+  });
+  it("J39 keeps callback controls on compact cards without echoing the subject or receipt", async () => {
+    const signal = new AbortController().signal;
+    const cardId = await transport.deliver(letter, signal);
+    expect(lastMessage().args).toContain("/open-apis/im/v1/messages/om_1/reply");
+    expect(lastMessage().payload).toMatchObject({ msg_type: "interactive", reply_in_thread: false });
+    expect(lastMessage().payload).not.toHaveProperty("receive_id");
+    expect(lastMessage().content).toMatchObject({ header: { title: { content: "已送达" } } });
+    expect(lastMessage().payload.content).toContain("刷新状态");
+    expect(lastMessage().payload.content).not.toContain("收件人");
+    expect(lastMessage().payload.content).not.toContain(letter.receipt);
+    await transport.deliver({ ...letter, cardId, state: "processing", handler: "小组" }, signal);
+    expect(lastMessage().payload.content).toContain("由小组处理，Joi 回信");
+    expect(lastMessage().payload.content).not.toContain(letter.receipt);
+    const result = { ...letter, cardId, state: "replied" as const, reply: "完整回答" };
+    for (const expanded of [false, true]) {
+      await transport.deliver({ ...result, expanded }, signal);
+      const { args, payload, content } = lastMessage();
+      expect(args).toContain("PATCH");
+      expect(args).toContain("/open-apis/im/v1/messages/" + cardId);
+      expect(content).not.toHaveProperty("header");
+      expect(payload.content).not.toContain(letter.receipt);
+      expect(payload.content).not.toContain("已回信");
+      expect(payload.content).toContain(item.nonce);
+      expect(payload.content).toContain(expanded ? "收起回信" : "查看回信");
+      expect(payload.content.includes(result.reply)).toBe(expanded);
+    }
+  });
+  it("passes messages via stdin and uses a stable reply UUID and the original card for updates", async () => {
+    const signal = new AbortController().signal;
+    expect(await transport.deliver(item, signal)).toBe("om_2");
+    const last = run.mock.calls.at(-1);
+    if (!last?.[1]) throw Error("Missing reply");
+    const [args, data] = last;
+    expect(args).toEqual(
+      expect.arrayContaining([
+        "--profile",
+        bot.profile,
+        "POST",
+        "/open-apis/im/v1/messages/om_1/reply",
+        "--as",
+        "bot",
+        "--data",
+        "-",
+      ]),
+    );
+    expect(args.join(" ")).not.toContain(item.subject);
+    const first = JSON.parse(data) as { uuid: string; content: string; reply_in_thread: boolean };
+    expect(first.reply_in_thread).toBe(true);
+    expect(first.content).toContain("刷新状态");
+    await transport.deliver(item, signal);
+    expect(JSON.parse(run.mock.calls.at(-1)?.[1] ?? "") as unknown).toMatchObject({ uuid: first.uuid });
+    await transport.deliver({ ...item, state: "replied", cardId: "om_2", reply: "Public answer", expanded: true }, signal);
+    expect(run.mock.calls.at(-1)?.[0]).toContain("PATCH");
+    expect(run.mock.calls.at(-1)?.[0]).toContain("/open-apis/im/v1/messages/om_2");
+    expect(run.mock.calls.at(-1)?.[1]).toContain("Public answer");
+  });
+  it("updates a recovered card after an uncertain acknowledgement without posting a duplicate", async () => {
+    const signal = new AbortController().signal;
+    run.mockImplementation((args) => {
+      if (args.includes("list")) return Promise.resolve([{ name: bot.profile, appId: bot.app }]);
+      if (args.includes("/open-apis/bot/v3/info"))
+        return Promise.resolve({ ok: true, data: { bot: { open_id: bot.openId, app_name: bot.name } } });
+      if (args.includes("GET") && args.includes("/open-apis/im/v1/messages"))
+        return Promise.resolve({
+          data: {
+            items: [
+              {
+                message_id: "om_bogus",
+                sender: { id: "ou_someone" },
+                parent_id: item.origin,
+                body: { content: item.receipt },
+              },
+              {
+                message_id: "om_saved",
+                sender: { id: bot.app },
+                parent_id: item.origin,
+                body: { content: "回执 · M-1234" },
+              },
+            ],
+          },
+        });
+      return Promise.resolve({ ok: true, data: { message_id: "om_duplicate" } });
+    });
+    expect(
+      await transport.deliver({ ...item, chat: "oc_1", receipt: "M-1234", attemptAt: new Date().toISOString() }, signal),
+    ).toBe("om_saved");
+    expect(run.mock.calls.flatMap((c) => c[0])).not.toContain("POST");
+    expect(run.mock.calls.at(-1)?.[0]).toContain("/open-apis/im/v1/messages/om_saved");
+  });
+  it("J39 correlates identical acknowledgements by original message, chat and bot even after UUID expiry", async () => {
+    const signal = new AbortController().signal;
+    const at = Date.now() - 7200000;
+    const message = { ...letter, textOnly: true, attemptAt: new Date(at).toISOString() };
+    const row = {
+      message_id: "om_ack",
+      parent_id: message.origin,
+      chat_id: message.chat,
+      sender: { id: bot.app },
+      msg_type: "text",
+      body: { content: JSON.stringify({ text: "已送达" }) },
+      create_time: String(at + 10),
+    };
+    run.mockImplementation((args) => {
+      if (args.includes("list")) return Promise.resolve([{ name: bot.profile, appId: bot.app }]);
+      if (args.includes("/open-apis/bot/v3/info")) return Promise.resolve({ data: { bot: { open_id: bot.openId } } });
+      if (args.includes("GET"))
+        return Promise.resolve({
+          data: {
+            items: [
+              { ...row, message_id: "om_other", sender: { id: "ou_other" } },
+              { ...row, message_id: "om_standalone", parent_id: undefined },
+              { ...row, message_id: "om_elsewhere", chat_id: "oc_elsewhere" },
+              { ...row, message_id: "om_thread", parent_id: "om_other" },
+              row,
+            ],
+          },
+        });
+      return Promise.resolve({ data: { message_id: "om_new" } });
+    });
+    expect(await transport.deliver(message, signal)).toBe("om_ack");
+    expect(run.mock.calls.some(([args]) => args.includes("POST"))).toBe(false);
+    const result = { ...message, cardId: "om_ack", state: "replied" as const, reply: "已送达" };
+    expect(await transport.deliver(result, signal)).toBe("om_new");
+    const concurrent = { ...message, nonce: "second", origin: "om_new_origin" };
+    expect(await transport.deliver(concurrent, signal)).toBe("om_new");
+    expect(lastMessage().args).toContain("/open-apis/im/v1/messages/om_new_origin/reply");
+    expect(lastMessage().payload.uuid).toBe(concurrent.nonce);
+  });
+  it("recovers a text result after losing the final acknowledgement even when a receipt was sent before", async () => {
+    const signal = new AbortController().signal;
+    const message = {
+      ...item,
+      chat: "oc_1",
+      receipt: "M-key",
+      cardId: "om_ack",
+      state: "replied" as const,
+      textOnly: true,
+      reply: "回答".repeat(32000),
+    };
+    await transport.deliver(message, signal);
+    const posts = run.mock.calls
+      .filter((call) => call[0].includes("POST"))
+      .map((call) => JSON.parse(call[1] ?? "") as { content: string; uuid: string });
+    expect(posts.length).toBeGreaterThan(1);
+    const rows = posts.map((post, index) => ({
+      message_id: "om_delivered_" + String(index),
+      parent_id: item.origin,
+      sender: { id: item.bot.app },
+      body: { content: post.content },
+      msg_type: "text",
+    }));
+    const retry = { ...message, attemptAt: new Date(Date.now() - 7200000).toISOString() };
+    const history = [rows[0]];
+    run.mockClear().mockImplementation((args) => {
+      if (args.includes("list")) return Promise.resolve([{ name: bot.profile, appId: bot.app }]);
+      if (args.includes("/open-apis/bot/v3/info"))
+        return Promise.resolve({ ok: true, data: { bot: { open_id: bot.openId } } });
+      if (args.includes("GET")) return Promise.resolve({ data: { items: history } });
+      return Promise.resolve({ data: { message_id: "om_new" } });
+    });
+    await transport.deliver(retry, signal);
+    const sent = run.mock.calls.filter((call) => call[0].includes("POST"));
+    expect(sent).toHaveLength(posts.length - 1);
+    expect((JSON.parse(sent[0]?.[1] ?? "") as { uuid: string }).uuid).toBe(posts[1]?.uuid);
+    history.push(...rows.slice(1));
+    run.mockClear();
+    await transport.deliver(retry, signal);
+    expect(run.mock.calls.some((call) => call[0].includes("POST"))).toBe(false);
+  });
+  it("keeps an oversized reply readable on the original card through paging", async () => {
+    const signal = new AbortController().signal;
+    const reply = "开头" + "中文正文".repeat(4000) + "结尾";
+    const long = { ...item, receipt: "M-x", cardId: "om_2", reply, state: "replied" as const, expanded: true };
+    await transport.deliver(long, signal);
+    const content = () => (JSON.parse(run.mock.calls.at(-1)?.[1] ?? "") as { content: string }).content;
+    expect(content()).toContain("开头");
+    expect(content()).toContain("下一页");
+    expect(Buffer.byteLength(content())).toBeLessThanOrEqual(30000);
+    await transport.deliver({ ...long, page: 100 }, signal);
+    expect(content()).toContain("结尾");
+    expect(content()).toContain("上一页");
+    expect(content()).not.toContain("下一页");
+  });
+  it("pins the approved bot ID even if the CLI profile keeps the same application ID", async () => {
+    run.mockImplementation((args) =>
+      Promise.resolve(
+        args.includes("list")
+          ? [{ name: bot.profile, appId: bot.app }]
+          : { ok: true, data: { bot: { open_id: "ou_changed" }, message_id: "om_incorrect" } },
+      ),
+    );
+    await expect(transport.deliver(item, new AbortController().signal)).rejects.toThrow();
+    expect(run.mock.calls.flatMap((call) => call[0])).not.toContain("POST");
+  });
+  it("does not send through a renamed or reassigned profile", async () => {
+    run.mockResolvedValue([{ name: bot.profile, appId: "cli_changed" }]);
+    await expect(transport.deliver(item, new AbortController().signal)).rejects.toThrow();
+    expect(run.mock.calls.flatMap((call) => call[0])).not.toContain("POST");
+  });
+});

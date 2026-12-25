@@ -1,5 +1,17 @@
 # SQLite migrations
 
+Migration 152 adds a nullable encrypted copy of each writing key for the desktop clipboard. A successful authentication can populate a missing copy without changing the mailbox identity. See [J35](../../design/ui-redesign/remote-write.md).
+
+Migration 151 clears outstanding desktop approval requests and stores a pseudonymous identity for web grants. Existing profiles, recipients and binding IDs remain intact. See [J37](../../design/ui-redesign/remote-write.md#feishu).
+
+Migration 150 records owner-approved Feishu profiles, versioned bot bindings, inbound message identities and card delivery attempts. Source IDs survive unbinding for deduplication. Revoking a key clears its account and bots. See [J37–J40](../../design/ui-redesign/remote-write.md#feishu).
+
+Migration 149 associates external receipts with local letters, adds direct replies and terminal failures, and stores per-issuance read state, verifiers and webhook delivery metadata. Existing internal letters and jobs retain their identities. See [J33–J36](../../design/ui-redesign/remote-write.md).
+
+Migration 148 marks a schedule that will bind to the first task it creates. Existing schedules keep their targets and enabled state. The first enqueue clears the marker and records the continuation goal in the same transaction. See [AC-63](../../docs/10-requirements-traceability.md#ac-63-routine).
+
+Migration 147 stores local group mail, per-identity filing, dispatch and reply outbox records, and temporary task visibility. Existing goals remain ordinary tasks. See [J29–J32](../../design/ui-redesign/spec.md).
+
 Migration 146 lets a single desktop receipt refer to multiple same-group goals. The file projection shares only initial attachments within that receipt. Supplements, answers, lifecycle and published work remain goal-specific. See [J02 and J04](../../design/ui-redesign/spec.md).
 
 Migration 145 binds each generated group label to its original name and creation receipt. Task and group naming resumes only for a pending desktop receipt, without redispatching work or relabeling a manual edit. See [J24](../../design/ui-redesign/spec.md).

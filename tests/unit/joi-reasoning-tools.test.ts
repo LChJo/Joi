@@ -381,6 +381,26 @@ describe("joi reasoning tools", () => {
     expect(automationCalls[0]?.input).toMatchObject({ frequency });
   });
 
+  it.each(["create_automation", "schedule_plan"])("AC-63 %s always schedules a continuation of the current goal", async name => {
+    const automationCalls: { input: Record<string, unknown>; method: string }[] = [];
+    const fixture = makeTools({ automationCalls, goalInputId: "root", inputId: "review" });
+    const args = { frequency: { hours: 1, kind: "interval" }, name: "跟进", prompt: "继续核对" };
+    await fixture.validate(name, args);
+    await fixture.call(name, args);
+    expect(automationCalls[0]?.input).toEqual({ ...args, target: { kind: "GOAL_CONTINUATION", goalId: "root" } });
+    await expect(fixture.validate(name, { ...args, targetKind: "NEW_GOAL" })).rejects.toThrow();
+  });
+
+  it("AC-63 updates a schedule's instructions without switching its saved target", async () => {
+    const automationCalls: { input: Record<string, unknown>; method: string }[] = [];
+    const fixture = makeTools({ automationCalls });
+    const edit = { routineId: "saved", prompt: "调整内容" };
+    await fixture.validate("update_automation", edit);
+    await fixture.call("update_automation", edit);
+    expect(automationCalls[0]?.input).toEqual({ ...edit, scheduleVersion: 2 });
+    await expect(fixture.validate("update_automation", { ...edit, targetKind: "NEW_GOAL" })).rejects.toThrow();
+  });
+
   it("can schedule a fixed continuation against the current goal context", async () => {
     const automationCalls: { input: Record<string, unknown>; key?: string; method: string }[] = [];
     const fixture = makeTools({ automationCalls, goalInputId: "goal-root", inputId: "joi_harness_review:goal:goal-root:r1" });

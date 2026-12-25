@@ -1,0 +1,110 @@
+.desktop-ui .mail-markdown {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
+}
+.desktop-ui .mail-markdown :is(h1,h2,h3,h4,h5,h6) {
+  margin: 1.4em 0 .55em;
+  font-weight: 650;
+  font-size: 1.04em;
+  line-height: 1.45;
+}
+.desktop-ui .mail-markdown h1 { font-size: 1.32em; }
+.desktop-ui .mail-markdown h2 { font-size: 1.16em; }
+.desktop-ui .mail-markdown > :first-child { margin-top: 0; }
+.desktop-ui .mail-markdown > :last-child { margin-bottom: 0; }
+.desktop-ui .mail-markdown :is(p,ul,ol,pre,blockquote) { margin-block: .7em; }
+.desktop-ui .mail-markdown :is(p,li) { white-space: pre-line; }
+.desktop-ui .mail-markdown :is(ul,ol):not(.md-table-rows) { padding-inline-start: 1.55em; }
+.desktop-ui .mail-markdown li + li { margin-top: .35em; }
+.desktop-ui .mail-markdown blockquote {
+  border-left: 3px solid var(--strong);
+  padding-inline-start: 1em;
+  margin-inline: 0;
+  color: var(--sub);
+}
+.desktop-ui .mail-markdown a { color: var(--green); text-decoration: underline; text-underline-offset: .18em; }
+.desktop-ui .mail-markdown code { font: .9em/1.6 ui-monospace, Consolas, monospace; }
+.desktop-ui .mail-markdown :not(pre) > code {
+  padding: .1em .28em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.desktop-ui .mail-markdown pre {
+  max-width: 100%;
+  white-space: pre;
+  overflow-x: auto;
+  padding: 12px 15px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.desktop-ui .mail-markdown hr { border: 0; border-top: 1px solid var(--line); margin: 1.2em 0; }
+.desktop-ui .mail-editor {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  min-width: 0;
+  padding-bottom: 14px;
+}
+.desktop-ui .mail-editor[data-dragging] {
+  outline: 1px dashed var(--green);
+  outline-offset: 3px;
+  background: color-mix(in srgb, var(--green) 5%, transparent);
+}
+.desktop-ui .mail-editor input[hidden] { display: none; }
+.desktop-ui .mail-file-bar,
+.desktop-ui .mail-file-add,
+.desktop-ui .mail-file-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+}
+.desktop-ui .mail-file-bar {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-top: 6px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.desktop-ui .mail-file-add {
+  gap: 6px;
+  font-size: 14px;
+  color: var(--green);
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--green) 7%, transparent);
+}
+.desktop-ui .mail-file-list {
+  margin: 14px 0;
+  padding: 4px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+.desktop-ui .mail-editor .mail-file-list { margin: 8px 0 0; max-height: 155px; overflow-y: auto; }
+.desktop-ui .mail-file-list .mail-file-row {
+  width: 100%;
+  min-height: 38px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.desktop-ui .mail-file-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
+.desktop-ui .mail-file-size {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sub);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.desktop-ui .mail-file-row button { color: var(--sub); padding: 5px; border-radius: 7px; }
+.desktop-ui :is(.mail-file-row,.mail-file-add) svg { width: 18px; height: 18px; flex: none; }
+.desktop-ui :is(.mail-file-add,button.mail-file-row,.mail-file-row button):hover {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 10%, transparent);
+}
+.desktop-ui .mail-file-error { color: var(--danger, #ad453c); margin-block: 6px; font-size: 13px; }

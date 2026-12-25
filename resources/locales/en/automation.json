@@ -69,30 +69,65 @@
     "description": "automation: Keep work moving",
     "sourceText": "按节奏推进"
   },
-  "startANewTaskOnScheduleOrContinueAn": {
-    "message": "Start a new task on schedule, or continue an existing card after it finishes.",
-    "description": "automation: Start a new task on schedule, or continue an existing card after it finishes.",
-    "sourceText": "到点创建新任务，或在已有任务收官后继续同一张卡片。"
+  "scheduleIntro": {
+    "message": "Choose a group and a task for Joi to continue on schedule.",
+    "description": "Scheduled tasks: Choose a group and a task for Joi to continue on schedule.",
+    "sourceText": "选择群聊和任务，让 Joi 按时接着做。"
+  },
+  "defaultTask": {
+    "message": "Default",
+    "description": "Scheduled tasks: Default",
+    "sourceText": "默认"
+  },
+  "defaultTaskHint": {
+    "message": "The first run creates and links a task. Later runs continue that same task.",
+    "description": "Scheduled tasks: The first run creates and links a task. Later runs continue that same task.",
+    "sourceText": "首次运行时会创建并绑定任务，以后都在这个任务中续聊。"
+  },
+  "firstRunPending": {
+    "message": "Default · Links on first run",
+    "description": "Scheduled tasks: Default · Links on first run",
+    "sourceText": "默认 · 首次运行时绑定"
+  },
+  "chooseGroupFirst": {
+    "message": "Choose a group first",
+    "description": "Scheduled tasks: Choose a group first",
+    "sourceText": "请先选择群聊"
+  },
+  "noGroups": {
+    "message": "Create a group before scheduling a task.",
+    "description": "Scheduled tasks: Create a group before scheduling a task.",
+    "sourceText": "请先创建群聊，再设置定时任务。"
+  },
+  "chooseATaskCard": {
+    "message": "Choose a task",
+    "description": "Scheduled tasks: Choose a task",
+    "sourceText": "请选择任务"
+  },
+  "whatShouldJoiDoNextWithThisTaskWhen": {
+    "message": "What should Joi do when the schedule runs?",
+    "description": "Scheduled tasks: What should Joi do when the schedule runs?",
+    "sourceText": "到点后，让 Joi 接着做什么？"
+  },
+  "whatShouldThisTaskDoWhenTheTimeComes": {
+    "message": "What should Joi do when the schedule runs?",
+    "description": "Scheduled tasks: What should Joi do when the schedule runs?",
+    "sourceText": "到点后，让 Joi 做什么？"
   },
   "newScheduledTask": {
     "message": "New scheduled task",
     "description": "automation: New scheduled task",
     "sourceText": "新建定时任务"
   },
-  "taskType": {
-    "message": "Task type",
-    "description": "automation: Task type",
-    "sourceText": "任务类型"
+  "unlinked": {
+    "message": "Not linked",
+    "description": "Automation scheduling: Not linked",
+    "sourceText": "未关联"
   },
-  "createANewTask": {
-    "message": "Create a new task",
-    "description": "automation: Create a new task",
-    "sourceText": "创建新任务"
-  },
-  "newGroupTaskHint": {
-    "message": "Each run starts a new task in the selected group without continuing an existing conversation.",
-    "description": "How a scheduled group task starts on each run",
-    "sourceText": "每次运行都在所选群里新建任务，不续聊已有任务。"
+  "unlinkedHint": {
+    "message": "Select a task to continue it on future runs. Leave this field unchanged to keep the current schedule.",
+    "description": "Automation scheduling: Select a task to continue it on future runs. Leave this field unchanged to keep the current schedule.",
+    "sourceText": "选择任务后，每次运行都会在该任务中续聊。留空则保留原计划。"
   },
   "continueAnExistingTask": {
     "message": "Continue an existing task",
@@ -103,11 +138,6 @@
     "message": "Linked task",
     "description": "automation: Linked task",
     "sourceText": "关联任务"
-  },
-  "chooseATaskCard": {
-    "message": "Choose a task card",
-    "description": "automation: Choose a task card",
-    "sourceText": "请选择任务卡片"
   },
   "runningTasksContinueAfterTheyFinishMissedTriggersAre": {
     "message": "Running tasks continue after they finish. Missed triggers are merged into one.",
@@ -129,30 +159,10 @@
     "description": "automation: Prompt",
     "sourceText": "提示词"
   },
-  "whatShouldJoiDoNextWithThisTaskWhen": {
-    "message": "What should joi do next with this task when the time comes?",
-    "description": "automation: What should joi do next with this task when the time comes?",
-    "sourceText": "到点后，让 joi 接着这条任务做什么？"
-  },
-  "whatShouldThisTaskDoWhenTheTimeComes": {
-    "message": "What should this task do when the time comes?",
-    "description": "automation: What should this task do when the time comes?",
-    "sourceText": "这条定时任务到点执行什么？"
-  },
-  "leaveBlankToKeepTheSavedPrompt": {
-    "message": "Leave blank to keep the saved prompt",
-    "description": "automation: Leave blank to keep the saved prompt",
-    "sourceText": "保持空白不会改动已保存的提示词"
-  },
-  "preferredPartner": {
-    "message": "Preferred partner",
-    "description": "automation: Preferred partner",
-    "sourceText": "偏好搭档"
-  },
-  "useTheCurrentJoiPolicy": {
-    "message": "Use the current joi policy",
-    "description": "automation: Use the current joi policy",
-    "sourceText": "遵循 Joi 当前策略"
+  "linkAfterRun": {
+    "message": "You can link a task once this run finishes.",
+    "description": "Automation scheduling: You can link a task once this run finishes.",
+    "sourceText": "本次运行结束后可关联任务。"
   },
   "frequency": {
     "message": "Frequency",
@@ -292,11 +302,6 @@
     "message": "Prompt missing",
     "description": "automation: Prompt missing",
     "sourceText": "缺少提示词"
-  },
-  "thePromptIsNowVisibleInTheEditor": {
-    "message": "The prompt is now visible in the editor.",
-    "description": "automation: The prompt is now visible in the editor.",
-    "sourceText": "提示词已显示在编辑器中。"
   },
   "thePromptCouldNotBeLoaded": {
     "message": "The prompt could not be loaded.",

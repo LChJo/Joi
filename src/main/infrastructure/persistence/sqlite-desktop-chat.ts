@@ -1,3 +1,4 @@
+import { mailContext, mailOverview, mailTasks, readMailInput, visibleMailGoal } from "./sqlite-mailbox-read.js";
 import { bindWorkspaceRoot } from "./sqlite-workbench-workspace-repository.js";
 import { CHAT_CARD_PAGE, conclusionPreview } from "../../../shared/desktop-chat.js";
 import { draftFiles, sourceFiles } from "./sqlite-chat-attachments.js";
@@ -140,13 +141,14 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
     .all()) {
     include(participants, String(row.input_id), String(row.partner_id));
   }
+  const mail = mailTasks(db);
   const goals: ChatGoal[] = db
     .prepare(
       `SELECT i.input_id,i.workbench_id,i.created_at,i.archived_at,t.title,t.archived,
       substr(${routineRequest},1,121) AS routine_title,
       t.title IS NULL AND t.receipt_id IS NOT NULL AS title_pending
     FROM joi_inbox_messages i LEFT JOIN desktop_tasks t ON t.goal_id=i.input_id
-    WHERE ${root} AND i.dismissed_at IS NULL AND i.workbench_id IS NOT NULL ORDER BY i.created_at, i.input_id`,
+    WHERE ${root} AND ${visibleMailGoal("i")} AND i.dismissed_at IS NULL AND i.workbench_id IS NOT NULL ORDER BY i.created_at, i.input_id`,
     )
     .all()
     .map((r) => ({
@@ -166,14 +168,18 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
     .all()) {
     totals.set(String(row.workbench_id), Number(row.total));
   }
-  for (const goal of goals) totals.set(goal.workbenchId, (totals.get(goal.workbenchId) ?? 0) + 1);
+  for (const goal of goals) {
+    const job = mail.get(goal.goalId);
+    if (job) goal.mail = job;
+    totals.set(goal.workbenchId, (totals.get(goal.workbenchId) ?? 0) + 1);
+  }
   for (const group of groups) group.taskCount = totals.get(group.workbenchId) ?? 0;
   const reports: ChatReport[] = db
     .prepare(
       `SELECT h.goal_input_id,h.result_id,h.status,h.completed_at,substr(h.body,1,400) AS summary,
       row_number() OVER(PARTITION BY h.goal_input_id ORDER BY h.completed_at,h.result_id) AS revision
     FROM joi_published_goal_results h JOIN joi_inbox_messages i ON h.goal_input_id=i.input_id
-    WHERE ${root} AND i.dismissed_at IS NULL ORDER BY h.completed_at,h.result_id`,
+    WHERE ${root} AND ${visibleMailGoal("i")} AND i.dismissed_at IS NULL ORDER BY h.completed_at,h.result_id`,
     )
     .all()
     .map((r) => ({
@@ -195,7 +201,7 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
     .prepare(
       `SELECT c.message_json,c.pending_json FROM desktop_chat_messages c
     LEFT JOIN joi_inbox_messages i ON c.goal_id=i.input_id
-    WHERE c.origin<>'CREATE' AND (i.dismissed_at IS NULL OR EXISTS(
+    WHERE c.origin<>'CREATE' AND ${visibleMailGoal("i")} AND (i.dismissed_at IS NULL OR EXISTS(
       SELECT 1 FROM desktop_tasks t JOIN joi_inbox_messages child ON child.input_id=t.goal_id
       WHERE t.receipt_id=c.request_id AND child.dismissed_at IS NULL)) ORDER BY c.created_at,c.rowid`,
     )
@@ -221,7 +227,7 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
       delete message.deliverables;
       return [message];
     });
-  return { groups, goals, messages, reports };
+  return { groups, goals, messages, reports, ...(view === "routing" ? {} : { mail: mailOverview(db) }) };
 }
 
 function assignments(db: DatabaseSync, goalId: string, cards: number): ChatAssignment[] {
@@ -277,8 +283,8 @@ function assignments(db: DatabaseSync, goalId: string, cards: number): ChatAssig
 
 function detail(db: DatabaseSync, goalId: string, cards: number): ChatTaskDetail {
   const goal = db
-    .prepare(`SELECT COALESCE(${routineRequest},i.body) AS original FROM joi_inbox_messages i
-      WHERE i.input_id=? AND ${root} AND i.dismissed_at IS NULL`)
+    .prepare(`SELECT COALESCE(${routineRequest},i.body) AS original, (SELECT id FROM desktop_mail_jobs WHERE goal_id=i.input_id) AS mail_id FROM joi_inbox_messages i
+      WHERE i.input_id=? AND ${root} AND ${visibleMailGoal("i")} AND i.dismissed_at IS NULL`)
     .get(goalId);
   if (!goal) throw new DomainError("goal_not_found", "Task not found.");
   const files = db
@@ -288,6 +294,7 @@ function detail(db: DatabaseSync, goalId: string, cards: number): ChatTaskDetail
     )
     .all(goalId)
     .map((row) => string(row.filename));
+  const mail = goal.mail_id ? readMailInput(db, String(goal.mail_id)) : undefined;
   const jobs = assignments(db, goalId, cards);
   const earlierWork = jobs.length >= cards && db.prepare("SELECT 1 FROM work_items WHERE input_id=? LIMIT 1 OFFSET ?").get(goalId, cards) !== undefined;
   const questions = listUserQuestionsInTransaction(db, { kind: "GOAL", id: goalId });
@@ -326,7 +333,7 @@ function detail(db: DatabaseSync, goalId: string, cards: number): ChatTaskDetail
       ...(typeof row.partner_id === "string" ? { partnerId: row.partner_id } : {}),
     }));
   const hasEarlier = earlierWork || rounds.length > cards || answers.length > cards;
-  return { goalId, original: string(goal.original), files, assignments: jobs, answers: answers.slice(-cards), continuations,
+  return { goalId, original: string(mail?.text ?? goal.original), ...(mail?.subject ? { mailSubject: string(mail.subject) } : {}), files, assignments: jobs, answers: answers.slice(-cards), continuations,
     ...(hasEarlier ? { hasEarlier } : {}) };
 }
 
@@ -477,7 +484,7 @@ export class SqliteDesktopChat implements DesktopChatStore {
     return this.database.transaction(db => {
       const rows = db.prepare(`SELECT i.input_id FROM joi_inbox_messages i
         LEFT JOIN desktop_groups g ON g.workbench_id=i.workbench_id
-        WHERE i.input_id IN (SELECT value FROM json_each(?)) AND ${root}
+        WHERE i.input_id IN (SELECT value FROM json_each(?)) AND ${root} AND ${visibleMailGoal("i")}
           AND i.dismissed_at IS NULL AND g.deleted_at IS NULL`).all(JSON.stringify(ids));
       return new Set(rows.map(row => String(row.input_id)));
     });
@@ -497,7 +504,7 @@ export class SqliteDesktopChat implements DesktopChatStore {
         JOIN work_items w ON w.work_id=r.work_id AND w.workbench_id=r.workbench_id
         JOIN joi_inbox_messages i ON i.input_id=w.input_id AND i.workbench_id=w.workbench_id
         LEFT JOIN desktop_groups g ON g.workbench_id=w.workbench_id
-        WHERE i.input_id=? AND r.result_id=? AND ${root} AND i.dismissed_at IS NULL AND g.deleted_at IS NULL
+        WHERE i.input_id=? AND r.result_id=? AND ${root} AND ${visibleMailGoal("i")} AND i.dismissed_at IS NULL AND g.deleted_at IS NULL
           AND r.status='COMPLETED' AND r.is_authoritative=1 AND r.is_late=0`).get(goalId, workResultId);
       if (!row) throw new DomainError("work_result_not_found", "The requested work result was not found.");
       return { goalId, workResultId, workId: String(row.work_id), runId: String(row.run_id), body: string(row.body) };
@@ -578,8 +585,10 @@ export class SqliteDesktopChat implements DesktopChatStore {
           ...(typeof row.work_id === "string" ? { workId: row.work_id } : {}),
           received: !!row.received_at,
         }));
-      if (!members.length && !mentions.length && !group.selected_partner_id && !group.shared) return;
+      const mail = mailContext(db,workbenchId,goalId);
+      if (!members.length && !mentions.length && !group.selected_partner_id && !group.shared && !mail.mailRequest && !mail.mailReplies) return;
       return {
+        ...mail,
         members,
         mentions,
         ...(group.shared ? { sharedRequest: string(group.shared) } : {}),

@@ -1,0 +1,170 @@
+.letter-settings,
+.letter-settings > div,
+.letter-value > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.letter-settings .letter-value,
+.letter-settings .letter-title,
+.letter-settings .letter-buttons {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.letter-settings .letter-value {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--wash, #f5f6f5);
+  justify-content: space-between;
+}
+.letter-settings .letter-value code {
+  user-select: all;
+  font-size: 13px;
+}
+.settings-sections > section.letter-settings {
+  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.settings-sections > section.letter-settings > svg {
+  margin-top: 9px;
+  width: 21px;
+  height: 21px;
+}
+.settings-sections > section.letter-settings > div {
+  gap: 10px;
+}
+.letter-settings .letter-title {
+  justify-content: space-between;
+}
+.letter-settings .letter-accounts {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding-inline: 18px;
+  box-shadow: var(--shadow);
+}
+.letter-settings article {
+  padding: 16px 0;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.letter-settings article + article {
+  border-top: 1px solid var(--line);
+}
+.letter-settings .letter-account {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+  align-items: center;
+}
+.letter-settings .key-name {
+  min-width: 0;
+  flex: 1;
+}
+.letter-settings .key-name small {
+  display: block;
+  font-size: 12px;
+  margin-top: 4px;
+  color: var(--sub);
+}
+.letter-settings .key-name code {
+  color: var(--sub);
+  font:
+    12px Consolas,
+    monospace;
+  white-space: nowrap;
+  margin-left: 5px;
+}
+.letter-settings .key-state {
+  font-size: 13px;
+  color: var(--sub);
+}
+.letter-settings .key-state[data-active="true"] {
+  color: var(--green);
+}
+.letter-settings .key-symbol {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--wash);
+  font-size: 17px;
+}
+.letter-settings .letter-account .button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  padding: 5px 14px;
+  border-radius: 22px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.letter-settings .letter-account .button:hover,
+.letter-settings .text-action:hover {
+  background: var(--wash);
+}
+.letter-settings .letter-accounts {
+  container-type: inline-size;
+}
+@container (max-width:420px) {
+  .letter-settings .key-symbol {
+    display: none;
+  }
+  .letter-settings .letter-account {
+    gap: 8px;
+  }
+}
+.letter-settings .text-action {
+  font-family: inherit;
+  border: 0;
+  background: none;
+  padding: 5px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--green, #21684c);
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.letter-settings .text-action:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.letter-settings .text-action.danger,
+.letter-settings [role="alert"] {
+  color: var(--danger, #b63822);
+}
+.letter-settings .letter-edit {
+  display: grid;
+  gap: 13px;
+  padding: 18px;
+  border-radius: 15px;
+  border: 1px solid var(--line, #e5e7e5);
+}
+.letter-settings .letter-edit label {
+  display: grid;
+  gap: 6px;
+}
+.letter-settings .letter-edit label input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+}
+.letter-settings .key-copy {
+  vertical-align: middle;
+  white-space: nowrap;
+  margin-inline-start: 4px;
+}
+.letter-settings .key-copy svg {
+  width: 15px;
+  height: 15px;
+}
+.letter-settings .letter-edit .letter-buttons {
+  justify-content: flex-end;
+}
+.letter-settings button:disabled {
+  opacity: 0.5;
+}

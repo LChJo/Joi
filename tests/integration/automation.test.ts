@@ -72,6 +72,32 @@ describe("Routine persistence", () => {
     } finally { await fixture.close(); }
   });
 
+  it("AC-63 retargets an independent schedule and reuses the selected input on the next tick", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { workbenchId } = await fixture.workbenchRegistry.create({
+        name: "Editorial", personaSummary: "summary", projectLabel: "project", scopeSummary: "scope",
+      });
+      const store = new SqliteAutomationStore(fixture.database);
+      const service = new AutomationService({ clock: fixture.clock, ids: fixture.ids, store, workbenches: fixture.workbenches });
+      const schedule = await service.create({
+        frequency: { kind: "interval", hours: 1 }, name: "Weekly", prompt: "Check", workbenchId,
+      });
+      insertGoal(fixture, { inputId: "chosen", failed: true, status: "CONSUMED", workbenchId });
+      fixture.database.transaction(db => db.prepare("UPDATE workbench_workspace_bindings SET status='READY' WHERE workbench_id=?").run(workbenchId));
+      fixture.database.transaction(db => db.prepare("UPDATE joi_automations SET preferred_partner_id=? WHERE routine_id=?")
+        .run("retired_partner", schedule.routineId));
+      const edited = await service.update(schedule.routineId, { prompt: "Recheck" });
+      expect(edited).toMatchObject({ target: { kind: "NEW_GOAL" }, preferredPartnerId: "retired_partner" });
+      const target = { kind: "GOAL_CONTINUATION", goalId: "chosen" } as const;
+      expect(await service.update(schedule.routineId, { target })).toMatchObject({ target, enabled: schedule.enabled });
+      expect(await store.get(schedule.routineId)).not.toHaveProperty("preferredPartnerId");
+      expect(await store.runNow({
+        routineId: schedule.routineId, inputId: "unused", idempotencyKey: "linked", now: fixture.clock.now().toISOString(),
+      })).toMatchObject({ inputId: "chosen" });
+    } finally { await fixture.close(); }
+  });
+
   it("AC-63 repairs legacy Routine goal titles without changing ordinary goals or their input bodies", async () => {
     const fixture = await createRuntimeFixture();
     try {
@@ -563,5 +589,123 @@ describe("Routine persistence", () => {
     } finally {
       await fixture.close();
     }
+  });
+
+  it.each(["manual", "scheduled", "recovered"] as const)("AC-63 binds the default target once on %s admission and resumes the same task after a restart", async mode => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { database, clock, ids, workbenches } = fixture;
+      const { workbenchId } = await fixture.workbenchRegistry.create({ name: "Empty group", personaSummary: "summary", projectLabel: "project", scopeSummary: "scope" });
+      const store = new SqliteAutomationStore(database);
+      const service = new AutomationService({ clock, ids, store, workbenches });
+      const target = { kind: "DEFAULT_CONTINUATION" } as const;
+      const request = { workbenchId, target, frequency: { kind: "interval" as const, hours: 1 }, name: "跟进", prompt: "首次核对" };
+      const { routineId } = await service.create(request, "default");
+      const read = () => new SqliteAutomationStore(database).get(routineId);
+      const count = () => database.transaction(db => db.prepare("SELECT count(*) AS n FROM joi_inbox_messages WHERE workbench_id = ?").get(workbenchId)?.n);
+      const ready = () => database.transaction(db => db.prepare("UPDATE workbench_workspace_bindings SET status='READY' WHERE workbench_id=?").run(workbenchId));
+      const claim = () => new SqliteAutomationStore(database).claimDue({ now: clock.now().toISOString(), timezone: "UTC" });
+      expect((await read())?.target).toEqual(target);
+      expect(count()).toBe(0);
+      if (mode !== "recovered") ready();
+      if (mode === "manual") {
+        await service.runNow(routineId, "first");
+        await service.runNow(routineId, "first");
+      } else {
+        clock.advance(60 * 60 * 1_000);
+        if (mode === "recovered") {
+          expect(await claim()).toEqual([]);
+          expect((await read())?.target).toEqual(target);
+          expect(count()).toBe(0);
+          ready();
+        }
+        expect(await claim()).toHaveLength(1);
+      }
+      const saved = await read();
+      if (!saved) throw new Error("Missing saved schedule");
+      const first = saved.runs[0];
+      const goalId = first?.inputId;
+      if (!goalId) throw new Error("Missing bound goal");
+      const bound = { kind: "GOAL_CONTINUATION", goalId };
+      expect(saved.target).toEqual(bound);
+      expect(saved.runs).toHaveLength(1);
+      expect((await service.create(request, "default")).target).toEqual(bound);
+      expect(count()).toBe(1);
+      expect(new SqliteDesktopChat(database).task(goalId).original).toBe("跟进：首次核对");
+      await service.update(routineId, { prompt: "后续核对" });
+      const contract = await new SqliteGoalRequirementsRepository(database).ensure({
+        goalInputId: goalId, workbenchId, executionKey: first.runId, executionPrompt: "后续核对",
+      });
+      expect(contract.executionPrompt).toBe("首次核对");
+      expect(contract.sourceRevision).toBe(1);
+      clock.advance(2 * 60 * 60 * 1_000);
+      expect(await claim()).toEqual([]);
+      expect((await read())?.runs[0]).toMatchObject({ status: "BLOCKED", reasonCode: "goal_not_finished", mergeCount: 1 });
+      database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(goalId));
+      expect(await claim()).toEqual([expect.objectContaining({ inputId: goalId, routineId })]);
+      expect(await claim()).toEqual([]);
+      expect((await read())?.target).toEqual(bound);
+      expect(count()).toBe(1);
+      expect(database.transaction(db => db.prepare("SELECT kind,body FROM joi_goal_requirement_sources WHERE goal_input_id=? ORDER BY source_revision").all(goalId)))
+        .toEqual([{ kind: "ROUTINE", body: "首次核对" }, { kind: "ROUTINE", body: "后续核对" }]);
+    } finally { await fixture.close(); }
+  });
+
+  it("AC-63 acknowledges a second manual trigger while the bound goal is active without opening another task", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { database, clock, ids, workbenches } = fixture;
+      const { workbenchId } = await fixture.workbenchRegistry.create({ name: "Group", personaSummary: "summary", projectLabel: "project", scopeSummary: "scope" });
+      database.transaction(db => db.prepare("UPDATE workbench_workspace_bindings SET status='READY' WHERE workbench_id=?").run(workbenchId));
+      const store = new SqliteAutomationStore(database);
+      const service = new AutomationService({ clock, ids, store, workbenches });
+      const { routineId } = await service.create({ workbenchId, frequency: { kind: "interval", hours: 1 }, name: "跟进", prompt: "提醒",
+        target: { kind: "DEFAULT_CONTINUATION" } });
+      const first = await service.runNow(routineId, "first");
+      const waiting = await service.runNow(routineId, "wait");
+      expect(waiting.target).toEqual(first.target);
+      expect(waiting.runs).toContainEqual(expect.objectContaining({ status: "BLOCKED", reasonCode: "goal_not_finished" }));
+      expect((await service.runNow(routineId, "wait")).runs).toHaveLength(2);
+      expect(database.transaction(db => db.prepare("SELECT count(*) AS n FROM joi_inbox_messages WHERE workbench_id=?").get(workbenchId)?.n)).toBe(1);
+    } finally { await fixture.close(); }
+  });
+
+  it("AC-63 rolls back a failed first binding, preserves it across a stale edit and keeps legacy schedules independent", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const { database, clock, ids, workbenches } = fixture;
+      const { workbenchId } = await fixture.workbenchRegistry.create({ name: "Group", personaSummary: "summary", projectLabel: "project", scopeSummary: "scope" });
+      const store = new SqliteAutomationStore(database);
+      const service = new AutomationService({ clock, ids, store, workbenches });
+      const plan = { workbenchId, frequency: { kind: "interval" as const, hours: 1 }, name: "跟进", prompt: "提醒" };
+      const target = { kind: "DEFAULT_CONTINUATION" } as const;
+      const { routineId } = await service.create({ ...plan, target });
+      database.transaction(db => {
+        db.prepare("UPDATE workbench_workspace_bindings SET status='READY' WHERE workbench_id=?").run(workbenchId);
+        db.exec(`CREATE TEMP TRIGGER fail_binding BEFORE UPDATE OF target_goal_input_id ON joi_automations
+          WHEN NEW.target_goal_input_id IS NOT NULL BEGIN SELECT RAISE(ABORT, 'test_binding_failure'); END`);
+      });
+      await expect(service.runNow(routineId, "once")).rejects.toThrow(/test_binding_failure/u);
+      expect(await service.get(routineId)).toMatchObject({ target, runs: [] });
+      database.transaction(db => {
+        expect(db.prepare("SELECT count(*) AS n FROM joi_inbox_messages WHERE workbench_id=?").get(workbenchId)?.n).toBe(0);
+        db.exec("DROP TRIGGER fail_binding");
+      });
+      const first = await service.runNow(routineId, "once");
+      expect(first.target.kind).toBe("GOAL_CONTINUATION");
+      const goalId = first.runs[0]?.inputId;
+      if (!goalId) throw new Error("Missing first goal");
+      database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(goalId));
+      await store.claimDue({ now: clock.now().toISOString(), timezone: "UTC" });
+      await service.update(routineId, { name: "已更新", target, workbenchId });
+      expect((await service.runNow(routineId, "again")).target).toEqual(first.target);
+      expect((await service.get(routineId)).runs.map(run => run.inputId)).toEqual([goalId, goalId]);
+      const existing = await service.create(plan);
+      await service.runNow(existing.routineId, "first");
+      const legacy = await service.runNow(existing.routineId, "second");
+      expect(legacy.target).toEqual({ kind: "NEW_GOAL" });
+      expect(legacy.enabled).toBe(true);
+      expect(new Set(legacy.runs.map(run => run.inputId)).size).toBe(2);
+    } finally { await fixture.close(); }
   });
 });

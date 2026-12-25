@@ -37,7 +37,12 @@ export function createStaticRendererHandler(api: ApiHandler, rendererDirectory: 
       response.end();
       return;
     }
-    const requested = decodedPath === "/" ? "index.html" : decodedPath.replace(/^\/+/, "");
+    if (decodedPath === "/write/") {
+      response.writeHead(308, { ...SECURITY_HEADERS, location: "/write", "cache-control": "no-store" });
+      response.end();
+      return;
+    }
+    const requested = decodedPath === "/write" ? "write.html" : decodedPath === "/" ? "index.html" : decodedPath.replace(/^\/+/, "");
     const candidate = path.resolve(root, requested);
     if (candidate !== root && !candidate.startsWith(`${root}${path.sep}`)) {
       response.writeHead(404, SECURITY_HEADERS);

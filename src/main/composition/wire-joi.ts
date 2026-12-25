@@ -1,4 +1,6 @@
 import { resolveGroupDirectory } from "../infrastructure/workspace/group-directory.js";
+import { SqliteMailbox } from "../infrastructure/persistence/sqlite-mailbox.js";
+import { MailboxService } from "../application/joi/mailbox-service.js";
 import { PiDesktopChat } from "../infrastructure/pi/pi-desktop-chat.js";
 import { SqliteDesktopChat } from "../infrastructure/persistence/sqlite-desktop-chat.js";
 import { DesktopChatService } from "../application/joi/desktop-chat-service.js";
@@ -134,10 +136,12 @@ export function wireJoi(input: {
   });
   const leaderSources = modelSourceStack.leaderSources(async () => (await preferences()).joiModelSources ?? []);
   const desktopStore=new SqliteDesktopChat(database);
+  const desktopModel = new PiDesktopChat({ sources: leaderSources, resolver: modelSourceStack.configuredModelResolver, usage: modelSourceStack.statistics });
+  const mailbox = new MailboxService({ clock, ids, inbox: joiInbox, store: new SqliteMailbox(database), planner: desktopModel, attachments: joiAttachmentStorage });
   const desktopChat = new DesktopChatService({
     resolveDirectory: resolveGroupDirectory,
     clock, ids, inbox: joiInbox, partners: partnerStack.partners, store: desktopStore, attachments:joiAttachmentStorage,
-    model: new PiDesktopChat({ sources: leaderSources, resolver: modelSourceStack.configuredModelResolver, usage: modelSourceStack.statistics }),
+    model: desktopModel,
   });
   const joiTurnProgress = new JoiTurnProgress(clock, ids => desktopStore.visibleProgressGoals(ids));
   const joiCoordinator = new JoiCoordinator({
@@ -165,7 +169,7 @@ export function wireJoi(input: {
     workbenches: persistence.workbenches,
     workspaces: workbenchStack.workbenchWorkspaces,
   });
-  return { automation, desktopChat, evolution, evolutionDryRun, leaderSources, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning, joiTurnProgress };
+  return { automation, desktopChat, mailbox, evolution, evolutionDryRun, leaderSources, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning, joiTurnProgress };
 }
 
 export type JoiBundle = ReturnType<typeof wireJoi>;

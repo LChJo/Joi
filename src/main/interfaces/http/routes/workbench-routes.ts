@@ -6,6 +6,7 @@ import {
   sessionToken,
   stringField,
 } from "../http-core.js";
+import { DESKTOP_MAIL_ROUTES } from "./desktop-mail-routes.js";
 import { DESKTOP_CHAT_ROUTES } from "./desktop-chat-routes.js";
 import { AuthError } from "../../../application/auth/auth-service.js";
 import { workbenchAgentService, workbenchChangeService } from "../api-dependencies.js";
@@ -13,6 +14,7 @@ import { exact, pattern, type RouteDefinition } from "../route-types.js";
 
 export const WORKBENCH_ROUTES: RouteDefinition[] = [
   ...DESKTOP_CHAT_ROUTES,
+  ...DESKTOP_MAIL_ROUTES,
   {
     auth: "write",
     id: "POST /api/v1/workbenches/:workbenchId/archive",

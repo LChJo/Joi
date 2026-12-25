@@ -1,14 +1,22 @@
 import type { InterjectionTarget } from "../shared/joi";
 import type { StarterScene } from "../shared/starter-scenes";
 import { groupRequest, type ChatGroup, type ChatMessage } from "../shared/desktop-chat";
-import { activeTask, emptyDraft, showsProgress, type Draft } from "./desktop-tasks";
+import { MAX_MAIL_ATTACHMENT_BYTES } from "../shared/mailbox";
+import { activeTask, draftFileSize, emptyDraft, showsProgress, type Draft } from "./desktop-tasks";
 import { type Desk, type PendingChoice, type Supplement, useDesk } from "./useDesktopChat";
 import { t } from "./i18n";
+
+export function addressedBody(text: string, name: string) {
+  if (!/^[@＠]/u.test(text) || !text.slice(1).startsWith(name)) return;
+  const rest = text.slice(name.length + 1);
+  return /^[\s,，]/u.test(rest) ? rest.replace(/^[\s,，]+/u, "") : undefined;
+}
 
 export function mention(desk: Desk, partnerId: string, workId?: string) {
   desk.setDrafts((previous) => {
     const draft = previous[desk.scope] ?? emptyDraft;
     const next = { ...draft, mention: partnerId, newTask: false };
+    delete next.mailTo;
     const selected = desk.scoped?.task.assignments.find((w) => w.workId === workId && w.status === "RUNNING");
     if (selected) next.mentionWork = selected.workId;
     else delete next.mentionWork;
@@ -136,24 +144,46 @@ export function useChatSend() {
     const attachments = source.files.flatMap((file) => ("attachmentId" in file ? [file.attachmentId] : []));
     const goal = current?.goal;
     const task = group?.workbenchId ?? source.to;
-    const request = !partner && !source.onlyChat && !source.newTask && !source.to ? groupRequest(text) : undefined;
+    const mailing = group && !recipient ? source.mailTo : undefined;
+    if (mailing && draftFileSize(source.files) > MAX_MAIL_ATTACHMENT_BYTES) {
+      desk.setError(t("mail.fileLimit"));
+      return false;
+    }
+    if (mailing && source.files.some(file => "source" in file)) {
+      desk.setError(t("desk.uploadFailed"));
+      return false;
+    }
+    if (mailing && !desk.groups.some(room => room.workbenchId === mailing && room !== group && !room.archived)) {
+      desk.setError(t("mail.invalidRecipient"));
+      return false;
+    }
+    const request = !mailing && !partner && !source.onlyChat && !source.newTask && !source.to ? groupRequest(text) : undefined;
     const creates = !!request;
     if (request?.bare || (request && !desk.readyForCreation && !request.name)) {
       desk.beginCreate();
       return false;
     }
     const deferred = current?.state === "paused" && !source.newTask;
-    if (!configured && !creates && !deferred) {
+    if (!configured && !mailing && !creates && !deferred) {
       desk.go("connect");
       return false;
     }
     desk.busy(key, true);
     desk.setError("");
     const interjection = goal && !source.newTask && !creates && (activeTask(current) || !!goal.canInterject || deferred);
-    const joiTurn = !memberId && !creates && !interjection;
+    const joiTurn = !mailing && !memberId && !creates && !interjection;
     if (joiTurn) desk.clearTurnError();
     try {
-      if (goal && !source.newTask && !creates) {
+      if (mailing && group) {
+        const message = {
+          from: group.workbenchId, to: mailing, subject: Array.from(text.split(/\r?\n/u)[0] ?? text).slice(0, 32).join(""),
+          body: text, origin: goal ? { goalId: goal.goalId } : {},
+          ...(attachments.length ? { attachmentIds: attachments } : {}),
+        };
+        await api.writeMail({ action: "send", id: nextRequest(key,message), ...message });
+        clearRequest(key);
+        await refresh();
+      } else if (goal && !source.newTask && !creates) {
         if (attachments.length && desk.data?.legacy) {
           desk.setError(t("desk.attachNote"));
           return false;

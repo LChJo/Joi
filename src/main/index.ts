@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from "electron";
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, screen, shell, Tray } from "electron";
 import { spawn } from "node:child_process";
 import { offerDmgInstall } from "./composition/dmg-launch.js";
 import { randomUUID } from "node:crypto";
@@ -85,6 +85,11 @@ async function startRuntime(desktopUpdate: DesktopUpdater): Promise<void> {
     getLaunchAtLogin: () => app.getLoginItemSettings().openAtLogin,
     setUiLocale: (preference) => { uiLocale = preference; rebuildTrayMenu(); },
     setLaunchAtLogin: (enabled) => { app.setLoginItemSettings({ openAtLogin: enabled }); rebuildTrayMenu(); },
+    copyLetterKey: async encrypted => {
+      const value = await vault.decrypt(encrypted);
+      if (!value.startsWith("joi_mail_")) throw new Error("Invalid writing key");
+      clipboard.writeText(value);
+    },
     directoryPicker: async () => {
       try {
         const result = await dialog.showOpenDialog({ properties: ["openDirectory"], title: nativeText("common.directoryPicker") });

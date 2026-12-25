@@ -2,6 +2,7 @@ import { CaretDownIcon, CheckIcon, DotsSixVerticalIcon, MagnifyingGlassIcon } fr
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { taskOrderKey, type DeskTask } from "./desktop-tasks";
 import { t } from "./i18n";
+import { MailTaskIcon } from "./ChatMail";
 import { useDesk } from "./useDesktopChat";
 
 interface PickerProps {
@@ -89,7 +90,7 @@ export function TaskSwitcher({ ids, searchable, choose }: PickerProps) {
               {...sortable(item.group.workbenchId, taskOrderKey(item), ids, visible)}>
               <span className={"flow-dot " + item.state} />
               <DotsSixVerticalIcon aria-hidden className="order-grip" />
-              <span className="option-title">{item.title}</span>
+              <span className="option-title" title={item.title}>{item.mail && <MailTaskIcon />}<span>{item.title}</span></span>
               <small>{t(`desk.${item.state}`)}</small>
               {item === current && <CheckIcon aria-hidden weight="bold" />}
             </button>

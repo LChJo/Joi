@@ -21,12 +21,12 @@ export class JoiInboxService {
   async accept(input: { attachmentIds?: string[]; workbenchId?: string; idempotencyKey: string; text: string; dispatch?:ChatDispatch }): Promise<JoiAcceptedMessageDto> {
     const body = input.text.trim();
     const idempotencyKey = input.idempotencyKey.trim();
-    if (body.length === 0 || body.length > 32_000) throw new DomainError("joi_message_invalid", "Message is invalid.");
+    if (body.length === 0 || (!input.dispatch?.mailJobId && body.length > 32_000)) throw new DomainError("joi_message_invalid", "Message is invalid.");
     if (idempotencyKey.length === 0 || idempotencyKey.length > 240) throw new DomainError("idempotency_key_invalid", "Idempotency key is invalid.");
     const workbenchId = typeof input.workbenchId === "string" ? input.workbenchId.trim() : "";
     if (workbenchId.length > 160) throw new DomainError("joi_workbench_invalid", "Workbench reference is invalid.");
     const attachmentIds = [...new Set(input.attachmentIds ?? [])];
-    if (attachmentIds.length !== (input.attachmentIds?.length ?? 0) || attachmentIds.length > 8
+    if (attachmentIds.length !== (input.attachmentIds?.length ?? 0) || (!input.dispatch?.mailJobId && attachmentIds.length > 8)
       || attachmentIds.some((value) => value.trim() === "" || value.length > 240)) {
       throw new DomainError("joi_attachments_invalid", "Message attachments are invalid.");
     }

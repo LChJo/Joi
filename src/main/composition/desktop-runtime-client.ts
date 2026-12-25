@@ -28,6 +28,10 @@ export async function startDesktopRuntime(configuration: DesktopRuntimeConfigura
     decrypt: (ciphertext) => desktop.vault.decrypt(ciphertext as Uint8Array),
     getLaunchAtLogin: () => desktop.getLaunchAtLogin(),
     setLaunchAtLogin: (enabled) => desktop.setLaunchAtLogin(enabled as boolean),
+    copyLetterKey: encrypted => {
+      if (!desktop.copyLetterKey || !(encrypted instanceof Uint8Array)) throw new Error("Clipboard unavailable");
+      return desktop.copyLetterKey(encrypted);
+    },
     directoryPicker: () => desktop.directoryPicker(),
     artifactOpen: (artifact) => desktop.artifactOpen(artifact as { mode: string; targetPath: string }),
     transcodeBitmap: (bitmap) => desktop.transcodeBitmap(bitmap as BitmapTranscodeInput),

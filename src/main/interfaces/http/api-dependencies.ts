@@ -35,6 +35,8 @@ import type { PartnerWorkMemoryService } from "../../application/partners/partne
 import type { PartnerSkillCatalog } from "../../application/ports/partner-skills.js";
 import type { WorkbenchCatalog } from "../../application/ports/workbench-context.js";
 import type { DesktopUpdateControl, SystemSettingsPort } from "../../application/ports/system-settings.js";
+import type { FeishuService } from "../../application/remote/feishu-service.js";
+import type { LetterService } from "../../application/remote/letter-service.js";
 import type { RemoteAccessControl } from "../../application/ports/remote-access.js";
 import type { ArtifactReadPort, JoiAttachmentPort } from "../../application/ports/managed-file-ports.js";
 import type { WorkQuery } from "../../application/ports/work-orchestration.js";
@@ -45,9 +47,11 @@ import type { IncomingMessage } from "node:http";
 
 import type { DesktopOverviewReader } from "../../application/ports/desktop-chat.js";
 import type { RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";
+import type { MailboxService } from "../../application/joi/mailbox-service.js";
 import type { DesktopChatService } from "../../application/joi/desktop-chat-service.js";
 
 export interface ApiDependencies {
+  mailbox?: Pick<MailboxService, "read" | "write" | "attachment">;
   desktopOverview?: DesktopOverviewReader;
   runtimeDiagnostics?: RuntimeDiagnostics;
   desktopChat?: Pick<DesktopChatService, "read" | "send" | "manage" | "task" | "conclusion" | "chooseDirectory">;
@@ -98,6 +102,8 @@ export interface ApiDependencies {
   partners?: Pick<PartnerRegistryService, "ensureStarters" | "add" | "delete" | "disable" | "duplicate" | "enable" | "list" | "revealPrompt" | "update">;
   requestRestart?: () => void;
   remoteAccess?: RemoteAccessControl;
+  letters?: LetterService;
+  feishu?:FeishuService;
   settings?: SystemSettingsPort;
   work?: WorkQuery;
 }

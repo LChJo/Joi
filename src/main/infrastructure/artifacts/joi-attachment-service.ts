@@ -23,6 +23,13 @@ const IMPORTABLE_IMAGE_MIME_TYPES: Readonly<Record<string, string>> = {
   ".webp": "image/webp",
 };
 
+export interface PreparedAttachment {
+  dto: JoiAttachmentDto;
+  sha256: string;
+  insert(connection: DatabaseSync): void;
+  discard(): Promise<void>;
+}
+
 export class JoiAttachmentService {
   constructor(private readonly dependencies: {
     clock: Clock;
@@ -33,16 +40,26 @@ export class JoiAttachmentService {
     transcodeBitmap?: (input: BitmapTranscodeInput) => BitmapTranscodeResult | undefined | Promise<BitmapTranscodeResult | undefined>;
   }) {}
 
-  async upload(input: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<JoiAttachmentDto> {
+  async upload(input: { bytes: Uint8Array; filename: string; mimeType: string; purpose?: "mail" }): Promise<JoiAttachmentDto> {
     this.#assertFilename(input.filename);
-    // Transcode before the size check: a 10+ MiB uncompressed BMP typically
-    // collapses well under the limit once re-encoded as PNG.
-    const transcoded = await this.dependencies.transcodeBitmap?.({
+    // Preserve original mail bytes. Chat can normalize a large bitmap before checking its storage size.
+    const transcoded = input.purpose === "mail" ? undefined : await this.dependencies.transcodeBitmap?.({
       bytes: input.bytes, filename: input.filename, mimeType: this.#mimeType(input.mimeType),
     });
-    const bytes = transcoded?.bytes ?? input.bytes;
-    const filename = transcoded?.filename ?? input.filename;
-    const declaredMimeType = transcoded === undefined ? this.#mimeType(input.mimeType) : transcoded.mimeType;
+    const prepared = await this.prepare(transcoded ?? input);
+    try {
+      this.dependencies.database.transaction(connection => prepared.insert(connection));
+      return prepared.dto;
+    } catch (error) {
+      await prepared.discard();
+      throw error;
+    }
+  }
+
+  /** Stage bytes outside SQLite so the caller can bind the file and its owner atomically. */
+  async prepare({ bytes, filename, mimeType }: { bytes: Uint8Array; filename: string; mimeType: string }): Promise<PreparedAttachment> {
+    this.#assertFilename(filename);
+    const declaredMimeType = this.#mimeType(mimeType);
     if (bytes.byteLength > MAX_BYTES) throw new DomainError("attachment_too_large", "A message attachment cannot exceed 10 MiB.");
     const attachmentId = this.dependencies.ids.next("joi_attachment");
     const createdAt = this.dependencies.clock.now().toISOString();
@@ -53,18 +70,18 @@ export class JoiAttachmentService {
     const target = path.resolve(resolvedRoot, relativePath);
     if (!target.startsWith(`${resolvedRoot}${path.sep}`)) throw new DomainError("attachment_path_invalid", "Attachment storage path is invalid.");
     await writeFile(target, bytes, { flag: "wx" });
-    try {
-      this.dependencies.database.transaction((connection) => connection.prepare(`INSERT INTO joi_attachments
-        (attachment_id, filename, mime_type, size, relative_path, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        attachmentId, filename, declaredMimeType, bytes.byteLength, relativePath,
-        createHash("sha256").update(bytes).digest("hex"), createdAt,
-      ));
-    } catch (error) {
-      await rm(target, { force: true }).catch(() => undefined);
-      throw error;
-    }
-    return { attachmentId, createdAt, filename, mimeType: declaredMimeType, size: bytes.byteLength };
+    const sha256 = createHash("sha256").update(bytes).digest("hex");
+    const size = bytes.byteLength;
+    return {
+      dto: { attachmentId, createdAt, filename, mimeType: declaredMimeType, size },
+      sha256,
+      insert(connection) {
+        connection.prepare(`INSERT INTO joi_attachments
+          (attachment_id, filename, mime_type, size, relative_path, sha256, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
+        ).run(attachmentId, filename, declaredMimeType, size, relativePath, sha256, createdAt);
+      },
+      discard: () => rm(target, { force: true }).catch(() => undefined),
+    };
   }
 
   /**

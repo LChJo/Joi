@@ -5,6 +5,47 @@ import { DomainError } from "../../src/main/domain/errors.js";
 describe("J14, J15, J24 desktop Joi decisions", () => {
   const input = { message: "Create an editorial group", intent: "CREATE" as const, groups: [], members: [], history: [] };
   const pin = { turnId: "t", modelId: "m", modelRevisionId: "mr", sourceId: "primary", sourceRevisionId: "sr" };
+  it("J34 chooses only an existing host or a direct answer and limits synthesis to reply",async () => {
+    const provider=fauxProvider({provider:"mail-router"});
+    const models=createModels();
+    models.setProvider(provider.provider);
+    const decisions=[{ids:["one"],title:"Publish",host:"editorial"},{ids:["two"],reply:"Hello"}];
+    const response=vi.spyOn(models,"completeSimple")
+      .mockResolvedValueOnce(fauxAssistantMessage([fauxToolCall("classify_mail",{decisions})],{stopReason:"toolUse"}))
+      .mockResolvedValueOnce(fauxAssistantMessage([fauxToolCall("reply",{text:"Confirmed."})],{stopReason:"toolUse"}));
+    const model=new PiDesktopChat({sources:{selectInitial:()=>Promise.resolve(pin),selectFallback:vi.fn()},
+      resolver:{resolve:()=>Promise.resolve({model:provider.getModel(),models,thinkingLevel:"off"})}});
+    expect(await model.plan({owner:"joi",requests:[],active:[],groups:[{id:"editorial",name:"Editorial"}],
+      attachments:{promptAddendum:"supplied text",images:[{mimeType:"image/png",data:"YWJj"}]}})).toEqual(decisions);
+    const content = response.mock.calls[0]?.[1].messages[0]?.content;
+    expect(Array.isArray(content) && content[0]?.type === "text" && content[0].text).toContain("supplied text");
+    expect(content).toMatchObject([
+      {type:"text"}, {type:"image",data:"YWJj",mimeType:"image/png"},
+    ]);
+    expect(await model.compose({requests:[{subject:"Topic",body:"Question"}],result:"Done"})).toBe("Confirmed.");
+    expect(response.mock.calls[1]?.[1].tools?.map(tool=>tool.name)).toEqual(["reply"]);
+  });
+
+  it("J30 uses a single mail planning tool with fallback and treats malformed outputs as failures", async () => {
+    const provider = fauxProvider({ provider: "desktop-mail" });
+    const models = createModels();
+    models.setProvider(provider.provider);
+    const decisions = [{ ids: ["a","b"], title: "Cover" }, { ids: ["c"], defer: "dependency" }];
+    const responses = vi.spyOn(models, "completeSimple")
+      .mockResolvedValueOnce(fauxAssistantMessage([fauxToolCall("classify_mail", { decisions: [{ ids: "invalid" }] })], { stopReason: "toolUse" }))
+      .mockResolvedValue(fauxAssistantMessage([fauxToolCall("classify_mail", { decisions })], { stopReason: "toolUse" }));
+    const fallback = vi.fn().mockResolvedValue({ ...pin, sourceId: "backup" });
+    const runtime = new PiDesktopChat({
+      sources: { selectInitial: () => Promise.resolve(pin), selectFallback: fallback },
+      resolver: { resolve: () => Promise.resolve({ model: provider.getModel(), models, thinkingLevel: "off" }) },
+    });
+    const batch = { owner: "design", requests: ["a","b","c"].map(id => ({ id, owner: "design", from: "a",
+      host: "design", subject: "Cover", body: "Make cover", files: [] })), active: [] };
+    expect(await runtime.plan(batch)).toEqual(decisions);
+    expect(fallback).toHaveBeenCalledTimes(1);
+    expect(responses.mock.calls[0]?.[1].tools?.map(tool => tool.name)).toEqual(["classify_mail"]);
+  });
+
   it("uses the same creation tool for conversation and dedicated calls and tries the backup", async () => {
     const provider = fauxProvider({ provider: "desktop-creation" });
     const models = createModels();

@@ -26,6 +26,7 @@ const peer = new WorkerRpc(input.port, {
       getLaunchAtLogin: () => peer.call("getLaunchAtLogin"),
       setUiLocale: (preference) => peer.call("setUiLocale", preference),
       setLaunchAtLogin: (enabled) => peer.call("setLaunchAtLogin", enabled),
+      copyLetterKey: encrypted => peer.call("copyLetterKey", encrypted),
       directoryPicker: () => peer.call("directoryPicker"),
       artifactOpen: (artifact) => peer.call("artifactOpen", artifact),
       transcodeBitmap: (bitmap) => peer.call("transcodeBitmap", bitmap),

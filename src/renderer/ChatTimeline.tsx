@@ -6,6 +6,8 @@ import {
   ChatsCircleIcon,
   FileTextIcon,
 } from "@phosphor-icons/react";
+import { CardTime } from "./CardTime";
+import { MailRequestCard, MiniLetter } from "./ChatMail";
 import { ReportBasis, ReportFiles } from "./ChatReportDetails";
 import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "./desktop-dispatch.css";
@@ -181,6 +183,7 @@ function FailedTurn({ task }: { task: DeskTask }) {
         <button className="link" type="button" aria-controls={detailsId} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
           {t(expanded ? "desk.fold" : "desk.usageMore")} <CaretDownIcon aria-hidden />
         </button>
+        {!expanded && <CardTime at={goal.updatedAt} />}
       </div>
       <div className="turn-diagnostics" id={detailsId} hidden={!expanded}>
         {noResult && <p>{title}</p>}
@@ -188,6 +191,7 @@ function FailedTurn({ task }: { task: DeskTask }) {
           : <p>{t("home.automaticAttempts")} {failure.attempts} {t("home.retriesHaveNowStopped")}</p>}
         {retrySuggested && <p>{action}</p>}
         <small>{t("home.diagnosticCode")} <code>{failure.reasonCode}</code></small>
+        {expanded && <CardTime at={goal.updatedAt} />}
       </div>
     </div>
   );
@@ -216,6 +220,7 @@ function Completion({ task, report }: { task: DeskTask; report: ChatReport }) {
       <ReportBasis report={report} />
       <div className="actions result-actions">
         {group && <ReportFiles defer key={report.resultId} report={report} workbenchId={task.group.workbenchId} />}
+        <CardTime at={report.completedAt} />
         <button className="pill primary flow-result" type="button" onClick={open}>
           {t("desk.report")}
         </button>
@@ -278,7 +283,7 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
   const question = message.kind === "ask" || message.kind === "choose";
   return (
     <>
-      <Mine {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>
+      <Mine at={message.createdAt} {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>
         {sentContent(message.input, message.files)}
       </Mine>
       {(question || !!message.reply || !!group || !!delegation) && (
@@ -295,6 +300,7 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
                       t("desk.basis"),
                       [group?.scopeSummary, ...tasks.map((entry) => entry.title)].filter(Boolean).join(" · "),
                     )}
+                  <CardTime at={message.createdAt} />
                 </div>
               )}
               {group && (
@@ -314,6 +320,7 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
                       </button>
                     );
                   })}
+                  <CardTime at={message.createdAt} />
                 </div>
               )}
             </>
@@ -392,26 +399,25 @@ function Progress({ work, question, notes, members, setDrawer }: {
               {work.result ? conclusionPreview(work.result) : preview.at(-1)?.text ?? t(`desk.${state}`)}
             </button>
           )}
-          {(done || !!partner || !!work.tool) && (
-            <div className="actions agent-actions">
-              {done && (
-                <button
-                  type="button"
-                  className="pill primary agent-conclusion"
-                  onClick={() => setDrawer({ type: "conclusion", assignment: work })}
-                >
-                  {t("desk.viewResult")}
-                </button>
-              )}
-              {partner && <MentionWork partner={partner} workId={work.workId} name={name} />}
-              {live && work.tool && (
-                <small className="live-tool">
-                  <FileTextIcon />
-                  <span>{work.tool}</span>
-                </small>
-              )}
-            </div>
-          )}
+          <div className="actions agent-actions">
+            {done && (
+              <button
+                type="button"
+                className="pill primary agent-conclusion"
+                onClick={() => setDrawer({ type: "conclusion", assignment: work })}
+              >
+                {t("desk.viewResult")}
+              </button>
+            )}
+            {partner && <MentionWork partner={partner} workId={work.workId} name={name} />}
+            {live && work.tool && (
+              <small className="live-tool">
+                <FileTextIcon />
+                <span>{work.tool}</span>
+              </small>
+            )}
+            <CardTime at={question?.createdAt ?? (live ? work.startedAt : work.updatedAt) ?? work.createdAt} />
+          </div>
           {notes.length > 0 && <Discussion items={notes} />}
         </article>
       </div>
@@ -443,6 +449,7 @@ function WorkbenchChanges() {
             <button className="pill primary" type="button" onClick={() => decide("CONFIRM")}>
               {t(merge ? "home.confirmMerge" : "home.confirmArchive")}
             </button>
+            <CardTime at={change.createdAt} />
           </div>
         </article>
       </JoiTurn>
@@ -493,15 +500,16 @@ function DispatchCard({ batch }: { batch: ChatAssignment[] }) {
           );
         })}
       </div>
-      {more && (
+      {more ? (
         <div className="dispatch-foot">
+          <CardTime at={batch[0]?.createdAt} />
           <small>{t("desk.groupTasks", { n: batch.length })}</small>
           <button type="button" aria-controls={id} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             {t(expanded ? "desk.fold" : "desk.usageMore")}
             <CaretDownIcon aria-hidden />
           </button>
         </div>
-      )}
+      ) : <CardTime at={batch[0]?.createdAt} />}
     </article>
   );
 }
@@ -511,10 +519,10 @@ function ScheduledRequest({ task, original, children }: { task: DeskTask; origin
   const id = useId();
   const text = visibleMessageText(taskRequestText(task, original));
   const label = [t("desk.scheduledTask"), task.routine?.name].filter(Boolean).join(" · ");
-  if (!text) return <Mine>{label}{children}</Mine>;
+  if (!text) return <Mine at={task.createdAt}>{label}{children}</Mine>;
   const preview = text.length > 140 || text.split("\n", 5).length > 4 ? conclusionPreview(text) : text;
   return (
-    <Mine note={label}>
+    <Mine at={task.createdAt} note={label}>
       <span id={id}>{expanded ? text : preview}</span>
       {preview !== text && (
         <button type="button" className="routine-toggle" aria-controls={id} aria-expanded={expanded}
@@ -537,6 +545,10 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
     if (message.fromGroup !== group?.workbenchId || message.fromGoal !== goal?.goalId) continue;
     if (group && message.kind === "dispatched" && message.goalId && !message.questionId) continue;
     add("message:" + message.requestId, message.createdAt, <TranscriptMessage message={message} />);
+  }
+  for (const card of data?.chat.mail?.cards ?? []) {
+    if (card.from === group?.workbenchId && card.goalId === goal?.goalId)
+      add("mail:" + card.id, card.at, <MiniLetter card={card} />);
   }
   const destinations = group ? (current ? [current] : []) : all;
   for (const task of destinations)
@@ -567,8 +579,10 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
       scoped?.history?.fullTitle ??
       (viaHome ? "" : messages.find((item) => item.goalId === goal.goalId)?.input);
     const jobs = scoped?.task.assignments ?? [];
-    const request = sentContent(original, scoped?.task.files);
-    if (request || (current.routine && scoped)) {
+    const subject = current.mail && scoped?.task.mailSubject;
+    const body = subject && original?.startsWith(subject + "\n") ? original.slice(subject.length + 1) : original;
+    const request = sentContent(body, scoped?.task.files);
+    if ((request && (!current.mail || scoped)) || (current.routine && scoped)) {
       add(
         "original",
         "",
@@ -576,21 +590,26 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
           <ScheduledRequest key={current.key} task={current} original={original ?? ""}>
             <SentFiles files={scoped?.task.files} />
           </ScheduledRequest>
+        ) : current.mail ? (
+          <MailRequestCard at={current.createdAt} job={current.mail} subject={subject ?? current.mail.title}>
+            {original === (subject ?? current.mail.title) ? <SentFiles files={scoped?.task.files} /> : request}
+          </MailRequestCard>
         ) : viaHome ? (
           <JoiTurn label={t("desk.assigned")}>
             <div className="bubble">
               {request}
               {decisionNote(t("desk.basis"), assignmentText(jobs))}
+              <CardTime at={current.createdAt} />
             </div>
           </JoiTurn>
         ) : (
-          <Mine>{request}</Mine>
+          <Mine at={current.createdAt}>{request}</Mine>
         ),
       );
     }
     for (const round of scoped?.task.continuations ?? []) {
       const content = sentContent(round.text, round.files);
-      if (content) add("turn:" + round.id, round.at, <Mine>{content}</Mine>);
+      if (content) add("turn:" + round.id, round.at, <Mine at={round.at}>{content}</Mine>);
     }
     const inline = new Map<ChatAssignment, UserQuestionDto>();
     if (current.state === "wait" && (!goal.clarification || goal.clarification.reasonCode === "question_required")) {
@@ -647,7 +666,7 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
             "handoff:" + work.workId,
             at,
             <JoiTurn label={t("desk.handoff")}>
-              <div className="bubble">{t("desk.handoffTo", { from, name: work.name, title: work.title })}</div>
+              <div className="bubble">{t("desk.handoffTo", { from, name: work.name, title: work.title })}<CardTime at={at} /></div>
             </JoiTurn>,
           );
         }
@@ -676,15 +695,15 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
         <>
           {prompt && (
             <JoiTurn label={t("desk.answered")}>
-              <div className="bubble">{prompt}</div>
+              <div className="bubble">{prompt}<CardTime at={answer.at} /></div>
             </JoiTurn>
           )}
           {answer.automatic && text ? (
             <JoiTurn label={t("desk.autoAnswered")}>
-              <div className="bubble">{text}</div>
+              <div className="bubble">{text}<CardTime at={answer.at} /></div>
             </JoiTurn>
           ) : (
-            <Mine {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>{text}</Mine>
+            <Mine at={answer.at} {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>{text}</Mine>
           )}
         </>,
       );

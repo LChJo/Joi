@@ -32,6 +32,7 @@ export type AutomationLifecycle = "ACTIVE" | "PAUSED" | "EXPIRED" | "BLOCKED" | 
 export type AutomationRunStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "BLOCKED" | "CANCELED";
 export type AutomationTarget =
   | { kind: "NEW_GOAL" }
+  | { kind: "DEFAULT_CONTINUATION" }
   | { goalId: string; kind: "GOAL_CONTINUATION" };
 
 export interface AutomationRunDto {

@@ -13,10 +13,16 @@ function readOrder(): HistoryOrder {
   }
 }
 
-export function applyHistoryOrder<T>(items: T[], ids: string[] | undefined, getId: (item: T) => string): T[] {
+export function applyHistoryOrder<T>(
+  items: T[],
+  ids: string[] | undefined,
+  getId: (item: T) => string,
+  unranked: "first" | "last" = "last",
+): T[] {
   if (ids === undefined) return items;
   const positions = new Map(ids.map((id, index) => [id, index]));
-  return [...items].sort((a, b) => (positions.get(getId(a)) ?? ids.length) - (positions.get(getId(b)) ?? ids.length));
+  const fallback = unranked === "first" ? -1 : ids.length;
+  return [...items].sort((a, b) => (positions.get(getId(a)) ?? fallback) - (positions.get(getId(b)) ?? fallback));
 }
 
 export function useConversationHistoryOrder() {
@@ -30,7 +36,10 @@ export function useConversationHistoryOrder() {
 
   function move(scope: string, source: string, target: string, ids: string[]) {
     const ranked = new Set([...(order[scope] ?? []), ...ids]);
-    const next = [...ranked];
+    // Use the displayed sequence for moves while preserving slots for temporarily hidden items.
+    const visible = new Set(ids);
+    const sequence = ids.values();
+    const next = Array.from(ranked, id => visible.has(id) ? sequence.next().value ?? id : id);
     const destination = next.indexOf(target);
     next.splice(next.indexOf(source), 1);
     next.splice(destination, 0, source);

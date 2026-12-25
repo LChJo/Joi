@@ -78,13 +78,17 @@ describe("J02–08, J13–15, J18, J23–28 desktop chat", () => {
     if (!workbenchId) throw Error("Missing workbench");
     const store = new SqliteDesktopChat(fixture.database);
     const now = fixture.clock.now().toISOString();
-    const ids = ["visible", "dismissed", "joi_recovery:goal:visible", "missing"];
+    const ids = ["visible", "hidden", "dismissed", "joi_recovery:goal:visible", "missing"];
     fixture.database.transaction(db => {
       const insert = db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at,dismissed_at)
         VALUES (?,?,'fixture','CONSUMED',?,?,?,?)`);
-      for (const id of ids.slice(0, 3)) insert.run(id, id, workbenchId, now, now, id === "dismissed" ? now : null);
+      for (const id of ids.slice(0, 4)) insert.run(id, id, workbenchId, now, now, id === "dismissed" ? now : null);
+      db.prepare(`INSERT INTO desktop_mail_jobs(id,owner,sender,workbench_id,title,created_at,goal_id,hidden)
+        VALUES ('mail','owner','sender',?,'fixture',?,'hidden',1)`).run(workbenchId, now);
     });
     expect(store.visibleProgressGoals(ids)).toEqual(new Set(["visible"]));
+    fixture.database.transaction(db => db.prepare("UPDATE desktop_mail_jobs SET hidden=0 WHERE id='mail'").run());
+    expect(store.visibleProgressGoals(ids)).toEqual(new Set(["visible", "hidden"]));
     fixture.database.transaction(db => db.prepare("UPDATE desktop_groups SET deleted_at=? WHERE workbench_id=?").run(now, workbenchId));
     expect(store.visibleProgressGoals(ids).size).toBe(0);
   });

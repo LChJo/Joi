@@ -11,6 +11,16 @@ const GOLDEN_ROUTES = [
   "POST /api/v1/auth/bootstrap",
   "POST /api/v1/auth/login",
   "POST /api/v1/auth/setup",
+  "GET /api/v1/letters",
+  "POST /api/v1/letters",
+  "GET /api/v1/letters/recipients",
+  "GET /api/v1/letters/feishu",
+  "POST /api/v1/letters/feishu",
+  "GET /api/v1/letters/updates",
+  "GET /api/v1/letters/:id/attachments/:index",
+  "GET /api/v1/letters/:id/events",
+  "POST /api/v1/letters/:id/read",
+  "GET /api/v1/letters/:id",
   "POST /api/v1/conversations/:id/questions/:questionId/resume",
   "POST /api/v1/conversations/:id/questions/:questionId/answer",
   "POST /api/v1/joi/goals/:id/questions/:questionId/answer",
@@ -79,6 +89,9 @@ const GOLDEN_ROUTES = [
   "GET /api/v1/desktop-chat/tasks/:goalId/conclusions/:workResultId",
   "POST /api/v1/desktop-chat",
   "PATCH /api/v1/desktop-chat",
+  "GET /api/v1/desktop-mail",
+  "GET /api/v1/desktop-mail/:id/attachments/:index",
+  "POST /api/v1/desktop-mail",
   "POST /api/v1/workbenches/:workbenchId/archive",
   "GET /api/v1/workbenches",
   "GET /api/v1/workbenches/:workbenchId/agents",
@@ -141,6 +154,10 @@ const GOLDEN_ROUTES = [
   "POST /api/v1/remote",
   "POST /api/v1/remote/pairings",
   "DELETE /api/v1/remote/devices/:deviceId",
+  "GET /api/v1/remote/letter-keys/feishu",
+  "POST /api/v1/remote/letter-keys/feishu",
+  "GET /api/v1/remote/letter-keys",
+  "POST /api/v1/remote/letter-keys",
   "ANY /api/v1/lives* (legacy_life_read_only guard)",
   "GET /api/v1/lives",
   "GET /api/v1/lives/:lifeId",
@@ -186,6 +203,7 @@ describe("HTTP route manifest", () => {
     expect(AUTHENTICATED_ROUTES.find((route) => route.id === "POST /api/v1/partners/:partnerId/prompt/reveal")?.auth).toBe("write");
     expect(AUTHENTICATED_ROUTES.find((route) => route.id === "POST /api/v1/workbenches/:workbenchId/artifacts/:artifactId/open")?.auth).toBe("write");
     expect(AUTHENTICATED_ROUTES.find((route) => route.id === "POST /api/v1/workbenches/:workbenchId/agents/:agentId/tool-traces/:toolCallId/reveal")?.auth).toBe("write");
-    expect(PUBLIC_ROUTES.length).toBe(6);
+    expect(AUTHENTICATED_ROUTES.find((route) => route.id === "GET /api/v1/desktop-mail/:id/attachments/:index")?.auth).toBe("read");
+    expect(PUBLIC_ROUTES.length).toBe(16);
   });
 });

@@ -38,12 +38,14 @@ export function ChatPanel({ panel, children, close }: {
 }
 
 const labels = {
+  "mail-nav": "mail.navWidth",
+  "mail-list": "mail.listWidth",
   rail: "desk.resizeRail",
   drawer: "desk.resizeDrawer",
   "settings-nav": "desk.resizeSettings",
   "journey-art": "desk.resizeJourney",
 } as const;
-export function SplitHandle({ panel, value, min, max, change }: ReturnType<typeof usePanelSizes>["rail"]) {
+export function SplitHandle({ panel, value, min, max, change }: Omit<ReturnType<typeof usePanelSizes>["rail"],"panel"> & { panel: keyof typeof labels }) {
   const start = useRef<{ x: number; value: number } | null>(null);
   const [moving, setMoving] = useState(false);
   const direction = panel === "drawer" ? -1 : 1;
