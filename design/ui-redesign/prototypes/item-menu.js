@@ -32,7 +32,7 @@ function showItemMenu(trigger) {
   itemMenu.setAttribute('aria-label', trigger.getAttribute('aria-label'));
   itemMenu.innerHTML = kind === 'task' && tasks[id]?.mail ? mailUI.menu(tasks[id]) : [
     ['edit', 'PencilSimple', '编辑'],
-    ['scheduleItem', 'ClockClockwise', '定时任务'],
+    ...(kind === 'task' ? [['scheduleItem', 'ClockClockwise', '定时任务']] : []),
     ['archiveItem', 'Archive', '归档'],
     ['deleteItem', 'Trash', '删除'],
   ]
@@ -97,7 +97,7 @@ function itemAction(action, kind, id) {
   const group = kind === 'group';
   const item = group ? groups[id] : tasks[id];
   if (!item) return;
-  if (action === 'scheduleItem') return group ? routineForm(null, undefined, id) : routineForm(item);
+  if (action === 'scheduleItem' && !group) return routineForm(item);
   const label = group ? '群聊' : '任务';
   const name = esc(group ? item.fullName || item.name : item.title);
   if (action === 'edit') {

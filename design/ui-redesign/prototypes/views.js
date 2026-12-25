@@ -227,37 +227,61 @@ function directory() {
 function check(name, label, checked) {
   return `<label class="check"><input type="checkbox" name="${esc(name)}" ${checked ? 'checked' : ''}>${esc(label)}</label>`;
 }
-const routines = [{ name: '读者反馈周报', g: 'research', when: '每周五', time: '16:00', on: true }];
-function routineForm(t, index, groupId) {
-  const plan = routines[index] || {},
-    id = t?.id || plan.goal;
+const routines = [{
+  name: '读者反馈周报', g: 'research', when: '每周五', time: '16:00', on: true, legacy: true,
+  instructions: '汇总本周读者反馈，整理下期选题建议。',
+}];
+function routineForm(t, index) {
+  const plan = routines[index] || {};
+  const group = t?.group || plan.g || '';
+  const groupOptions = orders.filter(g => !groups[g].archive).map(g => [g, groups[g].name]);
   modal(
     index !== undefined ? '编辑定时任务' : '新建定时任务',
-    `<form id="plan" data-goal="${id || ''}" data-index="${index ?? ''}">
+    `<form id="plan" data-index="${index ?? ''}">
+    <div class="fields"><label>群聊<select name="g" required><option value="" disabled ${group ? '' : 'selected'}>选择群聊</option>${options(groupOptions, group)}</select></label>
+    ${plan.legacy ? '' : '<label>关联任务<select name="goal"></select></label>'}</div>
+    <p class="plan-hint" role="status"></p>
     <label>名称<input required name="name" value="${esc(plan.name || t?.title)}"></label>
-    ${
-      id
-        ? `<p>接着处理 · ${esc(tasks[id].title)}<br>原任务收官后续聊</p>`
-        : `<label>在群里安排独立任务<select name="g" required>${options(
-            orders.filter((g) => !groups[g].archive).map((g) => [g, groups[g].name]),
-            groupId ?? plan.g,
-          )}</select></label><p>每次运行都在所选群里新建任务，不续聊已有任务。</p>`
-    }
-    <label>指令<textarea name="instructions">${esc(plan.instructions)}</textarea></label><div class="fields">
+    <label>${plan.legacy ? '提示词' : '续聊指令'}<textarea name="instructions" required>${esc(plan.instructions)}</textarea></label><div class="fields">
     <label>重复<select name="when">${options(
       ['每天', '工作日', '每周一', '每周五'].map((x) => [x, x]),
       plan.when,
     )}</select></label>
     <label>本地时间<input type="time" name="time" required value="${plan.time || '09:00'}"></label></div><button class="pill primary">保存计划</button></form>`,
   );
+  const form = document.querySelector('#plan');
+  const hint = form.querySelector('.plan-hint');
+  if (plan.legacy) {
+    hint.textContent = '每次运行都在所选群里新建任务，不续聊已有任务。';
+    return;
+  }
+  const { g, goal } = form.elements;
+  const fillTasks = (id = '') => {
+    const choices = g.value ? list(g.value).reverse() : [];
+    const auto = g.value && (!choices.length || (plan.awaiting && plan.g === g.value));
+    const label = !g.value ? '请先选择群聊' : auto ? '默认' : '请选择任务';
+    goal.innerHTML = `<option value="" ${auto ? '' : 'disabled'} ${id ? '' : 'selected'}>${label}</option>` +
+      options(choices.map(task => [task.id, task.title]), id);
+    goal.required = !auto;
+    goal.disabled = !choices.length;
+    const describe = () => {
+      hint.textContent = goal.value ? '运行中的任务会等到收官后再继续，错过的触发会合并一次。'
+        : auto ? '首次运行时会创建并绑定任务，以后都在这个任务中续聊。' : '';
+      hint.hidden = !hint.textContent;
+    };
+    goal.onchange = describe;
+    describe();
+  };
+  g.onchange = () => fillTasks();
+  fillTasks(t?.id || plan.goal);
 }
 function schedule() {
   return `<div class="line"><h2>按本机时间运行</h2>${primary('plan', '新建定时任务')}</div>${
     routines
       .map(
         (r, i) => `<div class="row">${r.g ? cluster(r.g) : icon('ClockClockwise')}
-    <span class="grow"><strong>${esc(r.name)}</strong><small>${r.reassign ? '请重新指定任务' : esc(groups[r.g].name)} · ${r.when} ${r.time} · ${r.goal ? '续聊原任务' : '独立任务'}</small></span>
-    ${r.reassign ? pill('editPlan:' + i, '重新指定') : pill('toggle:' + i, r.on ? '暂停' : '启用')}${ib('editPlan:' + i, 'PencilSimple', '编辑计划')}${ib('removePlan:' + i, 'Trash', '删除计划')}</div>`,
+    <span class="grow"><strong>${esc(r.name)}</strong><small>${r.reassign ? '请重新指定任务' : esc(groups[r.g].name)} · ${r.when} ${r.time} · ${r.legacy ? '创建新任务' : r.goal ? '继续：' + esc(tasks[r.goal]?.title) : '默认 · 首次运行时绑定'}</small></span>
+    ${r.reassign ? pill('editPlan:' + i, '重新指定') : pill('toggle:' + i, r.on ? '暂停' : '启用')}${ib('editPlan:' + i, 'PencilSimple', '编辑')}${ib('removePlan:' + i, 'Trash', '删除计划')}</div>`,
       )
       .join('') || blank('暂无定时任务')
   }`;
@@ -317,7 +341,9 @@ function settings(modelsOnly = false) {
         )
         .join('') + (availableModel() ? pill('source', '添加模型来源') : primary('connectModel', '连接模型')),
     skills: `<form id="skills"><p>按需选择本机技能。</p>${['整理访谈', '检查文稿', '对比数据'].map((s) => check(s, s, skillSet.includes(s))).join('')}<button class="pill primary">保存技能</button></form>`,
-    connections: `<p>管理与本机相连的设备。</p>${device ? `<div class="row">${icon('Monitor')}<span class="grow">示例平板<small>已配对</small></span>${pill('unpair', '解除配对')}</div>` : blank('没有已配对设备')}${pill('pair', '配对设备')}`,
+    connections: `<p>管理与本机相连的设备。</p>${device ? `<div class="row">${icon('Monitor')}<span class="grow">示例平板<small>已配对</small></span>${pill('unpair', '解除配对')}</div>` : blank('没有已配对设备')}${pill('pair', '配对设备')}
+      <h3>远程写信</h3><p>管理写信页与 HTTP 接口共用的密钥。</p>
+      <a class="pill" href="mail-keys.html">管理写信密钥</a> <a class="link" href="write.html" target="_blank" rel="noopener">打开写信页 ↗</a>`,
     security: `<h3>本机访问</h3><p>管理登录与备份。本原型不接收真实密码。</p><div class="actions">${pill('backup', '备份与恢复')}${pill('go:login', '退出登录')}</div>`,
     version: `<h3>Joi&emsp;v${demoVersion}</h3><h3>外观</h3>${pill('theme', document.body.classList.contains('dark') ? '切换浅色' : '切换深色')}<h3>界面语言</h3><p>简体中文 · 各设备分别保存</p><h3>桌面更新</h3>${pill('update', '检查更新')}`,
     diagnostics: `<h3>状态更新</h3><p>${offline ? '已断开' : '连接正常'} · 仅演示状态，不包含对话内容</p>${pill('offline', '演示断开连接')}<h3>运行时</h3><p>使用本地示例数据</p>`,
@@ -391,6 +417,8 @@ function guide() {
           : row(k, s, sub),
       )
       .join('')}
+    <a class="row" href="write.html">远程写信 · 密钥验证、收件人和回信 ${icon('ArrowUpRight')}</a>
+    <a class="row" href="mail-keys.html">写信密钥 · 创建、更换、停用与撤销 ${icon('ArrowUpRight')}</a>
     <div class="actions">${pill('theme', '切换明暗')}${pill('reset', '重置演示')}</div>`;
 }
 function fullPage() {
@@ -593,9 +621,9 @@ function submitView(f, data) {
       render();
       return toast('已添加示例来源');
     case 'plan': {
-      const i = f.dataset.index,
-        goal = f.dataset.goal;
-      const plan = { ...data, goal, g: goal ? tasks[goal].group : data.g, on: i === '' ? true : routines[i].on };
+      const i = f.dataset.index;
+      const legacy = routines[i]?.legacy === true;
+      const plan = { ...data, legacy, awaiting: !legacy && !data.goal, on: i === '' ? true : routines[i].on };
       if (i === '') routines.push(plan);
       else routines[i] = plan;
       return navigate('routines');

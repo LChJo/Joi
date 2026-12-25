@@ -47,7 +47,7 @@ function agentTasks(id, group) {
   });
 }
 function flowBar(t) {
-  const choices = list(t.group);
+  const choices = list(t.group).reverse();
   const long = choices.length >= 8;
   const tabs = choices.map((x) => `<div class="flow-item">
     <button class="flow-tab" role="tab" data-do="go:${flowRoute(x)}" title="${esc(x.title)} · ${states[x.state]}"

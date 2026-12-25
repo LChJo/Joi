@@ -2,11 +2,49 @@
 
 以 [spec](spec.md) 和 [可操作原型](prototypes/index.html#guide) 为基准。验证对象为产品正式入口挂载的组件和真实宿主。只使用合成场景、临时数据目录和本地模型替身。原型数据只用于对照，不能写入用户数据库。
 
+<a id="remote-write"></a>
+## 远程写信 · J33–J40
+
+[规格](remote-write.md)　[离线演示](README.md#远程写信)　[填写](previews/write-compose.png)　[选收件人](previews/write-choose.png)　[移动端等待](previews/write-waiting.png)　[回信](previews/write-reply.png)　[密钥](previews/write-keys.png)
+
+| 原型路径 | 复验要点 |
+| --- | --- |
+| 验证 → 新邮件 | 错误密钥看不到群名。示例密钥可进入。查找群或选择 Joi，切换时保留正文，空主题或空内容不提交。 |
+| 发送 → 查收 | 同时发送两封，再起草第三封。切回前两封核对新回信、草稿恢复、断线重连与独立回执。新建后无旧主题、正文、收件群或上下文。 |
+| 列表隔离 | [密钥 A](prototypes/write.html#compose) 发信，切到 [B](prototypes/write.html#other) 后列表和按编号查收都不可见 A 的信件。切回 A 能找回回信。 |
+| 最近 100 封 | [超量样例](prototypes/write.html#hundred)显示 100 行。查收 `M-OLD101` 后列表仍为 100 行。核对[手机抽屉](previews/write-list-mobile.png)可关闭和新建。执行 `node --test tests/visual/write-list-prototype.mjs` 覆盖按密钥隔离、顺序、隐藏项推进、独立未读和去重。 |
+| Joi 收信 | 运行 `node --test tests/visual/mailbox-prototype.mjs`。核对承办群与发件群可不同，Joi 直接回答不产生任务，回信不再次派发。 |
+| 设备连接 → 写信密钥 | 创建、展示一次、停用、启用、更换、撤销，其他组维持原状态。回调演示使用示例地址，重试只重投回信。 |
+| HTTP 调用演示 | 分别选择事件流与 HTTP 回调。各出现两次模拟心跳和一次最终回信。关掉弹窗不会创建新信。 |
+
+**飞书来信 J37–J40**　[绑定面板](previews/write-feishu.png) · [群聊回信卡](previews/write-feishu-card.png) · [密钥 B 移动端](previews/write-feishu-b.png)
+
+1. 在 [A](prototypes/write.html#compose) 保留示例草稿，打开「绑定飞书」。添加调研助手并选择读者研究，编辑目标后核对其他绑定不变。
+2. 模拟群聊，取消 @，发送后确认列表封数不变。勾选 @ 再发，观察列表新增一封和原卡三阶段更新。刷新不新增邮件。展开回信后点「查看邮件」，原草稿仍在，回信与卡片一致。
+3. 通过演示菜单切换到 B。确认身份和机器人均不同，模拟单聊后更换身份。旧卡片停止同步，原信仍可查收。切回 A 后核对 A 的机器人和邮件未改变。
+4. 运行 `node --test tests/visual/feishu-prototype.mjs` 验证不同目标、群内提及、回声和消息去重、同一回执、身份隔离、重新绑定和晚到事件。
+
+5. 在隔离服务的 /write 中用未绑定密钥完成「连接飞书 → 配置机器人 → 授权飞书身份 → 绑定机器人 → 选择收件人」。确认无桌面操作，草稿保留。用第二个密钥检查授权链接和机器人隔离。切换身份时取消或停用密钥，迟到授权不能恢复连接。验证旧待确认请求升级后能直接重新连接。
+
+### 产品复验记录 · 2026-12-25
+
+| 验证环境 | 检查结果 |
+| --- | --- |
+| Microsoft Edge，临时 HTTP 宿主，合成数据 | 已在桌面 1360 × 880 及窄屏 375、320 像素检查布局。使用 A 密钥验证切换草稿、发信、查收原信及授权机器人。退出改用 B 后，列表和可见机器人均为空，可独立发起连接。 |
+| 临时 SQLite 和测试凭据 | 已验证每次签发的独立身份、第 101 封退出列表仍可凭回执查收、同一请求重试不重复投递、不同密钥不能查对方的信、授权取消和迟到事件、任务取消后不重复回信。 |
+| 本地 HTTP、SSE 和回调替身 | 已验证登录、发信、心跳、断线重读、终态去重、签名内容、已停用或更换的接收地址、无法解密和投递失败恢复。 |
+| 模拟 lark-cli 连接与飞书 API | 已验证多身份多机器人、真实提及与同名文本区分、来源去重、操作人和会话校验、原卡翻页、长回信分段与丢失确认后的恢复、解绑、已删除或归档的目标。 |
+| 生产构建与隔离 Electron | 已通过 `tests/e2e/desktop-mail.spec.ts` 的三条场景。桌面签发写信密钥，真实 HTTP 入口接收两封信，模型替身分别给出 Joi 直接答复和先交由群处理再由 Joi 总结的决策。仅产生一项群任务，回信均可读，随后撤销密钥。群邮箱收发、自动派发与临时任务重开也通过。 |
+
+测试文件与验收项的对应关系见[需求追踪](../../docs/10-requirements-traceability.md#remote-letters)。本轮使用本机 CLI 的帮助和事件 schema 核对字段。没有读取真实用户库、登录飞书账号或向第三方发送测试消息。
+
+**外部环境联调待办**　用获授权的两套命名 profile 分别接入两个测试应用。分别从单聊与群聊发信，确认原应用和话题、回卡权限、断线重放以及撤销后的连接失效。再用受控公网 HTTPS 接收端核对 TLS、代理缓冲设置、原始请求体验签和终态重试。
+
 ## 群聊邮箱评审 · J29–J32
 
 [打开评审路径](README.md#试用群聊邮箱)　[查看规格](spec.md#群聊邮箱)　[状态测试](../../tests/visual/mailbox-prototype.mjs)
 
-本轮只复验离线原型。用 Edge 在合成场景中检查以下交互，截图可从评审路径逐步对照。
+离线原型使用 Edge 和合成场景复验。可以沿评审路径逐项对照截图。正式应用的覆盖范围和命令见表后。
 
 | 场景 | 复验结果 |
 | --- | --- |
@@ -21,7 +59,21 @@
 
 在仓库根目录执行 `node --test tests/visual/mailbox-prototype.mjs`，覆盖窗口八向缩放、最大化与还原、主窗口边界、检查时点、合并顺序、延期、回信失败、按身份归档、五分钟重新计时、取消自动隐藏、跨任务回信隔离以及同任务合并回信去重。
 
-正式实施时另用临时数据库、可控时钟与模型替身验证后台周期、跨进程抢占、休眠重启、投递去重、权限、真实列表同步与可见性过期。当前原型的快进和固定分工不验证这些生产行为。
+### 正式应用的邮件复验
+
+| 验证入口 | 核对内容 |
+| --- | --- |
+| [存储与调度](../../tests/integration/desktop-mail.test.ts) | 使用临时 SQLite、两个独立连接和可控时钟，核对 32/33 秒、299/300 秒、错过多次检查、迟到的分配结果、合并和延后、重试不重发、保留与重开、旧链接及原任务上下文，核对升级后最近一次检查不晚于 33 秒到期，较早的检查时间保留 |
+| [接口](../../tests/contract/desktop-chat-http.test.ts)和[分配模型](../../tests/unit/pi-desktop-chat.test.ts) | 核对登录授权、允许的操作、模型调用、结构化决策和备用连接 |
+| [组件](../../tests/renderer/desktop-mail.test.tsx) | 核对主动查看与被动预览、草稿收件人失效后改选、同名群选择、定位待回答的问题、空群首次来信、合并来信返回位置、隐藏后的侧栏与原有草稿 |
+| [桌面端](../../tests/e2e/desktop-mail.spec.ts) | 从 Electron 正式入口启动。第一项用例操作两个新群和 Joi，检查最小窗口、分栏、最大化还原、归档和草稿。第二项用例使用本机回环地址上的模拟模型，只提前隔离库中的检查时间。由真实调度器、任务流和回信逻辑完成其余步骤，核对同批两个页签、回信归属、手动隐藏、重开与永久保留 |
+
+在仓库根目录运行以下命令。桌面测试使用 `JOI_TEST` 隔离目录，截图写入 `test-results`。自动过期用可控时钟验证，桌面用例无需等待五分钟。
+
+```powershell
+npx vitest run tests/integration/desktop-mail.test.ts tests/contract/desktop-chat-http.test.ts tests/unit/pi-desktop-chat.test.ts tests/renderer/desktop-mail.test.tsx
+npm run test:e2e -- tests/e2e/desktop-mail.spec.ts
+```
 
 ## 复验顺序
 
@@ -67,9 +119,11 @@ npx vitest run tests/renderer/desktop-chat.test.tsx tests/integration/desktop-ch
 
 [桌面双任务用例](../../tests/e2e/desktop-members.spec.ts)使用临时数据和本地模型替身。由同一伙伴执行两项任务，第一项仍在输出时，点开第二项的结论。核对 18 行表格、末段强调、最后一条编号和放大返回。第一项的补充与第二项的正文分别留在各自任务中。
 
-### 群聊定时任务
+### 群聊定时任务 · J07、J27、AC-63
 
-运行 `node tests/visual/compare-desktop.mjs schedule`。在[群标题菜单](previews/group-menu.png)中选择「定时任务」，核对[新建表单](previews/group-schedule.png)选中「读者研究」和「创建新任务」。在[界面测试](../../tests/renderer/desktop-chat.test.tsx)中从左栏另一个空群和顶部群名分别保存计划，核对所选群、独立任务类型和原对话草稿，再从非当前任务页签进入，核对续聊目标。
+- 运行 `node tests/visual/compare-desktop.mjs schedule`。核对左栏和[群标题菜单](previews/group-menu.png)只有编辑、归档、删除。从「读者选题投票」页签的「…」进入[新建表单](previews/group-schedule.png)，群聊与关联任务均已选中。核对从非当前任务进入后原对话和草稿仍保留。
+- 在「全部功能」中打开定时任务。先选群聊，再选任务。核对切换群聊清空之前的选择，列表的标题、重名编号和顺序与所选群的页签一致，长提示词不出现在下拉框。见[界面测试](../../tests/renderer/desktop-responsiveness.test.tsx)。
+- [空群](previews/schedule-default.png)显示「默认」。首次执行前不创建任务，成功入队后绑定，后续一直在该任务续聊。读取中和读取失败均不显示「默认」。[编辑器测试](../../tests/renderer/automation-panel.test.tsx)覆盖首次绑定、草稿保留、存量独立计划、编辑时按需读取提示词和就地重试。
 
 ### 定时任务的首条消息 · J19、J23、J27、AC-63
 
@@ -169,7 +223,7 @@ Windows x64，正式渲染构建和 Electron 测试入口。所有群、任务�
 [32 位伙伴与 4 个任务的窗口实测](previews/task-tabs.png) · 2026 年 12 月 24 日。运行 `node tests/visual/compare-desktop.mjs issue medium compact phone schedule`，在 1440、1180、960 和 390 像素宽度下，群名、人数和整条任务栏与原型的位置、尺寸一致，页面均无横向溢出。
 
 - 在[灵感周刊](prototypes/index.html#group/weekly)点击页签右侧的「切换任务」，选「订阅页文案」，再缩窄窗口并拖动页签。核对选中项和草稿。在[桌面测试](../../tests/e2e/desktop-responsiveness.spec.ts)中使用 32 位伙伴、4 个任务，验证群名后始终可见伙伴人数，任务栏紧接标题下方并占满聊天区，菜单可拖动排序。窗口宽度覆盖 320 至 1440 像素。窗口宽 1360 像素时示例中的四个标题完整可见，悬停出现「…」时相邻标签保持原位。[群资料与标题行](../../tests/e2e/desktop-redesign.spec.ts)随伙伴加入退出同步更新人数，空群不留任务栏占位。
-- [群内话题](../../tests/renderer/desktop-chat.test.tsx)覆盖已完成、有缺口和进行中的话题并列，已归档项从顶栏移除。切换时核对各话题的消息和草稿。[桌面窗口](../../tests/e2e/desktop-responsiveness.spec.ts)验证同群两条已完成话题能直接互切，并在 240 条已完成与进行中话题混合时，把窗口从 1280 像素缩至 980 再恢复，检查选中页签仍可见、远端菜单可操作。分别从标签正文和「…」拖动，检查只有标签栏移动。打开下拉列表，核对当前项、搜索、回车选择、Esc 返回、重新定位以及手动排序。
+- [群内话题](../../tests/renderer/desktop-chat.test.tsx)核对新任务排在最左侧，下拉列表与页签同序。五个同名任务按「· 5、· 4、· 3、· 2、原名」排列。手动调整过顺序时，新任务仍排在最前，旧任务之间的顺序、当前选中项及草稿保持不变。另覆盖已完成、有缺口和进行中的话题并列，已归档项从顶栏移除。切换时核对各话题的消息和草稿。[桌面窗口](../../tests/e2e/desktop-responsiveness.spec.ts)验证同群两条已完成话题能直接互切，并在 240 条已完成与进行中话题混合时，把窗口从 1280 像素缩至 980 再恢复，检查选中页签仍可见、远端菜单可操作。分别从标签正文和「…」拖动，检查只有标签栏移动。打开下拉列表，核对当前项、搜索、回车选择、Esc 返回、重新定位以及手动排序。
 - [版本栏和归档预览](../../tests/renderer/desktop-workflows.test.tsx)使用 105 份合成报告，仅列出 v105 到 v7。点击第 1 版的对话卡仍显示第 1 版正文。[历史报告](../../tests/e2e/goal-result-history.spec.ts)验证阅读 v1 期间版本总数从 22 增至 100，版本栏更新为 v100 到 v2。阅读、复制和导出仍指向 v1，切换版本后焦点保留在选中的版本按钮上。
 
 ### 页面体验 · J07、J09–J12、J25、J27、AC-I18N-03

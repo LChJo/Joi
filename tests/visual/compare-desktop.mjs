@@ -89,28 +89,58 @@ const viewMemberTools = async () => {
   await evaluate("document.querySelector('.desk-agent-log [role=log]').scrollTop = 0");
 };
 async function checkGroupSchedule(base, file) {
+  const checkMenu = async () => {
+    await ab("hover", ".room-title");
+    await click(".room-title .item-more");
+    await wait("#item-menu button");
+    if (!(await evaluate(`[...document.querySelectorAll("#item-menu button")].map(el=>el.textContent.trim()).join(",")==="编辑,归档,删除"`)))
+      throw new Error("Unexpected group menu actions");
+  };
+  const chooseTab = async () => {
+    await ab("press", "Escape");
+    await ab("hover", ".flow-item");
+    await click(".flow-item .item-more");
+    await wait("#item-menu button:nth-child(4)");
+    await click("#item-menu button:nth-child(2)");
+  };
   await ab("open", proto + "?capture=group-schedule#group/research");
-  await ab("hover", ".room-title");
-  await click(".room-title .item-more");
-  await click("#item-menu [data-do='scheduleItem:group:research']");
-  await wait("#plan select[name=g]");
+  await checkMenu();
+  await chooseTab();
+  await wait("#plan select[name=goal]");
   if (!(await evaluate(`document.querySelector("#plan select[name=g]").value === "research" &&
-    !document.querySelector("#plan").dataset.goal`))) throw new Error("Prototype group schedule target");
-
+    document.querySelector("#plan select[name=goal]").value === "survey"`))) throw new Error("Prototype linked task");
+  await ab("open", proto + "?capture=plan#routines");
+  await click("[data-do='plan']");
+  if (!(await evaluate(`!document.querySelector("#plan select[name=g]").value &&
+    document.querySelector("#plan select[name=goal]").disabled`))) throw new Error("Prototype must select a group first");
+  await ab("select", "#plan select[name=g]", "research");
+  if (!(await evaluate(`document.querySelector("#plan select[name=goal]").options[1].textContent==="读者选题投票"`)))
+    throw new Error("Unexpected prototype task options");
   await ab("open", base + "?capture=group-schedule#joi");
   await click("button.group[aria-label=读者研究]");
-  await ab("hover", ".room-title");
-  await click(".room-title .item-more");
-  await wait("#item-menu");
+  await checkMenu();
   await ab("screenshot", file("group-menu"));
-  await click("#item-menu [role=menuitem]:nth-child(2)");
-  await wait(".automation-editor select[name=workbenchId]");
-  await wait("450");
+  await chooseTab();
+  await wait(".automation-editor select[name=targetGoalId]");
+  await wait(".automation-preview li");
   if (!(await evaluate(`document.querySelector("select[name=workbenchId]").value === "research" &&
-    document.querySelector("select[name=targetKind]").value === "NEW_GOAL" &&
-    !document.querySelector("select[name=targetGoalId]") && !document.querySelector("[role=alert]") &&
-    document.documentElement.scrollWidth <= innerWidth`))) throw new Error("Group schedule target or layout");
-  await ab("screenshot", file("new-group-task"));
+    document.querySelector("select[name=targetGoalId]").value === "survey" &&
+    !document.querySelector("select[name=targetKind],select[name=preferredPartnerId],[role=alert]") &&
+    document.documentElement.scrollWidth <= innerWidth`))) throw new Error("Task schedule target or layout");
+  await ab("screenshot", file("linked-task"));
+  await ab("open", base + "?capture=choose-group#joi");
+  await feature(3)();
+  await click(".desk-routines .pill.primary");
+  await wait("select[name=targetGoalId]");
+  if (!(await evaluate(`!document.querySelector("select[name=workbenchId]").value &&
+    document.querySelector("select[name=targetGoalId]").disabled`))) throw new Error("Must select a group first");
+  await ab("select", "select[name=workbenchId]", "weekly");
+  await ab("select", "select[name=targetGoalId]", "issue");
+  await ab("select", "select[name=workbenchId]", "research");
+  if (!(await evaluate(`!document.querySelector("select[name=targetGoalId]").value &&
+    document.querySelector("select[name=targetGoalId]").options.length===2 &&
+    document.querySelector("select[name=targetGoalId]").options[1].textContent==="读者选题投票"`)))
+    throw new Error("Stale or cross-group schedule choice");
 }
 async function checkFileRows(selector, expected, { compact = false, singleDelivery = false } = {}) {
   const aligned = await evaluate(`(() => {

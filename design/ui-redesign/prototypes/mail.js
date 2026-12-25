@@ -62,11 +62,11 @@ const mailUI = (() => {
     const old = box.send({ from: 'research', to: 'weekly', subject: '核对第 07 期的引文',
       body: '请看一下第二段的访谈引用，原话里用的是「接力」还是「协作」？', agent: 'lime',
       result: '采访录音里说的是「接力」。已把第二段改回原话并核对出处。' });
-    box.tick(120000);
+    box.tick(33000);
     register(old.job);
     finish(old.job);
     box.read(old.job.reply);
-    box.tick(480000);
+    box.tick(396000);
     const saved = box.send({ from: 'weekly', to: 'book', subject: '下期选书已收到',
       body: '已收到本月书单，周五会刊登在读者来信栏目。', replyTo: [] });
     box.read(saved);
@@ -135,7 +135,7 @@ const mailUI = (() => {
       <div class="mail-identity">${avatar(owner, 32)}<b>${esc(name(owner))}</b>${dot(owner)}${icon('CaretUpDown')}
         <select aria-label="切换邮箱" id="mail-account">${accounts}</select></div>
       <nav aria-label="邮件文件夹">${items}</nav>
-      <div class="mail-demo"><div>${icon('Clock')} 每 2 分钟检查一次</div>
+      <div class="mail-demo"><div>${icon('Clock')} 每 33 秒检查一次</div>
         <details ${demoOpen ? 'open' : ''}><summary>原型演示 ${icon('CaretDown')}</summary>
           ${cmd('poll','下一次检查','ClockClockwise')}
           ${cmd('finishAll','完成并回复全部','CheckCircle')}
@@ -145,7 +145,7 @@ const mailUI = (() => {
   }
   const status = m => {
     if (m.draft) return '';
-    if (m.from === owner) return m.replyTo ? '已回复' : m.job?.reply ? '已收到回复' : '已发送';
+    if (m.from === owner) return m.replyTo ? '已回复' : m.job?.reply || m.directReply ? '已收到回复' : '已发送';
     const phase = box.phase(m);
     const label = phase === 'pending' && m.deferred ? '待下次检查' : phase === 'done' && m.replyTo ? '新回复' :
       phase === 'read' && !m.replyTo ? '已完成' : phase === 'running' && m.job.result ? '回复待重试' : labels[phase];
@@ -176,7 +176,8 @@ const mailUI = (() => {
     const others = j.sources.filter(s => s !== m);
     const paused = ['failed', 'stopped'].includes(t.state);
     const state = j.reply ? '已回复' : paused ? '等待恢复' : j.result ? '回复失败' : '处理中';
-    const description = j.reply ? '已将结果发送给' + name(j.reply.to) : t.summary;
+    const description = m.to === 'joi' ? name(j.group) + '处理 · ' + (j.reply ? 'Joi 已回信' : '完成后由 Joi 回信') :
+      j.reply ? '已将结果发送给' + name(j.reply.to) : t.summary;
     return `<div class="letter-job">
       <div class="mail-line"><b>${icon('Stack')} ${merged ? '合并处理 · ' + j.sources.length + ' 封' : '邮件任务'}</b>
         <span class="mail-status">${mark(j.reply ? 'done' : j.result ? 'pending' : 'running')}${state}</span></div>
@@ -192,9 +193,11 @@ const mailUI = (() => {
     const inwards = m.to === owner;
     const j = m.job;
     const original = !m.replyTo;
+    const answer = m.directReply || j?.reply;
     const archive = m.archived.has(owner);
     const other = inwards ? m.from : m.to;
-    const hint = m.deferred ? (eligible(m.to === 'joi' ? m.from : m.to) ? '等待官网横版封面定稿，下次检查时再安排。' : '等待群聊恢复或加入伙伴，下次检查时再安排。') :
+    const hint = m.deferred ? (eligible(m.host || m.to) ? '等待官网横版封面定稿，下次检查时再安排。' : '等待群聊恢复或加入伙伴，下次检查时再安排。') :
+      m.to === 'joi' ? 'Joi 会优先交给合适的群。没有匹配的群时，Joi 会尝试直接回答。' :
       'Joi 会检查同批来信，合并相关需求，并行安排独立任务。';
     return `<div class="mail-tools">
         ${ib('go:' + path(),'CaretLeft','返回列表','mail-small')}
@@ -207,8 +210,8 @@ const mailUI = (() => {
         <h1>${esc(m.subject)}</h1>
         <div class="mail-author">${avatar(m.from, 42)}<div><b>${esc(name(m.from))}</b><p>发给 ${esc(name(m.to))}</p></div><time>今天&emsp;${time(m)}</time></div>
         <div class="letter-body">${esc(m.body)}</div>
-        ${j?.reply && original ? `<div class="mail-reply"><b>${icon('ArrowBendUpLeft')} ${esc(name(m.to))}的回复</b><p>${esc(j.reply.body)}</p></div>` : ''}
-        ${inwards && original ? (j ? taskCard(m, j) : `<div class="letter-next">${face('joi', 40)}<div>
+        ${answer && original ? `<div class="mail-reply"><b>${icon('ArrowBendUpLeft')} ${esc(name(m.to))}的回复</b><p>${esc(answer.body)}</p></div>` : ''}
+        ${inwards && original && !m.directReply ? (j ? taskCard(m, j) : `<div class="letter-next">${face('joi', 40)}<div>
           <b>${m.deferred ? '暂缓处理' : '等待 Joi 检查'}</b><p>${hint}</p><small>下次检查&emsp;${timer()}</small>
           </div>${cmd('poll', '演示下次检查', '', 'pill')}</div>`) : ''}
         ${!inwards && !m.replyTo && identities().includes(other) ? cmd('visit:' + m.id, '切换到' + esc(name(other)) + '的收件箱' + icon('ArrowUpRight'), '', 'link mail-visit') : ''}
@@ -374,10 +377,12 @@ const mailUI = (() => {
         return toast(!j.reply ? '结果已保留，请重试回信' : j.kept ? '回信已送达，任务已保留' : '回信已送达，5 分钟后隐藏任务');
       case 'poll': {
         const before = running().length;
+        const direct = box.letters.filter(s => s.directReply).length;
         advance(box.next);
         const held = list('inbox').filter(s => s.deferred).length;
         render();
-        return toast('新建 ' + (running().length - before) + ' 项邮件任务' + (held ? '，本邮箱 ' + held + ' 封暂缓' : ''));
+        const answered = box.letters.filter(s => s.directReply).length - direct;
+        return toast((answered ? 'Joi 直接回复 ' + answered + ' 封，' : '') + '新建 ' + (running().length - before) + ' 项邮件任务' + (held ? '，本邮箱 ' + held + ' 封暂缓' : ''));
       }
       case 'finishAll': {
         const jobs = running();

@@ -1,9 +1,18 @@
-/* exported createMailState */
+/* exported createMailState, demoMailRecipient */
 'use strict';
+
+// Fixture topics stand in for the host's choice among existing, available groups.
+function demoMailRecipient(subject, body, available = () => true) {
+  const topics = {
+    site: /官网|订阅页|移动端/u, weekly: /周刊|交稿|编辑|发布/u, research: /调研|读者|投票/u,
+    insights: /订阅|增长/u, book: /读书|共读/u, trip: /出行|骑行/u,
+  };
+  return Object.entries(topics).find(([id, pattern]) => available(id) && pattern.test(subject + body))?.[0] || 'joi';
+}
 
 // The demo clock is in milliseconds. A brief's bundle and after fields stand in for Joi's planning decision.
 function createMailState(onReply = () => {}) {
-  const period = 120000;
+  const period = 33000;
   const lifetime = 300000;
   const letters = [], jobs = [];
   let now = 0, next = period;
@@ -35,7 +44,7 @@ function createMailState(onReply = () => {}) {
     else mail.archived.add(owner);
   }
   function phase(m) {
-    if (m.replyTo || m.job?.reply) return m.viewed ? 'read' : 'done';
+    if (m.replyTo || m.directReply || m.job?.reply) return m.viewed ? 'read' : 'done';
     return m.job ? 'running' : 'pending';
   }
   function read(m) {
@@ -50,13 +59,21 @@ function createMailState(onReply = () => {}) {
     const batches = new Map();
     for (const m of [...letters].reverse()) {
       if (phase(m) !== 'pending') continue;
-      const group = m.to === 'joi' ? m.from : m.to;
+      const group = m.to === 'joi' ? demoMailRecipient(m.subject, m.body, available) : m.to;
+      if (group === 'joi') {
+        m.directReply = send({
+          from: 'joi', to: m.from, subject: '回复：' + m.subject, replyTo: [m.id],
+          body: /问候/u.test(m.subject + m.body) ? '很高兴又见到你。一起看看这周的新鲜事吧。' : '这是 Joi 的示例回信。这封邮件由我直接回答。'
+        });
+        continue;
+      }
+      m.host = group;
       const dependency = m.after && letters.find(other => other.id === m.after);
       if (!available(group) || (m.after && !dependency?.job?.reply)) {
         m.deferred = true;
         continue;
       }
-      const key = JSON.stringify([m.to, m.from, m.origin?.taskId || null, m.bundle || null, m.bundle ? null : m.id]);
+      const key = JSON.stringify([group, m.to, m.from, m.origin?.taskId || null, m.bundle || null, m.bundle ? null : m.id]);
       if (!batches.has(key)) batches.set(key, []);
       batches.get(key).push(m);
     }
@@ -64,7 +81,7 @@ function createMailState(onReply = () => {}) {
       const first = sources.find(s => s.title) || sources[0];
       const job = {
         id: 'mailjob' + (jobs.length + 1), sources, brief: first, started: now, hidden: false,
-        group: first.to === 'joi' ? first.from : first.to,
+        group: first.host,
         title: first.title || Array.from(first.subject).slice(0, 14).join(''),
       };
       for (const m of sources) { m.job = job; m.deferred = false; }
