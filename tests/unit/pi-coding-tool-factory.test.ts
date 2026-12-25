@@ -15,6 +15,36 @@ import { BuiltinPiCodingToolFactory } from "../../src/main/infrastructure/pi/pi-
 vi.setConfig({ testTimeout: 30_000 });
 
 describe("Pi coding tool workspace scope", () => {
+  it("guides both the leader and partners to deliver multiline Lark replies via stdin and verify the body", () => {
+    const [bash] = new BuiltinPiCodingToolFactory().create(tmpdir(), ["bash"]);
+    expect(bash?.description).toContain("--markdown -");
+    expect(bash?.description).toContain("UTF-8");
+    expect(bash?.description).toContain("message ID");
+    expect(bash?.description).toContain("last paragraph");
+  });
+
+  it.skipIf(process.platform !== "win32")("flags inline Lark batch delivery without duplicating a send or echoing the script", async () => {
+    const root = mkdtempSync(join(tmpdir(), "joi-lark-argv-"));
+    try {
+      const [bash] = new BuiltinPiCodingToolFactory().create(root, ["bash"]);
+      if (!bash) throw new Error("Missing bash");
+      const probe = async (value: string) => {
+        const result = await bash.execute("synthetic", { command: [
+          "printf 'ok'", "cat > /dev/null <<'PY'",
+          'subprocess.run(["lark-cli.cmd", "im", "+messages-reply", "--markdown", ' + value + '])', "PY",
+        ].join("\n") });
+        return result.content.map(item => item.type === "text" ? item.text : "").join("");
+      };
+      const risk = await probe("synthetic_private_value");
+      expect(risk).toContain("ok");
+      expect(risk).toContain("first line");
+      expect(risk).toContain("Do not resend");
+      expect(risk).not.toContain("synthetic_private_value");
+      expect(await probe('"-"')).not.toContain("first line");
+      expect(await probe('"@reply.md"')).not.toContain("first line");
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+
   it("SUP-02: bounds shell output before accumulation and keeps the budget across calls", async () => {
     const root = mkdtempSync(join(tmpdir(), "joi-pi-output-budget-"));
     try {

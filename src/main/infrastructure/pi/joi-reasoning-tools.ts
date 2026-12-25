@@ -8,6 +8,7 @@ import type { PartnerInstanceManager } from "../../application/partners/partner-
 import type { PartnerRegistryService } from "../../application/partners/partner-registry-service.js";
 import type { PartnerWorkMemoryService } from "../../application/partners/partner-work-memory-service.js";
 import { WorkPartnerSelectionError, type WorkOrchestrationService } from "../../application/work/work-orchestration-service.js";
+import { WorkPlanInputsChangedBeforeWrite } from "../../application/ports/work-orchestration.js";
 import { DISPATCH_POLICY_REASONS } from "../../application/work/dispatch-policy.js";
 import { WORK_INSTRUCTIONS_MAX_CHARS } from "../../application/work/work-instructions.js";
 import type { ModelSourceService } from "../../application/model-sources/model-source-service.js";
@@ -26,7 +27,7 @@ import {
   runtimeDiagnosticErrorCode,
   type RuntimeDiagnostics,
 } from "../../application/ports/runtime-diagnostics.js";
-import type { GoalRepeatSource, GoalRequirementsRepository } from "../../application/ports/goal-requirements.js";
+import type { GoalRepeatSource, GoalRequirementsRepository, PresentedRequirements } from "../../application/ports/goal-requirements.js";
 import type { MethodEvidenceRead } from "../../application/ports/method-learning.js";
 import { withGoalRequirementsTools } from "./joi-requirements-tools.js";
 import { goalInspectionTools } from "./joi-goal-inspection-tools.js";
@@ -118,6 +119,7 @@ export function createJoiReasoningTools(input: {
   legacyCoverageRecovery?: boolean;
   recordEvidenceRead?: (receipt: MethodEvidenceRead) => void;
   requirements?: GoalRequirementsRepository;
+  presentedRequirements?: PresentedRequirements;
   repeatSource?: GoalRepeatSource;
   automation?: Pick<AutomationService, "create" | "delete" | "get" | "list" | "revealPrompt" | "runNow" | "setEnabled" | "update">;
   workbenchId: string;
@@ -306,8 +308,11 @@ export function createJoiReasoningTools(input: {
         ...(submission.started ? {} : { details: { ...output.details, replaySafeRejection: true } }),
       });
       try {
+        const reviewed = input.presentedRequirements?.();
         const plan = await input.work.plan({
           onCommitStart: () => { submission.started = true; },
+          ...(reviewed?.status === "READY" && reviewed.goalInputId === goalContext() && reviewed.workbenchId === input.workbenchId
+            ? { reviewedSourceRevision: reviewed.sourceRevision } : {}),
           ...(arguments_.requirementsRevision === undefined ? {} : { requirementsRevision: arguments_.requirementsRevision }),
           workbenchId: input.workbenchId,
           dependencies: arguments_.dependencies ?? [],
@@ -341,6 +346,8 @@ export function createJoiReasoningTools(input: {
         const correction = accessFailure("work_dispatch", error) ?? instructionFailure("work_dispatch", error);
         if (correction !== undefined) return rejected(correction);
         const reasonCode = runtimeDiagnosticErrorCode(error);
+        if ((!submission.started || error instanceof WorkPlanInputsChangedBeforeWrite) && input.requirements && input.presentedRequirements && error instanceof DomainError
+          && (reasonCode === "goal_requirements_stale" || reasonCode === "goal_requirements_pending")) throw error;
         emitRuntimeDiagnostic(input.diagnostics, "joi.work.dispatch_rejected", {
           inputId: input.inputId,
           reasonCode,
@@ -1209,6 +1216,7 @@ export function createJoiReasoningTools(input: {
   ];
   const configured=withGoalRequirementsTools(tools, {
     ...(input.requirements === undefined ? {} : { requirements: input.requirements }),
+    ...(input.presentedRequirements === undefined ? {} : { presentedRequirements: input.presentedRequirements }),
     ...(input.repeatSource === undefined ? {} : { repeatSource: input.repeatSource }),
     goalInputId: goalContext(), inputId: input.inputId, workbenchId: input.workbenchId, turnId: input.turnId,
     interjectionInspection:input.inputId.startsWith('joi_stability:interjections:'),

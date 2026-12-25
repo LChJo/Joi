@@ -155,7 +155,7 @@ describe("goal finalizing recovery", () => {
     } finally { await fixture.close(); }
   });
 
-  it.each(["corrected", "repeated-version", "repeated-pending"] as const)("handles %s requirements through real Pi tools with canceled history", async scenario => {
+  it.each(["corrected", "omitted-revision", "repeated-version", "repeated-pending"] as const)("handles %s requirements through real Pi tools with canceled history", async scenario => {
     const fixture = await createRuntimeFixture();
     try {
       const { wb, inbox } = await seedCanceledHistory(fixture);
@@ -182,8 +182,9 @@ describe("goal finalizing recovery", () => {
         ...(scenario === "repeated-pending" ? [call("work_dispatch", dispatch(2))] : [
           call("goal_read_inputs", { sourceRevision: 3, offset: 0 }),
           call("goal_update_requirements", { expectedRevision: 2, processedSourceRevision: 3, upserts: [], retirements: [] }),
-          call("work_dispatch", dispatch(3)),
-          call("work_dispatch", dispatch(scenario === "corrected" ? 2 : 3)),
+          ...(scenario === "omitted-revision"
+            ? [call("work_dispatch", { work: dispatch(2).work })]
+            : [call("work_dispatch", dispatch(3)), call("work_dispatch", dispatch(scenario === "corrected" ? 2 : 3))]),
         ]), fauxAssistantMessage([fauxText("Queued.")])];
       faux.setResponses(responses);
       const models = createModels(); models.setProvider(faux.provider);
@@ -198,7 +199,8 @@ describe("goal finalizing recovery", () => {
           results: { read: ({ resultId }) => Promise.resolve({ resultId, content: "unused" }) },
           workbenchChanges: { suggestArchive: () => Promise.reject(new Error("unused")), suggestMerge: () => Promise.reject(new Error("unused")) },
           clarifications: inbox,
-        }), { requirements, goalInputId: "goal", workbenchId: wb.workbenchId, turnId: turn.turnId, work }),
+        }), { requirements, goalInputId: "goal", workbenchId: wb.workbenchId, turnId: turn.turnId, work,
+          ...(turn.presentedRequirements && { presentedRequirements: turn.presentedRequirements }) }),
       });
       const coordinator = new JoiCoordinator({ requirements, clock: fixture.clock, ids: fixture.ids, runtime, workbenches: fixture.workbenches,
         store: { loadInput: id => inbox.loadInput(id), createTurn: turn => inbox.createTurn({ inputId: turn.inputId, turnId: turn.turnId, sessionId: turn.sessionId, workbenchId: turn.workbenchId, createdAt: turn.createdAt }),
@@ -208,15 +210,16 @@ describe("goal finalizing recovery", () => {
         router: { decide: () => Promise.reject(new Error("bound goal")) },
         sources: { selectInitial: turnId => Promise.resolve({ turnId, modelId: "fake", modelRevisionId: "fake", sourceId: "fake", sourceRevisionId: "fake" }) },
       });
-      if (scenario === "corrected") await coordinator.handle("goal");
+      const dispatched = scenario === "corrected" || scenario === "omitted-revision";
+      if (dispatched) await coordinator.handle("goal");
       else await expect(coordinator.handle("goal")).rejects.toMatchObject({ code: scenario === "repeated-pending" ? "goal_requirements_pending" : "goal_requirements_stale" });
       if (scenario !== "repeated-pending") expect(await requirements.load("goal", wb.workbenchId)).toMatchObject({ revision: 2, processedSourceRevision: 3, status: "READY" });
       expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM work_items WHERE input_id='goal' AND status<>'CANCELED'").get())?.n)
-        .toBe(scenario === "corrected" ? 1 : 0);
+        .toBe(dispatched ? 1 : 0);
       expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind='partner.dispatch'").get())?.n)
-        .toBe(scenario === "corrected" ? 1 : 0);
+        .toBe(dispatched ? 1 : 0);
       const goal = (await fixture.joiHomeFeed.load()).goals.find(g => g.goalId === "goal");
-      if (scenario === "corrected") {
+      if (dispatched) {
         expect(goal).toMatchObject({ status: "ARRANGED", work: { total: 3, active: 1 } });
         expect(goal?.failure).toBeUndefined();
       } else {

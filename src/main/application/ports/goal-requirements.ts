@@ -2,6 +2,11 @@ import type { GoalRequirements, RequirementsUpdate, RequirementSource } from "..
 
 export const GOAL_SOURCE_PAGE_CHARS = 4_000;
 
+/** The immutable version facts included in the current model request, scoped to its owning turn. */
+export type PresentedRequirements = () => Readonly<Pick<GoalRequirements,
+  "goalInputId" | "workbenchId" | "revision" | "sourceRevision" | "processedSourceRevision" | "status" | "latestRoutineSourceRevision"
+>> | null;
+
 /** An exact, unhandled desktop reply presented in full to the active planning turn. */
 export interface GoalRepeatSource {
   requirementsRevision: number;
