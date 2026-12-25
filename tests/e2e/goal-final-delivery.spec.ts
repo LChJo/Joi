@@ -1,4 +1,6 @@
 import {reply,configure,connectModel,type Block} from "./desktop-model";
+import { readFile } from "node:fs/promises";
+import { feature } from "./desktop-helpers";
 import type { DesktopChatDto } from "../../src/shared/desktop-chat";
 import { _electron as electron, expect, test, type Page } from "@playwright/test";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -19,7 +21,7 @@ const progress = "Synthetic progress before verification.";
 const shadowId = "synthetic-shadow-goal";
 const shadowAnswer = "The synthetic read result satisfies the declared scope.";
 
-async function startModel() {
+async function startModel(beforeFirstRequest?: () => Promise<void>) {
   const counts = new Map<string, number>();
   const channel={group:"",creates:0,asks:0};
   const repairTools: string[] = [];
@@ -64,6 +66,7 @@ async function startModel() {
       if (scenario === undefined) { reply(response, sequence, [{ type: "text", text: "OK" }]); return; }
       const step = counts.get(scenario.request) ?? 0;
       counts.set(scenario.request, step + 1);
+      if (step === 0) await beforeFirstRequest?.();
       if (step === 0) reply(response, sequence, [{ type: "text", text: progress }, tool("goal_read_inputs", { sourceRevision: 1 })]);
       else if (step === 1) reply(response, sequence, [tool("goal_update_requirements", {
         expectedRevision: 0, processedSourceRevision: 1, retirements: [], upserts: [{ id: "delivery", kind: "DELIVERABLE", text: scenario.request,
@@ -103,6 +106,74 @@ async function submit(page: Page, text: string, workbenchId: string) {
     return (await response.json() as { inputId: string }).inputId;
   }, { text, workbenchId });
 }
+
+test("J19 committed input reaches Pi and updates live progress with independent avatar motion", async () => {
+  test.setTimeout(90_000);
+  const pending = Promise.withResolvers<undefined>();
+  let requestedAt = 0;
+  const model = await startModel(() => {
+    requestedAt = Date.now();
+    return pending.promise;
+  });
+  const app = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } })
+    .catch(async (error: unknown) => { await model.close(); throw error; });
+  try {
+    const userData = await app.evaluate(({ app }) => app.getPath("userData"));
+    expect(userData).toContain("joi-e2e");
+    const page = await app.firstWindow({ timeout: 60_000 });
+    await setDesktopTestLocale(page, "zh-CN");
+    await waitForDesktopTestReady(page);
+    const { workbenchId } = await configure(page, model.url);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator("#groups .group").filter({ hasText: "Synthetic delivery" }).click();
+    const goalId = await submit(page, scenarios[0].request, workbenchId);
+    await expect.poll(() => requestedAt).toBeGreaterThan(0);
+    const events = (await readFile(path.join(userData, "diagnostics", "joi-flow.jsonl"), "utf8")).trim().split(/\r?\n/u)
+      .map(line => JSON.parse(line) as Record<string, unknown>).filter(row => row.inputId === goalId);
+    const accepted = events.find(row => row.event === "joi.input.accepted");
+    const queued = events.find(row => row.event === "joi.task.input_started");
+    const started = events.find(row => row.event === "joi.turn.started");
+    expect(queued?.queueAgeMs).toEqual(expect.any(Number));
+    expect(started?.sourceSelectMs).toEqual(expect.any(Number));
+    expect(accepted?.at).toEqual(expect.any(String));
+    console.log("Joi isolated start (ms)", { wake: queued?.wake, queue: queued?.queueAgeMs, read: started?.readMs,
+      route: started?.routeMs, requirements: started?.requirementsMs, selection: started?.sourceSelectMs,
+      commit: started?.turnCommitMs, toLocalModel: requestedAt - Date.parse(String(accepted?.at)) });
+    const activity = page.locator("#stream .joi-activity");
+    await expect(activity).toContainText("等待模型响应");
+    await expect(activity).toContainText("最近更新");
+    const eye = page.locator("#stream .joi-turn .thinking .open-eye").first();
+    const gaze = page.locator("#stream .joi-turn .thinking .joi-gaze").first();
+    await expect(eye).toHaveCSS("animation-name", "none");
+    const choose = async (mode: string) => {
+      await feature(page, "设置");
+      await page.getByRole("tab", { name: "版本与外观" }).click();
+      await page.getByRole("group", { name: "Joi 头像动画" }).getByRole("button", { name: mode, exact: true }).click();
+      await page.getByRole("button", { name: "返回聊天", exact: true }).click();
+      await expect(activity).toContainText("等待模型响应");
+    };
+    await choose("开启");
+    await expect(eye).toHaveCSS("animation-name", "joi-blink");
+    await expect(eye).toHaveCSS("animation-duration", "4.6s");
+    await expect(gaze).toHaveCSS("animation-iteration-count", "infinite");
+    await expect(gaze).toHaveCSS("animation-duration", "2.8s");
+    await expect(page.locator(".activity-dots i").first()).toHaveCSS("animation-name", "none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await choose("关闭");
+    await expect(eye).toHaveCSS("animation-name", "none");
+    await expect(gaze).toHaveCSS("animation-name", "none");
+    await choose("跟随系统");
+    await expect(gaze).toHaveCSS("animation-name", "joi-look");
+    pending.resolve(undefined);
+    await expect(page.locator("#stream .result-copy")).toContainText(scenarios[0].answer, { timeout: 30_000 });
+    await expect(activity).toHaveCount(0);
+  } finally {
+    pending.resolve(undefined);
+    try { await app.close(); } finally { await model.close(); }
+  }
+});
 
 test("the actual desktop runtime delivers explicit and repaired answers, not tool progress", async () => {
   test.setTimeout(120_000);

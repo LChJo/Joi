@@ -423,6 +423,11 @@ describe("Routine persistence", () => {
       fixture.clock.advance(60 * 60 * 1_000);
       const triggers = await store.claimDue({ now: fixture.clock.now().toISOString(), timezone: "UTC" });
       expect(triggers.map((trigger) => trigger.inputId).sort()).toEqual(["goal-completed", "goal-failed"]);
+      const inbox = new SqliteJoiInboxRepository(fixture.database, fixture.clock);
+      expect((await inbox.loadInput("goal-completed"))?.goalContext?.previousDirectTurn).toEqual({
+        turnId: "turn-completed", sessionId: "session-completed", completedAt,
+      });
+      expect((await inbox.loadInput("goal-failed"))?.goalContext?.previousDirectTurn).toBeUndefined();
       const goals = fixture.database.transaction((connection) => connection.prepare(`SELECT input_id, status, automation_routine_id, failed_at
         FROM joi_inbox_messages WHERE input_id IN ('goal-completed', 'goal-failed') ORDER BY input_id`).all() as Record<string, unknown>[]);
       expect(goals).toEqual([

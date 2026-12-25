@@ -21,6 +21,31 @@ async function setup() {
 }
 
 describe("durable JOI retry ownership (AC-10/46/53/67)",()=>{
+  it.each(["main_turn_data_stalled", "user_canceled"] as const)("distinguishes a legacy %s from other aborts without replaying a command", async reasonCode => {
+    const { fixture, inbox, workbench, reader } = await setup();
+    try {
+      const now = fixture.clock.now().toISOString();
+      await inbox.createTurn({ inputId: "retry-goal", turnId: "silent", sessionId: "s", workbenchId: workbench.workbenchId, createdAt: now });
+      await inbox.recordTurnProgress("silent", { formalOutputStarted: false, sideEffectStarted: true });
+      fixture.clock.advance(600_000);
+      await reader().requestTurnStop("retry-goal", "silent", { state: "STOPPING", at: fixture.clock.now().toISOString(), reasonCode });
+      await inbox.failTurn("retry-goal", "silent", { reasonCode: "joi_turn_aborted" });
+      await reader().confirmTurnStopped("retry-goal", "silent");
+      expect(await reader().listPendingInputs()).toEqual([]);
+      const failure = (await fixture.joiHomeFeed.load()).goals[0]?.failure;
+      expect(failure).toMatchObject({
+        attempts: 1, reasonCode: reasonCode === "main_turn_data_stalled" ? reasonCode : "joi_turn_aborted",
+      });
+      expect(failure?.replaySafetyUnknown).toBe(reasonCode === "main_turn_data_stalled" ? true : undefined);
+      fixture.clock.advance(1_000);
+      await inbox.retry("retry-goal", { text: "Continue" });
+      expect(!!(await inbox.loadInput("retry-goal"))?.previousDataStall).toBe(reasonCode === "main_turn_data_stalled");
+      await inbox.createTurn({ inputId: "retry-goal", turnId: "later", sessionId: "s", workbenchId: workbench.workbenchId, createdAt: fixture.clock.now().toISOString() });
+      await inbox.recordTurnProgress("later", { formalOutputStarted: false, sideEffectStarted: true });
+      await inbox.failTurn("retry-goal", "later", { reasonCode: "joi_turn_aborted" });
+      expect((await fixture.joiHomeFeed.load()).goals[0]?.failure?.reasonCode).toBe("joi_turn_aborted");
+    } finally { await fixture.close(); }
+  });
   it.each(["source_auth", "source_configuration", "source_access", "source_safety_refusal", "unsafe_reasoning_tool"])("parks persisted %s before starting a restarted actor", async reasonCode => {
     const { fixture, inbox, workbench, reader } = await setup();
     try {

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { BrainIcon, CaretDownIcon, CheckIcon, CircleNotchIcon, FileTextIcon, FolderIcon, GlobeIcon, MagnifyingGlassIcon, PencilSimpleIcon, TerminalWindowIcon, WrenchIcon, XCircleIcon } from "@phosphor-icons/react";
+import { BrainIcon, CaretDownIcon, CheckIcon, CircleNotchIcon, FolderIcon, WrenchIcon, XCircleIcon } from "@phosphor-icons/react";
+import { actionFor } from "./tool-actions";
 import type { AgentConversationEntryDto } from "../shared/joi";
 import type { ConversationContextDto,ConversationDto,ConversationEntryDto,ConversationThinkingDto,ConversationTurnStatus } from "../shared/conversations";
 import { ConversationContext } from "./ConversationContext";
@@ -44,19 +45,6 @@ function thinkingLabel(thinking: ConversationThinkingDto): string {
 }
 function thinkingDuration(thinking: ConversationThinkingDto): string {
   return thinking.durationMs === undefined ? "" : t("chat.thinkingDuration",{ seconds: Math.round(thinking.durationMs / 10) / 100 });
-}
-const toolActions = [
-  { names: ["bash", "shell", "exec", "exec_command", "run_command", "terminal"], label: "desk.actionCommand", icon: TerminalWindowIcon },
-  { names: ["read", "read_file"], label: "desk.actionRead", icon: FileTextIcon },
-  { names: ["write", "write_file"], label: "desk.actionWrite", icon: FileTextIcon },
-  { names: ["edit", "edit_file", "apply_patch"], label: "desk.actionEdit", icon: PencilSimpleIcon },
-  { names: ["find", "ls", "list_directory", "glob"], label: "desk.actionFind", icon: FolderIcon },
-  { names: ["grep", "search", "web_search"], label: "desk.actionSearch", icon: MagnifyingGlassIcon },
-  { names: ["browser", "web_fetch", "fetch"], label: "desk.actionBrowse", icon: GlobeIcon },
-  { names: ["work_handoff"], label: "desk.actionHandoff", icon: CheckIcon },
-] as const;
-function actionFor(name: string) {
-  return toolActions.find(action => action.names.some(alias => alias === name.toLowerCase()));
 }
 
 function MemberToolSummary({ tools, states, failed }: { tools: ToolActivity[]; states: ToolState[]; failed: number }) {

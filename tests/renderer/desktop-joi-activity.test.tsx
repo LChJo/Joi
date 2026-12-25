@@ -1,9 +1,81 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { JoiTurnProgressSnapshotDto } from "../../src/shared/joi";
 import { ConsoleApp } from "../../src/renderer/Console";
 import { fixture, goal, now } from "./desktop-fixture";
 
 const activity = () => document.querySelector("#stream .joi-activity");
+
+it("explains a stalled turn and how to continue without implying that no tools ran", async () => {
+  const { api, goals } = fixture();
+  goals[0] = { ...goal("a", "采访提纲"), status: "FAILED", failure: { attempts: 1, executionStarted: false,
+    reasonCode: "main_turn_data_stalled", replaySafetyUnknown: true, suggestedAction: "RETRY_OR_EXPORT_DIAGNOSTICS" } };
+  render(<ConsoleApp api={api} />);
+  fireEvent.click(await screen.findByRole("button", { name: "灵感周刊" }));
+  fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("长时间未收到新数据");
+  expect(alert).toHaveTextContent("已执行的操作");
+  expect(alert).not.toHaveTextContent("尚未启动伙伴");
+  expect(alert).toHaveTextContent("未自动重试");
+  fireEvent.click(within(alert).getByRole("button", { name: /查看明细/ }));
+  expect(alert).toHaveTextContent("本轮尝试次数 1");
+  expect(alert).not.toHaveTextContent("已停止重试");
+});
+
+it("replaces queued preparation with live tool time, then refreshes the failed round without waiting for the history poll", async () => {
+  const { api, goals, chatTask } = fixture();
+  const base = { ...goal("a", "采访提纲"), work: { active: 0, total: 0, completed: 0, failed: 0 } };
+  goals[0] = { ...base, status: "ARRANGING" };
+  chatTask.mockResolvedValue({ ...await chatTask("a"), assignments: [] });
+  let publish!: (snapshot: JoiTurnProgressSnapshotDto) => void;
+  const stop = vi.fn();
+  vi.spyOn(api, "watchJoiProgress").mockImplementation(listener => { publish = listener; return stop; });
+  const view = render(<ConsoleApp api={api} />);
+  fireEvent.click(await screen.findByRole("button", { name: "灵感周刊" }));
+  fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
+  await screen.findByText("我在准备这一轮");
+  if (!document.querySelector(".goal-body")) fireEvent.click(screen.getByRole("button", { name: "当前目标" }));
+  const at = Date.parse(now);
+  const turn = { goalId: "a", turnId: "now", startedAt: at, phaseStartedAt: at, lastDataAt: at };
+  act(() => publish({ revision: 1, observedAt: at, items: [{ ...turn, phase: "MODEL" }] }));
+  expect(await screen.findByText("等待模型响应")).toBeVisible();
+  act(() => publish({ revision: 2, observedAt: at + 460000, items: [{ ...turn, phase: "TOOL", tool: "bash" }] }));
+  expect(activity()).toHaveTextContent("执行命令");
+  expect(activity()).toHaveTextContent("bash");
+  expect(activity()).toHaveTextContent("07:40");
+  expect(activity()).toHaveTextContent("最近更新");
+  expect(document.querySelector(".goal-heading .status")).toHaveTextContent("进行中");
+  goals[0] = { ...base, status: "FAILED" };
+  act(() => publish({ revision: 3, observedAt: at + 460100, items: [] }));
+  await waitFor(() => expect(activity()).toBeNull());
+  expect(document.querySelector(".goal-heading .status")).toHaveClass("failed");
+  view.unmount();
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("follows system motion by default and saves an explicit Joi-only preference", async () => {
+  const { api } = fixture();
+  vi.spyOn(api, "listModelSources").mockResolvedValue({ items: [] });
+  localStorage.removeItem("joi.motion");
+  try {
+    const view = render(<ConsoleApp api={api} />);
+    await screen.findByRole("button", { name: "灵感周刊" });
+    const root = () => document.querySelector(".desktop-ui");
+    expect(root()).toHaveAttribute("data-joi-motion", "system");
+    fireEvent.click(screen.getByRole("button", { name: "全部功能" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "设置" }));
+    fireEvent.click(screen.getByRole("tab", { name: "版本与外观" }));
+    const motion = within(screen.getByRole("group", { name: "Joi 头像动画" }));
+    fireEvent.click(motion.getByRole("button", { name: "关闭" }));
+    expect(root()).toHaveAttribute("data-joi-motion", "off");
+    fireEvent.click(motion.getByRole("button", { name: "开启" }));
+    expect(root()).toHaveAttribute("data-joi-motion", "on");
+    view.unmount();
+    render(<ConsoleApp api={api} />);
+    expect(root()).toHaveAttribute("data-joi-motion", "on");
+  } finally { localStorage.removeItem("joi.motion"); }
+});
 
 it("J19 shows a new round below old work and reports, then retires it on completion", async () => {
   const { api, data, goals, chatTask } = fixture();

@@ -32,6 +32,8 @@ import type { GoalResultDto, GoalResultPage, GoalResultPageDto } from "../shared
 import type { UserQuestionScope, UserQuestionDto, AnswerUserQuestionInput } from "../shared/user-questions";
 import type { ConversationDto, ConversationSummaryDto, SendConversationInput, ConversationInheritanceDto, ConversationWorkspaceFileDto, ConversationWorkspaceOpenMode, GitWorkspaceDto, GitCommandInput, GitCommandDto,ConversationHistoryPageDto,ConversationEventsDto,ConversationUpdateDto } from "../shared/conversations";
 
+import type { JoiTurnProgressSnapshotDto } from "../shared/joi";
+
 export class ApiError extends Error {
   get userMessage() { return errorNotice(this.code, this.message); }
   get displayMessage() { return translateNotice(this.userMessage); }
@@ -323,6 +325,32 @@ export class DigitalLifeApi {
     });
   }
   listJoiMessages() { return this.request<{ items: JoiAcceptedMessageDto[] }>("/api/v1/joi/messages"); }
+  watchJoiProgress(onUpdate: (snapshot: JoiTurnProgressSnapshotDto) => void, onError: () => void) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const active = () => !signal.aborted;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const watch = async () => {
+      let after = "";
+      while (active()) {
+        let next: JoiTurnProgressSnapshotDto;
+        try {
+          next = await this.request<JoiTurnProgressSnapshotDto>("/api/v1/joi/turn-progress" + after, { signal });
+        } catch (error) {
+          if (signal.aborted) return;
+          onError();
+          if (error instanceof ApiError && [401, 403, 404].includes(error.status)) return;
+          retry = setTimeout(() => void watch(), 2500);
+          return;
+        }
+        if (signal.aborted) return;
+        after = "?after=" + String(next.revision);
+        onUpdate(next);
+      }
+    };
+    void watch();
+    return () => { clearTimeout(retry); controller.abort(); };
+  }
   listJoiActivity() { return this.request<{ items: JoiActivityDto[] }>("/api/v1/joi/activity"); }
   sendJoiMessage(text: string, options: { attachmentIds?: string[]; workbenchId?: string } = {}) {
     return this.request<JoiAcceptedMessageDto>("/api/v1/joi/messages", {

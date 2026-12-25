@@ -871,6 +871,10 @@ RSI-01～06 对应 AC-EVO-01～08。迁移 116～118 固定来源拆分、保存
 
 见[主回合调度、复核与目标收敛](goal-execution-convergence-spec.md)。覆盖绑定复核的独立调度、受控执行、来源修正、跨版本缺口、本轮状态展示和直接回答的完整持久化。
 
+2026-12-25 主回合响应与恢复（RUN-01/02/05、AC-10/37/48/63/65/67、AC-PERF-01）。提交输入、重开或取消后唤醒[唯一根调度器](adr/0009-actor-tree-single-root-tick.md)。空闲时直接处理，忙时在组件间检查，保留定时巡检、已有执行位、退避和来源校验。回滚不能触发业务动作。分别测量排队、准备和模型请求的耗时。验证见 [Actor 集成](../tests/integration/joi-actor-tick.test.ts)、[热路径](../tests/integration/runtime-hot-path-indexes.test.ts)和 [J19 桌面链路](../tests/e2e/goal-final-delivery.spec.ts)。
+
+同一目标续跑时，按工作台、会话代次和最近成功直接答复的回合读取已识别的查询名称。仅在私有元数据保留固定名称，旧会话可以按需查询历史。时间戳和查询名称不能作为已检查范围或已送达的证据。上轮因长时间没有数据而中止时，提示核实未知结果、改用针对性查询，保留既有防重放规则。桌面独立显示当前阶段、用时和最近数据时间，头像动效默认跟随系统。进度仅对可见任务开放，不能续期或改变监督结论。验证见[方法复用](../tests/integration/joi-recurring-method.test.ts)、[历史查询](../tests/unit/pi-history-budget.test.ts)、[重试状态](../tests/integration/joi-task-retry-state.test.ts)、[可见范围](../tests/integration/desktop-chat.test.ts)和[桌面状态](../tests/renderer/desktop-joi-activity.test.tsx)。
+
 ### 桌面侧栏版本（SHELL-01）
 
 桌面左栏底部左侧打开全部功能，右侧显示与安装包一致的版本号，点击进入版本与外观。保留重连、告警及退出操作，不额外发起更新检查。窄屏展开导航后使用相同入口。

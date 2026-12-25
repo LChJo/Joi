@@ -35,6 +35,7 @@ export function taskActivity(task: DeskTask, jobs: ChatAssignment[] | undefined,
     const state = assignmentState(work);
     return state === "running" || state === "queued" || state === "wait";
   })) return;
+  if (task.live) return "processing";
   if (task.state === "queued") return "queued";
   if (goal.status === "FINALIZING") return "summarizing";
   if (goal.status === "REVIEWING" || goal.interjectionReviewing) return "reviewing";

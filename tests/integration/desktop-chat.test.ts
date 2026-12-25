@@ -72,6 +72,23 @@ describe("J02–08, J13–15, J18, J23–28 desktop chat", () => {
     await fixture.close();
   });
 
+  it("limits live turns to visible user goals, including changes while a poll is open", async () => {
+    const { chat } = host();
+    const workbenchId = (await chat.send(create)).workbenchId;
+    if (!workbenchId) throw Error("Missing workbench");
+    const store = new SqliteDesktopChat(fixture.database);
+    const now = fixture.clock.now().toISOString();
+    const ids = ["visible", "dismissed", "joi_recovery:goal:visible", "missing"];
+    fixture.database.transaction(db => {
+      const insert = db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at,dismissed_at)
+        VALUES (?,?,'fixture','CONSUMED',?,?,?,?)`);
+      for (const id of ids.slice(0, 3)) insert.run(id, id, workbenchId, now, now, id === "dismissed" ? now : null);
+    });
+    expect(store.visibleProgressGoals(ids)).toEqual(new Set(["visible"]));
+    fixture.database.transaction(db => db.prepare("UPDATE desktop_groups SET deleted_at=? WHERE workbench_id=?").run(now, workbenchId));
+    expect(store.visibleProgressGoals(ids).size).toBe(0);
+  });
+
   it("J07 manages an individual task without reading unrelated groups or histories", async () => {
     const { chat } = host();
     const workbenchId = (await chat.send(create)).workbenchId;

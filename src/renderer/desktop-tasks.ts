@@ -51,6 +51,7 @@ export interface DeskTask {
   title: string;
   summary: string;
   state: ChatStatus;
+  live?: boolean;
   updatedAt: string;
   createdAt: string;
   archived: boolean;
@@ -206,7 +207,7 @@ export function taskRequestText(task: DeskTask, original: string) {
   return name && original.startsWith(name + "：") ? original.slice(name.length + 1) : original;
 }
 
-export function taskList(data: DeskData, locale = currentLocale()): DeskTask[] {
+export function taskList(data: DeskData, locale = currentLocale(), liveGoals?: ReadonlySet<string>): DeskTask[] {
   const groups = new Map(data.chat.groups.map((item) => [item.workbenchId, item]));
   const meta = new Map(data.chat.goals.map((item) => [item.goalId, item]));
   const results = new Map<string, ChatReport[]>();
@@ -221,7 +222,10 @@ export function taskList(data: DeskData, locale = currentLocale()): DeskTask[] {
     if (!group) continue;
     const info = meta.get(goal.goalId);
     const reports = results.get(goal.goalId) ?? [];
-    const state = goalState(goal);
+    const durable = goalState(goal);
+    const live = liveGoals?.has(goal.goalId) && !goal.work.resourceWaiting &&
+      (durable === "running" || durable === "preparing" || durable === "queued");
+    const state = live ? "running" : durable;
     if (!reports.length && (state === "done" || state === "gaps") && goal.completionSummary) {
       reports.push({
         goalId: goal.goalId,
@@ -238,6 +242,7 @@ export function taskList(data: DeskData, locale = currentLocale()): DeskTask[] {
       group,
       reports,
       state,
+      ...(live ? { live: true } : {}),
       participantIds: info?.partnerIds ?? [],
       ...(info?.routine ? { routine: info.routine } : {}),
       title: info?.title ?? (info?.routine

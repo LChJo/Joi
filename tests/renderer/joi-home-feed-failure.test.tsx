@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { DigitalLifeApi } from "../../src/renderer/api.js";
-import { JoiHome } from "../../src/renderer/JoiHome.js";
+import { GoalFailureNotice, JoiHome } from "../../src/renderer/JoiHome.js";
 import type { JoiHomeFeedDto, JoiSnapshotDto } from "../../src/shared/joi.js";
 
 const snapshot: JoiSnapshotDto = {
@@ -19,6 +19,15 @@ const feed: JoiHomeFeedDto = { goals: [{
 }], thinking: [], unassignedActions: [] };
 
 describe("home feed failure preserves execution truth", () => {
+  it("shows the stall reason without suggesting that the leader performed no work", () => {
+    render(<GoalFailureNotice failure={{ reasonCode: "main_turn_data_stalled", attempts: 1,
+      executionStarted: false, suggestedAction: "RETRY_OR_EXPORT_DIAGNOSTICS" }} completedWork={0} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("长时间未收到新数据");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("尚未启动伙伴");
+    expect(screen.getByRole("alert")).toHaveTextContent("本轮尝试次数 1");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("未自动重试");
+    expect(screen.getByRole("alert")).not.toHaveTextContent("已停止重试");
+  });
   it("shows a synthesis retry deadline instead of claiming it is actively summarizing", async () => {
     const api = new DigitalLifeApi("", true);
     vi.spyOn(api, "joiSnapshot").mockResolvedValue(snapshot);

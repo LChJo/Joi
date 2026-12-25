@@ -10,6 +10,26 @@ function response(body: unknown, status = 200) {
 }
 
 describe("renderer API client", () => {
+  it("uses one outstanding Joi progress read and cancels the held revision on disposal", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const update = vi.fn(), fail = vi.fn();
+    let held: AbortSignal | undefined;
+    fetchMock.mockImplementationOnce(() => response({ items: [], revision: 7, observedAt: 1 }))
+      .mockImplementationOnce((_url, options) => new Promise<Response>((_resolve, reject) => {
+        held = options?.signal ?? undefined;
+        held?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")));
+      }));
+    const stop = new DigitalLifeApi("").watchJoiProgress(update, fail);
+    try {
+      await vi.waitFor(() => expect(held?.aborted).toBe(false));
+      expect(fetchMock.mock.calls.map(call => call[0])).toEqual(["/api/v1/joi/turn-progress", "/api/v1/joi/turn-progress?after=7"]);
+      expect(update).toHaveBeenCalledOnce();
+      stop();
+      await Promise.resolve();
+      expect(held?.aborted).toBe(true);
+      expect(fail).not.toHaveBeenCalled();
+    } finally { stop(); fetchMock.mockRestore(); }
+  });
   it.each([
     [403,"request_forbidden","权限"],[429,"request_rate_limited","请求过于频繁"],[503,"connection_unavailable","连接暂时中断"],
   ])("REL-03 safely classifies a non-JSON HTTP %s without exposing its response",async (status,code,label) => {

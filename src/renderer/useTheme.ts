@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react";
 
 export type Appearance = "light" | "dark" | "system";
+export type JoiMotion = "system" | "on" | "off";
 
 export function useTheme() {
+  const [motion, setMotion] = useState<JoiMotion>(() => {
+    try {
+      const saved = localStorage.getItem("joi.motion");
+      return saved === "on" || saved === "off" ? saved : "system";
+    } catch { return "system"; }
+  });
+  const chooseMotion = (mode: JoiMotion) => {
+    setMotion(mode);
+    try { localStorage.setItem("joi.motion", mode); } catch { /* Apply in this window. */ }
+  };
   const [value, set] = useState<Appearance>(() => {
     try {
       const saved = localStorage.getItem("joi.appearance");
@@ -29,5 +40,5 @@ export function useTheme() {
       /* The preference still applies to this window. */
     }
   };
-  return { value, choose, dark: value === "dark" || (value === "system" && dark) };
+  return { value, choose, motion, chooseMotion, dark: value === "dark" || (value === "system" && dark) };
 }

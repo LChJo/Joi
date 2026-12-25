@@ -1,4 +1,5 @@
 import { AUTO_CONTINUATION_GATE_SQL, continuationDeadline } from "./sqlite-goal-continuation-decision.js";
+import { lastTurnStall } from "./sqlite-joi-goal-context.js";
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
 import type { DatabaseSync } from "node:sqlite";
@@ -450,7 +451,9 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         const synthesisFailure = stoppedSynthesis(row, harnessProjection?.mapStatus === "ACTIVE");
         const failureCode = synthesisFailure ? row.synthesis_failure_reason_code ?? row.synthesis_turn_failure_reason_code : row.failure_reason_code;
         const failureCount = synthesisFailure ? row.synthesis_failure_count ?? row.synthesis_turn_failure_count : row.failure_count;
-        const failureReasonCode = normalizeJoiFailureReasonCode(failureCode
+        const stall = !synthesisFailure && (failureCode === "joi_turn_aborted" || failureCode === "main_turn_data_stalled")
+          ? lastTurnStall(connection, goalId, true) : undefined;
+        const failureReasonCode = stall ? "main_turn_data_stalled" : normalizeJoiFailureReasonCode(failureCode
           ?? (historicalFailure ? "joi_task_turn_failed" : undefined));
         const questions = projectedGoalQuestions(connection, goalId);
         const awaitingApproval = number(row, "outcome_current") === 1 && questions.some(question => question.status === "ACTIVE" && isGoalAcceptanceQuestionId(question.questionId));
@@ -491,6 +494,7 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
             failure: {
               attempts: typeof failureCount === "number" && failureCount > 0 ? failureCount : 1,
               executionStarted: number(row, "execution_started") === 1,
+              ...(stall?.replaySafetyUnknown ? { replaySafetyUnknown: true as const } : {}),
               reasonCode: failureReasonCode,
               suggestedAction: suggestedActionForJoiInputFailure(failureReasonCode),
             },

@@ -454,11 +454,19 @@ function Management({interactions,appearance}:{interactions:InteractionDto[];app
 }
 
 function useAppearance() {
-  const {dark,choose,value}=useTheme();
+  const {dark,choose,value,motion,chooseMotion}=useTheme();
   const appearance=<section className="desk-appearance"><div><h2>{t("desk.appearance")}</h2>
     <div className="actions">{(["light","dark","system"] as const).map(theme=><button type="button" aria-pressed={theme===value} key={theme}
-      className={"button "+(theme===value?"primary":"quiet")} onClick={()=>choose(theme)}>{t(`desk.${theme}`)}</button>)}</div></div></section>;
-  return {appearance,dark};
+      className={"button "+(theme===value?"primary":"quiet")} onClick={()=>choose(theme)}>{t(`desk.${theme}`)}</button>)}</div></div>
+    <div role="group" aria-label={t("desk.joiMotion")}>
+      <h2>{t("desk.joiMotion")}</h2>
+      <div className="actions">{(["system","on","off"] as const).map(mode=><button type="button" aria-pressed={mode===motion}
+        key={mode} className={"button "+(mode===motion?"primary":"quiet")} onClick={()=>chooseMotion(mode)}>
+        {t(mode === "system" ? "desk.system" : mode === "on" ? "desk.joiMotionOn" : "desk.joiMotionOff")}
+      </button>)}</div>
+    </div>
+  </section>;
+  return {appearance,dark,motion};
 }
 
 export function ConsoleApp({ api, example }: { api: DigitalLifeApi;example?:StarterScene }) {
@@ -492,12 +500,12 @@ export function ConsoleApp({ api, example }: { api: DigitalLifeApi;example?:Star
       ? health.recovering > 0 ? t("settings.modelsPartialRecovering") : t("settings.modelsPartialUnavailable")
       : health.recovering > 0 ? t("settings.modelsRecovering") : t("settings.modelsUnavailable");
   const desk=useDesktopController(api,modelRuntime,example);
-  const {dark,appearance}=useAppearance();
+  const {dark,appearance,motion}=useAppearance();
   const disconnected=desk.offline || !!(desk.current?.goal && desk.workOffline) || streamState==="reconnecting";
   const status=!disconnected && modelWarning ? <button className="model-health-status" type="button" aria-label={modelWarning}
     title={t("settings.openModelSettings")} onClick={()=>desk.go("settings")}><WarningCircleIcon/>{modelWarning}</button> : null;
   return <DesktopContext.Provider value={desk}>
-    <DesktopFrame open={desk.panelOpen} dark={dark}>
+    <DesktopFrame open={desk.panelOpen} dark={dark} motion={motion}>
       <ShellEscape/>
       {desk.page==="connect" ? <SetupJourney api={api} reconnect onComplete={()=>{desk.go("chat");void load();void desk.refresh();desk.focusInput();}}/> :
       desk.page!=="chat" && desk.page!=="create" ? <Management key={desk.page} interactions={interactions} appearance={appearance}/> :

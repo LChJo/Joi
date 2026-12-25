@@ -1,4 +1,5 @@
 import type { AgentService } from "../../application/agents/agent-service.js";
+import type { JoiTurnProgress } from "../../application/joi/joi-turn-progress.js";
 import type { ConversationService } from "../../application/joi/conversation-service.js";
 import type { UserQuestionService } from "../../application/joi/user-question-service.js";
 import type { ConversationWorkspaceService } from "../../application/joi/conversation-workspace-service.js";
@@ -79,6 +80,7 @@ export interface ApiDependencies {
   joiInbox?: Pick<JoiInboxService, "accept" | "archive" | "cancel" | "clarify" | "closeHistoricalReview" | "dismiss" | "list" | "retry" | "unarchive"> & Partial<Pick<JoiInboxService, "moveReplyToExecution" | "interject" | "listInterjections">>;
   joiHomeFeed?: Pick<JoiHomeFeedService, "load"> & Partial<Pick<JoiHomeFeedService, "loadGoalDetail" | "listGoalTurns" | "listGoalResults" | "getGoalResult" | "listGoalArtifacts">>;
   joiActivity?: { listActivity(limit?: number): Promise<JoiActivityDto[]> };
+  joiTurnProgress?: Pick<JoiTurnProgress, "snapshot" | "waitForChange">;
   joiAttachments?: JoiAttachmentPort;
   engines?: Pick<PartnerEngineCatalog, "assertAvailable" | "list">;
   instances?: Pick<PartnerInstanceManager, "list">;

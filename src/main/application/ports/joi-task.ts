@@ -27,6 +27,7 @@ export interface JoiTaskPendingInput {
 }
 
 export const GOAL_SYNTHESIS_YIELD = Symbol("goal_synthesis_yield");
+export const MAIN_TURN_DATA_STALLED = "main_turn_data_stalled";
 
 export interface JoiTaskStaleTurn {
   inputId: string;

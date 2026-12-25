@@ -2803,6 +2803,78 @@
     "description": "desk.joiProcessing",
     "placeholders": {}
   },
+  "deskJoiModel": "Waiting for the model",
+  "@deskJoiModel": {
+    "description": "desk.joiModel",
+    "placeholders": {}
+  },
+  "deskJoiThinking": "Thinking",
+  "@deskJoiThinking": {
+    "description": "desk.joiThinking",
+    "placeholders": {}
+  },
+  "deskJoiStopping": "Stopping",
+  "@deskJoiStopping": {
+    "description": "desk.joiStopping",
+    "placeholders": {}
+  },
+  "deskJoiStalled": "This round stopped after a long period without new data",
+  "@deskJoiStalled": {
+    "description": "desk.joiStalled",
+    "placeholders": {}
+  },
+  "deskJoiStalledAdvice": "Check what already ran to avoid repeating actions. Try specifying the query method or narrowing the search.",
+  "@deskJoiStalledAdvice": {
+    "description": "desk.joiStalledAdvice",
+    "placeholders": {}
+  },
+  "deskJoiStalledNoReplay": "Joi couldn’t confirm that repeating an action was safe, so it didn’t retry automatically. Check what ran before continuing.",
+  "@deskJoiStalledNoReplay": {
+    "description": "desk.joiStalledNoReplay",
+    "placeholders": {}
+  },
+  "deskJoiAttemptCount": "Attempts this round · {count}",
+  "@deskJoiAttemptCount": {
+    "description": "desk.joiAttemptCount",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "deskJoiElapsed": "Elapsed {duration}",
+  "@deskJoiElapsed": {
+    "description": "desk.joiElapsed",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "deskJoiLastUpdate": "Last update {time}",
+  "@deskJoiLastUpdate": {
+    "description": "desk.joiLastUpdate",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "deskJoiMotion": "Joi avatar animation",
+  "@deskJoiMotion": {
+    "description": "desk.joiMotion",
+    "placeholders": {}
+  },
+  "deskJoiMotionOn": "On",
+  "@deskJoiMotionOn": {
+    "description": "desk.joiMotionOn",
+    "placeholders": {}
+  },
+  "deskJoiMotionOff": "Off",
+  "@deskJoiMotionOff": {
+    "description": "desk.joiMotionOff",
+    "placeholders": {}
+  },
   "deskTurnIncomplete": "Turn incomplete",
   "@deskTurnIncomplete": {
     "description": "desk.turnIncomplete",

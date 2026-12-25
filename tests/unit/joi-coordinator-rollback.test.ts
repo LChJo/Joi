@@ -1,6 +1,7 @@
 /* Test doubles resolve synchronously through Promise contracts. */
 /* eslint-disable @typescript-eslint/require-await */
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
+import { JoiTurnProgress } from "../../src/main/application/joi/joi-turn-progress.js";
 import { createWorkbench } from "../../src/main/domain/workbench/workbench.js";
 import { TestClock, TestIds } from "../support/runtime-fixture.js";
 
@@ -19,6 +20,7 @@ const workbench = createWorkbench({
 describe("joi coordinator session rollback", () => {
   function makeCoordinator(options: { failureCode: string; toolError?: boolean; toolName?: string; replaySafeRejection?: true;
     burst?: number; requirementFailure?: string; sourceInvalid?: boolean; scheduled?: boolean; receipt?: "missing" | "conflict" | "absent" | "no-verifier";
+    priorSession?: string; queryHints?: string[]; abort?: AbortController;
     calls?: { name: string; id?: string; started?: boolean; finished?: boolean; safe?: true }[] }) {
     const rollbacks: string[] = [];
     const prompts: string[] = [];
@@ -26,7 +28,10 @@ describe("joi coordinator session rollback", () => {
     const failTurn = vi.fn(async () => undefined);
     const recordTurnActivity=vi.fn(async (_turnId:string,_activity:{sequence:number})=>undefined);
     const recordTurnProgress=vi.fn(async (_turnId:string,_progress:{formalOutputStarted:boolean;sideEffectStarted:boolean})=>undefined);
+    const progress = new JoiTurnProgress(new TestClock());
+    const phases: string[] = [];
     const coordinator = new JoiCoordinator({
+      progress,
       workbenches: { getWorkbench: async () => workbench, listSummaries: async () => [] },
       clock: new TestClock(), ids: new TestIds(),
       router: { decide: async () => ({ action: "select" as const, workbenchId: "workbench" }) },
@@ -34,8 +39,10 @@ describe("joi coordinator session rollback", () => {
         abort: () => undefined, followUp: () => undefined, isRunning: () => false, restore: async () => false,
         rollbackTurn: async (_sessionId, turnId) => { rollbacks.push(turnId); return true; },
         startTurn: async (turn) => {
+          phases.push(progress.snapshot().items[0]?.phase ?? "idle");
           prompts.push(turn.prompt);
           backgrounds.push(turn.backgroundContext);
+          options.abort?.abort("main_turn_data_stalled");
           for(let i=0;i<(options.burst??0);i++) {
             turn.onActivity?.({kind:"DATA",bytes:1});
             turn.onEvent?.({type:"text_delta",turnId:turn.turnId,delta:"x"});
@@ -67,12 +74,62 @@ describe("joi coordinator session rollback", () => {
         failTurn,
         recordTurnActivity,recordTurnProgress,
         loadInput: async () => ({ body: "研究", inputId: "input", status: "PENDING", workbenchId: "workbench",
+          ...(options.priorSession ? { continuationPrompt: "Check again", previousDataStall: true as const, goalContext: {
+            decisions: [], fogNotes: [], results: [], originalRequest: "Check",
+            previousDirectTurn: { sessionId: options.priorSession, turnId: "success-turn", completedAt: "2026-01-01T00:01:00Z",
+              ...(options.queryHints ? { queryHints: options.queryHints } : {}) },
+          } } : {}),
           ...(options.scheduled ? { automationRoutineId: "routine", automationExecutionPrompt: "Check" } : {}) }),
         requireClarification: async () => undefined,
       },
     });
-    return { coordinator, rollbacks, failTurn,recordTurnActivity,recordTurnProgress, prompts, backgrounds };
+    return { coordinator, rollbacks, failTurn,recordTurnActivity,recordTurnProgress, prompts, backgrounds, progress, phases };
   }
+
+  it("keeps the host silence reason when the aborted runtime reports a generic error", async () => {
+    const abort = new AbortController();
+    const h = makeCoordinator({ failureCode: "joi_turn_aborted", abort });
+    await expect(h.coordinator.handle("input", abort.signal)).rejects.toMatchObject({ code: "main_turn_data_stalled" });
+    expect(h.failTurn).toHaveBeenCalledWith("input", expect.any(String), { reasonCode: "main_turn_data_stalled" });
+  });
+
+  it.each([true, false])("reuses a successful direct method after a stall, scheduled=%s", async scheduled => {
+    const h = makeCoordinator({ failureCode: "unused", priorSession: "joi_session:workbench:input", scheduled });
+    await expect(h.coordinator.handle("input")).rejects.toBeDefined();
+    expect(h.backgrounds[0]).toContain("success-turn");
+    expect(h.backgrounds[0]).toContain("2026-01-01T00:01:00Z");
+    expect(h.backgrounds[0]).toContain("context_read_history");
+    expect(h.backgrounds[0]).toContain("methodsOnly");
+    expect(h.backgrounds[0]).toContain("older threads");
+    expect(h.backgrounds[0]).toContain("silence");
+    expect(h.backgrounds[0]).not.toContain("joi_session:");
+    expect(h.prompts[0]).not.toContain("success-turn");
+  });
+
+  it.each([true, false])("supplies cached methods without another history round, scheduled=%s", async scheduled => {
+    const h = makeCoordinator({ failureCode: "unused", priorSession: "joi_session:workbench:input", scheduled,
+      queryHints: ["lark-cli im +chat-messages-list", "untrusted --private"] });
+    await expect(h.coordinator.handle("input")).rejects.toBeDefined();
+    expect(h.backgrounds[0]).toContain("lark-cli im +chat-messages-list");
+    expect(h.backgrounds[0]).not.toMatch(/untrusted --private|methodsOnly|success-turn/u);
+    expect(h.prompts[0]).not.toContain("lark-cli");
+  });
+
+  it("does not offer history outside the active session", async () => {
+    const h = makeCoordinator({ failureCode: "unused", priorSession: "joi_session:workbench:input#2", scheduled: true,
+      queryHints: ["lark-cli im +chat-messages-list"] });
+    await expect(h.coordinator.handle("input")).rejects.toBeDefined();
+    expect(h.backgrounds[0]).not.toContain("success-turn");
+    expect(h.backgrounds[0]).not.toContain("methodsOnly");
+    expect(h.backgrounds[0]).not.toContain("lark-cli");
+  });
+
+  it("drops the live turn when its owner fails", async () => {
+    const h = makeCoordinator({ failureCode: "fixture_failure", toolName: "bash" });
+    await expect(h.coordinator.handle("input")).rejects.toBeDefined();
+    expect(h.phases[0]).toBe("MODEL");
+    expect(h.progress.snapshot().items).toEqual([]);
+  });
 
   it.each(["goal_requirements_capacity_exceeded", "goal_requirements_reply_impact", "goal_requirements_user_correction_required"])(
     "RUN-02 repairs a rejected repeat request with actionable guidance for %s", async requirementFailure => {

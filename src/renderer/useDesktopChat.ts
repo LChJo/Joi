@@ -1,4 +1,5 @@
 import { afterDeletion, retainIfEqual } from "./desktop-cache";
+import { useJoiProgress } from "./useJoiProgress";
 import { createReportFileCache } from "./report-file-cache";
 import { CHAT_CARD_PAGE } from "../shared/desktop-chat";
 import { createContext, useSyncExternalStore, useCallback, useContext, useEffect, useMemo, useRef, useLayoutEffect, useState } from "react";
@@ -237,9 +238,10 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     return next?.data ?? null;
   }, [api]);
 
+  const { progress, liveGoals } = useJoiProgress(api, reload);
   const groups = data?.chat.groups ?? initialGroups;
   const group = groups.find((g) => !g.archived && g.workbenchId === groupId);
-  const all = useMemo(() => (data ? taskList(data, locale) : []), [data, locale]);
+  const all = useMemo(() => (data ? taskList(data, locale, liveGoals) : []), [data, locale, liveGoals]);
   const reportFiles = useMemo(() => createReportFileCache(api), [api]);
   useEffect(() => reportFiles.retain(all), [all, reportFiles]);
   const active = useMemo(() => all.filter((item) => !item.group.archived && !item.archived), [all]);
@@ -487,6 +489,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const members = data?.snapshot.partners ?? [];
   return {
     api,
+    progress,
     reportFiles,
     data,
     busy,

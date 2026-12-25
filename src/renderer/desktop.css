@@ -3254,6 +3254,16 @@ html:has(.desktop-ui) {
     gap: 6px;
     overflow-wrap: anywhere;
   }
+  .joi-activity .activity-label {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .joi-activity small {
+    color: var(--sub);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
   .activity-dots {
     display: inline-flex;
     align-self: center;
@@ -3291,18 +3301,33 @@ html:has(.desktop-ui) {
     0%, 45%, 100% { opacity: .35; }
     22% { opacity: .95; }
   }
+  .joi-turn .joi-art.thinking .joi-gaze {
+    --joi-duration: 2.8s;
+    animation: joi-look var(--joi-duration) ease-in-out infinite;
+  }
+  .joi-turn .reading .joi-gaze {
+    --joi-duration: 2.6s;
+    animation: joi-read var(--joi-duration) ease-in-out infinite;
+  }
+  .joi-turn :is(.thinking, .waiting, .reading) .open-eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    --joi-duration: 4.6s;
+    animation: joi-blink var(--joi-duration) ease-in-out infinite;
+  }
+  :scope[data-joi-motion="off"] .joi-turn :is(.joi-gaze, .open-eye) {
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :scope[data-joi-motion="system"] .joi-turn :is(.joi-gaze, .open-eye) {
+      animation: none;
+    }
+    :scope[data-joi-motion="on"] .joi-turn :is(.joi-gaze, .open-eye) {
+      animation-duration: var(--joi-duration) !important;
+      animation-iteration-count: infinite !important;
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
-    .joi-turn .joi-art.thinking .joi-gaze {
-      animation: joi-look 2.8s ease-in-out infinite;
-    }
-    .joi-turn .reading .joi-gaze {
-      animation: joi-read 2.6s ease-in-out infinite;
-    }
-    .joi-turn :is(.thinking, .waiting, .reading) .open-eye {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: joi-blink 4.6s ease-in-out infinite;
-    }
     .activity-dots i {
       animation: joi-dot 2s ease-in-out infinite;
     }

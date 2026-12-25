@@ -19,6 +19,7 @@ import type { RuntimeDiagnostics } from "../application/ports/runtime-diagnostic
 import { JoiInboxService } from "../application/joi/joi-inbox-service.js";
 import { AutomationService } from "../application/automation/automation-service.js";
 import { JoiCoordinator } from "../application/joi/joi-coordinator.js";
+import { JoiTurnProgress } from "../application/joi/joi-turn-progress.js";
 import { ConfiguredPiReasoningRuntime } from "../infrastructure/pi/configured-pi-reasoning-runtime.js";
 import { PiWorkbenchRoutingRuntime } from "../infrastructure/pi/pi-workbench-routing-runtime.js";
 import { PiReasoningFailureClassifier } from "../infrastructure/pi/pi-reasoning-failure-classifier.js";
@@ -138,7 +139,9 @@ export function wireJoi(input: {
     clock, ids, inbox: joiInbox, partners: partnerStack.partners, store: desktopStore, attachments:joiAttachmentStorage,
     model: new PiDesktopChat({ sources: leaderSources, resolver: modelSourceStack.configuredModelResolver, usage: modelSourceStack.statistics }),
   });
+  const joiTurnProgress = new JoiTurnProgress(clock, ids => desktopStore.visibleProgressGoals(ids));
   const joiCoordinator = new JoiCoordinator({
+    progress: joiTurnProgress,
     groupContext:(wb,goal)=>desktopStore.context(wb,goal),
     leaderContext:(wb,goal)=>persistence.leader.context(wb,goal),
     requirements: persistence.goalRequirements,
@@ -162,7 +165,7 @@ export function wireJoi(input: {
     workbenches: persistence.workbenches,
     workspaces: workbenchStack.workbenchWorkspaces,
   });
-  return { automation, desktopChat, evolution, evolutionDryRun, leaderSources, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning };
+  return { automation, desktopChat, evolution, evolutionDryRun, leaderSources, joiAttachmentStorage, joiCoordinator, joiInbox, joiReasoning, joiTurnProgress };
 }
 
 export type JoiBundle = ReturnType<typeof wireJoi>;

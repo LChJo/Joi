@@ -7,10 +7,11 @@ import type { EvolutionService } from "../evolution/evolution-service.js";
 import type { WorkbenchCatalog } from "../ports/workbench-context.js";
 import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
 import type { WorkbenchRoutingRuntime, JoiCoordinatorStore, ReasoningFailureClassifier } from "../ports/joi-coordinator.js";
-import { GOAL_SYNTHESIS_YIELD } from "../ports/joi-task.js";
+import { GOAL_SYNTHESIS_YIELD, MAIN_TURN_DATA_STALLED } from "../ports/joi-task.js";
 import { buildJoiAttachmentContext } from "./joi-attachment-context.js";
-import { composeJoiContinuationBackground, composeRepeatBackground } from "./joi-continuation-prompt.js";
+import { composeJoiContinuationBackground, composeRepeatBackground, composeRunGuidance } from "./joi-continuation-prompt.js";
 import { JoiTurnActivityReporter } from "./joi-turn-activity-reporter.js";
+import type { JoiTurnProgress } from "./joi-turn-progress.js";
 import { sourceFailureNeedsCorrection, type SourceFailureKind } from "../../domain/model-sources/model-source.js";
 import type { JoiReasoningOutcome, PrimaryReasoningRuntime, ReasoningRepair } from "../ports/primary-reasoning-runtime.js";
 import {
@@ -191,6 +192,7 @@ export class JoiCoordinator {
   #sessionGenerations = new Map<string, number>();
 
   constructor(private readonly dependencies: {
+    progress?: Pick<JoiTurnProgress, "open">;
     evolution?: Pick<EvolutionService, "strategyForGoal">;
     requirements?: GoalRequirementsRepository;
     workbenches: WorkbenchCatalog;
@@ -536,6 +538,7 @@ export class JoiCoordinator {
       turnImages = attachmentContext.images.length === 0 ? undefined : attachmentContext.images;
       turnAttachmentIds = attachmentContext.attachmentIds;
     }
+    const live = this.dependencies.progress?.open(goalId, turnId, signal);
     try {
       const focusedReview = input.partnerQuestionReview;
       const unread = contract?.nextUnreadSource;
@@ -573,8 +576,7 @@ export class JoiCoordinator {
           "Check current requirements and prior receipts before acting. For repeatedIds, identify the missing fact and what a different step can establish. outsideLatestScope means the latest layer omitted that requirement, not that earlier evidence is unusable.",
           "When delegating a gap, include its exact applicable requirementIds in the owning Work. Never widen permissions or repeat an uncertain effect. Keep independent work moving. If checks made no progress, avoid another identical check and use the existing evidence, a targeted safe action or a genuine user decision.",
         ].join("\n");
-      const routineContext = input.automationRoutineId === undefined ? undefined :
-        "Scheduled occurrence: use the current execution scope. For multi-step work, use work_dispatch after checking the contract. Delegate shell operations, changes and external delivery to the owning Work. Reuse an adequate READY contract. A bounded read-only check may finish directly when it verifies the requested condition.";
+      const routineContext = composeRunGuidance(input, sessionId);
       const backgroundContext = repeatSource && input.goalContext
         ? composeRepeatBackground(input.goalContext, repeatSource)
         : composeJoiContinuationBackground(input);
@@ -606,6 +608,7 @@ export class JoiCoordinator {
         const activeBackground = repair && repeatSource && input.goalContext
           ? [reviewContext, CONTINUATION_GUIDANCE, composeRepeatBackground(input.goalContext)].filter(Boolean).join("\n\n")
           : turnBackground;
+        live?.request();
         await this.dependencies.runtime.startTurn({
             executionScope: "turn",
             ...(repeatSource === undefined || repair !== undefined ? {} : { repeatSource }),
@@ -624,8 +627,12 @@ export class JoiCoordinator {
             inputId,
             modelId: pin.modelId,
             modelRevisionId: pin.modelRevisionId,
-            onActivity: activity => activityReporter.observe(activity),
+            onActivity: activity => {
+              activityReporter.observe(activity);
+              live?.observe(activity);
+            },
             onEvent: (event) => {
+              live?.event(event);
               if (event.type === "turn_finished") finishedTurnIds.add(event.turnId);
               if (event.type === "text_delta" && event.delta.length > 0) {
                 outputProgress.started = true;
@@ -1134,8 +1141,9 @@ export class JoiCoordinator {
           });
         }
       }
-      const sourceFailure = this.dependencies.failureClassifier?.classify(error) ?? null;
-      const failureReasonCode = sourceFailure !== null && sourceFailureNeedsCorrection(sourceFailure)
+      const stalled = signal?.reason === MAIN_TURN_DATA_STALLED;
+      const sourceFailure = stalled ? null : this.dependencies.failureClassifier?.classify(error) ?? null;
+      const failureReasonCode = stalled ? MAIN_TURN_DATA_STALLED : sourceFailure !== null && sourceFailureNeedsCorrection(sourceFailure)
         ? `source_${sourceFailure}` : runtimeDiagnosticErrorCode(error);
       const replayProof = replayState.rejected ? {
         replaySafe: !signal?.aborted && !sideEffectStarted() && pendingReviewEffects.size === 0,
@@ -1170,11 +1178,13 @@ export class JoiCoordinator {
         turnId,
       });
       await this.dependencies.events?.emit("joi.turn.failed", turnId, { workbenchId, inputId, turnId });
+      if (stalled) throw new DomainError(MAIN_TURN_DATA_STALLED, "The main turn stopped after prolonged data silence.");
       if (sourceFailure !== null && sourceFailureNeedsCorrection(sourceFailure)) {
         throw new DomainError(failureReasonCode, "The request requires correction before another model attempt.");
       }
       throw error;
     } finally {
+      live?.close();
       await activityReporter.close();
       emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.turn.activity_summary",{turnId,...activityReporter.stats(),progressWrites});
       signal?.removeEventListener("abort", abortRuntime);

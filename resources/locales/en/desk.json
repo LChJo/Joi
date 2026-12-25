@@ -156,6 +156,27 @@
   "joiSummarizing": "I’m putting the report together",
   "joiNext": "I’m planning the next step",
   "joiProcessing": "I’m working on it",
+  "joiModel": "Waiting for the model",
+  "joiThinking": "Thinking",
+  "joiStopping": "Stopping",
+  "joiStalled": "This round stopped after a long period without new data",
+  "joiStalledAdvice": "Check what already ran to avoid repeating actions. Try specifying the query method or narrowing the search.",
+  "joiStalledNoReplay": "Joi couldn’t confirm that repeating an action was safe, so it didn’t retry automatically. Check what ran before continuing.",
+  "joiAttemptCount": {
+    "message": "Attempts this round · {count}",
+    "placeholders": { "count": "number" }
+  },
+  "joiElapsed": {
+    "message": "Elapsed {duration}",
+    "placeholders": { "duration": "string" }
+  },
+  "joiLastUpdate": {
+    "message": "Last update {time}",
+    "placeholders": { "time": "string" }
+  },
+  "joiMotion": "Joi avatar animation",
+  "joiMotionOn": "On",
+  "joiMotionOff": "Off",
   "turnIncomplete": "Turn incomplete",
   "turnNoResult": "I didn’t get a usable result this time.",
   "turnReviewAgain": "Retry to review your latest request against the saved work.",

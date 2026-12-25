@@ -11,7 +11,7 @@ import { DomainError } from "../../domain/errors.js";
 import { parseGoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
 import { reasoningStreamFailure } from "./pi-reasoning-failure-classifier.js";
 import { createJoiPiSession, snapshotJoiPiSession } from "./joi-pi-session.js";
-import { createContextHistoryTool } from "./pi-history-tools.js";
+import { createContextHistoryTool, methodHints } from "./pi-history-tools.js";
 import { trackPiModels } from "./pi-usage.js";
 import { PiSessionUsage } from "./pi-session-usage.js";
 import type { PiNativeSessionStore } from "./pi-native-session-store.js";
@@ -294,6 +294,11 @@ export class PiReasoningRuntime implements PrimaryReasoningRuntime {
           const useProtocol = assistantText.trim() === "" && (!settled.aborted || active.completionTerminated) && dangling === 0
             && typeof protocolOutput === "string" && protocolOutput.trim() !== "";
           const text = useProtocol ? protocolOutput : assistantText;
+          if (isolated && input.goalInputId === undefined && !active.cancelled) {
+            const methods = methodHints(runMessages);
+            const hints = new Set([...(stored?.queryHints ?? []), ...methods.queryHints]);
+            if (hints.size) metadata.queryHints = [...hints];
+          }
           const deliveryEntry = useProtocol ? toolEntry : finalEntry;
           const finalOutput: PrimaryReasoningEvent = { type: "final_output", text, turnId: input.turnId,
             ...(deliveryEntry === undefined ? {} : { messageId: deliveryEntry.id }) };
