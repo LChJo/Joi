@@ -174,7 +174,7 @@
     "message": "Last update {time}",
     "placeholders": { "time": "string" }
   },
-  "joiMotion": "Joi avatar animation",
+  "joiMotion": "Joi portrait animation",
   "joiMotionOn": "On",
   "joiMotionOff": "Off",
   "turnIncomplete": "Turn incomplete",

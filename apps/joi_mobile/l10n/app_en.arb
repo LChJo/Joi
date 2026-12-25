@@ -2865,7 +2865,7 @@
       }
     }
   },
-  "deskJoiMotion": "Joi avatar animation",
+  "deskJoiMotion": "Joi portrait animation",
   "@deskJoiMotion": {
     "description": "desk.joiMotion",
     "placeholders": {}
