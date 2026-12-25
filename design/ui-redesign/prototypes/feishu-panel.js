@@ -148,7 +148,7 @@ function createFeishuPanel({bridge, account, people, art, samples, accept, openM
         <div class="fs-sent">${item.source.chat === 'group' ? '@'+esc(item.source.bot)+' ' : ''}${esc(item.body)}</div>
         <div class="fs-bot">${botIcon}${esc(item.source.bot)}</div>
         <article class="fs-reply">
-          <blockquote class="fs-quote">回复我　${esc(item.body)}</blockquote>
+          <blockquote class="fs-quote">回复我&#x3000;${esc(item.body)}</blockquote>
           <div id="fs-card" aria-live="polite"></div>
         </article></div>
         <div class="line fs-actions">${btn('fs-more','再发一封','text-action')}${btn('fs-web','查看邮件 '+i('ArrowRight'),'pill')}</div>`);
