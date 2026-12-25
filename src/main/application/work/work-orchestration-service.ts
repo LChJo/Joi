@@ -115,6 +115,7 @@ export class WorkOrchestrationService {
   async plan(input: {
     /** Notify the trusted caller before entering durable submission; failures after this point have unknown effects. */
     onCommitStart?: () => void;
+    reviewedSourceRevision?: number;
     requirementsRevision?: number;
     workbenchId: string;
     dependencies: { dependsOnKey: string; workKey: string }[];
@@ -263,6 +264,7 @@ export class WorkOrchestrationService {
     input.onCommitStart?.();
     const reused = await this.dependencies.repository.commit({
       attempts, briefs, createdAt, dependencies, dispatchPlanId, inputId: input.inputId, items, policyResults,
+      ...(input.reviewedSourceRevision === undefined ? {} : { reviewedSourceRevision: input.reviewedSourceRevision }),
       ...(input.recovery === undefined ? {} : { recovery: {
         attemptNo: input.recovery.attemptNo,
         recoveryId: input.recovery.recoveryId,

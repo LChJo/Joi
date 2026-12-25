@@ -29,6 +29,7 @@ import { cascadeDependencyCancellation, findVerifiedDependencyRecovery, interrup
 import { latestAttemptSql } from "./sqlite-work-attempt-sql.js";
 import { retireCanceledWorkQuestionsInTransaction } from "./sqlite-joi-inbox-repository.js";
 import { assertGoalRequirementsReady } from "./sqlite-goal-requirements-repository.js";
+import { WorkPlanInputsChangedBeforeWrite } from "../../application/ports/work-orchestration.js";
 import { DomainError } from "../../domain/errors.js";
 import { validateRequirementSelection } from "../../domain/work/goal-requirements.js";
 import { consumeSatisfiedRequirementsReviews } from "./sqlite-goal-requirements-review.js";
@@ -43,6 +44,23 @@ interface TransactionalDatabase {
 const workExecutionColumns = `
   (SELECT e.phase FROM local_work_execution e WHERE e.dispatch_attempt_id = ${latestAttemptSql("work_items.work_id", "dispatch_attempt_id")}) AS execution_phase,
   (SELECT e.wait_reason FROM local_work_execution e WHERE e.dispatch_attempt_id = ${latestAttemptSql("work_items.work_id", "dispatch_attempt_id")}) AS wait_reason`;
+
+function readPlanRequirements(connection: DatabaseSync, plan: CommittedWorkPlan) {
+  let contract;
+  try {
+    contract = assertGoalRequirementsReady(connection, plan.inputId, plan.briefs[0]?.requirementsRevision);
+  } catch (error) {
+    if (plan.reviewedSourceRevision !== undefined && error instanceof DomainError
+      && (error.code === "goal_requirements_stale" || error.code === "goal_requirements_pending")) {
+      throw new WorkPlanInputsChangedBeforeWrite(error.code);
+    }
+    throw error;
+  }
+  if (plan.reviewedSourceRevision !== undefined && contract?.sourceRevision !== plan.reviewedSourceRevision) {
+    throw new WorkPlanInputsChangedBeforeWrite("goal_requirements_stale");
+  }
+  return contract;
+}
 
 function workExecution(row: { execution_phase: unknown; wait_reason: unknown }): Pick<GoalWorkListItem, "executionPhase" | "waitReason"> {
   return {
@@ -174,6 +192,8 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
           ))`).get(plan.turnId, workbenchId, plan.inputId, plan.inputId);
       if (binding === undefined) throw new Error("work_plan_goal_binding_invalid");
       for (const brief of plan.briefs) assertGoalEvidenceReferences(connection, { goalInputId: plan.inputId, workbenchId, resultIds: brief.evidenceResultIds ?? [] });
+      // All briefs in this transaction share one input snapshot. Establish it before the first write.
+      const contract = readPlanRequirements(connection, plan);
       const insertWork = connection.prepare(`INSERT INTO work_items
         (work_id, workbench_id, input_id, title, intent_json, access_mode, workspace_ref, status, created_at, updated_at, planned_by_turn_id, planned_layer)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -184,9 +204,8 @@ export class SqliteWorkPlanRepository implements WorkPlanRepository, WorkQuery, 
         const attempt = plan.attempts.find(candidate => candidate.workId === item.workId);
         const revision = attempt === undefined ? null : readStoredPartnerRevision(connection,attempt.partnerRevisionId);
         if (revision !== null) assertExecutionAccess(item.accessMode,readExecutionNeeds(brief.executionNeeds),localExecutionCapabilities(revision));
-        const contract = assertGoalRequirementsReady(connection, plan.inputId, brief.requirementsRevision);
         if (contract !== null) {
-          if (brief.briefVersion !== 3) throw new DomainError("goal_requirements_stale", "Refresh the task contract.");
+          if (brief.briefVersion !== 3 || brief.requirementsRevision !== contract.revision) throw new DomainError("goal_requirements_stale", "Refresh the task contract.");
           validateRequirementSelection(contract, brief.requirementIds);
         }
         if (brief.independentReview === true && (item.accessMode !== "READ" || (brief.executionNeeds?.length ?? 0) !== 0

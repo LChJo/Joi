@@ -28,6 +28,18 @@ export interface PiCodingToolFactory {
   readonly names: readonly string[];
 }
 
+const larkDeliveryGuidance = "For Lark/Feishu CLI messages, pass multiline bodies as UTF-8 stdin (--markdown -, --text - or --content -), or use @file. Windows .cmd arguments can stop at the first newline even on success. Read back each returned message ID at its destination and check the substantive text through the last paragraph before reporting delivery.";
+
+function risksBatchTruncation(command: string): boolean {
+  if (process.platform !== "win32" || !/\blark-cli\.cmd\b/iu.test(command) || !/\+messages-(?:send|reply)\b/u.test(command)) return false;
+  // Shell arguments and subprocess arrays can both reach a batch wrapper. File and stdin references carry no inline body.
+  for (const flag of command.matchAll(/--(?:markdown|text|content)\b["']?(?:\s*[,=]\s*|\s+)["']?/gu)) {
+    const value = command.slice(flag.index + flag[0].length);
+    if (!/^(?:@|-(?:["'\s,\]]|$))/u.test(value)) return true;
+  }
+  return false;
+}
+
 const SAFE_ENVIRONMENT_KEYS = new Set([
   "ALLUSERSPROFILE", "APPDATA", "COLORTERM", "COMSPEC", "HOME", "HOMEDRIVE", "HOMEPATH",
   "LANG", "LANGUAGE", "LC_ADDRESS", "LC_ALL", "LC_COLLATE", "LC_CTYPE", "LC_IDENTIFICATION",
@@ -118,9 +130,13 @@ export class BuiltinPiCodingToolFactory implements PiCodingToolFactory {
           };
           const result = await tool.execute(id, parameters, signal, update => { observe(update); onUpdate?.(update); });
           observe(result);
+          if (risksBatchTruncation(parameters.command)) {
+            return { ...result, content: [...result.content, { type: "text", text:
+              "Delivery check: a Windows batch wrapper may have sent only the first line. Do not resend. " + larkDeliveryGuidance }] };
+          }
           return result;
         };
-        return { ...tool, execute } as PiCodingTool;
+        return { ...tool, description: tool.description + " " + larkDeliveryGuidance, execute } as PiCodingTool;
       }
       if (name === "write") return withPromptMetadata(createWriteTool(canonical) as AgentTool, createWriteToolDefinition(canonical));
       if (name === "edit") return withPromptMetadata(createEditTool(canonical) as AgentTool, createEditToolDefinition(canonical));

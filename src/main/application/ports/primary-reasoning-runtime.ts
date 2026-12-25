@@ -1,6 +1,6 @@
 import type { GoalSynthesisDraft } from "../../domain/work/goal-synthesis-state.js";
 import type { JoiCompletionOutcome } from "./joi-coordinator.js";
-import type { GoalRepeatSource } from "./goal-requirements.js";
+import type { GoalRepeatSource, PresentedRequirements } from "./goal-requirements.js";
 import type { SummaryRetryState } from "./summary-state.js";
 import type { PartnerSessionState } from "./partner-instances.js";
 
@@ -49,6 +49,7 @@ export interface StartReasoningTurnInput {
   /** Mandatory goal context, refreshed after tools and never saved in the transcript. */
   requiredContext?: string;
   refreshRequiredContext?: () => Promise<string>;
+  presentedRequirements?: PresentedRequirements;
   sessionId: string;
   sourceId: string;
   sourceRevisionId: string;

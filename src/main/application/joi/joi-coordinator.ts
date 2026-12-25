@@ -27,7 +27,7 @@ import { resolveWorkbenchAssignment } from "./workbench-assignment.js";
 import { normalizeCompletionSummary } from "../partners/agent-conversation-presentation.js";
 import { DISPATCH_POLICY_REASONS } from "../work/dispatch-policy.js";
 import type { WorkOrchestrationService } from "../work/work-orchestration-service.js";
-import { GOAL_SOURCE_PAGE_CHARS, type GoalRequirementsRepository } from "../ports/goal-requirements.js";
+import { GOAL_SOURCE_PAGE_CHARS, type GoalRequirementsRepository, type PresentedRequirements } from "../ports/goal-requirements.js";
 import { GOAL_REQUIREMENTS_COMPACT_CHARS, hasOnlyInitialRequirementSource, projectGoalRequirements } from "../../domain/work/goal-requirements.js";
 
 interface SourcePin {
@@ -309,10 +309,14 @@ export class JoiCoordinator {
       && !input.pendingReplySources?.length
       && (inputId === ordinaryResultId || inputId === `${ordinaryResultId}:r${String(goalSynthesis.resultRevision)}:q${String(contract.revision)}`);
     let requirementView: { key: string; text: string } | undefined;
+    let requestRequirements: ReturnType<PresentedRequirements> = null;
     const readGroup = () => this.dependencies.groupContext?.(workbenchId, goalId);
     const initialRoster = readGroup();
     const externalMail = initialRoster?.mailRequest?.external === true;
     const renderTurnRequirements = (current: NonNullable<typeof contract>, roster: GroupContext | undefined) => {
+      const { goalInputId, workbenchId, revision, sourceRevision, processedSourceRevision, status, latestRoutineSourceRevision } = current;
+      requestRequirements = { goalInputId, workbenchId, revision, sourceRevision, processedSourceRevision, status,
+        ...(latestRoutineSourceRevision === undefined ? {} : { latestRoutineSourceRevision }) };
       // The snapshot revision fixes all rule texts. Reading another input page only changes the header.
       const key = JSON.stringify([current.revision, current.sourceRevision, current.processedSourceRevision, current.status,
         current.latestRoutineSourceRevision, current.nextUnreadSource]);
@@ -335,7 +339,10 @@ export class JoiCoordinator {
     let turnStrategyInstructions = "";
     const refreshRequiredContext = requirementsStore === undefined ? undefined : async () => {
       const current = await requirementsStore.load(goalId, workbenchId, turnId);
-      if (current === null) return "";
+      if (current === null) {
+        requestRequirements = null;
+        return "";
+      }
       const strategy = this.dependencies.evolution?.strategyForGoal(workbenchId, goalId, pin,
         { requirementsReady: current.status === "READY", requirementCount: current.requirements.length });
       const addition = strategy !== undefined && strategy.instructions !== turnStrategyInstructions ? `\nRuntime method (subordinate to user requirements and fixed gates):\n${strategy.instructions}` : "";
@@ -623,7 +630,7 @@ export class JoiCoordinator {
             ...(contract === undefined
               ? input.synthesisContext === undefined ? {} : { requiredContext: input.synthesisContext.originalRequest }
               : { requiredContext: renderTurnRequirements(contract, initialRoster) }),
-            ...(refreshRequiredContext === undefined ? {} : { refreshRequiredContext }),
+            ...(refreshRequiredContext === undefined ? {} : { refreshRequiredContext, presentedRequirements: () => requestRequirements }),
             workbenchId,
             ...(activeBackground === undefined ? {} : { backgroundContext: activeBackground }),
             ...(turnBackgroundVariants.length === 0 ? {} : { backgroundContextVariants: turnBackgroundVariants }),

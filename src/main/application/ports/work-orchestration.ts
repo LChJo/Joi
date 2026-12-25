@@ -1,4 +1,5 @@
 import type { RequirementSource } from "../../domain/work/goal-requirements.js";
+import { DomainError } from "../../domain/errors.js";
 import type { WorkAccessMode, WorkDependency, WorkItem } from "../../domain/work/work.js";
 import type { WorkItemDto } from "../../../shared/joi.js";
 import type { LocalExecutionCapabilities, WorkExecutionNeed } from "../../domain/work/work-execution-needs.js";
@@ -61,7 +62,15 @@ export interface WorkRecoveryPlan {
   strategy: "SUPPLEMENT" | "TOOL_EXPANSION";
 }
 
+/** The repository verified a conflicting input before writing any part of the plan. */
+export class WorkPlanInputsChangedBeforeWrite extends DomainError {
+  constructor(code: "goal_requirements_stale" | "goal_requirements_pending") {
+    super(code, "Review the latest task inputs before submitting this plan.");
+  }
+}
+
 export interface CommittedWorkPlan {
+  reviewedSourceRevision?: number;
   attempts: PlannedDispatchAttempt[];
   briefs: WorkBrief[];
   createdAt: string;

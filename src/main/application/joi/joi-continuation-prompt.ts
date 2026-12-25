@@ -13,7 +13,11 @@ export function composeRunGuidance(input: JoiPendingInput, sessionId: string): s
   const stalled = input.previousDataStall;
   if (!scheduled && !stalled && !(prior && input.continuationPrompt)) return;
   const lines: string[] = [];
-  if (scheduled) lines.push("Scheduled occurrence: apply the current execution scope. Reuse an adequate READY contract. Use work_dispatch for multi-step work. Delegate shell operations, changes and external delivery to the owning Work. A bounded read-only check may finish directly when verified.");
+  if (scheduled) lines.push(
+    "Scheduled occurrence: reuse an adequate READY contract. For an unchanged trigger, read its pending pages and acknowledge with empty upserts and retirements. Only user replies use delegatedActions and replyActionSources.",
+    "For multi-step work, shell operations, changes or external delivery, call work_dispatch before recursive searches or script discovery. Give the owner the target, verified method and needed evidence. A bounded read-only check may finish directly when verified.",
+    "For each external reply, require the owner to read back the message ID at the target and verify the substantive body through the last paragraph. A successful exit, heading or message count alone cannot prove delivery. Report any unverified or partial delivery and never resend blindly.",
+  );
   if (stalled) lines.push("The last attempt was stopped after prolonged data silence. Check uncertain effects before acting. Change the approach that stalled. For local searches, target relevant files and prune irrelevant directories at traversal time. Piping a recursive find or grep into head does not bound a sparse search.");
   if (prior?.sessionId === sessionId) {
     const hints = safeJoiQueryHints(prior.queryHints);

@@ -3,7 +3,7 @@
 import { JoiCoordinator } from "../../src/main/application/joi/joi-coordinator.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
 import { AutomationService } from "../../src/main/application/automation/automation-service.js";
-import { composeJoiContinuationBackground } from "../../src/main/application/joi/joi-continuation-prompt.js";
+import { composeJoiContinuationBackground, composeRunGuidance } from "../../src/main/application/joi/joi-continuation-prompt.js";
 import { WorkResultService } from "../../src/main/application/work/work-result-service.js";
 import type { StartReasoningTurnInput } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
@@ -136,6 +136,11 @@ describe("Joi continuation context", () => {
       try {
         const input = await repository.loadInput(goal.inputId);
         if (input === null) throw new Error("Missing scheduled input");
+        const guidance = composeRunGuidance(input, "scheduled");
+        expect(guidance).toContain("before recursive searches");
+        expect(guidance).toContain("empty upserts and retirements");
+        expect(guidance).toContain("delegatedActions");
+        expect(guidance).toContain("message ID");
         expect(composeJoiContinuationBackground(input)).toContain(OUTCOME);
         expect(composeJoiContinuationBackground(input)).not.toContain(ROOT_CAUSE);
       } finally { fixture.database.transaction(db => db.setAuthorizer(null)); }

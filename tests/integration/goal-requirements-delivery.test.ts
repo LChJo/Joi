@@ -1,6 +1,8 @@
 /* Deterministic fakes fulfill async application ports without external effects. */
 /* eslint-disable @typescript-eslint/require-await */
 import { createRuntimeFixture, type RuntimeFixture } from "../support/runtime-fixture.js";
+import type { PresentedRequirements } from "../../src/main/application/ports/goal-requirements.js";
+import { DomainError } from "../../src/main/domain/errors.js";
 import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-inbox-repository.js";
 import { appendGoalRequirementSource, SqliteGoalRequirementsRepository } from "../../src/main/infrastructure/persistence/sqlite-goal-requirements-repository.js";
 import { SqliteWorkPlanRepository } from "../../src/main/infrastructure/persistence/sqlite-work-plan-repository.js";
@@ -48,8 +50,9 @@ async function setup(fixture: RuntimeFixture, kind: "local-pi" | "a2a" = "local-
     partners: fixture.partners, policy: { evaluate: async () => ({ allowed: true }) } });
   const item = { key: "run", title: "reply", partnerId: partner.partnerId, accessMode: kind === "a2a" ? "NONE" as const : "READ" as const,
     instructions: "Reply to the assigned conversation.", acceptanceChecks: [{ kind: "BODY_PRESENT" as const }], executionNeeds: [] };
-  function dispatchTool() {
+  function dispatchTool(presentedRequirements?: PresentedRequirements) {
     const tool = createJoiReasoningTools({ workbenchId: wb.workbenchId, inputId: "goal", turnId: "turn", work,
+      ...(presentedRequirements === undefined ? {} : { requirements, presentedRequirements }),
       partners: fixture.partners, instances: fixture.instances, memory: fixture.memory, workbenches: fixture.workbenches,
       workbenchWorkspaces: fixture.workbenchWorkspaces, directoryPicker: async () => null, skills: fixture.skills,
       models: { list: async () => [] }, results: { read: async ({ resultId }) => ({ resultId, content: "unused" }) },
@@ -138,6 +141,132 @@ describe("requirements dispatch and start gates", () => {
       await ctx.requirements.update({ ...scope, expectedRevision: 1, processedSourceRevision: 3, upserts: [], retirements: [],
         withdrawDelegations: [{ action: source, source: { sourceRevision: 3, start: 0, end: 17 }, explicitUserCorrection: true }] });
       expect(await ctx.requirements.readSource({ ...scope, sourceRevision: 2, offset: 0 })).toMatchObject({ assignedWork: [{ status: "CANCELED" }] });
+    } finally { await fixture.close(); }
+  });
+
+  it("keeps scheduled triggers out of user reply ownership and binds an omitted revision to the reviewed contract", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const scope = { goalInputId: "goal", workbenchId: ctx.wb.workbenchId, turnId: "turn" };
+      const prompt = "Check for new conversations.";
+      fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", prompt, "ROUTINE", "synthetic-run"));
+      let shown = await ctx.requirements.load("goal");
+      const tools = withGoalRequirementsTools([ctx.dispatchTool()], { ...scope, requirements: ctx.requirements,
+        work: ctx.work, presentedRequirements: () => shown });
+      const update = tools.find(tool => tool.name === "goal_update_requirements");
+      const dispatch = tools.find(tool => tool.name === "work_dispatch");
+      if (!update || !dispatch) throw Error("Missing planning tools");
+      await ctx.requirements.readSource({ ...scope, sourceRevision: 2, offset: 0 });
+      const ack = await update.execute("scheduled", { expectedRevision: 1, processedSourceRevision: 2,
+        upserts: [], retirements: [], delegatedActions: [{ sourceRevision: 2, quote: prompt }] });
+      expect(ack.content[0]).toMatchObject({ text: expect.stringContaining('"status":"READY"') as unknown });
+      shown = await ctx.requirements.load("goal");
+      expect(shown).toMatchObject({ status: "READY", revision: 1, processedSourceRevision: 2 });
+      expect(fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM joi_goal_reply_work").get()?.n)).toBe(0);
+      await dispatch.execute("scheduled-work", { work: [{ ...ctx.item, key: "current" }] });
+      expect(await ctx.work.listForGoal("goal", ctx.wb.workbenchId)).toHaveLength(2);
+    } finally { await fixture.close(); }
+  });
+
+  it.each(["planning", "before-write", "same-contract", "unknown-commit"] as const)("handles a %s race through the production dispatch wrapper", async phase => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const scope = { goalInputId: "goal", workbenchId: ctx.wb.workbenchId, turnId: "turn" };
+      let shown = await ctx.requirements.load("goal");
+      const dispatch = ctx.dispatchTool(() => shown);
+      const append = () => fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", "Check again."));
+      const merge = async () => {
+        await ctx.requirements.readSource({ ...scope, sourceRevision: 2, offset: 0 });
+        await ctx.requirements.update({ ...scope, expectedRevision: 1, processedSourceRevision: 2, upserts: [], retirements: [] });
+      };
+      const count = () => fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind='partner.dispatch'").get()?.n);
+      if (phase === "planning") {
+        const plan = ctx.work.plan.bind(ctx.work);
+        vi.spyOn(ctx.work, "plan").mockImplementationOnce(input => { append(); return plan(input); });
+      } else {
+        const commit = ctx.repo.commit.bind(ctx.repo);
+        vi.spyOn(ctx.repo, "commit").mockImplementationOnce(async plan => {
+          if (phase === "unknown-commit") {
+            await commit(plan);
+            append();
+            throw new DomainError("goal_requirements_stale", "Unverified submission");
+          }
+          append();
+          if (phase === "same-contract") await merge();
+          return commit(plan);
+        });
+      }
+      const args = { work: [{ ...ctx.item, key: "current" }] };
+      const first = await dispatch.execute("attempt", args);
+      if (phase === "unknown-commit") {
+        expect(first).toMatchObject({ terminate: true, isError: true });
+        expect(first.details).not.toHaveProperty("replaySafeRejection");
+        expect(count()).toBe(2);
+        return;
+      }
+      expect(first).not.toHaveProperty("terminate");
+      expect(first.content[0]).toMatchObject({ text: expect.stringContaining('"status":"RETRY_REQUIRED"') as unknown });
+      expect(count()).toBe(1);
+      if (phase !== "same-contract") await merge();
+      shown = await ctx.requirements.load("goal");
+      const second = await dispatch.execute("reviewed", args);
+      expect(second.details).toHaveProperty("dispatchPlanId");
+      expect(count()).toBe(2);
+    } finally { await fixture.close(); }
+  });
+
+  it("retains the committed dispatch receipt if an input arrives immediately after the outbox commit", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const shown = await ctx.requirements.load("goal");
+      const plan = ctx.work.plan.bind(ctx.work);
+      vi.spyOn(ctx.work, "plan").mockImplementationOnce(async input => {
+        const committed = await plan(input);
+        fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", "Also verify the evidence."));
+        return committed;
+      });
+      const [dispatch] = withGoalRequirementsTools([ctx.dispatchTool()], { goalInputId: "goal", workbenchId: ctx.wb.workbenchId,
+        turnId: "turn", requirements: ctx.requirements, work: ctx.work, presentedRequirements: () => shown });
+      if (!dispatch) throw Error("Missing dispatch");
+      const receipt = await dispatch.execute("durable", { requirementsRevision: 1, work: [{ ...ctx.item, key: "durable" }] });
+      expect(receipt.details).toMatchObject({ dispatchPlanId: expect.any(String) as unknown });
+      expect(receipt).toHaveProperty("terminate", true);
+      expect((await ctx.requirements.load("goal"))?.status).toBe("DIRTY");
+      expect(await ctx.work.listForGoal("goal", ctx.wb.workbenchId)).toHaveLength(2);
+    } finally { await fixture.close(); }
+  });
+
+  it("replans on every genuine input change, even if the requirement revision stays unchanged, without replaying work", async () => {
+    const fixture = await createRuntimeFixture();
+    try {
+      const ctx = await setup(fixture);
+      const scope = { goalInputId: "goal", workbenchId: ctx.wb.workbenchId, turnId: "turn" };
+      let shown = await ctx.requirements.load("goal");
+      const [dispatch] = withGoalRequirementsTools([ctx.dispatchTool()], { ...scope, requirements: ctx.requirements,
+        work: ctx.work, presentedRequirements: () => shown });
+      if (!dispatch) throw Error("Missing dispatch");
+      const count = () => fixture.database.transaction(db => db.prepare("SELECT COUNT(*) AS n FROM outbox WHERE kind='partner.dispatch'").get()?.n);
+      const args = { work: [{ ...ctx.item, key: "current" }] };
+      for (const sourceRevision of [2, 3, 4]) {
+        const text = "Include the new receipt.";
+        fixture.database.transaction(db => appendGoalRequirementSource(db, "goal", text));
+        await ctx.requirements.readSource({ ...scope, sourceRevision, offset: 0 });
+        const next = await ctx.requirements.update({ ...scope, expectedRevision: shown?.revision ?? 0,
+          processedSourceRevision: sourceRevision, upserts: sourceRevision === 3 ? [{
+            id: "receipt", text, kind: "DELIVERABLE", scope: "GLOBAL", mandatory: true,
+            source: { sourceRevision, start: 0, end: text.length }, goalImpact: "FINAL_ACCEPTANCE",
+          }] : [], retirements: [] });
+        const response = await dispatch.execute("changed-" + String(sourceRevision), { ...args, requirementsRevision: shown?.revision });
+        expect(response).not.toHaveProperty("terminate");
+        expect(response.content[0]).toMatchObject({ text: expect.stringContaining('"status":"RETRY_REQUIRED"') as unknown });
+        expect(count()).toBe(1);
+        shown = next;
+      }
+      await dispatch.execute("reviewed", args);
+      expect(count()).toBe(2);
     } finally { await fixture.close(); }
   });
 
