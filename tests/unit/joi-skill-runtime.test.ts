@@ -5,6 +5,22 @@ import { JoiSkillRuntime } from "../../src/main/infrastructure/pi/joi-skill-runt
 import { SystemSettingsService } from "../../src/main/infrastructure/operations/system-settings-service.js";
 
 describe("main Joi selected Skills (AC-14/AC-33)", () => {
+  it("reads live Joi preferences without polling desktop startup or LAN state", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-routing-"));
+    try {
+      const settingsPath = path.join(root, "settings.json");
+      const getLaunchAtLogin = vi.fn(() => false);
+      const listLanAddresses = vi.fn(() => []);
+      const settings = new SystemSettingsService({ settingsPath, getLaunchAtLogin, listLanAddresses, setLaunchAtLogin: vi.fn() });
+      await writeFile(settingsPath, JSON.stringify({ joiModelSources: ["one"], joiSkills: ["chosen"] }));
+      expect(await settings.joiPreferences()).toEqual({ joiModelSources: ["one"], joiSkills: ["chosen"] });
+      await writeFile(settingsPath, JSON.stringify({ joiModelSources: ["two"], joiSkills: [] }));
+      expect(await settings.joiPreferences()).toEqual({ joiModelSources: ["two"], joiSkills: [] });
+      expect(getLaunchAtLogin).not.toHaveBeenCalled();
+      expect(listLanAddresses).not.toHaveBeenCalled();
+    } finally { await rm(root, { force: true, recursive: true }); }
+  });
+
   it("can save Skills when a previously configured LAN address is offline without reconfiguring LAN", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-skills-offline-"));
     const settingsPath = path.join(root, "settings.json");

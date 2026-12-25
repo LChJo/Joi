@@ -86,6 +86,27 @@ function makeHarness(options?: { ignoreAbort?: boolean; ready?: boolean; failure
 }
 
 describe("JoiTaskComponent traversal scheduling", () => {
+  it("lets a bound goal resolve its model once in the driver and keeps routing and no-source behavior", async () => {
+    const gate = { hasReadyCandidate: vi.fn(async () => true), hasReadySource: vi.fn(async () => false) };
+    const handle = vi.fn(async () => undefined);
+    const component = new JoiTaskComponent({
+      gate, driver: { handle }, inbox: {
+        listPendingInputs: async () => [
+          { inputId: "bound", createdAt: BASE, boundGoal: true },
+          { inputId: "unbound", createdAt: BASE },
+        ],
+        failTurn: vi.fn(), park: vi.fn(), isCanceled: async () => false, listStaleRunningTurns: async () => [],
+      },
+    });
+    await component.update(ctxAt(0));
+    expect(handle).toHaveBeenCalledWith("bound", expect.any(AbortSignal));
+    expect(gate.hasReadyCandidate).toHaveBeenCalledOnce();
+    expect(gate.hasReadySource).toHaveBeenCalledOnce();
+    gate.hasReadyCandidate.mockResolvedValue(false);
+    await component.update(ctxAt(2000));
+    expect(handle).toHaveBeenCalledOnce();
+  });
+
   it("aborts a superseded goal epoch promptly and keeps it reserved until settlement", async () => {
     const harness=makeHarness({ ignoreAbort: true,supervision: {
       loadTurnSupervision: async () => ({ turnId: "stale",state: "RUNNING",lastDataAt: BASE,eventSequence: 0,superseded: true }),

@@ -157,6 +157,7 @@ export function wireRuntime(input: {
   const localDispatchCapacity = input.localDispatchCapacity ?? new LocalDispatchCapacityController();
   const actorTree = new ActorTree({
     clock,
+    yieldToHost: () => new Promise(resolve => setImmediate(resolve)),
     diagnostics,
     roots: [new JoiActor({
       workbenchComponent: new JoiWorkbenchComponent({ workbenches: persistence.workbenches }),

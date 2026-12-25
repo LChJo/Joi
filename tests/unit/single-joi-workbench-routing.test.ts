@@ -181,9 +181,10 @@ describe("single-joi-workbench-scoped-thread-isolation", () => {
     const completions: unknown[] = [];
     const diagnostics: { event: string; fields: Record<string, unknown> }[] = [];
     const sessions: string[] = [];
+    const clock = new TestClock();
     const coordinator = new JoiCoordinator({
-      workbenches: { getWorkbench: async () => research, listSummaries: async () => [] },
-      clock: new TestClock(), ids: new TestIds(),
+      workbenches: { getWorkbench: async () => { clock.advance(17); return research; }, listSummaries: async () => [] },
+      clock, ids: new TestIds(),
       diagnostics: { emit: (event, fields) => { diagnostics.push({ event, fields }); } },
       router: { decide: async () => { throw new Error("synthesis input is pre-bound"); } },
       runtime: {
@@ -196,7 +197,10 @@ describe("single-joi-workbench-scoped-thread-isolation", () => {
         },
         steer: () => undefined, waitForIdle: async () => undefined,
       },
-      sources: { selectInitial: async (turnId) => ({ modelId: "model", modelRevisionId: "model-r", sourceId: "source", sourceRevisionId: "source-r", turnId }) },
+      sources: { selectInitial: async (turnId) => {
+        clock.advance(235);
+        return { modelId: "model", modelRevisionId: "model-r", sourceId: "source", sourceRevisionId: "source-r", turnId };
+      } },
       store: {
         completeInput: async (inputId, turnId, completion) => {
           completions.push({ completion, inputId, turnId });
@@ -212,6 +216,9 @@ describe("single-joi-workbench-scoped-thread-isolation", () => {
     });
 
     await coordinator.handle("joi_result_input:goal:goal-1");
+    expect(diagnostics.find(entry => entry.event === "joi.turn.started")?.fields).toMatchObject({
+      readMs: 0, routeMs: 17, requirementsMs: 0, sourceSelectMs: 235, turnCommitMs: 0,
+    });
     expect(sessions).toEqual(["joi_synthesis_snapshot_v1:research:goal-1:r2:q0"]);
     expect(completions).toEqual([expect.objectContaining({
       completion: { completionSummary: "两项工作已完成。 C:\\…\\a\\b\\file。", outcome: "RESULT_SYNTHESIZED" },

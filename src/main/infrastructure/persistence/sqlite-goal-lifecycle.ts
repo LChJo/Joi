@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { GOAL_NO_PROGRESS_LIMIT, reduceGoalLifecycle, type GoalIntentKind, type GoalLifecycleDecision, type GoalLifecycleFacts } from "../../domain/work/goal-lifecycle.js";
 import type { GoalCheckCandidate, GoalInspectionCapacityReader } from "../../application/ports/goal-liveness.js";
 import { goalResourceProgress } from "./sqlite-goal-resource-witness.js";
@@ -30,8 +30,25 @@ export function goalIntentKind(inputId: string, declared?: unknown): GoalIntentK
   return "PLAN";
 }
 
+// Only the fixed observation queries are shared on a connection. Every read
+// binds the current goal and sees the facts in the caller's transaction.
+const observations = new WeakMap<DatabaseSync, Map<string, StatementSync>>();
+function observationStatement(db: DatabaseSync, sql: string): StatementSync {
+  let cache = observations.get(db);
+  if (!cache) {
+    cache = new Map();
+    observations.set(db, cache);
+  }
+  let statement = cache.get(sql);
+  if (!statement) {
+    statement = db.prepare(sql);
+    cache.set(sql, statement);
+  }
+  return statement;
+}
+
 function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, settlingTurnId?: string) {
-  const goal = db.prepare(`SELECT i.status,i.created_at,i.updated_at,i.reopened_at,i.canceled_at,i.failed_at,i.failure_reason_code,
+  const goal = observationStatement(db, `SELECT i.status,i.created_at,i.updated_at,i.reopened_at,i.canceled_at,i.failed_at,i.failure_reason_code,
       i.clarification_reason_code,i.dismissed_at,i.workbench_id,l.*,gate.status AS gate_status,gate.reason_code AS gate_reason,
       m.status AS map_status,m.reviewed_revision,m.destination,m.continuation_used,m.continuation_allowance,m.continuation_stalled_revision,
       EXISTS(SELECT 1 FROM joi_harness_paths p WHERE p.goal_input_id=i.input_id)
@@ -60,7 +77,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
   const currentOutcome = text(goal.completed_at) !== undefined && String(goal.completed_at) >= currentEpoch
     && n(goal, "outcome_requirements_revision") === n(goal, "requirements_revision") && n(goal, "requirements_pending") === 0 && goal.interjection_watermark===null;
   const blockedOutcome = currentOutcome && goal.disposition === "BLOCKED";
-  const work = db.prepare(`SELECT COUNT(*) AS total,
+  const work = observationStatement(db, `SELECT COUNT(*) AS total,
       COALESCE(SUM(status IN ('PLANNED','READY','RUNNING','WAITING')),0) AS active,
       COALESCE(SUM(status='COMPLETED'),0) AS completed,COALESCE(SUM(status='FAILED'),0) AS failed,
       COALESCE(SUM(status='RUNNING'),0) AS running,MAX(created_at) AS newest_work,
@@ -68,7 +85,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
       ${blockedOutcome ? `COALESCE(SUM(CASE WHEN status='FAILED' THEN CASE WHEN ${unresolvedWorkFailureSql("w.work_id", "w.input_id")} THEN
         ${workRecoveryHighWaterSql("w.work_id", "w.input_id")}<2 ELSE 0 END ELSE 0 END),0)` : "0"} AS recoverable
     FROM work_items w WHERE input_id=?`).get(goalId) as Row;
-  const main = db.prepare(`SELECT t.turn_id,t.input_id,t.status,t.created_at,s.state,s.last_data_at,s.event_sequence,s.epoch,
+  const main = observationStatement(db, `SELECT t.turn_id,t.input_id,t.status,t.created_at,s.state,s.last_data_at,s.event_sequence,s.epoch,
       intent.kind,f.status AS finalization_status FROM joi_inbox_messages i CROSS JOIN joi_turns t ON t.input_id=i.input_id
     LEFT JOIN joi_main_turn_supervision s ON s.turn_id=t.turn_id
     LEFT JOIN joi_goal_intents intent ON intent.input_id=i.input_id
@@ -76,7 +93,7 @@ function loadGoalObservation(db: DatabaseSync, goalId: string, now: string, sett
     WHERE (i.input_id=? OR i.goal_input_id=?) AND t.turn_id<>? AND (f.status='PENDING' OR ${GOAL_UNSETTLED_TURN_SQL})
     ORDER BY t.rowid DESC LIMIT 1`).get(goalId,goalId,settlingTurnId ?? '') as Row | undefined;
   const pending = firstPendingGoalInput(db,goalId,Number(goal.epoch));
-  const partners = db.prepare(`SELECT MAX(CASE WHEN r.status='RUNNING' AND s.state='RUNNING'
+  const partners = observationStatement(db, `SELECT MAX(CASE WHEN r.status='RUNNING' AND s.state='RUNNING'
       AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING')) THEN s.last_progress_at END) AS last_progress_at,
       COALESCE(SUM(r.status='RUNNING' AND (e.phase IS NULL OR e.phase IN ('READ_RUNNING','WRITE_RUNNING'))),0) AS executing,
       MAX(CASE WHEN q.dispatch_attempt_id IS NOT NULL OR r.status='RUNNING' THEN s.last_activity_at END) AS last_activity_at,

@@ -10,6 +10,7 @@ export interface JoiTurnRetryState {
 
 export interface JoiTaskPendingInput {
   createdAt: string;
+  reopenedAt?: string;
   inputId: string;
   goalInputId?: string;
   /** A user goal with its own workbench, durable goal identity and isolated session. */
@@ -52,7 +53,7 @@ export interface JoiTaskInbox {
   recordSchedulingFailure?(inputId: string, input: { startedAt: string; failedAt: string; reasonCode: string; epoch?: number }): Promise<void>;
   recoverInterruptedGoalReviews?(): Promise<void>;
   park(inputId: string, failure: { failureCount: number; reasonCode: string }): Promise<void>;
-  listPendingInputs(): Promise<JoiTaskPendingInput[]>;
+  listPendingInputs(inputsOnly?: boolean): Promise<JoiTaskPendingInput[]>;
   listStaleRunningTurns(olderThan: string): Promise<JoiTaskStaleTurn[]>;
   failTurn(inputId: string, turnId: string): Promise<void>;
   /** Synthesis can yield while its active turn has no recorded mutation. */
@@ -66,5 +67,6 @@ export interface JoiTurnDriver {
 }
 
 export interface ModelSourceGate {
+  hasReadyCandidate?(): Promise<boolean>;
   hasReadySource(): Promise<boolean>;
 }

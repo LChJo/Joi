@@ -52,6 +52,7 @@ export interface ModelSourceRepository {
   delete(sourceId: string): Promise<void>;
   get(sourceId: string): Promise<ModelSourceRecord | null>;
   list(): Promise<ModelSourceRecord[]>;
+  readySourceIds?(): Promise<string[]>;
   /** Remembers that the revision pair demonstrated structured tool calling; idempotent per pair. */
   recordToolProof?(input: { modelRevisionId: string; provenAt: string; sourceRevisionId: string }): Promise<void>;
   revise(record: ModelSourceRecord): Promise<void>;

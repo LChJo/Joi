@@ -17,6 +17,8 @@ export interface WorkbenchUnsynthesizedResult {
 
 /** DB-fact view the workbench agent component traverses each tick. */
 export interface WorkbenchAgentScan {
+  /** Changes with writes that could affect attention, results or actor membership. */
+  revision?(): string | undefined;
   listPartnerKeys(workbenchId: string): Promise<WorkbenchPartnerKey[]>;
   listUnsynthesizedResults(workbenchId: string): Promise<WorkbenchUnsynthesizedResult[]>;
 }

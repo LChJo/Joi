@@ -23,6 +23,7 @@ import { applyPendingRestore, BackupService } from "../infrastructure/operations
 import { LocalSkillScanner } from "../infrastructure/skills/local-skill-scanner.js";
 import { SystemSettingsService } from "../infrastructure/operations/system-settings-service.js";
 import { openRuntimeDatabase, type RuntimeDatabase } from "../infrastructure/persistence/runtime-database.js";
+import { watchJoiInputs } from "../infrastructure/persistence/sqlite-joi-input-wake.js";
 import { emitRuntimeDiagnostic, runtimeDiagnosticErrorCode } from "../application/ports/runtime-diagnostics.js";
 import { JsonLineRuntimeDiagnostics } from "../infrastructure/runtime/json-line-runtime-diagnostics.js";
 import { FileRemoteAccessStore } from "../infrastructure/remote/file-remote-access-store.js";
@@ -55,6 +56,8 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
   let emergencyStopAll: (() => Promise<void>) | null = null;
   let drainRuntime: (() => Promise<void>) | null = null;
   let rootTickInFlight: Promise<void> | null = null;
+  let stopInputWakes: (() => void) | undefined;
+  let inputPass: Promise<void> | undefined;
   let homeFeedReader: WorkerHomeFeedRepository | null = null;
   let exportJobs: ReturnType<typeof wireRuntime>["exportJobs"] | null = null;
   let closePromise: Promise<void> | undefined;
@@ -183,6 +186,15 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     userQuestions.start();
     await runtimeStack.outboxDispatcher.dispatchOnce();
     await runtimeStack.actorTree.tick(clock.now());
+    const wakeFailed = (error: unknown) => emitRuntimeDiagnostic(runtimeDiagnostics, "joi.runtime.tick_failed", {
+      errorCode: runtimeDiagnosticErrorCode(error),
+    });
+    try {
+      stopInputWakes = watchJoiInputs(database, () => {
+        inputPass = runtimeStack.actorTree.wakeInputs();
+        return inputPass;
+      }, wakeFailed);
+    } catch (error) { wakeFailed(error); }
     const remoteAccess = new RemoteAccessHost({
       clock,
       diagnostics: runtimeDiagnostics,
@@ -376,6 +388,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
   }
 
   async function shutdownRuntime(): Promise<void> {
+    stopInputWakes?.();
     if (outboxTimer !== null) {
       clearInterval(outboxTimer);
       outboxTimer = null;
@@ -386,6 +399,7 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     await remoteAccessHost?.close();
     remoteAccessHost = null;
     await rootTickInFlight?.catch(() => undefined);
+    await inputPass?.catch(() => undefined);
     await drainRuntime?.();
     drainRuntime = null;
     databaseIntegrityMonitor?.close();

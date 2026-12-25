@@ -46,6 +46,7 @@ interface InFlightTurn {
  */
 export class JoiTaskComponent implements ActorComponent {
   readonly componentName = "joi-task";
+  readonly handlesInputs = true;
   #backoffUntil = new Map<string, number>();
   #failures = new Map<string, number>();
   #inFlight = new Map<string, InFlightTurn>();
@@ -65,7 +66,7 @@ export class JoiTaskComponent implements ActorComponent {
   }) {}
 
   async update(ctx: ActorTickContext): Promise<void> {
-    try { await this.dependencies.inbox.reconcileFinalizations?.(); }
+    try { if (!ctx.inputsOnly) await this.dependencies.inbox.reconcileFinalizations?.(); }
     catch (error: unknown) { emitRuntimeDiagnostic(ctx.diagnostics,"joi.actor.component_failed",{
       actorId: "joi",componentName: "joi-finalization",errorCode: runtimeDiagnosticErrorCode(error),
     }); }
@@ -78,7 +79,7 @@ export class JoiTaskComponent implements ActorComponent {
       }
     }
     await this.#startPending(ctx);
-    await this.#recoverOrphanTurns(ctx);
+    if (!ctx.inputsOnly) await this.#recoverOrphanTurns(ctx);
   }
 
   async #converge(ctx: ActorTickContext, turn: InFlightTurn): Promise<void> {
@@ -208,7 +209,7 @@ export class JoiTaskComponent implements ActorComponent {
   }
 
   async #startPending(ctx: ActorTickContext): Promise<void> {
-    const pending = await this.dependencies.inbox.listPendingInputs();
+    const pending = await this.dependencies.inbox.listPendingInputs(ctx.inputsOnly);
     const resumingGoals = new Set(pending.filter(candidate => candidate.goalResume && candidate.goalInputId !== undefined)
       .map(candidate => candidate.goalInputId));
     const activeGoals = new Set<string>();
@@ -267,6 +268,7 @@ export class JoiTaskComponent implements ActorComponent {
       }
     }
     const availability = new Map<ModelSourceGate, boolean>();
+    let boundCandidate: boolean | undefined;
     for (const candidate of pending) {
       const goalInputId = candidate.goalInputId ?? candidate.inputId;
       if (activeGoals.has(goalInputId)) continue;
@@ -279,9 +281,16 @@ export class JoiTaskComponent implements ActorComponent {
       if (candidate.inputId.startsWith("evolution:") && this.#inFlight.size > 0) continue;
       if (candidate.requiresModelSource !== false) {
         const gate = candidate.inputId.startsWith("evolution:") ? this.dependencies.evolutionGate ?? this.dependencies.gate : this.dependencies.gate;
-        const ready = availability.get(gate) ?? await gate.hasReadySource();
-        availability.set(gate, ready);
-        if (!ready) continue;
+        if (candidate.boundGoal && gate.hasReadyCandidate) {
+          // A bound user goal selects its route inside the independent driver. A network
+          // freshness probe there cannot hold the root traversal or an unrelated goal.
+          boundCandidate ??= await gate.hasReadyCandidate();
+          if (!boundCandidate) continue;
+        } else {
+          const ready = availability.get(gate) ?? await gate.hasReadySource();
+          availability.set(gate, ready);
+          if (!ready) continue;
+        }
       }
       this.#startTurn(ctx, candidate, goalInputId, synthesis, review);
       activeGoals.add(goalInputId);
@@ -299,7 +308,11 @@ export class JoiTaskComponent implements ActorComponent {
       supervisor: new MainTurnSupervisor(ctx.monotonicNow ?? startedAt),
       ...(retryState === undefined ? {} : { retryEpoch: retryState.epoch }) };
     this.#inFlight.set(inputId, turn);
-    emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.input_started", { inputId });
+    const queued = Date.parse(candidate.reopenedAt ?? candidate.createdAt);
+    emitRuntimeDiagnostic(ctx.diagnostics, "joi.task.input_started", {
+      inputId, wake: ctx.inputsOnly === true,
+      ...(Number.isFinite(queued) ? { queueAgeMs: Math.max(0, ctx.clock.now().getTime() - queued) } : {}),
+    });
     void this.dependencies.driver.handle(inputId, abortController.signal).then(() => {
       turn.settled = abortController.signal.aborted && abortController.signal.reason !== GOAL_SYNTHESIS_YIELD ? "failed" : "ok";
       if (turn.settled === "failed") turn.errorCode = "joi_task_turn_canceled";

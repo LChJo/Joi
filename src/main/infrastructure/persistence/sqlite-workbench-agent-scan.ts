@@ -10,7 +10,7 @@ import type {
 import { UNSYNTHESIZED_PARTNER_RESULT_SQL } from "./sqlite-joi-runnable.js";
 
 interface TransactionalDatabase {
-  transaction<T>(operation: (database: DatabaseSync) => T): T;
+  transaction<T>(operation: (database: DatabaseSync) => T, mode?: "deferred"): T;
 }
 
 type Row = Record<string, unknown>;
@@ -25,6 +25,20 @@ const TERMINAL_RUN_STATUSES = "('COMPLETED', 'FAILED', 'WAITING_INPUT', 'WAITING
 
 export class SqliteWorkbenchAgentScan implements WorkbenchAgentScan {
   constructor(private readonly database: TransactionalDatabase) {}
+
+  revision(): string | undefined {
+    // data_version observes commits from other connections. total_changes covers
+    // this writer, including trigger writes and harmless misses after rollback.
+    try {
+      const row = this.database.transaction(db => db.prepare(
+        "SELECT total_changes() AS writes, data_version FROM pragma_data_version",
+      ).get(), "deferred");
+      if (row && typeof row.writes === "number" && typeof row.data_version === "number") {
+        return `${String(row.writes)}/${String(row.data_version)}`;
+      }
+    } catch { /* Without a revision the actor performs its normal scan. */ }
+    return undefined;
+  }
 
   async listPartnerKeys(workbenchId: string): Promise<WorkbenchPartnerKey[]> {
     return (this.database.transaction((connection) => connection.prepare(`

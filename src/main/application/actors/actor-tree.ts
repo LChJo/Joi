@@ -9,22 +9,65 @@ import type { Clock } from "../ports/runtime-store.js";
  */
 export class ActorTree {
   #inFlight: Promise<void> | null = null;
+  #requestedTick: Date | undefined;
+  #runningFull = false;
+  #inputsPending = false;
   #tickId = 0;
   #diagnosticWindow: { startAt: number; firstTickId: number; count: number; totalDurationMs: number; maxMs: number; slowCount: number } | undefined;
 
   constructor(private readonly dependencies: {
     clock: Clock;
     diagnostics?: RuntimeDiagnostics;
+    yieldToHost?: () => Promise<void>;
     roots: readonly Actor[];
   }) {}
 
   tick(now: Date): Promise<void> {
+    if (!this.#runningFull) this.#requestedTick ??= now;
+    return this.#run();
+  }
+
+  /** Only the dirty bit is coalesced. Input identities and eligibility stay in SQLite. */
+  wakeInputs(): Promise<void> {
+    this.#inputsPending = true;
+    return this.#run();
+  }
+
+  #run(): Promise<void> {
     if (this.#inFlight !== null) return this.#inFlight;
-    const chained = this.#tick(now).finally(() => {
-      if (this.#inFlight === chained) this.#inFlight = null;
-    });
-    this.#inFlight = chained;
-    return chained;
+    const pass = Promise.withResolvers<undefined>();
+    this.#inFlight = pass.promise;
+    void this.#drain().then(() => pass.resolve(undefined), pass.reject);
+    return pass.promise;
+  }
+
+  async #drain(): Promise<void> {
+    try {
+      while (this.#requestedTick !== undefined || this.#inputsPending) {
+        const now = this.#requestedTick;
+        if (now === undefined) {
+          await this.#inputs();
+        } else {
+          this.#requestedTick = undefined;
+          this.#runningFull = true;
+          await this.#tick(now);
+          this.#runningFull = false;
+        }
+      }
+    } finally {
+      this.#runningFull = false;
+      this.#inFlight = null;
+    }
+  }
+
+  async #inputs(): Promise<void> {
+    this.#inputsPending = false;
+    const { clock, diagnostics, roots } = this.dependencies;
+    const ctx: ActorTickContext = {
+      inputsOnly: true, clock, now: clock.now(), monotonicNow: performance.now(), tickId: this.#tickId,
+      ...(diagnostics === undefined ? {} : { diagnostics }),
+    };
+    for (const root of roots) await updateActorSafely(ctx, root);
   }
 
   async #tick(now: Date): Promise<void> {
@@ -40,8 +83,17 @@ export class ActorTree {
       this.#diagnosticWindow = { startAt: now.getTime(), firstTickId: this.#tickId, count: 0, totalDurationMs: 0, maxMs: 0, slowCount: 0 };
       emitRuntimeDiagnostic(this.dependencies.diagnostics,"joi.actor.tick_started",{ tickId: this.#tickId });
     }
+    let sliceStart = startedAt;
     const ctx: ActorTickContext = {
       clock: this.dependencies.clock,
+      checkpoint: async () => {
+        // Give HTTP and model I/O a turn between components without overlapping two scans.
+        if (this.dependencies.yieldToHost && performance.now() - sliceStart >= 8) {
+          await this.dependencies.yieldToHost();
+          sliceStart = performance.now();
+        }
+        if (this.#inputsPending) await this.#inputs();
+      },
       ...(this.dependencies.diagnostics === undefined ? {} : { diagnostics: this.dependencies.diagnostics }),
       now,
       monotonicNow: performance.now(),

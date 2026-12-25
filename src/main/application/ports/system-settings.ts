@@ -30,6 +30,7 @@ export interface SystemSettingsSnapshot extends SystemSettings {
 }
 
 export interface SystemSettingsPort {
+  joiPreferences?(): Promise<Pick<SystemSettings, "joiModelSources" | "joiSkills">>;
   get(): Promise<SystemSettingsSnapshot>;
   update(input: { lan?: Partial<LanSettings>; joiModelSources?: string[]; joiSkills?: string[]; launchAtLogin?: boolean; uiLocale?: UiLocalePreference }): Promise<SystemSettingsSnapshot & { restartRequired: boolean }>;
 }

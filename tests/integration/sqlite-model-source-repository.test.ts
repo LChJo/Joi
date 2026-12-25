@@ -48,9 +48,11 @@ describe("SqliteModelSourceRepository", () => {
       const expected={sourceRevisionId:"revision-mock",modelRevisionId:"model-mock",credentialVersion:1,
         sourceStatus:first.source.status,sourceUpdatedAt:first.source.updatedAt};
       const changed={...first,source:{...first.source,status:"READY" as const}};
+      expect(await repo.readySourceIds()).toEqual([]);
       expect(await repo.saveHealthIfCurrent(changed,{...expected,credentialVersion:2})).toBe(false);
       expect(ready).not.toHaveBeenCalled();
       expect(await repo.saveHealthIfCurrent(changed,expected)).toBe(true);
+      expect(await repo.readySourceIds()).toEqual(["mock"]);
       expect(ready).toHaveBeenCalledTimes(1);
       stop();
       await repo.saveHealthIfCurrent(changed,{...expected,sourceStatus:"READY"});

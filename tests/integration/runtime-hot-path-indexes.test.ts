@@ -1,4 +1,6 @@
-import type { DatabaseSync } from "node:sqlite";
+import { DatabaseSync } from "node:sqlite";
+import path from "node:path";
+import { SqliteWorkbenchAttentionReconciler } from "../../src/main/infrastructure/persistence/sqlite-workbench-attention-reconciler";
 import { SqliteEvolutionStore } from "../../src/main/infrastructure/persistence/sqlite-evolution-store";
 import { SqliteWorkbenchAgentScan } from "../../src/main/infrastructure/persistence/sqlite-workbench-agent-scan";
 import { SqlitePartnerDispatchClaims } from "../../src/main/infrastructure/a2a/partner-dispatch-delivery-adapter";
@@ -30,6 +32,30 @@ describe("runtime activity query access paths", () => {
     expect(steps).toContain("idx_joi_turns_running");
     expect(steps).toContain("idx_work_items_foreground");
     expect(steps).not.toMatch(/SCAN w\n/u);
+  });
+  it("starts orphan reconciliation from waiting gates and looks up only their inbox rows", async () => {
+    await new SqliteWorkbenchAttentionReconciler(observed).reconcile({ workbenchId: "bench", prompt: "", reasonCode: "" });
+    const sql = queries.find(query => query.includes("UPDATE joi_goal_execution_gates") && query.includes("user_questions"));
+    expect(sql).toBeDefined();
+    const steps = plan(sql ?? "").join("\n");
+    expect(steps).toContain("idx_goal_execution_gates_status");
+    expect(steps).toMatch(/SEARCH i .*\(input_id=\?\)/u);
+    expect(steps).not.toMatch(/SCAN i\b/u);
+  });
+
+  it("invalidates quiet scans for commits on the writer and another WAL connection", async () => {
+    await dispatchFixture();
+    const scan = new SqliteWorkbenchAgentScan(fixture.database);
+    const initial = scan.revision();
+    expect(initial).toBeDefined();
+    expect(scan.revision()).toBe(initial);
+    fixture.database.transaction(db => db.exec("UPDATE joi_inbox_messages SET status='PENDING' WHERE input_id='goal'"));
+    const local = scan.revision();
+    expect(local).not.toBe(initial);
+    const other = new DatabaseSync(path.join(fixture.root, "runtime.sqlite"));
+    try { other.exec("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal'"); }
+    finally { other.close(); }
+    expect(scan.revision()).not.toBe(local);
   });
   it("discovers actors from nonterminal attempts, runs and live instances", async () => {
     expect(await new SqliteWorkbenchAgentScan(observed).listPartnerKeys("bench")).toEqual([]);

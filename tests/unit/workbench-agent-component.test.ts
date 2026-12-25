@@ -33,6 +33,7 @@ interface HarnessState {
 }
 
 function makeHarness(state: HarnessState, options?: {
+  revision?: () => string | undefined;
   enqueueRefused?: boolean;
   memoryReject?: boolean;
   sweepEveryMillis?: number;
@@ -77,6 +78,7 @@ function makeHarness(state: HarnessState, options?: {
       if (options?.memoryReject === true) throw new Error("memory_unavailable");
     } },
     scan: {
+      ...(options?.revision ? { revision: options.revision } : {}),
       listPartnerKeys: async () => [...state.keys],
       listUnsynthesizedResults: async () => [...state.unsynthesized],
     },
@@ -104,6 +106,39 @@ const RESULT: WorkbenchUnsynthesizedResult = {
 };
 
 describe("WorkbenchAgentComponent", () => {
+  it("reuses only an unchanged empty pass, invalidates on writes and still sweeps idle instances", async () => {
+    let version: string | undefined = "a";
+    const state: HarnessState = { keys: [], unsynthesized: [] };
+    const harness = makeHarness(state, { revision: () => version, sweepEveryMillis: 60_000 });
+    await harness.component.update(ctxAt(0));
+    await harness.component.update(ctxAt(2_000));
+    expect(harness.attentionRepairs).toHaveLength(1);
+    await harness.component.update(ctxAt(60_000));
+    expect(harness.sweeps).toHaveLength(2);
+    version = "b";
+    state.keys.push({ partnerId: "partner" });
+    await harness.component.update(ctxAt(62_000));
+    expect(harness.component.agentActors).toHaveLength(1);
+    state.keys = [];
+    await harness.component.update(ctxAt(64_000));
+    expect(harness.component.agentActors).toHaveLength(0);
+    version = undefined;
+    state.unsynthesized.push(RESULT);
+    await harness.component.update(ctxAt(66_000));
+    expect(harness.enqueued).toHaveLength(1);
+  });
+
+  it("keeps refused results discoverable and never caches a pass that straddles a write", async () => {
+    const state: HarnessState = { keys: [], unsynthesized: [] };
+    const revision = vi.fn(() => "current").mockReturnValueOnce("older");
+    const harness = makeHarness(state, { revision, enqueueRefused: true });
+    await harness.component.update(ctxAt(0));
+    state.unsynthesized.push(RESULT);
+    await harness.component.update(ctxAt(2_000));
+    await harness.component.update(ctxAt(4_000));
+    expect(harness.enqueued).toHaveLength(2);
+  });
+
   it("retains an in-flight actor until its terminal result has been acknowledged", async () => {
     const state: HarnessState = { keys: [{ partnerId: "partner_1" }], unsynthesized: [] };
     let finish!: (output: DispatchRunOutput) => void;

@@ -71,6 +71,8 @@ export interface RuntimeDiagnosticEventMap {
   };
   "joi.task.input_started": {
     inputId: string;
+    queueAgeMs?: number;
+    wake?: boolean;
   };
   "joi.task.turn_cancel_requested": {
     inputId: string;
@@ -349,6 +351,11 @@ export interface RuntimeDiagnosticEventMap {
   "joi.turn.started": {
     workbenchId: string;
     inputId: string;
+    readMs?: number;
+    routeMs?: number;
+    requirementsMs?: number;
+    sourceSelectMs?: number;
+    turnCommitMs?: number;
     modelRevisionId?: string;
     sourceId?: string;
     sourceRevisionId?: string;
