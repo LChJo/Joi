@@ -15,9 +15,19 @@ export interface LetterUpload {
   bytes: Uint8Array;
 }
 
+export const WRITER_SESSION_SECONDS = 48 * 60 * 60;
+
 export interface LetterStore {
+  startSession(keyId: string): { id: string; token: string; tail: string };
+  session(id: string, token: string, renew?: boolean): { key: string; tail: string } | undefined;
+  endSession(token: string): void;
   attachment(keyId: string, id: string, index: number): string | undefined;
-  acceptWithFiles(keyId: string, requestId: string, letter: NewLetter, uploads: LetterUpload[]): Promise<{ id: string; state: "queued" }>;
+  acceptWithFiles(
+    keyId: string,
+    requestId: string,
+    letter: NewLetter,
+    uploads: LetterUpload[],
+  ): Promise<{ id: string; state: "queued" }>;
   keys(): LetterKey[];
   encryptedKey(id: string): Uint8Array;
   revision(): number;

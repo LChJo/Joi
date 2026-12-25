@@ -34,6 +34,21 @@ export class SqliteFeishu implements FeishuStore {
     private readonly clock: Clock,
     private readonly letters: LetterStore,
   ) {}
+  unboundProfile(key: string, id: string): BotProfile | undefined {
+    return this.database.transaction((db) => {
+      requireWriter(db, key);
+      const row = db
+        .prepare("SELECT app,profile,open_id,name FROM feishu_bots WHERE key_id=? AND id=? AND binding IS NULL")
+        .get(key, id);
+      if (!row) return;
+      return {
+        app: String(row.app),
+        profile: String(row.profile),
+        openId: String(row.open_id),
+        name: String(row.name),
+      };
+    }, "deferred");
+  }
   managedProfiles() {
     return this.database.transaction(
       (db) =>
@@ -81,11 +96,14 @@ export class SqliteFeishu implements FeishuStore {
           id: String(r.id),
           name: String(r.name),
           status: r.recipient ? ("connecting" as const) : ("available" as const),
+          ...(r.recipient && identityProblem(db, String(r.recipient)) ? { recipientUnavailable: true } : {}),
           ...(r.failed ? { pendingRetry: true } : {}),
           ...(r.recipient
             ? {
                 recipient:
-                  r.recipient === "joi" ? { kind: "joi" as const } : { kind: "group" as const, id: String(r.recipient) },
+                  r.recipient === "joi"
+                    ? { kind: "joi" as const }
+                    : { kind: "group" as const, id: String(r.recipient) },
               }
             : {}),
         })),
@@ -149,7 +167,8 @@ export class SqliteFeishu implements FeishuStore {
         db.prepare("UPDATE feishu_bots SET binding=NULL,recipient=NULL,bound_at=NULL WHERE id=?").run(command.id);
       } else {
         const to = command.recipient.kind === "joi" ? "joi" : command.recipient.id;
-        if (identityProblem(db, to)) throw new DomainError("letter_recipient_unavailable", "Select an active recipient.");
+        if (identityProblem(db, to))
+          throw new DomainError("letter_recipient_unavailable", "Select an active recipient.");
         db.prepare(
           `UPDATE feishu_bots SET binding=coalesce(binding,?),recipient=?,bound_at=coalesce(bound_at,?) WHERE id=?`,
         ).run(randomUUID(), to, this.clock.now().toISOString(), command.id);
@@ -322,7 +341,13 @@ export class SqliteFeishu implements FeishuStore {
           `UPDATE feishu_deliveries SET retry_at=?,started_at=coalesce(started_at,?)
       WHERE nonce=? AND binding=? AND version=?`,
         )
-        .run(new Date(now.getTime() + 15000).toISOString(), now.toISOString(), item.nonce, item.bot.binding, item.version),
+        .run(
+          new Date(now.getTime() + 15000).toISOString(),
+          now.toISOString(),
+          item.nonce,
+          item.bot.binding,
+          item.version,
+        ),
     );
   }
 }

@@ -1,11 +1,22 @@
 import type { LetterRecipient } from "./letters.js";
 
 export type BotState = "available" | "connecting" | "ready" | "text" | "error";
+export interface FeishuCapabilities {
+  published?: boolean;
+  direct?: boolean;
+  group?: boolean;
+  send?: boolean;
+  cards?: boolean;
+  messages?: boolean;
+  cardEvent?: boolean;
+}
 export interface FeishuGrant {
   id: string;
   name: string;
   recipient?: LetterRecipient;
   status: BotState;
+  checks?: FeishuCapabilities;
+  recipientUnavailable?: boolean;
   pendingRetry?: boolean;
 }
 type FeishuCheck = "identity" | "profile" | "bot";
@@ -14,7 +25,13 @@ export type FeishuProgress =
   | { stage: "checking"; check?: FeishuCheck }
   | { stage: "app" | "user"; url: string };
 export interface FeishuAccount {
-  connection?: FeishuProgress | { stage: "error"; reason: FeishuCheck | "unavailable" | "app" | "user" | "checking" | "conflict" };
+  connection?:
+    | FeishuProgress
+    | {
+        stage: "error";
+        resume?: boolean;
+        reason: FeishuCheck | "unavailable" | "app" | "user" | "checking" | "conflict";
+      };
   managed?: boolean;
   identity?: string;
   requested: boolean;

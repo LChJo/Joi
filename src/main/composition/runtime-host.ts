@@ -193,7 +193,8 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     const callbacks = new LetterCallbacks(new SqliteLetterOutbox(database, vault, writers), new HttpLetterCallback(), clock);
     const feishu = new FeishuService(
       new SqliteFeishu(database, clock, writers),
-      new LarkLetters(larkProcess(path.join(userDataDirectory, "letter-feishu"))),
+      new LarkLetters(larkProcess(path.join(userDataDirectory, "letter-feishu"),
+        fields => emitRuntimeDiagnostic(runtimeDiagnostics, "joi.feishu.failure", fields))),
       clock,
     );
     const letters = new LetterService(writers, clock, key => {

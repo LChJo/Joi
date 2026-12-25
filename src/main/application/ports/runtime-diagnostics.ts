@@ -37,6 +37,12 @@ export interface RuntimeDiagnosticEventMap {
   };
   "joi.pi.latency": PiLatencyFields;
   "joi.partner.tool_permission_denied": { workId: string; actionId: string; toolName: string; reasonCode: string };
+  "joi.feishu.failure": {
+    stage: "app" | "login" | "identity" | "bot" | "metadata" | "messages" | "cards" | "delivery" | "profile";
+    exit: number;
+    code?: number;
+    missing?: string;
+  };
   "joi.remote.connection": {
     code: RemoteDiagnosticCode;
     sequence: number;

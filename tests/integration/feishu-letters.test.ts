@@ -81,6 +81,46 @@ describe("J37–J40 Feishu deliveries", () => {
     await fixture.close();
   });
 
+  it("J37 checks the new app before choosing a recipient without blocking binding", async () => {
+    const check = vi.fn(({ profile }: { profile: string }) =>
+      Promise.resolve({ published: true, send: profile === "writer" }),
+    );
+    const web = new FeishuService(bots, { ...transport, check }, fixture.clock);
+    try {
+      web.command(b, { action: "request" });
+      await vi.waitFor(() => expect(web.view(b).bots[0]?.checks).toEqual({ published: true, send: false }));
+      expect(web.view(a).bots[0]?.checks).toEqual({ published: true, send: true });
+    } finally {
+      web.stop();
+    }
+  });
+
+  it("J39 avoids blocking other replies when looking up a mention fails", async () => {
+    hydrate.mockRejectedValueOnce(new Error("permission"));
+    await receive({ ...dm, chat_type: "group", content: "@bot hello" });
+    await receive({ ...dm, message_id: "om_direct" });
+    expect(deliver).toHaveBeenCalled();
+  });
+  it("J39 leaves a working message subscription intact while cards are unavailable", () => {
+    const initial = events.get("writer");
+    initial?.status("text");
+    fixture.clock.advance(120001);
+    service.reconcile();
+    expect(events.get("writer")).toBe(initial);
+  });
+  it("J37 resumes the same app after a failed grant and drops it on explicit cancellation", async () => {
+    authorize.mockImplementation((_signal, progress, setup) => {
+      setup?.created("profile-for-B");
+      progress({ stage: "checking", check: "bot" });
+      return Promise.reject(new Error("failed"));
+    });
+    service.command(b, { action: "request" });
+    await vi.waitFor(() => expect(service.view(b).connection).toMatchObject({ stage: "error", resume: true }));
+    service.command(b, { action: "request" });
+    expect(authorize.mock.calls[1]?.[2]?.profile).toBe("profile-for-B");
+    service.command(b, { action: "cancel" });
+    expect(release).toHaveBeenCalledWith("profile-for-B");
+  });
   it("J37–J40 carries a web grant into real subscriptions and the original key's inbox after restart", async () => {
     service.stop();
     let profile = "";

@@ -1788,6 +1788,23 @@ export interface MessageParameters {
   "letters.key": undefined;
   "letters.placeholderKey": undefined;
   "letters.login": undefined;
+  "letters.resumeSetup": undefined;
+  "letters.botChecks": undefined;
+  "letters.botFix": undefined;
+  "letters.botUnknown": undefined;
+  "letters.botPublish": undefined;
+  "letters.botGuide": undefined;
+  "letters.botDirect": undefined;
+  "letters.botGroup": undefined;
+  "letters.botSend": undefined;
+  "letters.botCard": undefined;
+  "letters.botMessageEvent": undefined;
+  "letters.botCardEvent": undefined;
+  "letters.botGranted": undefined;
+  "letters.botMissing": undefined;
+  "letters.botPending": undefined;
+  "letters.botRecipient": undefined;
+  "letters.botManual": undefined;
   "letters.keyNote": undefined;
   "letters.invalid": undefined;
   "letters.unavailable": undefined;
@@ -4604,7 +4621,24 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.key": "Writing key",
     "letters.placeholderKey": "Paste your key",
     "letters.login": "Start writing",
-    "letters.keyNote": "You’ll need the key again if you refresh or close this page.",
+    "letters.resumeSetup": "Resume authorization",
+    "letters.botChecks": "Permissions and events",
+    "letters.botFix": "Configure in Feishu",
+    "letters.botUnknown": "Published settings could not be verified. Connected features remain available.",
+    "letters.botPublish": "No published version. Enable the bot and publish the app.",
+    "letters.botGuide": "Enable missing app permissions and configure persistent events and callbacks. Publish, then recheck.",
+    "letters.botDirect": "Direct messages",
+    "letters.botGroup": "Group mentions",
+    "letters.botSend": "Send replies",
+    "letters.botCard": "Read cards",
+    "letters.botMessageEvent": "Message event",
+    "letters.botCardEvent": "Card callback",
+    "letters.botGranted": "Configured",
+    "letters.botMissing": "Missing",
+    "letters.botPending": "Unverified",
+    "letters.botRecipient": "The destination was archived, merged or removed. Edit the recipient.",
+    "letters.botManual": "Configure existing app",
+    "letters.keyNote": "Each visit extends sign-in for 48 hours. Sign out on shared devices.",
     "letters.invalid": "Invalid or inactive key. Enter your key again.",
     "letters.unavailable": "Can’t connect right now. Please try again.",
     "letters.logout": "Sign out",
@@ -4744,7 +4778,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.fold": "Collapse",
     "letters.configured": "Webhook set",
     "letters.setupApp": "Step 1 · Create an app and enable its bot in Feishu. Return here to authorize your account.",
-    "letters.setupUser": "Step 2 · Authorize with the same Feishu account. Return here to choose a recipient.",
+    "letters.setupUser": "Step 2 · Use the same Feishu account. Review the recommended permissions requested by lark-cli before authorizing.",
     "letters.openApp": "Set up bot in Feishu",
     "letters.openUser": "Authorize Feishu account",
     "letters.verifying": "Checking account and bot…",
@@ -7418,7 +7452,24 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.key": "写信密钥",
     "letters.placeholderKey": "粘贴密钥",
     "letters.login": "进入写信页",
-    "letters.keyNote": "关闭或刷新此页后需要重新验证。",
+    "letters.resumeSetup": "继续授权已有应用",
+    "letters.botChecks": "权限与事件",
+    "letters.botFix": "前往飞书配置",
+    "letters.botUnknown": "暂时无法核实已发布版本的配置，可继续使用已连接的功能。",
+    "letters.botPublish": "还没有已发布的版本。请启用机器人并发布应用。",
+    "letters.botGuide": "在飞书开通缺少的应用权限，配置长连接事件与回调。发布后点「重新检测」。",
+    "letters.botDirect": "接收单聊",
+    "letters.botGroup": "接收群内 @",
+    "letters.botSend": "机器人回信",
+    "letters.botCard": "读取交互卡片",
+    "letters.botMessageEvent": "接收消息事件",
+    "letters.botCardEvent": "卡片回调",
+    "letters.botGranted": "已配置",
+    "letters.botMissing": "待配置",
+    "letters.botPending": "未核实",
+    "letters.botRecipient": "原收件群已归档、合并或删除，请编辑收件人。",
+    "letters.botManual": "配置已有应用",
+    "letters.keyNote": "每次进入自动续期 48 小时。使用公共设备后请退出。",
     "letters.invalid": "密钥无效或已停用，请重新输入。",
     "letters.unavailable": "暂时无法连接，请稍后再试。",
     "letters.logout": "退出",
@@ -7558,7 +7609,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.fold": "收起",
     "letters.configured": "已设回调",
     "letters.setupApp": "第 1 步 · 在飞书创建应用并启用机器人。完成后回到这里，继续授权身份。",
-    "letters.setupUser": "第 2 步 · 使用同一飞书账号授权。完成后回到这里选择收件人。",
+    "letters.setupUser": "第 2 步 · 使用同一飞书账号，核对并授权 lark-cli 推荐的免审权限。",
     "letters.openApp": "前往飞书配置机器人",
     "letters.openUser": "授权飞书身份",
     "letters.verifying": "正在核对身份和机器人信息…",
@@ -11491,8 +11542,42 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "粘贴密钥": "letters.placeholderKey",
   "Start writing": "letters.login",
   "进入写信页": "letters.login",
-  "You’ll need the key again if you refresh or close this page.": "letters.keyNote",
-  "关闭或刷新此页后需要重新验证。": "letters.keyNote",
+  "Resume authorization": "letters.resumeSetup",
+  "继续授权已有应用": "letters.resumeSetup",
+  "Permissions and events": "letters.botChecks",
+  "权限与事件": "letters.botChecks",
+  "Configure in Feishu": "letters.botFix",
+  "前往飞书配置": "letters.botFix",
+  "Published settings could not be verified. Connected features remain available.": "letters.botUnknown",
+  "暂时无法核实已发布版本的配置，可继续使用已连接的功能。": "letters.botUnknown",
+  "No published version. Enable the bot and publish the app.": "letters.botPublish",
+  "还没有已发布的版本。请启用机器人并发布应用。": "letters.botPublish",
+  "Enable missing app permissions and configure persistent events and callbacks. Publish, then recheck.": "letters.botGuide",
+  "在飞书开通缺少的应用权限，配置长连接事件与回调。发布后点「重新检测」。": "letters.botGuide",
+  "Direct messages": "letters.botDirect",
+  "接收单聊": "letters.botDirect",
+  "Group mentions": "letters.botGroup",
+  "接收群内 @": "letters.botGroup",
+  "Send replies": "letters.botSend",
+  "机器人回信": "letters.botSend",
+  "Read cards": "letters.botCard",
+  "读取交互卡片": "letters.botCard",
+  "Message event": "letters.botMessageEvent",
+  "接收消息事件": "letters.botMessageEvent",
+  "Card callback": "letters.botCardEvent",
+  "卡片回调": "letters.botCardEvent",
+  "Configured": "settings.configured",
+  "已配置": "settings.configured",
+  "Missing": "letters.botMissing",
+  "待配置": "letters.botMissing",
+  "Unverified": "letters.botPending",
+  "未核实": "letters.botPending",
+  "The destination was archived, merged or removed. Edit the recipient.": "letters.botRecipient",
+  "原收件群已归档、合并或删除，请编辑收件人。": "letters.botRecipient",
+  "Configure existing app": "letters.botManual",
+  "配置已有应用": "letters.botManual",
+  "Each visit extends sign-in for 48 hours. Sign out on shared devices.": "letters.keyNote",
+  "每次进入自动续期 48 小时。使用公共设备后请退出。": "letters.keyNote",
   "Invalid or inactive key. Enter your key again.": "letters.invalid",
   "密钥无效或已停用，请重新输入。": "letters.invalid",
   "Can’t connect right now. Please try again.": "letters.unavailable",
@@ -11722,8 +11807,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "已设回调": "letters.configured",
   "Step 1 · Create an app and enable its bot in Feishu. Return here to authorize your account.": "letters.setupApp",
   "第 1 步 · 在飞书创建应用并启用机器人。完成后回到这里，继续授权身份。": "letters.setupApp",
-  "Step 2 · Authorize with the same Feishu account. Return here to choose a recipient.": "letters.setupUser",
-  "第 2 步 · 使用同一飞书账号授权。完成后回到这里选择收件人。": "letters.setupUser",
+  "Step 2 · Use the same Feishu account. Review the recommended permissions requested by lark-cli before authorizing.": "letters.setupUser",
+  "第 2 步 · 使用同一飞书账号，核对并授权 lark-cli 推荐的免审权限。": "letters.setupUser",
   "Set up bot in Feishu": "letters.openApp",
   "前往飞书配置机器人": "letters.openApp",
   "Authorize Feishu account": "letters.openUser",
@@ -12693,8 +12778,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "其他设备访问": "settings.accessFromOtherDevices",
   "This computer only": "settings.thisComputerOnly",
   "仅本机": "settings.thisComputerOnly",
-  "Configured": "settings.configured",
-  "已配置": "settings.configured",
   "Signed-in devices": "settings.signedInDevices",
   "已登录设备": "settings.signedInDevices",
   "active devices": "settings.activeDevices",

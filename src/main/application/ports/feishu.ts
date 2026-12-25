@@ -1,4 +1,11 @@
-import type { BotState, FeishuAccount, FeishuAdmin, FeishuCommand, FeishuProgress } from "../../../shared/feishu.js";
+import type {
+  BotState,
+  FeishuCapabilities,
+  FeishuAccount,
+  FeishuAdmin,
+  FeishuCommand,
+  FeishuProgress,
+} from "../../../shared/feishu.js";
 import type { LetterState } from "../../../shared/letters.js";
 
 export interface BotProfile {
@@ -14,6 +21,7 @@ export interface BoundBot extends BotProfile {
   target: string;
 }
 export interface BotConnection {
+  repair?: () => void;
   receive: (event: unknown) => Promise<void>;
   status: (value: BotState) => void;
 }
@@ -66,7 +74,12 @@ export interface WebGrant {
 }
 export interface FeishuTransport {
   release(profile: string): void;
-  authorize(signal: AbortSignal, progress: (state: FeishuProgress) => void): Promise<WebGrant>;
+  authorize(
+    signal: AbortSignal,
+    progress: (state: FeishuProgress) => void,
+    setup?: { profile?: string; created: (profile: string) => void },
+  ): Promise<WebGrant>;
+  check?(bot: BotProfile): Promise<FeishuCapabilities>;
   profiles(): Promise<string[]>;
   inspect(profile: string): Promise<BotProfile>;
   connect(bot: BoundBot, channel: BotConnection): () => void;
@@ -74,6 +87,7 @@ export interface FeishuTransport {
   deliver(item: FeishuDelivery, signal: AbortSignal): Promise<string>;
 }
 export interface FeishuStore {
+  unboundProfile(key: string, id: string): BotProfile | undefined;
   managedProfiles(): string[];
   accounts(): FeishuAdmin["accounts"];
   view(key: string): FeishuAccount;

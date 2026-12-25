@@ -18,6 +18,59 @@ const setupErrors = {
   conflict: "letters.setupConflict",
 } as const;
 
+const checks = [
+  ["direct", "letters.botDirect", "im:message.p2p_msg:readonly"],
+  ["group", "letters.botGroup", "im:message.group_at_msg:readonly"],
+  ["send", "letters.botSend", "im:message:send_as_bot"],
+  ["cards", "letters.botCard", "im:message:readonly"],
+  ["messages", "letters.botMessageEvent", "im.message.receive_v1"],
+  ["cardEvent", "letters.botCardEvent", "card.action.trigger"],
+] as const;
+
+function BotChecks({ bot, retry, busy }: { bot: FeishuGrant; retry: () => void; busy: boolean }) {
+  const data = bot.checks;
+  const needsHelp =
+    bot.status === "text" ||
+    bot.status === "error" ||
+    (bot.pendingRetry ?? false) ||
+    data?.published === false ||
+    checks.some(([key]) => data?.[key] === false);
+  if (!data && !needsHelp) return null;
+  return (
+    <details className="bot-checks" open={needsHelp}>
+      <summary>{t("letters.botChecks")}</summary>
+      {data?.published ? (
+        checks.map(([key, label, scope]) => (
+          <div key={key}>
+            <span>{t(label)}</span>
+            <span data-missing={data[key] === false}>
+              {t(
+                data[key] === undefined
+                  ? "letters.botPending"
+                  : data[key]
+                    ? "letters.botGranted"
+                    : "letters.botMissing",
+              )}
+            </span>
+            {data[key] === false && <code>{scope}</code>}
+          </div>
+        ))
+      ) : (
+        <p>{t(data?.published === false ? "letters.botPublish" : "letters.botUnknown")}</p>
+      )}
+      {needsHelp && <p>{t("letters.botGuide")}</p>}
+      <footer>
+        <a href="https://open.feishu.cn/app" target="_blank" rel="noopener noreferrer">
+          {t("letters.botFix")}
+        </a>
+        <button type="button" className="text-action" disabled={busy} onClick={retry}>
+          {t("letters.recheck")}
+        </button>
+      </footer>
+    </details>
+  );
+}
+
 export function FeishuPanel({
   client,
   addresses,
@@ -32,8 +85,11 @@ export function FeishuPanel({
   const [target, choose] = useState("joi");
   const [busy, wait] = useState(true);
   const [error, fail] = useState(false);
-  const [confirm, ask] = useState<Extract<FeishuCommand, { action: "unbind" }> | { action: "disconnect" | "replace" }>();
+  const [confirm, ask] = useState<
+    Extract<FeishuCommand, { action: "unbind" }> | { action: "disconnect" | "replace" }
+  >();
   const flow = account?.connection;
+  const resume = flow?.stage === "error" && flow.resume;
   const authorizing = flow && flow.stage !== "error";
   const linked = account?.bots.filter((b) => b.recipient) ?? [];
   const available = account?.bots.filter((b) => !b.recipient) ?? [];
@@ -82,7 +138,8 @@ export function FeishuPanel({
             if (!stopped) fail(true);
           });
       },
-      (account.connection && account.connection.stage !== "error") || account.bots.some((b) => b.status === "connecting")
+      (account.connection && account.connection.stage !== "error") ||
+        account.bots.some((b) => b.status === "connecting" || !b.checks)
         ? 3000
         : 15000,
     );
@@ -180,6 +237,9 @@ export function FeishuPanel({
                     ))}
                   </select>
                 </label>
+                {!edit.recipient && (
+                  <BotChecks bot={edit} busy={busy} retry={() => execute({ action: "retry", id: edit.id })} />
+                )}
                 {edit.recipient && <p>{t("letters.editHint")}</p>}
                 <div className="letter-actions">
                   {edit.recipient && (
@@ -211,7 +271,19 @@ export function FeishuPanel({
                     {t(setupErrors[flow.reason])}
                   </p>
                 )}
-                {authorizing ? (
+                {resume ? (
+                  <div className="letter-actions">
+                    <a href="https://open.feishu.cn/app" target="_blank" rel="noopener noreferrer">
+                      {t("letters.botManual")}
+                    </a>
+                    <button className="text-action" disabled={busy} onClick={() => execute({ action: "cancel" })}>
+                      {t("letters.cancel")}
+                    </button>
+                    <button className="pill primary" disabled={busy} onClick={() => execute({ action: "request" })}>
+                      {t("letters.resumeSetup")}
+                    </button>
+                  </div>
+                ) : authorizing ? (
                   <>
                     <p role="status">
                       {flow.stage === "starting"
@@ -269,7 +341,16 @@ export function FeishuPanel({
                         </button>
                       )}
                     </div>
-                    {!linked.length && <p>{t("letters.noBot")}</p>}
+                    {available.map(
+                      (bot) =>
+                        bot.checks && (
+                          <div key={bot.id}>
+                            <strong>{bot.name}</strong>
+                            <BotChecks bot={bot} busy={busy} retry={() => execute({ action: "retry", id: bot.id })} />
+                          </div>
+                        ),
+                    )}
+                    {!linked.length && !available.length && <p>{t("letters.noBot")}</p>}
                     {linked.map(
                       (b) =>
                         b.recipient && (
@@ -291,20 +372,13 @@ export function FeishuPanel({
                             <small data-state={b.status}>
                               {t(`letters.${b.status}` as const)}
                               {b.pendingRetry && " · " + t("letters.deliveryError")}
-                              {(b.pendingRetry === true || b.status === "error" || b.status === "text") && (
-                                <button
-                                  className="text-action"
-                                  disabled={busy}
-                                  onClick={() => execute({ action: "retry", id: b.id })}
-                                >
-                                  {t("letters.recheck")}
-                                </button>
-                              )}
                             </small>
+                            {b.recipientUnavailable && <small data-state="error">{t("letters.botRecipient")}</small>}
+                            <BotChecks bot={b} busy={busy} retry={() => execute({ action: "retry", id: b.id })} />
                           </div>
                         ),
                     )}
-                    {account.managed && (
+                    {account.managed && !resume && (
                       <button className="text-action" disabled={busy} onClick={() => execute({ action: "request" })}>
                         <PlusIcon />
                         {t("letters.newBot")}

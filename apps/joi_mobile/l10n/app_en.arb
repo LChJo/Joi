@@ -9898,7 +9898,92 @@
     "description": "letters.login",
     "placeholders": {}
   },
-  "lettersKeyNote": "You’ll need the key again if you refresh or close this page.",
+  "lettersResumeSetup": "Resume authorization",
+  "@lettersResumeSetup": {
+    "description": "letters.resumeSetup",
+    "placeholders": {}
+  },
+  "lettersBotChecks": "Permissions and events",
+  "@lettersBotChecks": {
+    "description": "letters.botChecks",
+    "placeholders": {}
+  },
+  "lettersBotFix": "Configure in Feishu",
+  "@lettersBotFix": {
+    "description": "letters.botFix",
+    "placeholders": {}
+  },
+  "lettersBotUnknown": "Published settings could not be verified. Connected features remain available.",
+  "@lettersBotUnknown": {
+    "description": "letters.botUnknown",
+    "placeholders": {}
+  },
+  "lettersBotPublish": "No published version. Enable the bot and publish the app.",
+  "@lettersBotPublish": {
+    "description": "letters.botPublish",
+    "placeholders": {}
+  },
+  "lettersBotGuide": "Enable missing app permissions and configure persistent events and callbacks. Publish, then recheck.",
+  "@lettersBotGuide": {
+    "description": "letters.botGuide",
+    "placeholders": {}
+  },
+  "lettersBotDirect": "Direct messages",
+  "@lettersBotDirect": {
+    "description": "letters.botDirect",
+    "placeholders": {}
+  },
+  "lettersBotGroup": "Group mentions",
+  "@lettersBotGroup": {
+    "description": "letters.botGroup",
+    "placeholders": {}
+  },
+  "lettersBotSend": "Send replies",
+  "@lettersBotSend": {
+    "description": "letters.botSend",
+    "placeholders": {}
+  },
+  "lettersBotCard": "Read cards",
+  "@lettersBotCard": {
+    "description": "letters.botCard",
+    "placeholders": {}
+  },
+  "lettersBotMessageEvent": "Message event",
+  "@lettersBotMessageEvent": {
+    "description": "letters.botMessageEvent",
+    "placeholders": {}
+  },
+  "lettersBotCardEvent": "Card callback",
+  "@lettersBotCardEvent": {
+    "description": "letters.botCardEvent",
+    "placeholders": {}
+  },
+  "lettersBotGranted": "Configured",
+  "@lettersBotGranted": {
+    "description": "letters.botGranted",
+    "placeholders": {}
+  },
+  "lettersBotMissing": "Missing",
+  "@lettersBotMissing": {
+    "description": "letters.botMissing",
+    "placeholders": {}
+  },
+  "lettersBotPending": "Unverified",
+  "@lettersBotPending": {
+    "description": "letters.botPending",
+    "placeholders": {}
+  },
+  "lettersBotRecipient": "The destination was archived, merged or removed. Edit the recipient.",
+  "@lettersBotRecipient": {
+    "description": "letters.botRecipient",
+    "placeholders": {}
+  },
+  "lettersBotManual": "Configure existing app",
+  "@lettersBotManual": {
+    "description": "letters.botManual",
+    "placeholders": {}
+  },
+  "lettersKeyNote": "Each visit extends sign-in for 48 hours. Sign out on shared devices.",
   "@lettersKeyNote": {
     "description": "letters.keyNote",
     "placeholders": {}
@@ -10610,7 +10695,7 @@
     "description": "letters.setupApp",
     "placeholders": {}
   },
-  "lettersSetupUser": "Step 2 · Authorize with the same Feishu account. Return here to choose a recipient.",
+  "lettersSetupUser": "Step 2 · Use the same Feishu account. Review the recommended permissions requested by lark-cli before authorizing.",
   "@lettersSetupUser": {
     "description": "letters.setupUser",
     "placeholders": {}

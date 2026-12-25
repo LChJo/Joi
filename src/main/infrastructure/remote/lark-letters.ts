@@ -1,12 +1,21 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { BotConnection, BoundBot, FeishuDelivery, FeishuTransport } from "../../application/ports/feishu.js";
+import type {
+  BotProfile,
+  BotConnection,
+  BoundBot,
+  FeishuDelivery,
+  FeishuTransport,
+} from "../../application/ports/feishu.js";
 import { DomainError } from "../../domain/errors.js";
 import { managedProfile } from "./lark-process.js";
 
 export interface CliRunner {
   interact(args: string[], signal: AbortSignal, line: (text: string) => void): Promise<void>;
   run(args: string[], input?: string, signal?: AbortSignal): Promise<unknown>;
-  listen(args: string[], handlers: { ready: () => void; event: (value: unknown) => void; exit: () => void }): () => void;
+  listen(
+    args: string[],
+    handlers: { ready: () => void; event: (value: unknown) => void; exit: () => void },
+  ): () => void;
 }
 
 function record(value: unknown): Record<string, unknown> {
@@ -20,7 +29,8 @@ function result(value: unknown) {
   if (data.ok === false || (typeof data.code === "number" && data.code !== 0)) throw new Error("lark_request_rejected");
   return record(data.data ?? data);
 }
-const invalid = () => new DomainError("letter_profile_missing", "Check the approved lark-cli profile and bot permissions.");
+const invalid = () =>
+  new DomainError("letter_profile_missing", "Check the approved lark-cli profile and bot permissions.");
 const commands = (profile: string, args: string[]) => ["--profile", profile, ...args, "--as", "bot"];
 const messagesPath = "/open-apis/im/v1/messages";
 const uuidWindowMs = 60 * 60 * 1000;
@@ -142,7 +152,8 @@ function authorizationLink(stage: "app" | "user", line: string) {
       !["open.feishu.cn", "accounts.feishu.cn", "open.larksuite.com", "accounts.larksuite.com"].includes(url.hostname)
     )
       return;
-    if (["access_token", "refresh_token", "device_code", "app_secret"].some((field) => url.searchParams.has(field))) return;
+    if (["access_token", "refresh_token", "device_code", "app_secret"].some((field) => url.searchParams.has(field)))
+      return;
     return url.href;
   } catch {
     return;
@@ -152,25 +163,48 @@ function authorizationLink(stage: "app" | "user", line: string) {
 export class LarkLetters implements FeishuTransport {
   constructor(private readonly runner: CliRunner) {}
 
-  async authorize(signal: AbortSignal, progress: Parameters<FeishuTransport["authorize"]>[1]) {
-    const profile = "joi_web_" + randomUUID().replaceAll("-", "");
+  async authorize(
+    signal: AbortSignal,
+    progress: Parameters<FeishuTransport["authorize"]>[1],
+    setup?: Parameters<FeishuTransport["authorize"]>[2],
+  ) {
+    const profile = setup?.profile ?? "joi_web_" + randomUUID().replaceAll("-", "");
+    if (!managedProfile(profile)) throw invalid();
+    let retained = !!setup?.profile;
     try {
       for (const stage of ["app", "user"] as const) {
         signal.throwIfAborted();
+        if (stage === "app" && retained) continue;
         const args =
           stage === "app"
             ? ["config", "init", "--new", "--brand", "feishu", "--name", profile]
-            : ["--profile", profile, "auth", "login", "--scope", "contact:user.base:readonly", "--json"];
+            : ["--profile", profile, "auth", "login", "--recommend", "--scope", "contact:user.base:readonly", "--json"];
         const step = { shown: false };
-        await this.runner.interact(args, signal, (line) => {
+        const receive = (line: string) => {
           if (step.shown) return;
           const url = authorizationLink(stage, line);
           if (url) {
             step.shown = true;
             progress({ stage, url });
           }
-        });
+        };
+        try {
+          await this.runner.interact(args, signal, receive);
+        } catch (error) {
+          // A presented device flow belongs to the user. Do not retry a refusal or an expired link.
+          if (stage !== "user" || step.shown || signal.aborted) throw error;
+          await this.runner.interact(
+            args.filter((arg) => arg !== "--recommend"),
+            signal,
+            receive,
+          );
+        }
         if (!step.shown) throw invalid();
+        signal.throwIfAborted();
+        if (stage === "app" && setup) {
+          setup.created(profile);
+          retained = true;
+        }
       }
       signal.throwIfAborted();
       progress({ stage: "checking", check: "identity" });
@@ -193,7 +227,7 @@ export class LarkLetters implements FeishuTransport {
         .digest("hex");
       return { identity, principal, bot };
     } catch {
-      this.release(profile);
+      if (!retained) this.release(profile);
       throw invalid();
     }
   }
@@ -255,52 +289,119 @@ export class LarkLetters implements FeishuTransport {
     }
   }
 
+  async check(bot: BotProfile) {
+    try {
+      const data = result(
+        await this.runner.run(
+          commands(bot.profile, [
+            "api",
+            "GET",
+            "/open-apis/application/v6/applications/" + bot.app + "/app_versions",
+            "--params",
+            JSON.stringify({ lang: "zh_cn", page_size: 2 }),
+          ]),
+        ),
+      );
+      if (!Array.isArray(data.items)) return {};
+      const live = data.items.map(record).find((item) => item.status === 1 && item.publish_time);
+      if (!live) return { published: false };
+      const grants = Array.isArray(live.scopes)
+        ? new Set(
+            live.scopes
+              .map(record)
+              .filter((s) => Array.isArray(s.token_types) && s.token_types.includes("tenant"))
+              .map((s) => s.scope),
+          )
+        : undefined;
+      const events = Array.isArray(live.event_infos)
+        ? new Set(live.event_infos.map(record).map((e) => e.event_type))
+        : undefined;
+      return {
+        published: true,
+        ...(grants
+          ? {
+              direct: grants.has("im:message.p2p_msg:readonly"),
+              group:
+                grants.has("im:message.group_at_msg:readonly") ||
+                grants.has("im:message.group_at_msg") ||
+                grants.has("im:message.group_msg"),
+              send: grants.has("im:message:send_as_bot") || grants.has("im:message"),
+              cards: grants.has("im:message:readonly"),
+            }
+          : {}),
+        ...(events
+          ? {
+              messages: events.has("im.message.receive_v1"),
+              cardEvent: events.has("card.action.trigger"),
+            }
+          : {}),
+      };
+    } catch {
+      // A missing metadata grant does not imply that messaging is disabled.
+      return {};
+    }
+  }
+
   connect(bot: BoundBot, channel: BotConnection) {
-    const stop: (() => void)[] = [];
-    let closed = false,
-      im = false,
-      cardState: "waiting" | "ready" | "absent" = "waiting",
-      failed = false;
+    let closed = false;
+    const im = "im.message.receive_v1",
+      card = "card.action.trigger";
+    const consumers = new Map<string, { ready: boolean; stop: () => void }>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const status = () => {
       if (closed) return;
-      channel.status(
-        failed ? "error" : !im || cardState === "waiting" ? "connecting" : cardState === "ready" ? "ready" : "text",
-      );
+      const messages = consumers.get(im),
+        cards = consumers.get(card);
+      channel.status(!messages ? "error" : !messages.ready ? "connecting" : cards?.ready ? "ready" : "text");
     };
-    void this.inspect(bot.profile)
-      .then((info) => {
+    const start = (key: string) => {
+      if (closed || consumers.has(key)) return;
+      const consumer = { ready: false, stop: (): void => undefined };
+      consumers.set(key, consumer);
+      const current = () => !closed && consumers.get(key) === consumer;
+      const exit = () => {
+        if (!current()) return;
+        consumers.delete(key);
+        status();
+        timer ??= setTimeout(repair, 120000);
+      };
+      try {
+        consumer.stop = this.runner.listen(commands(bot.profile, ["event", "consume", key]), {
+          ready: () => {
+            if (!current()) return;
+            consumer.ready = true;
+            status();
+          },
+          exit,
+          event: (data) => {
+            const event = record(data);
+            if (current() && event.type === key) void channel.receive(event);
+          },
+        });
+      } catch {
+        exit();
+      }
+    };
+    function repair() {
+      clearTimeout(timer);
+      timer = undefined;
+      start(im);
+      start(card);
+    }
+    void this.#verify(bot)
+      .then(() => {
         if (closed) return;
-        if (info.app !== bot.app || info.openId !== bot.openId) throw invalid();
-        for (const key of ["im.message.receive_v1", "card.action.trigger"]) {
-          const incoming = key === "im.message.receive_v1";
-          stop.push(
-            this.runner.listen(commands(bot.profile, ["event", "consume", key]), {
-              ready: () => {
-                if (incoming) im = true;
-                else cardState = "ready";
-                status();
-              },
-              exit: () => {
-                if (incoming) failed = true;
-                else cardState = "absent";
-                status();
-              },
-              event: (data) => {
-                if (closed || failed) return;
-                const event = record(data);
-                if (event.type === key) void channel.receive(event);
-              },
-            }),
-          );
-        }
+        channel.repair = repair;
+        repair();
       })
       .catch(() => {
-        failed = true;
-        status();
+        if (!closed) channel.status("error");
       });
     return () => {
       closed = true;
-      for (const close of stop) close();
+      clearTimeout(timer);
+      for (const consumer of consumers.values()) consumer.stop();
+      consumers.clear();
     };
   }
 
@@ -311,7 +412,11 @@ export class LarkLetters implements FeishuTransport {
     if (message.message_id !== origin || !Array.isArray(message.mentions)) return [];
     return message.mentions.map((value: unknown) => {
       const entry = record(value);
-      return { id: string(entry.id) || string(record(entry.id).open_id), key: string(entry.key), name: string(entry.name) };
+      return {
+        id: string(entry.id) || string(record(entry.id).open_id),
+        key: string(entry.key),
+        name: string(entry.name),
+      };
     });
   }
 
@@ -368,7 +473,8 @@ export class LarkLetters implements FeishuTransport {
             item.receipt &&
             text.startsWith(item.subject + " · " + labels[item.state] + "\n") &&
             text.endsWith("\n回执 · " + item.receipt)
-          ) return id;
+          )
+            return id;
           textParts.get(JSON.stringify({ text }))?.push(id);
         }
         const next = page.has_more ? string(page.page_token) : "";

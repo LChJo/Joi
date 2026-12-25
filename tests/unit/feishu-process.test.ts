@@ -3,6 +3,48 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { larkProcess } from "../../src/main/infrastructure/remote/lark-process.js";
 
+it("J40 records only the command stage, exit and upstream code on failures", () => {
+  const record = vi.fn();
+  const proc = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(),
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
+  spawn.mockReturnValueOnce(proc);
+  const cli = larkProcess("isolated", record);
+  const exit = vi.fn();
+  cli.listen(["--profile", "private", "event", "consume", "card.action.trigger"], {
+    ready: vi.fn(),
+    event: vi.fn(),
+    exit,
+  });
+  proc.stderr.end('{"code":99991672,"secret":"private"}\n');
+  proc.emit("close", 4);
+  expect(record).toHaveBeenCalledWith({ stage: "cards", exit: 4, code: 99991672 });
+  expect(JSON.stringify(record.mock.calls)).not.toContain("private");
+});
+
+it("J40 extracts a structured CLI failure from stdout without storing CLI output", async () => {
+  const record = vi.fn();
+  const proc = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(),
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
+  spawn.mockReturnValueOnce(proc);
+  const cli = larkProcess("isolated", record);
+  const result = cli.run(["--profile", "private", "api", "GET", "/open-apis/im/v1/messages"]);
+  proc.stdout.end('{"ok":false,"error":{"code":99991672,"message":"require im:message:send_as_bot private"}}\n');
+  proc.emit("close", 1);
+  await expect(result).rejects.toThrow();
+  expect(record).toHaveBeenCalledWith({
+    stage: "delivery",
+    exit: 1,
+    code: 99991672,
+    missing: "im:message:send_as_bot",
+  });
+});
+
 const spawn = vi.hoisted(() => vi.fn());
 vi.mock("node:child_process", () => ({ spawn }));
 it("J40 keeps both phases and consumers in an isolated CLI environment without inherited credentials", async () => {

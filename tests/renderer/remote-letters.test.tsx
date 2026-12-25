@@ -15,13 +15,19 @@ describe("J33–40 write-only service", () => {
   let grants = false;
   const feishuResponses: Response[] = [];
   beforeEach(() => {
+    localStorage.clear();
     detail = {};
     posts = [];
     grants = false;
     request.mockReset().mockImplementation((input, options) => {
       const path = asUrl(input);
       const headers = new Headers(options?.headers);
-      if (headers.get("authorization") !== "Bearer sample") return Promise.resolve(json({}, 401));
+      if (
+        path.endsWith("/session") &&
+        (headers.get("authorization") === "Bearer sample" || headers.get("x-joi-writer") === "tab-session")
+      )
+        return Promise.resolve(json({ id: "tab-session", tail: "mple" }));
+      if (headers.get("x-joi-writer") !== "tab-session") return Promise.resolve(json({}, 401));
       const response = () => {
         if (path.endsWith("/recipients"))
           return json([
@@ -89,6 +95,54 @@ describe("J33–40 write-only service", () => {
     press("进入写信页");
     await screen.findByRole("heading", { name: "新邮件" });
   };
+  it("J33 restores a browser session after closing and forgets it on logout", async () => {
+    const page = render(<WriterApp />);
+    fireEvent.change(screen.getByLabelText("写信密钥"), { target: { value: "sample" } });
+    press("进入写信页");
+    await screen.findByRole("heading", { name: "新邮件" });
+    expect(JSON.stringify(localStorage)).not.toContain("sample");
+    page.unmount();
+    const restored = render(<WriterApp />);
+    await screen.findByRole("heading", { name: "新邮件" });
+    expect(request.mock.calls.filter(([url]) => asUrl(url).endsWith("/session"))).toHaveLength(2);
+    press("退出");
+    expect(request.mock.calls.some(([url]) => asUrl(url).endsWith("/logout"))).toBe(true);
+    restored.unmount();
+    render(<WriterApp />);
+    expect(screen.getByLabelText("写信密钥")).toHaveValue("");
+  });
+  it("J37 names missing bot permissions while preserving text replies", async () => {
+    await enter();
+    feishuResponses.push(
+      json({
+        identity: "Studio",
+        managed: true,
+        requested: false,
+        bots: [
+          {
+            id: "b",
+            name: "Helper",
+            recipient: { kind: "joi" },
+            status: "text",
+            checks: {
+              published: true,
+              group: true,
+              direct: true,
+              send: true,
+              messages: true,
+              cardEvent: false,
+              cards: false,
+            },
+          },
+        ],
+      }),
+    );
+    press("绑定飞书");
+    expect(await screen.findByText("im:message:readonly")).toBeVisible();
+    expect(screen.getByText("card.action.trigger")).toBeVisible();
+    expect(screen.getByRole("link", { name: "前往飞书配置" })).toHaveAttribute("href", "https://open.feishu.cn/app");
+    expect(screen.getByText(/文字回信/u)).toBeVisible();
+  });
   it("supports selecting a group, background sending, draft recovery and logout without key persistence", async () => {
     await enter();
     fireEvent.change(screen.getByLabelText("主题"), { target: { value: "Later" } });
@@ -108,15 +162,16 @@ describe("J33–40 write-only service", () => {
     expect(screen.queryByText("Later")).not.toBeInTheDocument();
     expect(screen.getByLabelText("写信密钥")).toHaveValue("");
     expect(JSON.stringify(localStorage)).not.toContain("sample");
-    expect(request.mock.calls.every(([url, init]) => !asUrl(url).includes("sample") && init?.credentials === "omit")).toBe(
-      true,
-    );
+    expect(
+      request.mock.calls.every(([url, init]) => !asUrl(url).includes("sample") && init?.credentials === "same-origin"),
+    ).toBe(true);
   });
   it("renders safe Markdown in the original and reply and downloads only via the authenticated receipt", async () => {
     detail = {
       state: "replied",
       body: "**原信**",
-      reply: "## 根因\n\n**结果** 和 `代码`\n\n1. 修复\n2. 验收\n\n[网站](https://example.org) ![图](https://example.org/pixel) <script>alert(1)</script>",
+      reply:
+        "## 根因\n\n**结果** 和 `代码`\n\n1. 修复\n2. 验收\n\n[网站](https://example.org) ![图](https://example.org/pixel) <script>alert(1)</script>",
       attachments: [{ filename: "note.txt", size: 3 }],
     };
     await enter();
@@ -141,8 +196,14 @@ describe("J33–40 write-only service", () => {
     try {
       press("下载 note.txt");
       await waitFor(() => expect(click).toHaveBeenCalled());
-      expect(request.mock.calls.some(([url, init]) => asUrl(url).endsWith("/M-1/attachments/0")
-        && new Headers(init?.headers).get("authorization") === "Bearer sample" && init?.credentials === "omit")).toBe(true);
+      expect(
+        request.mock.calls.some(
+          ([url, init]) =>
+            asUrl(url).endsWith("/M-1/attachments/0") &&
+            new Headers(init?.headers).get("x-joi-writer") === "tab-session" &&
+            init?.credentials === "same-origin",
+        ),
+      ).toBe(true);
     } finally {
       click.mockRestore();
     }

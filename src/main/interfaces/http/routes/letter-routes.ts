@@ -1,7 +1,17 @@
+import { WRITER_SESSION_SECONDS } from "../../../application/ports/letters.js";
 import type { KeyCommand, LetterRecipient, LetterSummary, NewLetter } from "../../../../shared/letters.js";
 import { letterEvent, type LetterService } from "../../../application/remote/letter-service.js";
 import { sendMailAttachment } from "./mail-attachment.js";
-import { base64Field, HttpError, MAX_ATTACHMENT_REQUEST_BYTES, readJson, sendEmpty, sendJson, stringField } from "../http-core.js";
+import {
+  base64Field,
+  HttpError,
+  MAX_ATTACHMENT_REQUEST_BYTES,
+  parseCookies,
+  readJson,
+  sendEmpty,
+  sendJson,
+  stringField,
+} from "../http-core.js";
 import {
   exact,
   pattern,
@@ -29,9 +39,12 @@ function failure(error: unknown): never {
         ? 401
         : error.code.endsWith("_not_found")
           ? 404
-          : ["letter_hook_missing", "letter_conflict", "letter_recipient_unavailable", "letter_binding_conflict"].includes(
-                error.code,
-              )
+          : [
+                "letter_hook_missing",
+                "letter_conflict",
+                "letter_recipient_unavailable",
+                "letter_binding_conflict",
+              ].includes(error.code)
             ? 409
             : 400;
     throw new HttpError(error.code, error.message, status);
@@ -60,7 +73,14 @@ function uploads(value: unknown) {
     const file = entry as Record<string, unknown>;
     only(file, ["filename", "mimeType", "bytes"]);
     const filename = stringField(file, "filename");
-    if (!filename.trim() || filename === "." || filename === ".." || /[\\/]/u.test(filename) || !filename.isWellFormed()) throw invalid();
+    if (
+      !filename.trim() ||
+      filename === "." ||
+      filename === ".." ||
+      /[\\/]/u.test(filename) ||
+      !filename.isWellFormed()
+    )
+      throw invalid();
     return {
       filename,
       mimeType: file.mimeType === undefined ? "application/octet-stream" : stringField(file, "mimeType"),
@@ -167,6 +187,37 @@ export const LETTER_KEY_ROUTES: RouteDefinition[] = [
   },
 ];
 
+const cookieName = "joi_writer";
+function browserToken(ctx: RouteContext) {
+  return parseCookies(ctx.request).get(cookieName) ?? "";
+}
+function writerSession(ctx: RouteContext, api: LetterService, renew = false) {
+  const id = ctx.request.headers["x-joi-writer"];
+  const token = browserToken(ctx);
+  if (typeof id !== "string" || !token || ctx.request.headers.authorization !== undefined) return;
+  return api.store.session(id, token, renew);
+}
+function cookie(ctx: RouteContext, token: string) {
+  const secure =
+    (ctx.request.headers.origin ?? "").startsWith("https://") ||
+    ctx.request.headers["x-forwarded-proto"] === "https" ||
+    "encrypted" in ctx.request.socket;
+  return {
+    "set-cookie":
+      cookieName +
+      "=" +
+      token +
+      "; Path=/api/v1/letters; HttpOnly; SameSite=Strict; Max-Age=" +
+      String(token ? WRITER_SESSION_SECONDS : 0) +
+      (secure ? "; Secure" : ""),
+  };
+}
+function bearerKey(ctx: RouteContext, api: LetterService) {
+  const bearer = /^Bearer ([^\s]+)$/iu.exec(ctx.request.headers.authorization ?? "")?.[1];
+  return bearer && api.store.authenticate(bearer);
+}
+const unauthorized = () => new HttpError("letter_key_invalid", "Invalid or inactive writing key.", 401);
+
 export function writingRoute(
   id: string,
   match: PublicRouteDefinition["match"],
@@ -178,9 +229,9 @@ export function writingRoute(
     handle: async (ctx, m) => {
       try {
         const api = service(ctx);
-        const bearer = /^Bearer ([^\s]+)$/iu.exec(ctx.request.headers.authorization ?? "")?.[1];
-        const key = bearer && api.store.authenticate(bearer);
-        if (!key) throw new HttpError("letter_key_invalid", "Invalid or inactive writing key.", 401);
+        const key =
+          ctx.request.headers.authorization !== undefined ? bearerKey(ctx, api) : writerSession(ctx, api)?.key;
+        if (!key) throw unauthorized();
         if (ctx.url.search) throw invalid();
         await run(ctx, key, api, m);
       } catch (error) {
@@ -213,6 +264,7 @@ function stream(ctx: RouteContext, key: string, api: LetterService, id?: string)
     key,
     (now, heartbeat) => {
       if (response.writableEnded || response.destroyed || response.writableNeedDrain) return;
+      if (ctx.request.headers.authorization === undefined && writerSession(ctx, api)?.key !== key) return close();
       if (id) {
         const detail = api.store.read(key, id);
         if (!detail) return close();
@@ -236,7 +288,8 @@ function stream(ctx: RouteContext, key: string, api: LetterService, id?: string)
       }
       const removed = previous ? [...previous.keys()].filter((k) => !current.has(k)) : [];
       if (!previous) emit("snapshot", list);
-      else if (changed.length || removed.length) emit("update", { changed, removed, order: list.map((item) => item.id) });
+      else if (changed.length || removed.length)
+        emit("update", { changed, removed, order: list.map((item) => item.id) });
       else if (heartbeat) emit("heartbeat", {});
       previous = current;
     },
@@ -248,6 +301,38 @@ function stream(ctx: RouteContext, key: string, api: LetterService, id?: string)
 
 const path = "/api/v1/letters";
 export const LETTER_ROUTES: PublicRouteDefinition[] = [
+  {
+    id: "POST " + path + "/session",
+    match: exact("POST", path + "/session"),
+    handle: (ctx) => {
+      try {
+        if (ctx.url.search) throw invalid();
+        const api = service(ctx);
+        const id = ctx.request.headers["x-joi-writer"];
+        if (id === "start") {
+          const key = bearerKey(ctx, api);
+          if (!key) throw unauthorized();
+          const session = api.store.startSession(key);
+          const old = browserToken(ctx);
+          if (old) api.store.endSession(old);
+          api.tick(true);
+          sendJson(ctx.response, 200, { id: session.id, tail: session.tail }, cookie(ctx, session.token));
+          return;
+        }
+        const session = writerSession(ctx, api, true);
+        if (!session) throw unauthorized();
+        sendJson(ctx.response, 200, { id, tail: session.tail }, cookie(ctx, browserToken(ctx)));
+      } catch (error) {
+        failure(error);
+      }
+    },
+  },
+  writingRoute("POST " + path + "/logout", exact("POST", path + "/logout"), (ctx, _key, api) => {
+    if (!writerSession(ctx, api)) throw unauthorized();
+    api.store.endSession(browserToken(ctx));
+    api.tick(true);
+    sendEmpty(ctx.response, 204, cookie(ctx, ""));
+  }),
   writingRoute("GET " + path, exact("GET", path), ({ response }, key, api) =>
     sendJson(response, 200, api.store.recent(key)),
   ),
@@ -286,7 +371,8 @@ export const LETTER_ROUTES: PublicRouteDefinition[] = [
   writingRoute(
     "GET " + path + "/:id/attachments/:index",
     pattern("GET", /^\/api\/v1\/letters\/([^/]+)\/attachments\/(\d+)$/u),
-    (ctx, key, api, m) => sendMailAttachment(ctx, api.store.attachment(key, receipt(m), Number(m[2])), () => api.store.active(key)),
+    (ctx, key, api, m) =>
+      sendMailAttachment(ctx, api.store.attachment(key, receipt(m), Number(m[2])), () => api.store.active(key)),
   ),
   writingRoute(
     "GET " + path + "/:id/events",
@@ -302,9 +388,13 @@ export const LETTER_ROUTES: PublicRouteDefinition[] = [
       sendEmpty(response, 204);
     },
   ),
-  writingRoute("GET " + path + "/:id", pattern("GET", /^\/api\/v1\/letters\/([^/]+)$/u), ({ response }, key, api, m) => {
-    const detail = api.store.read(key, receipt(m));
-    if (!detail) throw missing();
-    sendJson(response, 200, detail);
-  }),
+  writingRoute(
+    "GET " + path + "/:id",
+    pattern("GET", /^\/api\/v1\/letters\/([^/]+)$/u),
+    ({ response }, key, api, m) => {
+      const detail = api.store.read(key, receipt(m));
+      if (!detail) throw missing();
+      sendJson(response, 200, detail);
+    },
+  ),
 ];
