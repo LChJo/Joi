@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { MailAttachment, MailEditableDraft, MailboxDto, MailOverview, MailSignal, MailTask, MailPhase, MailReason } from "../../../shared/mailbox.js";
 import { sanitizeAgentConversationText as safe } from "../../application/partners/agent-conversation-presentation.js";
+import { feishuConversation } from "./sqlite-feishu-conversation.js";
 import { conclusionPreview } from "../../../shared/desktop-chat.js";
 
 const texts = (json: unknown) => JSON.parse(String(json)) as string[];
@@ -172,14 +173,15 @@ export function mailContext(db: DatabaseSync, workbenchId: string, goalId: strin
     .map((r) => ({ id: String(r.id), from: String(r.sender), body: safe(String(r.body)), round: Number(r.round) }));
   const request = db
     .prepare(
-      `SELECT j.sender,count(*) AS count FROM desktop_mail_jobs j
+      `SELECT j.sender,count(*) AS count,min(m.id) AS request_id FROM desktop_mail_jobs j
     JOIN desktop_mail_letters m ON j.id=m.job_id WHERE j.goal_id=? AND j.workbench_id=? GROUP BY j.id`,
     )
     .get(goalId, workbenchId);
   return {
     ...(replies.length ? { mailReplies: replies } : {}),
     ...(request ? { mailRequest: {
-      ...(String(request.sender).startsWith("writer:") ? {from:"external",external:true} : {from:String(request.sender)}),
+      ...(String(request.sender).startsWith("writer:") ? { from: "external", external: true,
+        ...(request.count === 1 ? feishuConversation(db, String(request.request_id)) : {}) } : {from:String(request.sender)}),
       count: Number(request.count) } } : {}),
   };
 }

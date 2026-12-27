@@ -508,6 +508,119 @@ describe("J37–J40 Feishu deliveries", () => {
     await receive({ ...group, message_id: "om_next" });
     expect(letters.recent(a)).toHaveLength(2);
   });
+  function checkConversation() {
+    fixture.clock.advance(33000);
+    return new SqliteMailbox(fixture.database).check("joi", fixture.clock.now().toISOString())?.requests ?? [];
+  }
+
+  it("J38a carries only the same writer's public turns through a restart, without modifying the next message", async () => {
+    await receive(dm);
+    const first = letters.recent(a)[0]?.id ?? "";
+    new SqliteMailbox(fixture.database).answer(first, "Draft greeting [example]", fixture.clock.now().toISOString());
+    await service.tick();
+    service.stop();
+    service = new FeishuService(bots, transport, fixture.clock);
+    await service.tick();
+    await bind(b, "team");
+    await receive({ ...dm, message_id: "om_other", sender_id: "ou_other", content: "Private" });
+    await receive({ ...dm, message_id: "om_room", chat_id: "oc_room", content: "Another room" });
+    await receive({ ...dm, message_id: "om_tenant", tenant_key: "other_tenant", content: "Another tenant" });
+    await receive({ ...dm, message_id: "om_team", content: "Another writer" }, "team");
+    const follow = { ...dm, message_id: "om_follow", content: "Send it to the group?" };
+    await receive(follow);
+    await receive(follow);
+    await receive({ ...dm, message_id: "om_concurrent", content: "Keep it short" });
+    const requests = checkConversation();
+    const previous = { input: dm.content, reply: "Draft greeting [example]" };
+    const next = requests.find(r => r.body === follow.content);
+    expect(next?.conversation).toEqual([previous]);
+    expect(requests.find(r => r.body === "Keep it short")?.conversation).toEqual([
+      previous, { input: follow.content, pending: true },
+    ]);
+    expect(requests.filter(r => r.body.startsWith("Another") || r.body === "Private").some(r => r.conversation)).toBe(false);
+    expect(letters.read(a, next?.id ?? "")).toMatchObject({ body: follow.content, subject: follow.content });
+    expect(letters.recent(a).filter(r => r.subject === follow.content)).toHaveLength(1);
+  });
+
+  it("J38a resolves a reply card and a topic root ahead of unrelated mail, never borrowing other threads or users", async () => {
+    deliver.mockImplementation(item => Promise.resolve("card_" + item.origin));
+    const group = { ...dm, chat_type: "group", mentions: [{ id: "ou_writer", name: "writer bot", key: "@_user_1" }] };
+    const say = (name: string, extra = {}) => receive({ ...group, message_id: name, content: "@_user_1 " + name, ...extra });
+    await say("original");
+    await say("later");
+    await say("other_thread", { thread_id: "thread_b" });
+    await say("quoted", { parent_id: "card_original", root_id: "original", thread_id: "thread_a" });
+    await say("next", { parent_id: "quoted", root_id: "original", thread_id: "thread_a" });
+    await say("someone", { sender_id: "ou_stranger", thread_id: "thread_a" });
+    await say("explicit", { parent_id: "card_original" });
+    await say("missing", { parent_id: "om_unknown" });
+    await say("different", { thread_id: "thread_c" });
+    const requests = checkConversation();
+    const prior = (name: string) => requests.find(r => r.body === name)?.conversation;
+    expect(prior("quoted")).toEqual([{ input: "original", pending: true, relation: "parent" }]);
+    expect(prior("next")).toEqual([
+      { input: "original", pending: true, relation: "root" },
+      { input: "quoted", pending: true, relation: "parent" },
+    ]);
+    expect(prior("explicit")).toEqual(prior("quoted"));
+    for (const name of ["someone", "missing", "different", "other_thread"]) expect(prior(name)).toBeUndefined();
+  });
+
+  it("J38a follows lark-cli reply_to back to an older card outside the ordinary context window", async () => {
+    deliver.mockImplementation(item => Promise.resolve("card_" + item.origin));
+    const say = (content: string, extra = {}) => receive({ ...dm, content, message_id: "om_" + content, ...extra });
+    await say("intro");
+    const first = letters.recent(a)[0]?.id ?? "";
+    new SqliteMailbox(fixture.database).answer(first, "Welcome, everyone!", fixture.clock.now().toISOString());
+    for (let n = 1; n <= 8; n++) await say("follow" + String(n));
+    await say("quote", { reply_to: "card_om_intro" });
+    await say("two", { root_id: "om_intro", reply_to: "om_follow1" });
+    await say("missing", { reply_to: "unknown" });
+    const requests = checkConversation();
+    const prior = (name: string) => requests.find(r => r.body === name)?.conversation;
+    expect(prior("follow8")?.map(turn => turn.input)).toEqual(["follow2", "follow3", "follow4", "follow5", "follow6", "follow7"]);
+    expect(prior("quote")).toEqual([{ input: "intro", reply: "Welcome, everyone!", relation: "parent" }]);
+    expect(prior("two")).toEqual([
+      { input: "intro", reply: "Welcome, everyone!", relation: "root" },
+      { input: "follow1", pending: true, relation: "parent" },
+    ]);
+    expect(prior("missing")).toBeUndefined();
+  });
+
+  it("J38a does not guess a reply when an old card reference is ambiguous", async () => {
+    for (const name of ["one", "two"]) await receive({ ...dm, message_id: "om_" + name, content: name });
+    await receive({ ...dm, message_id: "om_next", content: "Which?", parent_id: "om_card" });
+    expect(checkConversation().find(r => r.body === "Which?")?.conversation).toBeUndefined();
+  });
+
+  it("J38a excerpts long background without truncating the new message or the draft ending", async () => {
+    await receive(dm);
+    const first = letters.recent(a)[0]?.id ?? "";
+    const draft = "Start " + "a".repeat(30000) + " final paragraph.";
+    new SqliteMailbox(fixture.database).answer(first, draft, fixture.clock.now().toISOString());
+    await receive({ ...dm, message_id: "follow", content: "Use the draft." });
+    const request = checkConversation().find(r => r.body === "Use the draft.");
+    expect(request?.conversation?.[0]?.reply).toMatch(/^Start .*middle omitted.* final paragraph\.$/su);
+    expect(JSON.stringify(request?.conversation).length).toBeLessThanOrEqual(24000);
+    expect(letters.read(a, first)?.reply).toBe(draft);
+  });
+
+  it("J38a respects event order and resets context when a bot is unbound and bound again", async () => {
+    await receive({ ...dm, message_id: "om_3", content: "Third", create_time: "1800000000003" });
+    await receive({ ...dm, message_id: "om_1", content: "First", create_time: "1800000000001" });
+    await receive({ ...dm, message_id: "om_2", content: "Second", create_time: "1800000000002" });
+    service.command(a, { action: "unbind", id: bot });
+    service.command(a, { action: "bind", id: bot, recipient: { kind: "joi" } });
+    await service.tick();
+    await receive({ ...dm, message_id: "om_4", content: "After", create_time: "1800000000004" });
+    const batch = checkConversation();
+    const prior = (name: string) => batch.find(r => r.body === name)?.conversation?.map(r => r.input);
+    expect(prior("First")).toBeUndefined();
+    expect(prior("Second")).toEqual(["First"]);
+    expect(prior("Third")).toEqual(["First", "Second"]);
+    expect(prior("After")).toBeUndefined();
+  });
+
   it("J39 opens a reply that is ready before acknowledgment and keeps it open on retry", async () => {
     const connection = events.get("writer");
     if (!connection) throw Error("No connection");

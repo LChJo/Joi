@@ -8,6 +8,7 @@ import { SqliteJoiInboxRepository } from "../../src/main/infrastructure/persiste
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
 import { SqliteDesktopChat } from "../../src/main/infrastructure/persistence/sqlite-desktop-chat.js";
 import { SqliteMailbox } from "../../src/main/infrastructure/persistence/sqlite-mailbox.js";
+import { SqliteFeishu } from "../../src/main/infrastructure/persistence/sqlite-feishu.js";
 import { SqliteLetters } from "../../src/main/infrastructure/persistence/sqlite-letters.js";
 import { createRuntimeFixture, type RuntimeFixture } from "../support/runtime-fixture.js";
 
@@ -65,6 +66,45 @@ describe("J33–J36 remote letters", () => {
   });
   afterEach(async () => {
     await fixture.close();
+  });
+
+  it("J38a passes background through routing, group work and composition, never the public request or web letters", async () => {
+    const { mail } = setup({ plan, compose });
+    const { database, clock } = fixture;
+    const bots = new SqliteFeishu(database, clock, store);
+    bots.approve(key, "Writer", [{ profile: "writer", name: "bot", app: "app", openId: "ou_bot" }]);
+    const id = bots.view(key).bots[0]?.id ?? "";
+    bots.command(key, { action: "bind", id, recipient: { kind: "joi" } });
+    const bot = bots.active()[0];
+    if (!bot) throw Error("Missing bot");
+    const message = { tenant: "tenant", chat: "oc_one", author: "ou_one", inThread: false };
+    bots.ingest(bot, { ...message, origin: "om_one", body: "Write an introduction" });
+    const first = store.recent(key)[0]?.id ?? "";
+    new SqliteMailbox(database).answer(first, "Welcome, everyone!", clock.now().toISOString());
+    send("web");
+    bots.ingest(bot, { ...message, origin: "om_two", body: "Send it to the group?" });
+    const second = store.recent(key).find(l => l.subject === "Send it to the group?")?.id ?? "";
+    clock.advance(33000);
+    await mail.tick();
+    const conversation = [{ input: "Write an introduction", reply: "Welcome, everyone!" }];
+    const requests = plan.mock.calls.flatMap(([batch]) => batch.requests);
+    expect(requests.find(r => r.id === second)?.conversation).toEqual(conversation);
+    expect(requests.find(r => r.body === "Please help")?.conversation).toBeUndefined();
+    const job = mail.read("joi").letters.find(l => l.id === second)?.task;
+    if (!job) throw Error("Missing task");
+    const roster = new SqliteDesktopChat(database).context(group, job.goalId);
+    expect(roster?.mailRequest?.conversation).toEqual(conversation);
+    expect(new SqliteDesktopChat(database).task(job.goalId).original).toBe("Send it to the group?");
+    database.transaction(db => {
+      db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id=?").run(job.goalId);
+      db.prepare(`INSERT INTO joi_goal_result_history(result_id,goal_input_id,source_key,completed_at,status,body)
+        VALUES ('r-follow',?,'r-follow',?,'COMPLETED','Which group?')`).run(job.goalId, clock.now().toISOString());
+    });
+    await mail.tick();
+    expect(compose.mock.calls[0]?.[0].requests).toEqual([{
+      subject: "Send it to the group?", body: "Send it to the group?", conversation,
+    }]);
+    expect(JSON.stringify(store.read(key, second))).not.toContain("Welcome, everyone!");
   });
 
   it("J33 shares the desktop portrait and public specialties without exposing internal member IDs", async () => {

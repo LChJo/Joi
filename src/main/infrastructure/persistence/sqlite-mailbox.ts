@@ -6,6 +6,7 @@ import { sanitizeAgentConversationText as safe } from "../../application/partner
 import { identityProblem, requireOwner, shifted, writeMail } from "./sqlite-mailbox-commands.js";
 import { publicLetterText } from "../../application/remote/public-letter.js";
 import { mailDirectory } from "./sqlite-letters.js";
+import { feishuConversation } from "./sqlite-feishu-conversation.js";
 import { readMailbox, readMailInput } from "./sqlite-mailbox-read.js";
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
@@ -53,7 +54,7 @@ function checkBatch(db: DatabaseSync, owner: string, now: string, catchUp: boole
     batch.requests.push({
       id: String(row.id),
       from: from.startsWith("writer:") ? "external" : from,
-      ...(from.startsWith("writer:") ? { external: true } : {}),
+      ...(from.startsWith("writer:") ? { external: true, ...feishuConversation(db, String(row.id)) } : {}),
       owner,
       host,
       subject: safe(String(row.subject)),
@@ -345,9 +346,12 @@ export class SqliteMailbox implements MailStore {
         .get(jobId);
       if (!job) return;
       const requests = db
-        .prepare("SELECT subject,body FROM desktop_mail_letters WHERE job_id=? ORDER BY created_at,rowid")
+        .prepare("SELECT id,subject,body FROM desktop_mail_letters WHERE job_id=? ORDER BY created_at,rowid")
         .all(jobId)
-        .map((row) => ({ subject: safe(String(row.subject)), body: safe(String(row.body)) }));
+        .map((row) => ({
+          subject: safe(String(row.subject)), body: safe(String(row.body)),
+          ...feishuConversation(db, String(row.id)),
+        }));
       const present = String(job.sender).startsWith("writer:") ? publicLetterText : safe;
       return { requests, result: present(String(job.body)) };
     }, "deferred");

@@ -371,7 +371,18 @@ export class FeishuService {
       if (!match || controller.signal.aborted) return;
       body = withoutTrigger(body, match, bot.name);
     }
-    this.store.ingest(bot, { origin, tenant, chat, author, inThread: !!e.thread_id, body });
+    // lark-cli normalizes the direct parent to reply_to. Native events use parent_id.
+    const parentId = string(e.reply_to) || string(e.parent_id);
+    const threadId = string(e.thread_id);
+    const rootId = string(e.root_id);
+    const messageMs = Number(e.create_time);
+    this.store.ingest(bot, {
+      origin, tenant, chat, author, body, inThread: !!threadId,
+      ...(threadId ? { threadId } : {}),
+      ...(parentId ? { parentId } : {}),
+      ...(rootId ? { rootId } : {}),
+      ...(Number.isSafeInteger(messageMs) && messageMs > 0 ? { messageMs } : {}),
+    });
   }
 
   async tick() {

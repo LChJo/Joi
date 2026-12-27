@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 156 retains Feishu thread, quote and source ordering metadata for scoped follow-ups. Existing messages keep their arrival order. Older threaded messages lack a thread identifier and are excluded from inferred history. See [J38a](../../design/ui-redesign/remote-write.md).
+
 Migration 155 records the authorizing account per Feishu bot and makes each recipient unique within its writing key. The latest binding wins for existing duplicates. Other bots retain their grants, and earlier mail and source message identifiers remain intact. See [J37](../../design/ui-redesign/remote-write.md#feishu).
 
 Migration 152 adds a nullable encrypted copy of each writing key for the desktop clipboard. A successful authentication can populate a missing copy without changing the mailbox identity. See [J35](../../design/ui-redesign/remote-write.md).
