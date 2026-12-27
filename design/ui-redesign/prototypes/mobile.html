@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"
+    />
+    <title>Joi · 手机端交互原型</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="mobile.css" />
+    <script defer src="icons.js"></script>
+    <script defer src="mobile-symbols.js"></script>
+    <script defer src="identity.js"></script>
+    <script defer src="scenes.js"></script>
+    <script defer src="mail-state.js"></script>
+    <script defer src="mobile-data.js"></script>
+    <script defer src="mobile-shell.js"></script>
+    <script defer src="mobile-chat.js"></script>
+    <script defer src="mobile-mail.js"></script>
+    <script defer src="mobile-panels.js"></script>
+    <script defer src="mobile-studio.js"></script>
+    <script defer src="mobile.js"></script>
+  </head>
+  <body class="mobile">
+    <aside id="index" class="studio" aria-label="评审导航"></aside>
+    <main id="device" aria-label="手机原型">
+      <div id="system" aria-hidden="true"></div>
+      <div id="screen"></div>
+      <div class="os-handle" aria-hidden="true"></div>
+      <div id="toast" role="status" hidden></div>
+    </main>
+    <aside id="guide" class="studio" aria-label="演示控制"></aside>
+    <dialog id="sheet" aria-labelledby="sheet-title"></dialog>
+    <noscript>请在浏览器中开启 JavaScript 查看交互原型。</noscript>
+  </body>
+</html>
