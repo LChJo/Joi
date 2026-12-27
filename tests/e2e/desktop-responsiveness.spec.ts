@@ -252,7 +252,7 @@ test("J23 J27 compact task tabs fit the chat width and the switcher stays inside
     const tasks = ["第 07 期 · AI 协作", "订阅页文案", "第 07 期 · 封面提案", "采访提纲"].map((title, index) => ({
       goalId: "compact-" + String(index), title,
       partnerIds: Array.from({ length: 32 }, (_, i) => "member-" + String(i)),
-      workbench: { workbenchId: "compact", name: "灵感周刊" },
+      workbench: { workbenchId: "compact", name: "灵感周刊编辑部与读者访谈小组" },
       updatedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString(),
       status: index ? "RUNNING" : "COMPLETED", agentCount: 1, canDelete: false,
       work: { active: index ? 1 : 0, total: 1, completed: index ? 0 : 1, failed: 0 },
@@ -279,11 +279,13 @@ test("J23 J27 compact task tabs fit the chat width and the switcher stays inside
         };
         const title = rect("header"), name = rect(".room-link b"), count = rect(".room-link small");
         const bar = rect(".flow-bar"), strip = rect(".flow-tabs"), stream = rect("#stream");
-        return { adjacent: Math.abs(bar.top - title.bottom) < 1 && Math.abs(stream.top - bar.bottom) < 1,
+        return { viewport: innerWidth, nameWidth: name.width, adjacent: Math.abs(bar.top - title.bottom) < 1 && Math.abs(stream.top - bar.bottom) < 1,
           fullWidth: Math.abs(bar.width - title.width) < 1 && strip.left - title.left < 25,
           nameVisible: name.width > 20 && count.left >= name.right && count.right <= title.right };
       });
-      expect(metrics).toEqual({ adjacent: true, fullWidth: true, nameVisible: true });
+      const { viewport, nameWidth, ...layout } = metrics;
+      expect(layout, `Group header at ${String(viewport)}px (name width ${String(nameWidth)}px)`)
+        .toEqual({ adjacent: true, fullWidth: true, nameVisible: true });
     };
     await checkRows();
     await expect(tabs.getByRole("tab")).toHaveText(["采访提纲", "第 07 期 · 封面提案", "订阅页文案", "第 07 期 · AI 协作"]);
@@ -324,6 +326,16 @@ test("J23 J27 compact task tabs fit the chat width and the switcher stays inside
     for (const width of [1180, 980, 840, 560, 390, 320]) {
       await page.setViewportSize({ width, height: 690 });
       await checkRows();
+      if (width === 320) {
+        await expect(header.locator(".room-link b")).toBeInViewport({ ratio: 0.99 });
+        const mail = await header.locator(".mail-entry").boundingBox();
+        const count = await members.boundingBox();
+        if (!mail || !count) throw new Error("Missing mail or member count");
+        expect(Math.abs(mail.y + mail.height / 2 - count.y - count.height / 2)).toBeLessThan(2);
+        await expect(header.locator(".group-tools button")).toHaveCount(5);
+        await expect(header.locator(".group-tools button").last()).toBeInViewport({ ratio: 0.99 });
+        await page.screenshot({ path: "tmp/desktop-review/task-tabs-compact.png", animations: "disabled" });
+      }
       await expect(toggle).toBeInViewport({ ratio: 0.98 });
       await expect(tabs.getByRole("tab", { selected: true })).toBeInViewport({ ratio: 0.96 });
       expect(await header.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);

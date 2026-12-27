@@ -186,6 +186,7 @@ test("the actual desktop runtime delivers explicit and repaired answers, not too
     await waitForDesktopTestReady(page);
     const { workbenchId } = await configure(page, model.url);
     await page.reload();
+    await waitForDesktopTestReady(page);
     for (const scenario of scenarios) {
       const id = await submit(page, scenario.request, workbenchId);
       await expect.poll(async () => page.evaluate(async goalId => {
