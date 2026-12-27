@@ -279,8 +279,9 @@ export class SqliteFeishu implements FeishuStore {
           ).id
         : null;
       db.prepare(
-        `INSERT INTO feishu_deliveries(nonce,app,tenant,origin,binding,chat,author,in_thread,letter_id,notice)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO feishu_deliveries(nonce,app,tenant,origin,binding,chat,author,in_thread,letter_id,notice,
+          message_ms,thread_id,parent_id,root_id)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       ).run(
         randomUUID(),
         bot.app,
@@ -292,6 +293,10 @@ export class SqliteFeishu implements FeishuStore {
         input.inThread ? 1 : 0,
         id,
         notice,
+        input.messageMs ?? this.clock.now().getTime(),
+        input.threadId ?? null,
+        input.parentId ?? null,
+        input.rootId ?? null,
       );
     });
   }

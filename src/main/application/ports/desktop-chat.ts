@@ -1,3 +1,4 @@
+import type { ConversationTurn } from "./mailbox.js";
 import type { JoiAttachmentContext, JoiAttachmentSummary } from "../joi/joi-attachment-context.js";
 import type {
   ChatCommand,
@@ -50,7 +51,7 @@ export interface ChatDispatch {
 }
 export interface GroupContext {
   mailReplies?: { id: string; from: string; body: string; round: number }[];
-  mailRequest?: { from: string; count: number; external?: boolean };
+  mailRequest?: { from: string; count: number; external?: boolean; conversation?: ConversationTurn[] };
   sharedRequest?: string;
   members: { partnerId: string; name: string; role: string; status: string }[];
   selectedPartnerId?: string;

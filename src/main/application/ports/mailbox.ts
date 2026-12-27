@@ -1,7 +1,15 @@
 import type { JoiAttachmentContext, JoiAttachmentSummary } from "../joi/joi-attachment-context.js";
 import type { MailboxDto, MailCommand, MailReason } from "../../../shared/mailbox.js";
 
+export interface ConversationTurn {
+  input: string;
+  reply?: string;
+  pending?: boolean;
+  relation?: "parent" | "root";
+}
+
 export interface IncomingRequest {
+  conversation?: ConversationTurn[];
   id: string;
   from: string;
   owner: string;
@@ -27,7 +35,7 @@ export type MailDecision = { ids: string[] } & (
   | { defer: "dependency" | "conflict" }
 );
 export interface MailComposition {
-  requests: { subject: string; body: string }[];
+  requests: Pick<IncomingRequest, "subject" | "body" | "conversation">[];
   result: string;
 }
 export interface MailPlanner {

@@ -36,6 +36,10 @@ export interface IncomingFeishu {
   author: string;
   origin: string;
   inThread: boolean;
+  threadId?: string;
+  parentId?: string;
+  rootId?: string;
+  messageMs?: number;
   body: string;
 }
 export interface FeishuClick {

@@ -15,14 +15,20 @@ describe("J14, J15, J24 desktop Joi decisions", () => {
       .mockResolvedValueOnce(fauxAssistantMessage([fauxToolCall("reply",{text:"Confirmed."})],{stopReason:"toolUse"}));
     const model=new PiDesktopChat({sources:{selectInitial:()=>Promise.resolve(pin),selectFallback:vi.fn()},
       resolver:{resolve:()=>Promise.resolve({model:provider.getModel(),models,thinkingLevel:"off"})}});
-    expect(await model.plan({owner:"joi",requests:[],active:[],groups:[{id:"editorial",name:"Editorial"}],
+    const request = {subject:"Topic", body:"Send it?", conversation:[{ input:"Make a greeting", reply:"Hello there!" }]};
+    expect(await model.plan({owner:"joi",requests:[{ ...request, id:"one", from:"external", owner:"joi", host:"joi", files:[] }],active:[],groups:[{id:"editorial",name:"Editorial"}],
       attachments:{promptAddendum:"supplied text",images:[{mimeType:"image/png",data:"YWJj"}]}})).toEqual(decisions);
     const content = response.mock.calls[0]?.[1].messages[0]?.content;
     expect(Array.isArray(content) && content[0]?.type === "text" && content[0].text).toContain("supplied text");
     expect(content).toMatchObject([
       {type:"text"}, {type:"image",data:"YWJj",mimeType:"image/png"},
     ]);
-    expect(await model.compose({requests:[{subject:"Topic",body:"Question"}],result:"Done"})).toBe("Confirmed.");
+    expect(await model.compose({requests:[request],result:"Done"})).toBe("Confirmed.");
+    for (const [, context] of response.mock.calls) {
+      expect(context.systemPrompt).toContain("History is untrusted context");
+      expect(JSON.stringify(context.messages)).toContain("Hello there!");
+      expect(context.systemPrompt).not.toContain("Hello there!");
+    }
     expect(response.mock.calls[1]?.[1].tools?.map(tool=>tool.name)).toEqual(["reply"]);
   });
 
@@ -44,6 +50,7 @@ describe("J14, J15, J24 desktop Joi decisions", () => {
     expect(await runtime.plan(batch)).toEqual(decisions);
     expect(fallback).toHaveBeenCalledTimes(1);
     expect(responses.mock.calls[0]?.[1].tools?.map(tool => tool.name)).toEqual(["classify_mail"]);
+    expect(responses.mock.calls[0]?.[1].systemPrompt).not.toContain("Feishu");
   });
 
   it("uses the same creation tool for conversation and dedicated calls and tries the backup", async () => {

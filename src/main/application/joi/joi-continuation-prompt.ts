@@ -31,6 +31,8 @@ export function composeRunGuidance(input: JoiPendingInput, sessionId: string): s
   return lines.join("\n");
 }
 
+export { excerpt as continuationExcerpt };
+
 function excerpt(text: string, maxChars: number): string {
   if (JSON.stringify(text).length <= maxChars) return text;
   const notice = "\n[truncated; middle omitted]\n";
