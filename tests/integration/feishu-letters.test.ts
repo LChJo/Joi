@@ -81,6 +81,47 @@ describe("J37–J40 Feishu deliveries", () => {
     await fixture.close();
   });
 
+  it("J37 reauthorizes the same bot without replacing its binding, other recipients or pending deliveries", async () => {
+    service.command(b, { action: "request" });
+    await vi.waitFor(() => expect(service.view(b).bots).toHaveLength(1));
+    const first = service.view(b).bots[0];
+    if (!first) throw Error("Missing bot");
+    service.command(b, { action: "bind", id: first.id, recipient: { kind: "joi" } });
+    const original = bots.active().find((entry) => entry.keyId === b);
+    if (!original) throw Error("Missing binding");
+    authorize.mockResolvedValueOnce({
+      identity: "Guest",
+      principal: "union_A",
+      bot: { ...(await inspect("remote")), profile: "duplicate" },
+    });
+    service.command(b, { action: "request" });
+    await vi.waitFor(() => expect(service.view(b).connection).toBeUndefined());
+    expect(service.view(b).bots).toEqual([expect.objectContaining({ id: first.id, recipient: { kind: "joi" } })]);
+    expect(bots.active().find((entry) => entry.keyId === b)?.binding).toBe(original.binding);
+    expect(events.has("writer")).toBe(true);
+    expect(bots.profileUse(original.app, original.profile)).toBe("app");
+    expect(bots.profileUse(original.app, "duplicate")).toBe("profile");
+    expect(bots.profileUse("cli_unassigned", "unused")).toBe("unused");
+    expect(events.has("duplicate")).toBe(true);
+    expect(events.has("remote")).toBe(false);
+    expect(release).toHaveBeenCalledWith("remote");
+    await receive(dm, "duplicate");
+    expect(deliver).toHaveBeenCalledOnce();
+  });
+
+  it("J40 rejects the same app on another key without disturbing its owner", async () => {
+    authorize.mockResolvedValueOnce({
+      identity: "Guest",
+      principal: "union_A",
+      bot: { ...(await inspect("writer")), profile: "copy" },
+    });
+    service.command(b, { action: "request" });
+    await vi.waitFor(() => expect(service.view(b).connection).toMatchObject({ stage: "error", reason: "conflict" }));
+    expect(service.view(b).bots).toHaveLength(0);
+    expect(service.view(a).bots[0]?.id).toBe(bot);
+    expect(events.has("writer")).toBe(true);
+    expect(release).not.toHaveBeenCalledWith("writer");
+  });
   it("J37 checks the new app before choosing a recipient without blocking binding", async () => {
     const check = vi.fn(({ profile }: { profile: string }) =>
       Promise.resolve({ published: true, send: profile === "writer" }),
@@ -107,6 +148,32 @@ describe("J37–J40 Feishu deliveries", () => {
     fixture.clock.advance(120001);
     service.reconcile();
     expect(events.get("writer")).toBe(initial);
+  });
+  it("J37 ignores a late negative check when the card listener recovers without replacing the binding", async () => {
+    service.stop();
+    const original = bots.active()[0];
+    let finish: () => void = () => undefined;
+    const pending = new Promise<{ cardEvent: boolean }>((resolve) => {
+      finish = () => resolve({ cardEvent: false });
+    });
+    const check = vi
+      .fn<NonNullable<FeishuTransport["check"]>>()
+      .mockReturnValueOnce(pending)
+      .mockResolvedValue({ published: true, cardEvent: true });
+    service = new FeishuService(bots, { ...transport, check }, fixture.clock);
+    service.reconcile();
+    const connection = events.get("writer");
+    if (!connection) throw Error("Missing listener");
+    connection.status("text");
+    connection.status("ready");
+    finish();
+    await vi.waitFor(() => {
+      expect(service.view(a).bots[0]).toMatchObject({ status: "ready", checks: { cardEvent: true } });
+    });
+    expect(events.get("writer")).toBe(connection);
+    expect(bots.active()[0]).toEqual(original);
+    expect(release).not.toHaveBeenCalled();
+    expect(check).toHaveBeenCalledTimes(2);
   });
   it("J37 resumes the same app after a failed grant and drops it on explicit cancellation", async () => {
     authorize.mockImplementation((_signal, progress, setup) => {
@@ -152,6 +219,28 @@ describe("J37–J40 Feishu deliveries", () => {
           return Promise.resolve({
             data: { bot: { open_id: args.includes("writer") ? "ou_writer" : "ou_web", app_name: "Web" } },
           });
+        if (args.some((arg) => arg.endsWith("/app_versions")))
+          return Promise.resolve({
+            data: {
+              items: [
+                {
+                  status: 1,
+                  publish_time: "1",
+                  event_infos: [{ event_type: dm.type }],
+                },
+              ],
+            },
+          });
+        if (args.some((arg) => arg.startsWith("/open-apis/application/v6/applications/")))
+          return Promise.resolve({
+            data: {
+              app: {
+                callback_info: {
+                  subscribed_callbacks: args.includes(profile) ? ["card.action.trigger"] : [],
+                },
+              },
+            },
+          });
         return Promise.resolve({ data: { message_id: "om_card" } });
       },
       listen: (args, channel) => {
@@ -169,14 +258,128 @@ describe("J37–J40 Feishu deliveries", () => {
     service.stop();
     service = new FeishuService(bots, new LarkLetters(cli), fixture.clock);
     service.reconcile();
-    await vi.waitFor(() => expect(service.view(b).bots[0]?.status).toBe("ready"));
+    await vi.waitFor(() => {
+      expect(service.view(b).bots[0]).toMatchObject({ status: "ready", checks: { messages: true, cardEvent: true } });
+      expect(service.view(a).bots[0]?.checks).toMatchObject({ messages: true, cardEvent: false });
+    });
     incoming?.(dm);
     await service.tick();
     expect(letters.recent(b)).toHaveLength(1);
     expect(letters.recent(a)).toHaveLength(0);
   });
 
-  it("J37/J40 self-service is isolated, appends only for the same identity and swaps only after successful authorization", async () => {
+  it("J37/J40 adds a separately authorized bot for a group without interrupting Joi or another key", async () => {
+    const { workbenchId } = await fixture.workbenchRegistry.create({
+      name: "Editorial",
+      personaSummary: "summary",
+      projectLabel: "project",
+      scopeSummary: "scope",
+    });
+    const target = { kind: "group", id: workbenchId } as const;
+    service.command(b, { action: "request" });
+    await vi.waitFor(() => expect(service.view(b).bots[0]?.authorizedBy).toBe("Guest"));
+    const first = service.view(b).bots[0]?.id;
+    if (!first) throw Error("Missing Joi bot");
+    service.command(b, { action: "bind", id: first, recipient: { kind: "joi" } });
+    const before = events.get("remote");
+    const binding = bots.active().find((item) => item.id === first)?.binding;
+    authorize.mockResolvedValueOnce({ identity: "Editor", principal: "union_B", bot: await inspect("news") });
+    service.command(b, { action: "request", recipient: target });
+    await vi.waitFor(() => expect(service.view(b).connection?.stage).toBe("confirm"));
+    const pending = service.view(b);
+    const second = pending.bots[1]?.id;
+    if (!second) throw Error("Missing group bot");
+    expect(pending.connection).toEqual({ stage: "confirm", id: second });
+    expect(pending.setupRecipient).toEqual(target);
+    expect(pending.identity).toBeUndefined();
+    expect(pending.bots[1]).toMatchObject({ status: "available", authorizedBy: "Editor" });
+    expect(JSON.stringify(pending)).not.toMatch(/union_B|cli_news|ou_news/);
+    expect(events.has("news")).toBe(false);
+    expect(events.get("remote")).toBe(before);
+    expect(service.view(a).setupRecipient).toBeUndefined();
+    expect(() => service.command(a, { action: "remove", id: second })).toThrow();
+    service.command(b, { action: "bind", id: second, recipient: target });
+    expect(service.view(b).connection).toBeUndefined();
+    expect(bots.active().find((item) => item.id === first)?.binding).toBe(binding);
+    await receive(dm, "remote");
+    await receive({ ...dm, message_id: "om_group" }, "news");
+    expect(letters.recent(b).map((mail) => mail.recipient)).toEqual(expect.arrayContaining([{ kind: "joi" }, target]));
+    service.stop();
+    service = new FeishuService(bots, transport, fixture.clock);
+    service.reconcile();
+    expect(service.view(b).bots.map((item) => item.authorizedBy)).toEqual(["Guest", "Editor"]);
+    const late = events.get("remote");
+    const other = events.get("news");
+    service.command(b, { action: "remove", id: first });
+    expect(release.mock.calls).toEqual([["remote"]]);
+    expect(service.view(b).identity).toBe("Editor");
+    expect(events.get("news")).toBe(other);
+    expect(events.has("writer")).toBe(true);
+    await late?.receive({ ...dm, message_id: "om_late" });
+    expect(letters.recent(b)).toHaveLength(2);
+    service.command(b, { action: "remove", id: second });
+    expect(service.view(b)).toEqual({ bots: [], requested: false });
+  });
+  it.each(["joi", "group"])("J37 reserves one %s route per writer and only replaces the expected bot", async (kind) => {
+    const { workbenchId } = await fixture.workbenchRegistry.create({
+      name: "Editorial",
+      personaSummary: "summary",
+      projectLabel: "project",
+      scopeSummary: "scope",
+    });
+    const recipient = kind === "joi" ? ({ kind: "joi" } as const) : ({ kind: "group", id: workbenchId } as const);
+    await service.approve(a, "Team", ["writer", "team"]);
+    service.command(a, { action: "bind", id: bot, recipient });
+    const other = await bind(b, "another");
+    service.command(b, { action: "bind", id: other, recipient });
+    const next = service.view(a).bots.find((entry) => !entry.recipient)?.id;
+    if (!next) throw Error("No available bot");
+    const original = events.get("writer");
+    const independent = events.get("another");
+    const swap = { action: "bind", recipient, id: next, expectedRecipient: null } as const;
+    expect(() => service.command(a, swap)).toThrow();
+    expect(() => service.command(a, { ...swap, replaceId: other })).toThrow();
+    expect(events.get("writer")).toBe(original);
+    expect(events.get("another")).toBe(independent);
+    service.command(a, { ...swap, replaceId: bot });
+    expect(events.has("writer")).toBe(false);
+    expect(events.has("team")).toBe(true);
+    expect(events.get("another")).toBe(independent);
+    expect(service.view(a).bots.filter((entry) => entry.recipient)).toMatchObject([{ id: next, recipient }]);
+    expect(service.view(a).bots.find((entry) => entry.id === bot)?.recipient).toBeUndefined();
+    expect(() => service.command(a, { ...swap, id: bot, replaceId: other })).toThrow();
+    expect(() =>
+      service.command(a, { ...swap, recipient: kind === "joi" ? { kind: "group", id: workbenchId } : { kind: "joi" } }),
+    ).toThrow();
+    await original?.receive({ ...dm, message_id: "om_old" });
+    expect(letters.recent(a)).toHaveLength(0);
+    expect(release).not.toHaveBeenCalled();
+  });
+  it("J37 preserves the target on resume and offers a previously authorized bot after cancellation", async () => {
+    const recipient = { kind: "joi" } as const;
+    authorize.mockImplementationOnce((_signal, _progress, setup) => {
+      setup?.created("remote");
+      return Promise.reject(new Error("authorization failed"));
+    });
+    service.command(b, { action: "request", recipient });
+    await vi.waitFor(() => expect(service.view(b).connection?.stage).toBe("error"));
+    service.command(b, { action: "request" });
+    await vi.waitFor(() => expect(service.view(b).connection?.stage).toBe("confirm"));
+    expect(service.view(b).setupRecipient).toEqual(recipient);
+    service.command(b, { action: "cancel" });
+    expect(service.view(b).connection).toBeUndefined();
+    expect(service.view(b).bots[0]).toMatchObject({ authorizedBy: "Guest", status: "available" });
+    expect(release).not.toHaveBeenCalled();
+  });
+  it("J37 adds a web bot alongside a desktop grant and never retires the local profile", async () => {
+    service.command(a, { action: "request", recipient: { kind: "joi" } });
+    await vi.waitFor(() => expect(service.view(a).bots).toHaveLength(2));
+    expect(bots.managedProfiles()).toEqual(["remote"]);
+    expect(bots.accounts()[0]?.profiles).toEqual(["writer"]);
+    service.command(a, { action: "disconnect" });
+    expect(release.mock.calls).toEqual([["remote"]]);
+  });
+  it("J37/J40 different people may add distinct apps, but cannot take over an existing bot", async () => {
     service.command(b, { action: "request" });
     expect(service.view(b).connection?.stage).toBe("app");
     expect(service.view(a).connection).toBeUndefined();
@@ -189,7 +392,7 @@ describe("J37–J40 Feishu deliveries", () => {
     authorize.mockResolvedValueOnce({ identity: "Guest", principal: "union_A", bot: await inspect("second") });
     service.command(b, { action: "request" });
     await vi.waitFor(() => expect(service.view(b).bots).toHaveLength(2));
-    authorize.mockResolvedValueOnce({ identity: "Guest", principal: "union_B", bot: await inspect("third") });
+    authorize.mockResolvedValueOnce({ identity: "Guest", principal: "union_B", bot: await inspect("remote") });
     service.command(b, { action: "request" });
     await vi.waitFor(() => expect(service.view(b).connection?.stage).toBe("error"));
     expect(service.view(b).bots[0]?.recipient).toEqual({ kind: "joi" });
@@ -305,6 +508,23 @@ describe("J37–J40 Feishu deliveries", () => {
     await receive({ ...group, message_id: "om_next" });
     expect(letters.recent(a)).toHaveLength(2);
   });
+  it("J39 opens a reply that is ready before acknowledgment and keeps it open on retry", async () => {
+    const connection = events.get("writer");
+    if (!connection) throw Error("No connection");
+    await connection.receive(dm);
+    const id = letters.recent(a)[0]?.id ?? "";
+    new SqliteMailbox(fixture.database).answer(id, "**Ready**", fixture.clock.now().toISOString());
+    deliver.mockRejectedValueOnce(new Error("offline"));
+    await service.tick();
+    fixture.clock.advance(15001);
+    await service.tick();
+    expect(deliver).toHaveBeenCalledTimes(2);
+    for (const [attempt] of deliver.mock.calls) {
+      expect(attempt).toMatchObject({ origin: "om_source", state: "replied", expanded: true, reply: "**Ready**" });
+      expect(attempt.nonce).toBe(deliver.mock.calls[0]?.[0].nonce);
+    }
+    expect(letters.recent(a)).toHaveLength(1);
+  });
   it("J39 replies in the original chat and updates the original card, without accepting another request", async () => {
     await receive(dm);
     const initial = deliver.mock.calls[0]?.[0];
@@ -313,22 +533,36 @@ describe("J37–J40 Feishu deliveries", () => {
     const id = letters.recent(a)[0]?.id ?? "";
     new SqliteMailbox(fixture.database).answer(id, "Public result", fixture.clock.now().toISOString());
     await service.tick();
-    expect(deliver.mock.calls[1]?.[0]).toMatchObject({ cardId: "om_card", state: "replied", expanded: false });
-    const click = {
+    expect(deliver.mock.calls[1]?.[0]).toMatchObject({ cardId: "om_card", state: "replied", expanded: true });
+    const click = (action: string, event: string, page?: number) => ({
       type: "card.action.trigger",
       operator_id: "ou_author",
       chat_id: "oc_chat",
       message_id: "om_card",
-      action_value: JSON.stringify({ action: "show", nonce: initial.nonce }),
-      event_id: "evt_1",
-    };
-    await receive({ ...click, operator_id: "ou_bystander" });
-    await receive({ ...click, chat_id: "oc_unrelated" });
-    expect(deliver).toHaveBeenCalledTimes(2);
-    await receive(click);
-    await receive(click);
+      action_value: JSON.stringify({ action, nonce: initial.nonce, page }),
+      event_id: event,
+    });
+    await receive(click("refresh", "evt_0"));
+    expect(deliver.mock.calls.at(-1)?.[0]).toMatchObject({ cardId: "om_card", expanded: true });
+    const hide = click("hide", "evt_1");
+    await receive({ ...hide, operator_id: "ou_bystander" });
+    await receive({ ...hide, chat_id: "oc_unrelated" });
     expect(deliver).toHaveBeenCalledTimes(3);
-    expect(deliver.mock.calls[2]?.[0]).toMatchObject({ cardId: "om_card", expanded: true, reply: "Public result" });
+    await receive(hide);
+    await receive(hide);
+    expect(deliver).toHaveBeenCalledTimes(4);
+    expect(deliver.mock.calls.at(-1)?.[0]).toMatchObject({ cardId: "om_card", expanded: false });
+    service.stop();
+    service = new FeishuService(bots, transport, fixture.clock);
+    await service.tick();
+    expect(deliver).toHaveBeenCalledTimes(4);
+    await receive(click("refresh", "evt_2"));
+    expect(deliver.mock.calls.at(-1)?.[0]).toMatchObject({ expanded: false });
+    await receive(click("show", "evt_3"));
+    expect(deliver.mock.calls.at(-1)?.[0]).toMatchObject({ expanded: true, page: 0, reply: "Public result" });
+    await receive(click("page", "evt_4", 1));
+    await receive(click("refresh", "evt_5"));
+    expect(deliver.mock.calls.at(-1)?.[0]).toMatchObject({ cardId: "om_card", expanded: true, page: 1 });
     expect(letters.recent(a)).toHaveLength(1);
   });
   it("J39 records the sending attempt before I/O and recovers the original binding after an interruption", async () => {

@@ -190,8 +190,12 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
     const callbacks = new LetterCallbacks(letterOutbox, new HttpLetterCallback(), clock);
     const feishu = new FeishuService(
       botStore,
-      new LarkLetters(larkProcess(path.join(userDataDirectory, "letter-feishu"),
-        fields => emitRuntimeDiagnostic(runtimeDiagnostics, "joi.feishu.failure", fields))),
+      new LarkLetters(
+        larkProcess(path.join(userDataDirectory, "letter-feishu"), (fields) =>
+          emitRuntimeDiagnostic(runtimeDiagnostics, "joi.feishu.failure", fields),
+        ),
+        (app, profile) => botStore.profileUse(app, profile),
+      ),
       clock,
     );
     const letters = new LetterService(writers, clock, key => {

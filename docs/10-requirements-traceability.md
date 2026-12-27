@@ -264,7 +264,7 @@ AC-67 搭档证据传递补充（2026-09-07）：`sqlite-partner-dispatch-instan
 | J33、J35 | 网页与桌面独立鉴权，同一密钥并发查信，草稿恢复、退出清空、最近一百封与旧回执，签发和撤销 | [界面](../tests/renderer/remote-letters.test.tsx) · [增量更新](../tests/renderer/letter-client.test.ts) · [Electron](../tests/e2e/desktop-mail.spec.ts) |
 | J34 | 原收件人署名，同一封信只派发一次，Joi 直接回答或整理承办群的结论，外部请求独立派发，沿用承办群历史、工具和审批，失败后不重投任务 | [收件与派发](../tests/integration/remote-letters.test.ts) · [模型工具](../tests/unit/pi-desktop-chat.test.ts) · [上下文](../tests/unit/joi-system-prompt.test.ts) |
 | J36 | HTTP 幂等、跨密钥拒绝、单封心跳和终态、签名回调和重试 | [HTTP](../tests/contract/letters-http.test.ts) · [回调](../tests/integration/letter-callback.test.ts) |
-| J37–J40 | 网页自助授权与逐应用隔离、单聊和群内提及、原卡更新、断开重连、改绑与重放 | [飞书收发](../tests/integration/feishu-letters.test.ts) · [CLI 适配](../tests/unit/lark-letters.test.ts) · [进程隔离](../tests/unit/feishu-process.test.ts) · [网页授权](../tests/renderer/remote-letters.test.tsx) |
+| J37–J40 | 按密钥隔离、收件人唯一绑定、逐机器人授权、单聊和群内提及、原卡更新、断开重连、改绑与重放 | [绑定迁移](../tests/integration/joi-orchestration-migration.test.ts)、[飞书收发](../tests/integration/feishu-letters.test.ts) · [CLI 适配](../tests/unit/lark-letters.test.ts) · [进程隔离](../tests/unit/feishu-process.test.ts) · [网页授权](../tests/renderer/remote-letters.test.tsx) |
 
 ## AC-63 Routine
 

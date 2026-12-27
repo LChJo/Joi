@@ -355,15 +355,34 @@ export const LETTER_ROUTES: PublicRouteDefinition[] = [
     const { action } = input;
     const app = feishu(ctx);
     if (!api.store.active(key)) throw new HttpError("letter_key_invalid", "Writing key inactive.", 401);
-    if (action === "request" || action === "replace" || action === "disconnect" || action === "cancel") {
+    if (action === "request") {
+      only(input, ["action", "recipient"]);
+      app.command(key, { action, ...(input.recipient !== undefined ? { recipient: recipient(input.recipient) } : {}) });
+    } else if (action === "replace" || action === "disconnect" || action === "cancel") {
       only(input, ["action"]);
       app.command(key, { action });
-    } else if (action === "unbind" || action === "retry") {
+    } else if (action === "retry") {
       only(input, ["action", "id"]);
       app.command(key, { action, id: stringField(input, "id") });
-    } else if (action === "bind") {
-      only(input, ["action", "id", "recipient"]);
-      app.command(key, { action, id: stringField(input, "id"), recipient: recipient(input.recipient) });
+    } else if (action === "bind" || action === "unbind" || action === "remove") {
+      only(input, ["action", "id", "expectedRecipient", ...(action === "bind" ? ["recipient", "replaceId"] : [])]);
+      const route = {
+        id: stringField(input, "id"),
+        ...(input.expectedRecipient !== undefined
+          ? { expectedRecipient: input.expectedRecipient === null ? null : recipient(input.expectedRecipient) }
+          : {}),
+      };
+      app.command(
+        key,
+        action === "bind"
+          ? {
+              ...route,
+              action,
+              recipient: recipient(input.recipient),
+              ...(input.replaceId !== undefined ? { replaceId: stringField(input, "replaceId") } : {}),
+            }
+          : { ...route, action },
+      );
     } else throw invalid();
     sendJson(ctx.response, 200, app.view(key));
   }),

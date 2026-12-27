@@ -86,6 +86,27 @@ describe("J38–J40 lark-cli binding", () => {
       { stage: "checking", check: "bot" },
     ]);
   });
+  it("J40 detaches a temporary profile without clearing the credentials of an app still in use", async () => {
+    const profile = "joi_web_" + "a".repeat(32);
+    const detach = vi.fn().mockResolvedValue(undefined);
+    interact.mockReset().mockResolvedValue(undefined);
+    const isolated = new LarkLetters({ run, listen, interact, detach }, (app) => (app === bot.app ? "app" : "unused"));
+    run.mockResolvedValueOnce([{ name: profile, appId: bot.app }]);
+    isolated.release(profile);
+    await vi.waitFor(() => expect(detach).toHaveBeenCalledWith(profile));
+    expect(interact).not.toHaveBeenCalled();
+    run.mockResolvedValueOnce([{ name: profile, appId: "cli_unused" }]);
+    isolated.release(profile);
+    await vi.waitFor(() => expect(interact.mock.calls[0]?.[0]).toEqual(["--profile", profile, "config", "remove"]));
+    const active = new LarkLetters({ run, listen, interact, detach }, () => "profile");
+    run.mockResolvedValueOnce([{ name: profile, appId: bot.app }]);
+    active.release(profile);
+    run.mockRejectedValueOnce(new Error("profile unavailable"));
+    isolated.release(profile);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(interact).toHaveBeenCalledOnce();
+    expect(detach).toHaveBeenCalledTimes(1);
+  });
   it("J37 preserves basic login if the CLI cannot initiate recommended scopes", async () => {
     const profile = "joi_web_" + "b".repeat(32);
     interact.mockReset().mockImplementation((args, _signal, line) => {
@@ -187,6 +208,9 @@ describe("J38–J40 lark-cli binding", () => {
         ],
       },
     });
+    run.mockResolvedValueOnce({
+      data: { app: { callback_info: { subscribed_callbacks: ["url.preview.get", "card.action.trigger"] } } },
+    });
     expect(await transport.check(bot)).toMatchObject({
       published: true,
       direct: true,
@@ -194,11 +218,51 @@ describe("J38–J40 lark-cli binding", () => {
       send: false,
       cards: false,
       messages: true,
-      cardEvent: false,
+      cardEvent: true,
     });
     expect(run.mock.calls[0]?.[0]).toContain("/open-apis/application/v6/applications/cli_one/app_versions");
+    expect(run.mock.calls[1]?.[0]).toEqual([
+      "--profile",
+      bot.profile,
+      "api",
+      "GET",
+      "/open-apis/application/v6/applications/cli_one",
+      "--params",
+      JSON.stringify({ lang: "zh_cn" }),
+      "--as",
+      "bot",
+    ]);
     run.mockRejectedValueOnce(new Error("metadata unavailable"));
     expect(await transport.check(bot)).toEqual({});
+  });
+  it("J37 only marks card callbacks missing when the app reports a list without them", async () => {
+    const live = { items: [{ status: 1, publish_time: "1", event_infos: [{ event_type: "card.action.trigger" }] }] };
+    for (const subscribed_callbacks of [[], ["url.preview.get"]]) {
+      run.mockResolvedValueOnce(live).mockResolvedValueOnce({ app: { callback_info: { subscribed_callbacks } } });
+      expect(await transport.check(bot)).toEqual({ published: true, messages: false, cardEvent: false });
+    }
+    for (const response of [
+      { app: {} },
+      { app: { callback_info: { subscribed_callbacks: null } } },
+      { app: { callback_info: { subscribed_callbacks: [{}] } } },
+      { code: 999 },
+    ]) {
+      run.mockResolvedValueOnce(live).mockResolvedValueOnce(response);
+      expect(await transport.check(bot)).toEqual({ published: true, messages: false });
+    }
+  });
+  it("J37 keeps the verified half of a partial Feishu check without assuming other permissions", async () => {
+    const live = { items: [{ status: 1, publish_time: "1", event_infos: [{ event_type: "im.message.receive_v1" }] }] };
+    run.mockResolvedValueOnce(live).mockRejectedValueOnce(new Error("metadata unavailable"));
+    expect(await transport.check(bot)).toEqual({ published: true, messages: true });
+    run.mockRejectedValueOnce(new Error("metadata unavailable")).mockResolvedValueOnce({
+      app: { callback_info: { subscribed_callbacks: ["card.action.trigger"] } },
+    });
+    expect(await transport.check(bot)).toEqual({ cardEvent: true });
+  });
+  it("J37 distinguishes rejected app authentication from unknown bot permissions", async () => {
+    run.mockRejectedValueOnce(new Error("lark_app_auth_failed"));
+    expect(await transport.check(bot)).toEqual({ authFailed: true });
   });
   it("J39 retries only the failed card listener and ignores stale callbacks", async () => {
     const status = vi.fn(),
@@ -282,6 +346,131 @@ describe("J38–J40 lark-cli binding", () => {
       expect(payload.content).toContain(item.nonce);
       expect(payload.content).toContain(expanded ? "收起回信" : "查看回信");
       expect(payload.content.includes(result.reply)).toBe(expanded);
+    }
+  });
+  it("J39 sends native Markdown on a direct reply and updates it in place without exposing a collapsed body", async () => {
+    const signal = new AbortController().signal;
+    const reply = [
+      "## 处理结果",
+      "",
+      "**已修复** • [详情](https://example.org/issue/27)",
+      "",
+      "- `a < b`",
+      "- 复测通过",
+      "",
+      "> 可以发布",
+      "",
+      "| 项目 | 状态 |",
+      "| --- | --- |",
+      "| 登录 | 完成 |",
+      "",
+      "```ts",
+      "const a = 1;",
+      "```",
+    ].join("\n");
+    const answer = { ...letter, state: "replied" as const, reply, expanded: true };
+    const cardId = await transport.deliver(answer, signal);
+    expect(lastMessage().args).toContain("/open-apis/im/v1/messages/om_1/reply");
+    const rendered = {
+      schema: "2.0",
+      body: {
+        elements: [
+          { tag: "markdown", content: reply },
+          { tag: "button", type: "default", text: { content: "收起回信" } },
+        ],
+      },
+    };
+    expect(lastMessage().content).toMatchObject(rendered);
+    await transport.deliver({ ...answer, cardId, expanded: false }, signal);
+    expect(lastMessage().content).toMatchObject({
+      body: { elements: [{ tag: "button", text: { content: "查看回信" } }] },
+    });
+    await transport.deliver({ ...answer, cardId }, signal);
+    expect(lastMessage().args).toContain("PATCH");
+    expect(lastMessage().content).toMatchObject(rendered);
+    await transport.deliver({ ...answer, textOnly: true }, signal);
+    expect(lastMessage().content).toEqual({ text: reply });
+  });
+  it("J39 treats Feishu mention markup as text while preserving Markdown and comparisons", async () => {
+    const reply = "**示例** <at id=all></at> 和 <AT email='someone@example.org'></AT>，x < y > z";
+    await transport.deliver({ ...letter, state: "replied", reply, expanded: true }, new AbortController().signal);
+    const raw = lastMessage().payload.content;
+    expect(raw).not.toMatch(/<\/?at\b/iu);
+    expect(raw).toContain("id=all");
+    expect(raw).toContain("**示例**");
+    expect(raw).toContain("x < y > z");
+  });
+  it("J39 keeps empty lines in long code blocks and accounts for JSON escaping when paging a single line", async () => {
+    const signal = new AbortController().signal;
+    const source = '\n\nconst note = "ok";\n' + '例子🙂\\"'.repeat(3600);
+    const answer = { ...letter, cardId: "om_card", state: "replied" as const, expanded: true };
+    await transport.deliver({ ...answer, reply: "```js\n" + source + "\n```" }, signal);
+    expect(lastMessage().payload.content).toContain("```js\\n\\n\\nconst note");
+    const reply = '🙂中\\"'.repeat(8000);
+    const chunks: string[] = [];
+    for (let page = 0; page < 6; page++) {
+      await transport.deliver({ ...answer, reply, page }, signal);
+      const { payload, content } = lastMessage();
+      expect(Buffer.byteLength(payload.content)).toBeLessThanOrEqual(30000);
+      const body = (content as { body: { elements: [{ content: string }] } }).body;
+      chunks.push(body.elements[0].content);
+      if (!payload.content.includes("下一页")) break;
+    }
+    expect(chunks.join("") === reply).toBe(true);
+  });
+  it("J39 keeps additional tables readable after Feishu's fourth table per Markdown component", async () => {
+    const signal = new AbortController().signal;
+    const reply = Array.from(
+      { length: 5 },
+      (_, i) => "编号 | 项目\n:--- | ---:\n" + String(i + 1) + " | 第" + String(i + 1) + "组",
+    ).join("\n\n");
+    const answer = { ...letter, cardId: "om_card", state: "replied" as const, expanded: true, reply };
+    await transport.deliver(answer, signal);
+    expect(lastMessage().payload.content).toContain("第4组");
+    expect(lastMessage().payload.content).not.toContain("第5组");
+    expect(lastMessage().payload.content).toContain("下一页");
+    await transport.deliver({ ...answer, page: 1 }, signal);
+    expect(lastMessage().payload.content).toContain("第5组");
+    expect(lastMessage().payload.content).toContain("上一页");
+  });
+  it("J39 preserves fenced code and table headers across original-card pages within the JSON limit", async () => {
+    const signal = new AbortController().signal;
+    const start = "```typescript\n";
+    const header = "| 值 | 含义 |\n| --- | --- |\n";
+    for (const [prefix, line, suffix] of [
+      [start, 'const answer = "中文🙂\\\\";\n', "```"],
+      [header, "| 42 | 结果🙂 |\n", ""],
+    ] as const) {
+      const rows = line.repeat(3000);
+      const answer = {
+        ...letter,
+        cardId: "om_card",
+        state: "replied" as const,
+        expanded: true,
+        reply: prefix + rows + suffix,
+      };
+      const all: string[] = [];
+      for (let page = 0; page < 10; page++) {
+        await transport.deliver({ ...answer, page }, signal);
+        const { payload, content } = lastMessage();
+        expect(Buffer.byteLength(payload.content)).toBeLessThanOrEqual(30000);
+        const { body } = content as { body: { elements: { tag: string; content: string }[] } };
+        const first = body.elements[0];
+        expect(first?.tag).toBe("markdown");
+        const text = first?.content ?? "";
+        expect(text.startsWith(prefix)).toBe(true);
+        expect(text.trimEnd().endsWith(suffix)).toBe(true);
+        all.push(
+          text
+            .slice(prefix.length)
+            .trimEnd()
+            .slice(0, suffix ? -suffix.length : undefined)
+            .trimEnd(),
+        );
+        if (!payload.content.includes("下一页")) break;
+      }
+      expect(all.length).toBeGreaterThan(1);
+      expect(all.join("\n") === rows.trimEnd()).toBe(true);
     }
   });
   it("passes messages via stdin and uses a stable reply UUID and the original card for updates", async () => {

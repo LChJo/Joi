@@ -6,6 +6,7 @@ const letters = (() => {
   const $ = s => document.querySelector(s);
   const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  const answer = value => esc(value).replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>');
   const i = name => icons[name];
   const sheet = $('#sheet');
   const paper = $('#paper');
@@ -63,5 +64,5 @@ const letters = (() => {
     const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
   }
-  return { $, esc, i, sheet, paper, btn, head, dialog, toast, copy, review, keys, save, seed, digest, demo, store };
+  return { $, esc, answer, i, sheet, paper, btn, head, dialog, toast, copy, review, keys, save, seed, digest, demo, store };
 })();

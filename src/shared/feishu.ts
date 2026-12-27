@@ -2,6 +2,7 @@ import type { LetterRecipient } from "./letters.js";
 
 export type BotState = "available" | "connecting" | "ready" | "text" | "error";
 export interface FeishuCapabilities {
+  authFailed?: boolean;
   published?: boolean;
   direct?: boolean;
   group?: boolean;
@@ -13,6 +14,7 @@ export interface FeishuCapabilities {
 export interface FeishuGrant {
   id: string;
   name: string;
+  authorizedBy?: string;
   recipient?: LetterRecipient;
   status: BotState;
   checks?: FeishuCapabilities;
@@ -25,8 +27,10 @@ export type FeishuProgress =
   | { stage: "checking"; check?: FeishuCheck }
   | { stage: "app" | "user"; url: string };
 export interface FeishuAccount {
+  setupRecipient?: LetterRecipient;
   connection?:
     | FeishuProgress
+    | { stage: "confirm"; id: string }
     | {
         stage: "error";
         resume?: boolean;
@@ -43,9 +47,17 @@ export interface FeishuAdmin {
   unavailable?: boolean;
 }
 export type FeishuCommand =
-  | { action: "request" | "replace" | "cancel" | "disconnect" }
-  | { action: "bind"; id: string; recipient: LetterRecipient }
-  | { action: "unbind"; id: string }
+  | { action: "request"; recipient?: LetterRecipient }
+  | { action: "replace" | "cancel" | "disconnect" }
+  | { action: "remove"; id: string; expectedRecipient?: LetterRecipient | null }
+  | { action: "unbind"; id: string; expectedRecipient?: LetterRecipient | null }
+  | {
+      action: "bind";
+      id: string;
+      recipient: LetterRecipient;
+      expectedRecipient?: LetterRecipient | null;
+      replaceId?: string;
+    }
   | { action: "retry"; id: string };
 export interface FeishuApproval {
   keyId: string;

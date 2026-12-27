@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 155 records the authorizing account per Feishu bot and makes each recipient unique within its writing key. The latest binding wins for existing duplicates. Other bots retain their grants, and earlier mail and source message identifiers remain intact. See [J37](../../design/ui-redesign/remote-write.md#feishu).
+
 Migration 152 adds a nullable encrypted copy of each writing key for the desktop clipboard. A successful authentication can populate a missing copy without changing the mailbox identity. See [J35](../../design/ui-redesign/remote-write.md).
 
 Migration 151 clears outstanding desktop approval requests and stores a pseudonymous identity for web grants. Existing profiles, recipients and binding IDs remain intact. See [J37](../../design/ui-redesign/remote-write.md#feishu).

@@ -9913,6 +9913,16 @@
     "description": "letters.botFix",
     "placeholders": {}
   },
+  "lettersBotAuthError": "Bot app authentication failed",
+  "@lettersBotAuthError": {
+    "description": "letters.botAuthError",
+    "placeholders": {}
+  },
+  "lettersBotAuthHint": "Feishu rejected the app authentication method (20140). Check the app settings in Feishu, then recheck. Your binding is unchanged.",
+  "@lettersBotAuthHint": {
+    "description": "letters.botAuthHint",
+    "placeholders": {}
+  },
   "lettersBotUnknown": "Published settings could not be verified. Connected features remain available.",
   "@lettersBotUnknown": {
     "description": "letters.botUnknown",
@@ -9923,7 +9933,7 @@
     "description": "letters.botPublish",
     "placeholders": {}
   },
-  "lettersBotGuide": "Enable missing app permissions and configure persistent events and callbacks. Publish, then recheck.",
+  "lettersBotGuide": "Enable only the items marked Missing in Feishu. Message events and card callbacks have separate settings. Recheck when the changes take effect.",
   "@lettersBotGuide": {
     "description": "letters.botGuide",
     "placeholders": {}
@@ -10296,39 +10306,213 @@
     "description": "letters.bind",
     "placeholders": {}
   },
-  "lettersConnect": "Connect Feishu",
-  "@lettersConnect": {
-    "description": "letters.connect",
+  "lettersRouteRecipient": "Recipient",
+  "@lettersRouteRecipient": {
+    "description": "letters.routeRecipient",
     "placeholders": {}
   },
-  "lettersChange": "Change account",
-  "@lettersChange": {
-    "description": "letters.change",
+  "lettersRouteStatus": "Status",
+  "@lettersRouteStatus": {
+    "description": "letters.routeStatus",
     "placeholders": {}
   },
-  "lettersDisconnect": "Disconnect",
-  "@lettersDisconnect": {
-    "description": "letters.disconnect",
+  "lettersRouteAuthFailed": "Auth failed",
+  "@lettersRouteAuthFailed": {
+    "description": "letters.routeAuthFailed",
     "placeholders": {}
   },
-  "lettersDisconnectWarning": "All bots will stop receiving and delivering. Accepted letters remain available on the web.",
-  "@lettersDisconnectWarning": {
-    "description": "letters.disconnectWarning",
+  "lettersRouteOffline": "Offline",
+  "@lettersRouteOffline": {
+    "description": "letters.routeOffline",
     "placeholders": {}
+  },
+  "lettersRouteText": "Text only",
+  "@lettersRouteText": {
+    "description": "letters.routeText",
+    "placeholders": {}
+  },
+  "lettersRouteSearch": "Find a recipient or bot",
+  "@lettersRouteSearch": {
+    "description": "letters.routeSearch",
+    "placeholders": {}
+  },
+  "lettersRouteEmpty": "No matching recipients or bots",
+  "@lettersRouteEmpty": {
+    "description": "letters.routeEmpty",
+    "placeholders": {}
+  },
+  "lettersRouteBind": "Bind a bot to {name}",
+  "@lettersRouteBind": {
+    "description": "letters.routeBind",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lettersRouteSwap": "Change the bot for {name}",
+  "@lettersRouteSwap": {
+    "description": "letters.routeSwap",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lettersRouteSwitch": "Change",
+  "@lettersRouteSwitch": {
+    "description": "letters.routeSwitch",
+    "placeholders": {}
+  },
+  "lettersRouteHint": "Message a bot directly or mention it in a group to write to its recipient.",
+  "@lettersRouteHint": {
+    "description": "letters.routeHint",
+    "placeholders": {}
+  },
+  "lettersRouteRule": "Each recipient can have one bot for this writing key.",
+  "@lettersRouteRule": {
+    "description": "letters.routeRule",
+    "placeholders": {}
+  },
+  "lettersRouteUnused": "Unbound",
+  "@lettersRouteUnused": {
+    "description": "letters.routeUnused",
+    "placeholders": {}
+  },
+  "lettersRouteOwner": "Authorized by",
+  "@lettersRouteOwner": {
+    "description": "letters.routeOwner",
+    "placeholders": {}
+  },
+  "lettersAuthorizeBot": "Authorize a new bot",
+  "@lettersAuthorizeBot": {
+    "description": "letters.authorizeBot",
+    "placeholders": {}
+  },
+  "lettersAuthorizeInfo": "You can use different Feishu accounts for different bots. Delivery starts after you confirm.",
+  "@lettersAuthorizeInfo": {
+    "description": "letters.authorizeInfo",
+    "placeholders": {}
+  },
+  "lettersRouteChoose": "Choose an authorized bot",
+  "@lettersRouteChoose": {
+    "description": "letters.routeChoose",
+    "placeholders": {}
+  },
+  "lettersRouteCurrent": "Current bot",
+  "@lettersRouteCurrent": {
+    "description": "letters.routeCurrent",
+    "placeholders": {}
+  },
+  "lettersRouteChange": "Change bot",
+  "@lettersRouteChange": {
+    "description": "letters.routeChange",
+    "placeholders": {}
+  },
+  "lettersConfirmChange": "Confirm change",
+  "@lettersConfirmChange": {
+    "description": "letters.confirmChange",
+    "placeholders": {}
+  },
+  "lettersRouteReplaceNotice": "Once confirmed, the previous bot will stop receiving and replying. It stays authorized for reuse.",
+  "@lettersRouteReplaceNotice": {
+    "description": "letters.routeReplaceNotice",
+    "placeholders": {}
+  },
+  "lettersRouteAlready": "This bot is already bound to {name}. Its binding is unchanged.",
+  "@lettersRouteAlready": {
+    "description": "letters.routeAlready",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lettersRouteManage": "Manage access",
+  "@lettersRouteManage": {
+    "description": "letters.routeManage",
+    "placeholders": {}
+  },
+  "lettersRouteManageHint": "Each bot has its own authorization. Removing one leaves the others connected.",
+  "@lettersRouteManageHint": {
+    "description": "letters.routeManageHint",
+    "placeholders": {}
+  },
+  "lettersRouteRemove": "Remove access",
+  "@lettersRouteRemove": {
+    "description": "letters.routeRemove",
+    "placeholders": {}
+  },
+  "lettersRouteRemoveLabel": "Remove access for {name}",
+  "@lettersRouteRemoveLabel": {
+    "description": "letters.routeRemoveLabel",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lettersRouteRemoveWarning": "This bot will stop receiving and replying. Your letters remain available. You’ll need to authorize it again to use it.",
+  "@lettersRouteRemoveWarning": {
+    "description": "letters.routeRemoveWarning",
+    "placeholders": {}
+  },
+  "lettersRouteStale": "This binding has changed. Refresh and choose again.",
+  "@lettersRouteStale": {
+    "description": "letters.routeStale",
+    "placeholders": {}
+  },
+  "lettersRouteReturn": "Back",
+  "@lettersRouteReturn": {
+    "description": "letters.routeReturn",
+    "placeholders": {}
+  },
+  "lettersRouteRetry": "Try authorization again",
+  "@lettersRouteRetry": {
+    "description": "letters.routeRetry",
+    "placeholders": {}
+  },
+  "lettersRouteLater": "Bind later",
+  "@lettersRouteLater": {
+    "description": "letters.routeLater",
+    "placeholders": {}
+  },
+  "lettersRouteUnavailable": "This recipient is unavailable. Return to the list and choose another recipient.",
+  "@lettersRouteUnavailable": {
+    "description": "letters.routeUnavailable",
+    "placeholders": {}
+  },
+  "lettersRouteInUse": "Already has a bot",
+  "@lettersRouteInUse": {
+    "description": "letters.routeInUse",
+    "placeholders": {}
+  },
+  "lettersRouteBusy": "Authorizing a bot for {name}",
+  "@lettersRouteBusy": {
+    "description": "letters.routeBusy",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lettersRouteKeep": "Existing bindings remain active",
+  "@lettersRouteKeep": {
+    "description": "letters.routeKeep",
+    "placeholders": {}
+  },
+  "lettersRouteAvailable": "{count} available",
+  "@lettersRouteAvailable": {
+    "description": "letters.routeAvailable",
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
   },
   "lettersPending": "Preparing the Feishu link…",
   "@lettersPending": {
     "description": "letters.pending",
-    "placeholders": {}
-  },
-  "lettersNoIdentity": "No Feishu account linked",
-  "@lettersNoIdentity": {
-    "description": "letters.noIdentity",
-    "placeholders": {}
-  },
-  "lettersAuthHint": "Set up a bot in Feishu, authorize your account, then choose Joi or a group to receive mail.",
-  "@lettersAuthHint": {
-    "description": "letters.authHint",
     "placeholders": {}
   },
   "lettersCancelRequest": "Cancel setup",
@@ -10341,19 +10525,9 @@
     "description": "letters.refresh",
     "placeholders": {}
   },
-  "lettersBots": "Bots",
-  "@lettersBots": {
-    "description": "letters.bots",
-    "placeholders": {}
-  },
   "lettersAddBot": "Link bot",
   "@lettersAddBot": {
     "description": "letters.addBot",
-    "placeholders": {}
-  },
-  "lettersNoBot": "No bots linked yet",
-  "@lettersNoBot": {
-    "description": "letters.noBot",
     "placeholders": {}
   },
   "lettersBot": "Feishu bot",
@@ -10391,11 +10565,6 @@
     "description": "letters.confirm",
     "placeholders": {}
   },
-  "lettersBotHint": "Message a bot directly or mention it in a Feishu group. Each message sends a new letter.",
-  "@lettersBotHint": {
-    "description": "letters.botHint",
-    "placeholders": {}
-  },
   "lettersEditHint": "Changing the recipient applies to future letters only.",
   "@lettersEditHint": {
     "description": "letters.editHint",
@@ -10416,7 +10585,7 @@
     "description": "letters.ready",
     "placeholders": {}
   },
-  "lettersText": "Text only. Check card permissions.",
+  "lettersText": "Card listener offline. Using text replies for now.",
   "@lettersText": {
     "description": "letters.text",
     "placeholders": {}
@@ -10466,7 +10635,7 @@
     "description": "letters.noUrl",
     "placeholders": {}
   },
-  "lettersKeyHint": "Each key has its own mail and Feishu settings. Connect Feishu and manage bots on the writing page. People sharing a key can see each other’s replies.",
+  "lettersKeyHint": "Each key has its own letters and bot bindings. People sharing the key can view replies and manage bots on the writing page.",
   "@lettersKeyHint": {
     "description": "letters.keyHint",
     "placeholders": {}
@@ -10690,12 +10859,12 @@
     "description": "letters.configured",
     "placeholders": {}
   },
-  "lettersSetupApp": "Step 1 · Create an app and enable its bot in Feishu. Return here to authorize your account.",
+  "lettersSetupApp": "Create an app in Feishu, enable its bot, then return here to authorize it.",
   "@lettersSetupApp": {
     "description": "letters.setupApp",
     "placeholders": {}
   },
-  "lettersSetupUser": "Step 2 · Use the same Feishu account. Review the recommended permissions requested by lark-cli before authorizing.",
+  "lettersSetupUser": "Authorize with the account used to set up this bot. Other bots stay connected.",
   "@lettersSetupUser": {
     "description": "letters.setupUser",
     "placeholders": {}
@@ -10713,16 +10882,6 @@
   "lettersVerifying": "Checking account and bot…",
   "@lettersVerifying": {
     "description": "letters.verifying",
-    "placeholders": {}
-  },
-  "lettersNewBot": "Add another Feishu bot",
-  "@lettersNewBot": {
-    "description": "letters.newBot",
-    "placeholders": {}
-  },
-  "lettersReplaceWarning": "Once authorized, the previous bots will stop receiving and replying. Cancelling or failing preserves the current setup.",
-  "@lettersReplaceWarning": {
-    "description": "letters.replaceWarning",
     "placeholders": {}
   },
   "lettersSetupUnavailable": "No authorization link available. Retry or check the service’s lark-cli installation and network.",
@@ -10760,9 +10919,14 @@
     "description": "letters.setupCheckError",
     "placeholders": {}
   },
-  "lettersSetupConflict": "Use the current account and an unassigned bot. Choose Change account to switch identities.",
+  "lettersSetupConflict": "A different account or writing key already uses this bot. Existing bindings are unchanged. Choose another bot.",
   "@lettersSetupConflict": {
     "description": "letters.setupConflict",
+    "placeholders": {}
+  },
+  "lettersEditBinding": "Edit binding",
+  "@lettersEditBinding": {
+    "description": "letters.editBinding",
     "placeholders": {}
   },
   "mailTitle": "Mailbox",
