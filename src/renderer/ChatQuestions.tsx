@@ -9,7 +9,8 @@ import type { ChatMessage } from "../shared/desktop-chat";
 import type { AnswerUserQuestionInput, UserQuestionDto, UserQuestionOption } from "../shared/user-questions";
 import type { JoiGoalCardDto } from "../shared/joi";
 import { Badge, Face, JoiArt } from "./ChatIdentity";
-import { visibleMessageText } from "./desktop-tasks";
+import { visibleMessageText, type DeskTask } from "./desktop-tasks";
+import { TaskWait } from "./TaskWait";
 import { CancelInputButton, ClarificationActions } from "./JoiHome";
 import { UserQuestionCard } from "./UserQuestionCard";
 import { t } from "./i18n";
@@ -65,8 +66,8 @@ function TurnTime({ live }: { live: LiveTurn }) {
   return <small aria-live="off">{t("desk.joiElapsed", { duration })} · {t("desk.joiLastUpdate", { time })}</small>;
 }
 
-export function JoiActivity({ activity, goalId }: { activity: Activity; goalId?: string | undefined }) {
-  const live = useLiveTurn(useDesk().progress, goalId);
+export function JoiActivity({ activity, goalId, task }: { activity: Activity; goalId?: string; task?: DeskTask }) {
+  const live = useLiveTurn(useDesk().progress, task?.live ? task.goal?.goalId : goalId);
   const [mood, key] = expressions[activity];
   const phase = live?.turn.phase;
   const tool = live?.turn.tool;
@@ -75,7 +76,7 @@ export function JoiActivity({ activity, goalId }: { activity: Activity; goalId?:
     <JoiTurn mood={phase === "FINALIZING" || phase === "TOOL" ? "reading" : phase ? "thinking" : mood}>
       <div className="bubble joi-activity" role="status">
         <span className="activity-label">
-          <span>{label}</span>
+          {!live && activity === "queued" && task?.goal ? <TaskWait goal={task.goal} /> : <span>{label}</span>}
           {live && <TurnTime key={`${live.turn.turnId}:${String(live.turn.phaseStartedAt)}`} live={live} />}
         </span>
         <span aria-hidden="true" className="activity-dots"><i /><i /><i /></span>

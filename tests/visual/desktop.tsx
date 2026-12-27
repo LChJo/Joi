@@ -182,6 +182,14 @@ function goal(group: ChatGroup, goalId: string, title: string, minutes: number, 
       hasFiles: !!documents[goalId],
       ...(contributions.length ? { contributions } : {}),
     });
+  } else if (scene === "requirements" && goalId === "issue") {
+    goals.push({
+      ...base, status: "ARRANGING", work: { active: 0, completed: 0, failed: 0, total: 0 },
+      lifecycle: {
+        version: 1, policyClass: "EXPLORING", detailedState: "RECONCILING", executionState: "SCHEDULED",
+        enteredAt: createdAt, observedAt: createdAt, nextCheckAt: time(minutes + 3), noProgressCount: 0, noProgressLimit: 3,
+      },
+    });
   } else if (ask) {
     goals.push({
       ...base,
@@ -257,7 +265,7 @@ function finished(role: StarterRole, title: string, result: string, layer = 0, m
   return { ...job(role, title, [], layer), status: "COMPLETED", result, createdAt: time(minutes), updatedAt: time(minutes + 1) };
 }
 const workByGoal: Record<string, ChatAssignment[]> = {
-  issue: jobs,
+  issue: scene === "requirements" ? [] : jobs,
   subscribe: [
     finished("rose", "梳理订阅亮点", "每周一个创作故事，附一份可直接试用的清单。", 0, 7),
     {

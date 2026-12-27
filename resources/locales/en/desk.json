@@ -35,6 +35,7 @@
   "recent": "Recently completed",
   "running": "In progress",
   "queued": "Queued",
+  "scheduled": "Awaiting check",
   "preparing": "Preparing",
   "wait": "Awaiting reply",
   "paused": "Paused",
@@ -151,7 +152,17 @@
   "retry": "Retry",
   "joiPreparing": "I’m getting this round ready",
   "joiAssigning": "I’m assigning the work",
-  "joiQueued": "This round is in the queue",
+  "joiQueued": "Waiting for dispatch",
+  "waitCheck": "Waiting for the next check",
+  "waitRetry": "Waiting to retry",
+  "waitAssignment": "Waiting to assign work",
+  "waitPartner": "Waiting for partners to start",
+  "waitInspection": "Waiting to check partner progress",
+  "waitReview": "Waiting to review the results",
+  "waitSummary": "Waiting to summarize the results",
+  "waitSettlement": "Waiting to finish this round",
+  "waitRecovery": "Waiting to resume work",
+  "waitReconciliation": "Waiting to check task status",
   "joiReviewing": "I’m checking the results",
   "joiSummarizing": "I’m putting the report together",
   "joiNext": "I’m planning the next step",
@@ -365,7 +376,7 @@
     }
   },
   "contextHint": "Project, scope and outcomes",
-  "workspaceHint": "Files, requirements, changes, Git and browser",
+  "workspaceHint": "Files, changes, Git and browser",
   "requirements": "Requirements",
   "overallTask": "Overall task",
   "noTaskRequirements": "Select a group task to see its requirements.",
@@ -604,6 +615,18 @@
   },
   "queuedCount": {
     "message": "{n} queued",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "scheduledCount": {
+    "message": "{n} awaiting a check",
+    "placeholders": {
+      "n": "number"
+    }
+  },
+  "retryCount": {
+    "message": "{n} waiting to retry",
     "placeholders": {
       "n": "number"
     }

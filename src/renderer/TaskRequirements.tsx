@@ -1,3 +1,4 @@
+import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useEffect, useId, useState } from "react";
 import type { GoalReplyHistoryEntry, JoiGoalDetailDto } from "../shared/joi";
 import { taskRequestText, visibleMessageText } from "./desktop-tasks";
@@ -38,8 +39,10 @@ function Requirement({ entry, onMove }: {
   );
 }
 
-export function WorkspaceRequirements({ revision, refresh }: { revision: number; refresh: () => void }) {
+export function TaskRequirements() {
   const { api, current, scoped, reload, available } = useDesk();
+  const [revision, setRevision] = useState(0);
+  const refresh = () => setRevision(value => value + 1);
   const goal = current?.goal;
   const goalId = goal?.goalId;
   const [detail, setDetail] = useState<JoiGoalDetailDto>();
@@ -60,7 +63,9 @@ export function WorkspaceRequirements({ revision, refresh }: { revision: number;
     return () => { active = false; };
   }, [api, goalId, historyKey, revision]);
 
-  if (!current || !goal) return <p className="chat-empty-note">{t(available.length ? "desk.noTaskRequirements" : "desk.taskEmpty")}</p>;
+  if (!current || !goal) return (
+    <div className="drawer-body"><p>{t(available.length ? "desk.noTaskRequirements" : "desk.taskEmpty")}</p></div>
+  );
   const original = visibleMessageText(taskRequestText(current, scoped?.task.original ?? ""));
   const history = detail?.replyHistory;
   // A confirmed move is permanent for that goal and sequence, even if an older snapshot arrives.
@@ -74,9 +79,14 @@ export function WorkspaceRequirements({ revision, refresh }: { revision: number;
   };
   const legacy = (text: string) => <li key={text}><p>{text}</p></li>;
   return (
-    <div className="workspace-requirements">
+    <div className="drawer-body task-requirements" aria-label={t("desk.requirements")}>
       <section>
-        <h3>{t("desk.overallTask")}</h3>
+        <div className="requirement-heading">
+          <h3>{t("desk.overallTask")}</h3>
+          <button type="button" className="requirement-refresh" aria-label={t("chat.refresh")} title={t("chat.refresh")} onClick={refresh}>
+            <ArrowClockwiseIcon aria-hidden />
+          </button>
+        </div>
         <p>{original || visibleMessageText(detail?.fullTitle) || goal.title || current.title}</p>
       </section>
       <section>

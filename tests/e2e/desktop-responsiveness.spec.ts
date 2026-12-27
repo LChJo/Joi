@@ -587,7 +587,7 @@ test("J07 J18 cached report files and scroll position return with the first fram
     await expect(files).toHaveCount(0);
     await expect(topics).toHaveCount(2);
     expect(await topics.first().evaluate(firstFrame)).toEqual({ count: items.length, top: position });
-    const allTasks = page.getByRole("button", { name: "全部任务", exact: true });
+    const allTasks = page.getByRole("button", { name: "任务", exact: true });
     const task = (name: string) => page.locator("#drawer .drawer-body button").filter({ hasText: name });
     await allTasks.click();
     await task("月度整理").click();

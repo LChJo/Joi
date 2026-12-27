@@ -779,7 +779,7 @@ function Timeline() {
   const activity = current && taskActivity(current, scoped?.task.assignments,
     data?.feed.thinking.find(item => item.goalId === current.goal?.goalId));
   if (!desk.turnError && activity) {
-    items.push({ key: "pending", at: "z", body: <JoiActivity activity={activity} goalId={current.live ? current.goal?.goalId : undefined} /> });
+    items.push({ key: "pending", at: "z", body: <JoiActivity activity={activity} task={current} /> });
   } else if (sending.has(scope) && !desk.turnError && !items.some(item => item.key.startsWith("thinking:"))) {
     items.push({ key: "sending", at: "z", body: <JoiActivity activity="processing" /> });
   }

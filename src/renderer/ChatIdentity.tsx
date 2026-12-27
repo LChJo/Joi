@@ -89,6 +89,8 @@ export function Badge({ state }: { state: ChatStatus }) {
     running: CircleNotchIcon,
     preparing: ClockCounterClockwiseIcon,
     queued: ClockCounterClockwiseIcon,
+    scheduled: ClockCounterClockwiseIcon,
+    waitRetry: ClockCounterClockwiseIcon,
     failed: WarningCircleIcon,
     unknown: QuestionIcon,
     gaps: WarningCircleIcon,

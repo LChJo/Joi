@@ -21,10 +21,12 @@ import { mention, useChatSend } from "./useChatSend";
 import { Badge, Blank, Face, GroupFace, JoiArt, Row } from "./ChatIdentity";
 import { Activity, GroupTools, TaskRow } from "./ChatNavigation";
 import { Discussion } from "./ChatSupplements";
-import { WorkspaceRequirements } from "./WorkspaceRequirements";
+import { TaskRequirements } from "./TaskRequirements";
+import { TaskWait } from "./TaskWait";
 import {
   activeSections,
   activeTask,
+  pendingTask,
   assignmentState,
   workTitlePreview,
   completedTask,
@@ -255,20 +257,8 @@ function Goal() {
           </details>
         ) : <p>{description}</p>)}
         {waits.length > 0 && <WorkspaceQueue waits={waits} jobs={recent} />}
-        {!waits.length && task.state === "queued" && !!goal?.work.waitingReasons?.length && (
-          <p>
-            {goal.work.waitingReasons
-              .map((reason) =>
-                t(
-                  reason === "CAPACITY"
-                    ? "home.waitingForExecutionCapacity"
-                    : reason === "WORKSPACE_READ"
-                      ? "home.waitingForWorkspaceReadAccess"
-                      : "home.waitingToWrite",
-                ),
-              )
-              .join(" · ")}
-          </p>
+        {goal && pendingTask(task) && (
+          <p className="task-wait"><TaskWait goal={goal} workspaceWaits={waits} inSummary /></p>
         )}
       </section>
       {recent.length > 0 && <Plan jobs={recent} />}
@@ -324,7 +314,7 @@ function AllTasks() {
     ],
   ] as const;
   return (
-    <div className="drawer-body" aria-label={t("desk.goals")}>
+    <div className="drawer-body" aria-label={t("desk.tasks")}>
       {lists.map(([title, items]) =>
         items.length ? (
           <section key={title}>
@@ -729,8 +719,6 @@ function Invite({ group }: { group: ChatGroup }) {
 function Workspace({ group }: { group: ChatGroup }) {
   const { api, refresh, onError, available, snapshot, current, openTask } = useDesk();
   const [busy, wait] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const refreshRequirements = () => setRevision(value => value + 1);
   const bind = async (rebuild: boolean) => {
     wait(true);
     try {
@@ -782,14 +770,7 @@ function Workspace({ group }: { group: ChatGroup }) {
           </>
         ) : (
           <ConversationWorkspace
-            drawer={{
-              directory,
-              artifacts,
-              requirements: {
-                content: <WorkspaceRequirements key={current?.key} revision={revision} refresh={refreshRequirements} />,
-                refresh: refreshRequirements,
-              },
-            }}
+            drawer={{ directory, artifacts }}
             key={group.workbenchId}
             api={api}
             conversation={
@@ -820,6 +801,8 @@ function Content() {
       return <MemberPane key={panel.assignment.workId} assignment={panel.assignment} conclusion={panel.type === "conclusion"} />;
     case "workspace":
       return <Workspace group={group} />;
+    case "requirements":
+      return <TaskRequirements />;
     case "info":
       return <GroupInfo group={group} />;
     case "context":

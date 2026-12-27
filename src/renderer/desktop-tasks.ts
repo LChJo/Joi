@@ -26,10 +26,12 @@ export type ChatStatus =
   | "stopped"
   | "failed"
   | "queued"
+  | "scheduled"
+  | "waitRetry"
   | "unknown"
   | "gaps"
   | "paused";
-export type GroupTool = "goal" | "goals" | "workspace" | "info";
+export type GroupTool = "goal" | "goals" | "workspace" | "info" | "requirements";
 export type DeskPage =
   | "connect"
   | "chat"
@@ -92,20 +94,35 @@ export function draftFileSize(files: Draft["files"]): number {
 }
 
 export const emptyDraft: Draft = { text: "", files: [] };
-const workingStates = ["running", "preparing", "queued"] as const;
-export const activeTask = (task: DeskTask) => workingStates.some((state) => state === task.state);
+const pendingStates = ["queued", "scheduled", "waitRetry"] as const;
+const workingStates = ["running", "preparing", ...pendingStates] as const;
+const isWorking = (status: ChatStatus) => workingStates.some(state => state === status);
+export const pendingTask = (task: DeskTask) => pendingStates.some(state => state === task.state);
+export const activeTask = (task: DeskTask) => isWorking(task.state);
 export function activeSections(tasks: DeskTask[]) {
   return workingStates
     .map((state) => ({
       state,
       title: t(`desk.${state}`),
-      countLabel: ({ running: "desk.progress", preparing: "desk.preparingCount", queued: "desk.queuedCount" } as const)[state],
+      countLabel: ({
+        running: "desk.progress", preparing: "desk.preparingCount", queued: "desk.queuedCount", scheduled: "desk.scheduledCount",
+        waitRetry: "desk.retryCount",
+      } as const)[state],
       items: tasks.filter((task) => task.state === state),
     }))
     .filter((section) => section.items.length > 0);
 }
 export const completedTask = (task: DeskTask) => task.state === "done" || task.state === "gaps";
 export const hasQuestion = (task: DeskTask) => task.state === "wait";
+
+export function goalRetryAt({ lifecycle, recovery, updatedAt, work }: JoiGoalCardDto) {
+  if (work.waitingReasons?.length) return;
+  if (lifecycle && lifecycle.executionState !== "QUEUED" && lifecycle.executionState !== "SCHEDULED") return;
+  const retry = lifecycle ? lifecycle.nextActionAt : recovery?.phase === "WAITING_RETRY" ? recovery.retryAt : undefined;
+  // The host's observation and retry deadline share a clock even when the viewer's clock differs.
+  return retry && Date.parse(retry) > Date.parse(lifecycle?.observedAt ?? updatedAt) ? retry : undefined;
+}
+
 export function goalState(goal: JoiGoalCardDto): ChatStatus {
   if (goal.questions?.some((q) => q.status === "ACTIVE")) return "wait";
   if (goal.lifecycle?.policyClass === "PAUSED") return "paused";
@@ -121,9 +138,11 @@ export function goalState(goal: JoiGoalCardDto): ChatStatus {
     case "CANCELED":
       return "stopped";
     default:
-      if (goal.lifecycle?.executionState === "QUEUED" || goal.lifecycle?.executionState === "SCHEDULED") return "queued";
+      if (goalRetryAt(goal)) return "waitRetry";
+      if (goal.lifecycle?.executionState === "SCHEDULED") return "scheduled";
+      if (goal.lifecycle?.executionState === "QUEUED" || (!goal.lifecycle && goal.recovery)) return "queued";
       // A planned dependency counts as resourceWaiting even before a worker requests resources.
-      if (!goal.work.executing && goal.work.resourceWaiting && (goal.status === "RUNNING" || goal.work.waitingReasons?.length))
+      if (!goal.lifecycle && !goal.work.executing && goal.work.resourceWaiting && (goal.status === "RUNNING" || goal.work.waitingReasons?.length))
         return "queued";
       if (!goal.work.executing && (goal.status === "ARRANGING" || goal.status === "ARRANGED")) return "preparing";
       return "running";
@@ -244,8 +263,8 @@ export function taskList(data: DeskData, locale = currentLocale(), liveGoals?: R
     const info = meta.get(goal.goalId);
     const reports = results.get(goal.goalId) ?? [];
     const durable = goalState(goal);
-    const live = liveGoals?.has(goal.goalId) && !goal.work.resourceWaiting &&
-      (durable === "running" || durable === "preparing" || durable === "queued");
+    const live = liveGoals?.has(goal.goalId) && isWorking(durable) &&
+      (!goal.work.resourceWaiting || goal.lifecycle?.executionState === "EXECUTING");
     const state = live ? "running" : durable;
     if (!reports.length && (state === "done" || state === "gaps") && goal.completionSummary) {
       reports.push({

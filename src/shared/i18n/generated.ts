@@ -452,6 +452,7 @@ export interface MessageParameters {
   "desk.recent": undefined;
   "desk.running": undefined;
   "desk.queued": undefined;
+  "desk.scheduled": undefined;
   "desk.preparing": undefined;
   "desk.wait": undefined;
   "desk.paused": undefined;
@@ -534,6 +535,16 @@ export interface MessageParameters {
   "desk.joiPreparing": undefined;
   "desk.joiAssigning": undefined;
   "desk.joiQueued": undefined;
+  "desk.waitCheck": undefined;
+  "desk.waitRetry": undefined;
+  "desk.waitAssignment": undefined;
+  "desk.waitPartner": undefined;
+  "desk.waitInspection": undefined;
+  "desk.waitReview": undefined;
+  "desk.waitSummary": undefined;
+  "desk.waitSettlement": undefined;
+  "desk.waitRecovery": undefined;
+  "desk.waitReconciliation": undefined;
   "desk.joiReviewing": undefined;
   "desk.joiSummarizing": undefined;
   "desk.joiNext": undefined;
@@ -804,6 +815,8 @@ export interface MessageParameters {
   "desk.dispatchMany": { "n": number; "name": string };
   "desk.preparingCount": { "n": number };
   "desk.queuedCount": { "n": number };
+  "desk.scheduledCount": { "n": number };
+  "desk.retryCount": { "n": number };
   "desk.handoff": undefined;
   "desk.handoffSource": { "name": string; "title": string };
   "desk.handoffSeparator": undefined;
@@ -3459,6 +3472,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.recent": "Recently completed",
     "desk.running": "In progress",
     "desk.queued": "Queued",
+    "desk.scheduled": "Awaiting check",
     "desk.preparing": "Preparing",
     "desk.wait": "Awaiting reply",
     "desk.paused": "Paused",
@@ -3540,7 +3554,17 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.retry": "Retry",
     "desk.joiPreparing": "I’m getting this round ready",
     "desk.joiAssigning": "I’m assigning the work",
-    "desk.joiQueued": "This round is in the queue",
+    "desk.joiQueued": "Waiting for dispatch",
+    "desk.waitCheck": "Waiting for the next check",
+    "desk.waitRetry": "Waiting to retry",
+    "desk.waitAssignment": "Waiting to assign work",
+    "desk.waitPartner": "Waiting for partners to start",
+    "desk.waitInspection": "Waiting to check partner progress",
+    "desk.waitReview": "Waiting to review the results",
+    "desk.waitSummary": "Waiting to summarize the results",
+    "desk.waitSettlement": "Waiting to finish this round",
+    "desk.waitRecovery": "Waiting to resume work",
+    "desk.waitReconciliation": "Waiting to check task status",
     "desk.joiReviewing": "I’m checking the results",
     "desk.joiSummarizing": "I’m putting the report together",
     "desk.joiNext": "I’m planning the next step",
@@ -3689,7 +3713,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.archiveGroup": "Joi suggests archiving a group",
     "desk.sendToMember": "Send to {name}",
     "desk.contextHint": "Project, scope and outcomes",
-    "desk.workspaceHint": "Files, requirements, changes, Git and browser",
+    "desk.workspaceHint": "Files, changes, Git and browser",
     "desk.requirements": "Requirements",
     "desk.overallTask": "Overall task",
     "desk.noTaskRequirements": "Select a group task to see its requirements.",
@@ -3811,6 +3835,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.dispatchMany": "I sent {n} separate tasks to {name}.",
     "desk.preparingCount": "{n} preparing",
     "desk.queuedCount": "{n} queued",
+    "desk.scheduledCount": "{n} awaiting a check",
+    "desk.retryCount": "{n} waiting to retry",
     "desk.handoff": "Handoff",
     "desk.handoffSource": "{name} delivered “{title}”",
     "desk.handoffSeparator": ", ",
@@ -6464,6 +6490,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.recent": "最近完成",
     "desk.running": "进行中",
     "desk.queued": "排队中",
+    "desk.scheduled": "待巡查",
     "desk.preparing": "准备中",
     "desk.wait": "等你回答",
     "desk.paused": "已暂停",
@@ -6545,7 +6572,17 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.retry": "重试",
     "desk.joiPreparing": "我在准备这一轮",
     "desk.joiAssigning": "我在安排分工",
-    "desk.joiQueued": "这轮正在排队",
+    "desk.joiQueued": "等待调度",
+    "desk.waitCheck": "等待下一次巡查",
+    "desk.waitRetry": "等待重试",
+    "desk.waitAssignment": "等待安排分工",
+    "desk.waitPartner": "等待伙伴开始工作",
+    "desk.waitInspection": "等待检查伙伴进展",
+    "desk.waitReview": "等待核对结果",
+    "desk.waitSummary": "等待汇总结果",
+    "desk.waitSettlement": "等待本轮收尾",
+    "desk.waitRecovery": "等待恢复执行",
+    "desk.waitReconciliation": "等待核查任务状态",
     "desk.joiReviewing": "我在核对结果",
     "desk.joiSummarizing": "我在整理结论",
     "desk.joiNext": "我在安排下一步",
@@ -6694,7 +6731,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.archiveGroup": "Joi 建议归档群聊",
     "desk.sendToMember": "发送给{name}",
     "desk.contextHint": "项目、工作范围、结果",
-    "desk.workspaceHint": "文件、需求、变更、Git、浏览器",
+    "desk.workspaceHint": "文件、变更、Git、浏览器",
     "desk.requirements": "需求",
     "desk.overallTask": "总任务",
     "desk.noTaskRequirements": "选择一项群聊任务后，即可查看需求。",
@@ -6816,6 +6853,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.dispatchMany": "我已把 {n} 项工作分别交给「{name}」。",
     "desk.preparingCount": "{n} 项准备中",
     "desk.queuedCount": "{n} 项排队中",
+    "desk.scheduledCount": "{n} 项待巡查",
+    "desk.retryCount": "{n} 项待重试",
     "desk.handoff": "分工更新",
     "desk.handoffSource": "{name}已交付「{title}」",
     "desk.handoffSeparator": "、",
@@ -9822,6 +9861,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "In progress": "status.inProgress",
   "进行中": "status.inProgress",
   "排队中": "home.queued",
+  "Awaiting check": "desk.scheduled",
+  "待巡查": "desk.scheduled",
   "Preparing": "desk.preparing",
   "准备中": "desk.preparing",
   "Awaiting reply": "desk.wait",
@@ -9935,8 +9976,28 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "我在准备这一轮": "desk.joiPreparing",
   "I’m assigning the work": "desk.joiAssigning",
   "我在安排分工": "desk.joiAssigning",
-  "This round is in the queue": "desk.joiQueued",
-  "这轮正在排队": "desk.joiQueued",
+  "Waiting for dispatch": "desk.joiQueued",
+  "等待调度": "home.joiProgressQueued",
+  "Waiting for the next check": "desk.waitCheck",
+  "等待下一次巡查": "desk.waitCheck",
+  "Waiting to retry": "home.synthesisRetryWaiting",
+  "等待重试": "desk.waitRetry",
+  "Waiting to assign work": "desk.waitAssignment",
+  "等待安排分工": "desk.waitAssignment",
+  "Waiting for partners to start": "desk.waitPartner",
+  "等待伙伴开始工作": "desk.waitPartner",
+  "Waiting to check partner progress": "desk.waitInspection",
+  "等待检查伙伴进展": "desk.waitInspection",
+  "Waiting to review the results": "desk.waitReview",
+  "等待核对结果": "desk.waitReview",
+  "Waiting to summarize the results": "desk.waitSummary",
+  "等待汇总结果": "desk.waitSummary",
+  "Waiting to finish this round": "desk.waitSettlement",
+  "等待本轮收尾": "desk.waitSettlement",
+  "Waiting to resume work": "desk.waitRecovery",
+  "等待恢复执行": "desk.waitRecovery",
+  "Waiting to check task status": "desk.waitReconciliation",
+  "等待核查任务状态": "desk.waitReconciliation",
   "I’m checking the results": "desk.joiReviewing",
   "我在核对结果": "desk.joiReviewing",
   "I’m putting the report together": "desk.joiSummarizing",
@@ -10192,8 +10253,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Joi 建议归档群聊": "desk.archiveGroup",
   "Project, scope and outcomes": "desk.contextHint",
   "项目、工作范围、结果": "desk.contextHint",
-  "Files, requirements, changes, Git and browser": "desk.workspaceHint",
-  "文件、需求、变更、Git、浏览器": "desk.workspaceHint",
+  "Files, changes, Git and browser": "desk.workspaceHint",
+  "文件、变更、Git、浏览器": "desk.workspaceHint",
   "Requirements": "desk.requirements",
   "需求": "desk.requirements",
   "Overall task": "desk.overallTask",
@@ -11889,7 +11950,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "JOI 工作进展": "home.joiProgressTitle",
   "Close progress window": "home.joiProgressClose",
   "关闭进展窗口": "home.joiProgressClose",
-  "等待调度": "home.joiProgressQueued",
   "Working": "home.joiProgressRunning",
   "正在处理": "home.joiProgressRunning",
   "Waiting for partners": "home.joiProgressPartners",
@@ -12014,7 +12074,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "文件加载失败，请重试。": "home.artifactPageFailed",
   "Files changed this round": "home.changedFiles",
   "本轮修改文件": "home.changedFiles",
-  "Waiting to retry": "home.synthesisRetryWaiting",
   "等待自动重试": "home.synthesisRetryWaiting",
   "Waiting to summarize": "home.synthesisQueued",
   "等待总结": "home.synthesisQueued",

@@ -376,7 +376,7 @@ describe("desktop shell prototype", () => {
     fireEvent.click(a);
     expect(await screen.findByText("初稿第二段")).toBeVisible();
     const tools = screen.getByRole("navigation", { name: "群工具" });
-    expect(within(tools).getAllByRole("button")).toHaveLength(4);
+    expect(within(tools).getAllByRole("button")).toHaveLength(5);
     type("note a");
     fireEvent.click(screen.getByRole("tab", { name: /订阅页文案/u }));
     expect(message()).toHaveValue("");

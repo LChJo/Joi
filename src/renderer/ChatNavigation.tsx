@@ -2,6 +2,7 @@ import {
   ArrowRightIcon,
   CaretDownIcon,
   ChatsCircleIcon,
+  ClipboardTextIcon,
   DotsThreeIcon,
   FolderOpenIcon,
   ListIcon,
@@ -215,21 +216,20 @@ export function RailFoot() {
 }
 const buttons = [
   ["goal", SidebarIcon, "desk.currentGoal"],
-  ["goals", StackIcon, "desk.goals"],
+  ["goals", StackIcon, "desk.tasks"],
   ["workspace", FolderOpenIcon, "desk.workspace"],
   ["info", UsersThreeIcon, "desk.info"],
+  ["requirements", ClipboardTextIcon, "desk.requirements"],
 ] as const;
 
 export function GroupTools() {
   const { panel, closePanel, setDrawer } = useDesk();
   const active: GroupTool =
-    panel.type === "goals"
-      ? "goals"
-      : panel.type === "workspace"
-        ? "workspace"
-        : ["context", "invite", "info", "evolution"].includes(panel.type)
-          ? "info"
-          : "goal";
+    panel.type === "goals" || panel.type === "workspace" || panel.type === "requirements"
+      ? panel.type
+      : ["context", "invite", "info", "evolution"].includes(panel.type)
+        ? "info"
+        : "goal";
   return (
     <nav className="group-tools" aria-label={t("desk.groupTools")}>
       {buttons.map(([key, Icon, label]) => (
@@ -242,7 +242,7 @@ export function GroupTools() {
           onClick={() => (key === panel.type ? closePanel() : setDrawer({ type: key }))}
         >
           <Icon aria-hidden />
-          <span>{t(`desk.${key}`)}</span>
+          <span>{t(key === "goal" ? "desk.goal" : label)}</span>
         </button>
       ))}
     </nav>
