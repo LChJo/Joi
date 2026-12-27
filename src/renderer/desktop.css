@@ -1748,6 +1748,79 @@ html:has(.desktop-ui) {
   .identity h2 {
     margin-top: 10px;
   }
+  .group-summary {
+    display: block;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .identity .edit-group {
+    margin-top: 12px;
+  }
+  #dialog:has(.group-editor) {
+    width: min(520px, calc(100vw - 32px));
+    overflow-y: auto;
+  }
+  .group-editor {
+    margin-bottom: 0;
+  }
+  .group-editor textarea {
+    line-height: 1.6;
+    min-height: 6em;
+  }
+  .group-editor .actions {
+    margin-top: 0;
+  }
+  .group-files {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 10px;
+    min-width: 0;
+  }
+  .group-files h3 {
+    margin: 0;
+    font-size: 14px;
+  }
+  .group-files small {
+    color: var(--sub);
+    line-height: 1.55;
+  }
+  .group-file-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .group-file-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--wash);
+    font-size: 13px;
+  }
+  .group-file-list svg {
+    color: var(--green);
+    font-size: 18px;
+    flex: none;
+  }
+  .group-file-list span {
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  .group-file-list button {
+    color: var(--green);
+    flex: none;
+    padding: 4px;
+  }
+  .group-file-list button:last-child {
+    color: var(--sub);
+  }
+  .group-file-list button:hover {
+    text-decoration: underline;
+  }
   .blank {
     margin: 25px 0;
   }

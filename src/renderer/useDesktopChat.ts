@@ -5,7 +5,7 @@ import { CHAT_CARD_PAGE } from "../shared/desktop-chat";
 import { createContext, useSyncExternalStore, useCallback, useContext, useEffect, useMemo, useRef, useLayoutEffect, useState } from "react";
 import type { StarterScene } from "../shared/starter-scenes";
 import type { ConversationDto } from "../shared/conversations";
-import type { ChatCommand, ChatGroup, ChatManagement, ChatMessage, ChatTaskDetail, DesktopChatDto, GroupDirectoryChoice } from "../shared/desktop-chat";
+import type { ChatCommand, ChatGroup, ChatManagement, ChatMessage, ChatTaskDetail, DesktopChatDto, GroupDirectoryChoice, GroupProfileChange } from "../shared/desktop-chat";
 import type { JoiAcceptedMessageDto, JoiGoalDetailDto, GoalInterjectionsPageDto, JoiRuntimeDto } from "../shared/joi";
 import { ApiError, type DigitalLifeApi } from "./api";
 import {
@@ -633,6 +633,7 @@ export async function manageChatTarget(
   target: Omit<PendingTarget, "trigger">,
   action: Exclude<ChatManagement["action"], "members">,
   name?: string,
+  profile?: GroupProfileChange,
 ) {
   const { api, refresh } = desk;
   const { group, task } = target;
@@ -648,6 +649,7 @@ export async function manageChatTarget(
       workbenchId: group.workbenchId,
       ...(task?.goal ? { goalId: task.goal.goalId } : {}),
       ...(name ? { name } : {}),
+      ...profile,
     });
   if ((action === "archive" || action === "delete") && desk.stillHere() && desk.group?.workbenchId === group.workbenchId) {
     if (!task) desk.home();

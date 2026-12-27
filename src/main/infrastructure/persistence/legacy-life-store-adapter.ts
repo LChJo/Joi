@@ -8,7 +8,8 @@ import { abbreviatePath } from "../../domain/text/path-abbreviation.js";
 import { DomainError } from "../../domain/errors.js";
 import { clarifyJoiInputInTransaction } from "./sqlite-joi-inbox-repository.js";
 
-import type { WorkbenchRepository, WorkbenchSummary, LegacyWorkbenchPolicyReader } from "../../application/ports/workbench-context.js";
+import type { LoadedWorkbench, WorkbenchRepository, WorkbenchSummary, LegacyWorkbenchPolicyReader } from "../../application/ports/workbench-context.js";
+import { groupFiles } from "./sqlite-chat-attachments.js";
 import { createWorkbench, type Workbench } from "../../domain/workbench/workbench.js";
 import { workbenchWorkspaceDisplayName } from "../../domain/workbench/workbench-naming.js";
 
@@ -27,8 +28,11 @@ const requiredText = (row: Row, key: string): string => {
 export class LegacyLifeStoreAdapter implements WorkbenchRepository, LegacyWorkbenchPolicyReader {
   constructor(private readonly database: TransactionalDatabase) {}
 
-  async getWorkbench(workbenchId: string): Promise<Workbench | null> {
-    return this.database.transaction((connection) => readWorkbench(connection, workbenchId));
+  async getWorkbench(workbenchId: string): Promise<LoadedWorkbench | null> {
+    return this.database.transaction((connection) => {
+      const workbench = readWorkbench(connection, workbenchId);
+      return workbench && { ...workbench, ...groupFiles(connection, workbenchId).get(workbenchId) };
+    });
   }
 
   async listSummaries(options?: { includeBindingPath?: boolean }): Promise<WorkbenchSummary[]> {

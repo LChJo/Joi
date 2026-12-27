@@ -1,6 +1,6 @@
 import type { Workbench } from "../../domain/workbench/workbench.js";
 import type { WorkAccessMode } from "../../domain/work/work.js";
-import type { WorkbenchBindingDto, WorkbenchDetailDto } from "../../../shared/joi.js";
+import type { JoiAttachmentDto, WorkbenchBindingDto, WorkbenchDetailDto } from "../../../shared/joi.js";
 import type { GoalEvidencePage } from "./goal-evidence.js";
 import type { WorkVerificationProjection } from "./work-results.js";
 
@@ -13,8 +13,10 @@ export interface WorkbenchSummary {
   bindingPath?: string;
 }
 
+export type LoadedWorkbench = Workbench & { profileAttachments?: JoiAttachmentDto[] };
+
 export interface WorkbenchCatalog {
-  getWorkbench(workbenchId: string): Promise<Workbench | null>;
+  getWorkbench(workbenchId: string): Promise<LoadedWorkbench | null>;
   listSummaries(options?: { includeBindingPath?: boolean }): Promise<WorkbenchSummary[]>;
 }
 

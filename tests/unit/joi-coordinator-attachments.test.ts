@@ -29,12 +29,12 @@ function capturedRuntime(mode: "lookup-then-outcome" | "outcome") {
   return { runtime, turns };
 }
 
-function coordinator(runtime: PrimaryReasoningRuntime, attachments?: Pick<JoiAttachmentPort, "read">, readerFails = false) {
+function coordinator(runtime: PrimaryReasoningRuntime, attachments?: Pick<JoiAttachmentPort, "read">, readerFails = false, group = workbench) {
   const completed: string[] = [];
   return {
     completed,
     subject: new JoiCoordinator({
-      workbenches: { getWorkbench: async () => workbench, listSummaries: async () => [] },
+      workbenches: { getWorkbench: async () => group, listSummaries: async () => [] },
       ...(attachments === undefined ? {} : { attachments }),
       clock: new TestClock(), ids: new TestIds(),
       router: { decide: async () => { throw new Error("pre-bound"); } }, runtime,
@@ -65,6 +65,20 @@ const reader = async (attachmentId: string) => {
 };
 
 describe("joi coordinator attachment delivery", () => {
+  it("J27 makes the current group's reference text available alongside task files", async () => {
+    const { runtime, turns } = capturedRuntime("outcome");
+    const group = { ...workbench, profileAttachments: [{
+      attachmentId: "group_guide", filename: "guide.txt", mimeType: "text/plain", size: 16, createdAt: workbench.createdAt,
+    }] };
+    const { subject } = coordinator(runtime, { read: async id => id === "group_guide"
+      ? { bytes: new TextEncoder().encode("group reference"), filename: "guide.txt", mimeType: "text/plain" }
+      : reader(id) }, false, group);
+    await subject.handle("input");
+    expect(turns[0]?.prompt).toContain("group reference");
+    expect(turns[0]?.attachmentIds).toEqual(["att_text", "att_image", "group_guide"]);
+    expect(turns[0]?.images).toHaveLength(1);
+  });
+
   it("inlines text attachments and forwards image parts plus scoped ids on the first turn", async () => {
     const { runtime, turns } = capturedRuntime("outcome");
     const { subject } = coordinator(runtime, { read: reader });

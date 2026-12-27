@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 157 links managed text attachments to a group in display order. Existing group descriptions remain in the workbench scope. See [J27](../../design/ui-redesign/spec.md).
+
 Migration 156 retains Feishu thread, quote and source ordering metadata for scoped follow-ups. Existing messages keep their arrival order. Older threaded messages lack a thread identifier and are excluded from inferred history. See [J38a](../../design/ui-redesign/remote-write.md).
 
 Migration 155 records the authorizing account per Feishu bot and makes each recipient unique within its writing key. The latest binding wins for existing duplicates. Other bots retain their grants, and earlier mail and source message identifiers remain intact. See [J37](../../design/ui-redesign/remote-write.md#feishu).

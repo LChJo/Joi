@@ -585,6 +585,15 @@ export interface MessageParameters {
   "desk.localGroup": undefined;
   "desk.localHint": undefined;
   "desk.groupName": undefined;
+  "desk.editGroup": undefined;
+  "desk.groupProfileHint": undefined;
+  "desk.groupFilesHint": undefined;
+  "desk.groupFileInvalid": undefined;
+  "desk.groupUploadFailed": undefined;
+  "desk.groupFileUpdate": undefined;
+  "desk.groupFileReplace": { "name": string };
+  "desk.groupFileDelete": { "name": string };
+  "desk.groupScopeLong": undefined;
   "desk.directory": undefined;
   "desk.moreGroups": undefined;
   "desk.clearDirectory": undefined;
@@ -3605,6 +3614,15 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.localGroup": "Create locally",
     "desk.localHint": "No available model. Enter a group name to create locally.",
     "desk.groupName": "Group name",
+    "desk.editGroup": "Edit group profile",
+    "desk.groupProfileHint": "What does this group do? What guidelines should it follow?",
+    "desk.groupFilesHint": "Add Markdown, TXT or other text files. The group saves a copy immediately.",
+    "desk.groupFileInvalid": "Choose a UTF-8 text file.",
+    "desk.groupUploadFailed": "Some files couldn’t be added. Select them again to retry.",
+    "desk.groupFileUpdate": "Update",
+    "desk.groupFileReplace": "Update {name}",
+    "desk.groupFileDelete": "Delete {name}",
+    "desk.groupScopeLong": "Group details must be at most 1,000 characters.",
     "desk.directory": "Project folder",
     "desk.moreGroups": "More preset groups",
     "desk.clearDirectory": "Remove working folder",
@@ -6623,6 +6641,15 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.localGroup": "本地建群",
     "desk.localHint": "暂无可用模型，直接输入群名即可。",
     "desk.groupName": "群名称",
+    "desk.editGroup": "编辑群资料",
+    "desk.groupProfileHint": "这个群负责什么？有哪些长期约定？",
+    "desk.groupFilesHint": "支持 Markdown、TXT 等文本文件。添加时保存副本，原文件可移走或删除。",
+    "desk.groupFileInvalid": "请选择 UTF-8 编码的文本文件。",
+    "desk.groupUploadFailed": "有文件未能添加，请重新选择。",
+    "desk.groupFileUpdate": "更新",
+    "desk.groupFileReplace": "更新 {name}",
+    "desk.groupFileDelete": "删除 {name}",
+    "desk.groupScopeLong": "群资料不能超过 1000 个字符。",
     "desk.directory": "工作目录",
     "desk.moreGroups": "更多预设群",
     "desk.clearDirectory": "移除工作目录",
@@ -10065,6 +10092,20 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "暂无可用模型，直接输入群名即可。": "desk.localHint",
   "Group name": "desk.groupName",
   "群名称": "desk.groupName",
+  "Edit group profile": "desk.editGroup",
+  "编辑群资料": "desk.editGroup",
+  "What does this group do? What guidelines should it follow?": "desk.groupProfileHint",
+  "这个群负责什么？有哪些长期约定？": "desk.groupProfileHint",
+  "Add Markdown, TXT or other text files. The group saves a copy immediately.": "desk.groupFilesHint",
+  "支持 Markdown、TXT 等文本文件。添加时保存副本，原文件可移走或删除。": "desk.groupFilesHint",
+  "Choose a UTF-8 text file.": "desk.groupFileInvalid",
+  "请选择 UTF-8 编码的文本文件。": "desk.groupFileInvalid",
+  "Some files couldn’t be added. Select them again to retry.": "desk.groupUploadFailed",
+  "有文件未能添加，请重新选择。": "desk.groupUploadFailed",
+  "Update": "desk.groupFileUpdate",
+  "更新": "desk.groupFileUpdate",
+  "Group details must be at most 1,000 characters.": "desk.groupScopeLong",
+  "群资料不能超过 1000 个字符。": "desk.groupScopeLong",
   "Project folder": "desk.directory",
   "工作目录": "desk.directory",
   "More preset groups": "desk.moreGroups",

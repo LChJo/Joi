@@ -20,7 +20,9 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
   const inbox = new JoiInboxService({ clock, ids, partners, repository: new SqliteJoiInboxRepository(database, clock) });
   const folder = join(fixture.root, "selected");
   const picker = vi.fn((): Promise<string | null> => Promise.resolve(folder));
+  const joiAttachments = new JoiAttachmentService({ database, clock, ids, rootDirectory: join(fixture.root, "artifacts") });
   const desktopChat = new DesktopChatService({
+    attachments: joiAttachments,
     resolveDirectory: resolveGroupDirectory,
     clock,
     ids,
@@ -36,7 +38,6 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
     await new Promise(resolve => setTimeout(resolve, 1050));
     return desktopChat.read();
   });
-  const joiAttachments = new JoiAttachmentService({ database, clock, ids, rootDirectory: join(fixture.root, "artifacts") });
   const listeners = await startRuntimeListeners({ handler: createApiHandler({
     ...fixture, desktopChat, joiAttachments, joiTurnProgress: progress,
     mailbox: new MailboxService({ clock, ids, inbox, store: new SqliteMailbox(database), planner: { plan: () => Promise.resolve([]) } }),
@@ -186,15 +187,30 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
     }
     database.transaction(db => db.prepare("UPDATE work_results SET is_late=0,is_authoritative=1 WHERE result_id='result:1'").run());
     invalidateDesktopChat.mockClear();
+    const uploadProfile = (bytes: string) => fetch(url + "/joi/attachments", {
+      method: "POST", headers, body: JSON.stringify({ purpose: "profile", filename: "group.md", mimeType: "text/markdown", bytes }),
+    });
+    expect((await uploadProfile("AA==")).status).toBe(400);
+    const stored = await uploadProfile(btoa("guide"));
+    expect(stored.status).toBe(201);
+    const profileFile = await stored.json() as { attachmentId: string };
     const changed = await fetch(url + "/desktop-chat", {
       method: "PATCH",
       headers,
-      body: JSON.stringify({ workbenchId, action: "rename", name: "News" }),
+      body: JSON.stringify({ workbenchId, action: "rename", name: "News", scopeSummary: "Group notes", profileAttachmentIds: [profileFile.attachmentId] }),
     });
     expect(changed.ok).toBe(true);
     expect(invalidateDesktopChat).toHaveBeenCalled();
     const navigation = await fetch(url + "/desktop-chat?view=groups", { headers });
     expect(navigation.status).toBe(200);
+    expect(await navigation.json()).toMatchObject({ groups: expect.arrayContaining([
+      expect.objectContaining({ workbenchId, scopeSummary: "Group notes", profileAttachments: [profileFile] }),
+    ]) as unknown });
+    for (const invalid of [{ goalId: task.goalId, scopeSummary: "Wrong scope" }, { profileAttachmentIds: [false] }]) {
+      expect((await fetch(url + "/desktop-chat", {
+        method: "PATCH", headers, body: JSON.stringify({ workbenchId, action: "rename", name: "Invalid", ...invalid }),
+      })).status).toBe(400);
+    }
     expect(loadDesktopChat).not.toHaveBeenCalled();
     const full = await fetch(url + "/desktop-chat?private=omitted", { headers });
     expect(await full.json()).toEqual(desktopChat.read());

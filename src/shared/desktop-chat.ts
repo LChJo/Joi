@@ -1,9 +1,10 @@
 import { imageLabels } from "./message-images.js";
 import type { MailOverview, MailTask } from "./mailbox.js";
-import type { WorkbenchDto, WorkbenchWorkspaceDto } from "./joi.js";
+import type { JoiAttachmentDto, WorkbenchDto, WorkbenchWorkspaceDto } from "./joi.js";
 import type { GoalResultSummaryDto } from "./goal-results.js";
 
 export interface ChatGroup extends WorkbenchDto {
+  profileAttachments?: JoiAttachmentDto[];
   fullName?: string;
   taskCount?: number;
   partnerIds: string[];
@@ -55,7 +56,12 @@ export interface ChatMessage {
   questionId?: string;
 }
 
-export interface ChatManagement {
+export interface GroupProfileChange {
+  scopeSummary?: string;
+  profileAttachmentIds?: string[];
+}
+
+export interface ChatManagement extends GroupProfileChange {
   action: "rename" | "invite" | "members" | "archive" | "restore" | "delete";
   workbenchId: string;
   goalId?: string;

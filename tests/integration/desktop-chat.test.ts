@@ -1,4 +1,7 @@
 import { join } from "node:path";
+import { readFile, unlink, writeFile } from "node:fs/promises";
+import { WorkAttachmentStager } from "../../src/main/infrastructure/workspace/workspace-attachment-stager.js";
+import { openRuntimeDatabaseFixture } from "../support/runtime-database-fixture.js";
 import { JoiAttachmentService } from "../../src/main/infrastructure/artifacts/joi-attachment-service.js";
 import { DesktopChatService } from "../../src/main/application/joi/desktop-chat-service.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
@@ -207,6 +210,80 @@ describe("J02–08, J13–15, J18, J23–28 desktop chat", () => {
   });
 
   const create = { intent: "CREATE" as const, requestId: "stable-create", text: "Organize meeting notes" };
+
+  it("J27 reopens a saved profile from the runtime database and reads the managed copy", async () => {
+    const { chat } = host();
+    const { workbenchId } = await chat.send(create);
+    if (!workbenchId) throw Error("Missing synthetic group");
+    const file = await upload(fixture, "retained.md");
+    await chat.manage({ action: "rename", workbenchId, name: "Notes", scopeSummary: "Archive", profileAttachmentIds: [file.attachmentId] });
+    fixture.database.close();
+    const database = await openRuntimeDatabaseFixture(join(fixture.root, "runtime.sqlite"));
+    try {
+      const group = new SqliteDesktopChat(database).read("groups").groups.find(item => item.workbenchId === workbenchId);
+      expect(group).toMatchObject({ scopeSummary: "Archive", profileAttachments: [file] });
+      const copy = await storage({ ...fixture, database }).read(group?.profileAttachments?.[0]?.attachmentId ?? "");
+      expect(new TextDecoder().decode(copy.bytes)).toBe("Synthetic count is 118.");
+    } finally {
+      database.close();
+    }
+  });
+
+  it("J27 persists profile text and managed files for just this group across replacement and removal", async () => {
+    const { chat } = host();
+    const { workbenchId } = await chat.send(create);
+    const other = (await chat.send({ ...create, requestId: "other", text: "Other group" })).workbenchId;
+    if (!workbenchId || !other) throw Error("Missing synthetic groups");
+    const source = join(fixture.root, "guide.md");
+    await writeFile(source, "# Meeting guide");
+    const file = await storage(fixture).upload({ filename: "guide.md", mimeType: "text/markdown", bytes: await readFile(source) });
+    await unlink(source);
+    const change = { action: "rename" as const, workbenchId, name: "Weekly", scopeSummary: "  Weekly planning\nTeam notes  " };
+    await chat.manage({ ...change, profileAttachmentIds: [file.attachmentId] });
+    const profile = () => host().chat.read("groups").groups.find(g => g.workbenchId === workbenchId);
+    expect(profile()).toMatchObject({ name: "Weekly", scopeSummary: "Weekly planning\nTeam notes", profileAttachments: [file] });
+    expect(JSON.stringify(profile())).not.toContain("# Meeting guide");
+    expect(await fixture.workbenches.getWorkbench(workbenchId)).toMatchObject({
+      profile: { scopeSummary: "Weekly planning\nTeam notes" }, profileAttachments: [file],
+    });
+    expect(await fixture.workbenches.getWorkbench(other)).not.toHaveProperty("profileAttachments");
+    await expect(chat.manage({ ...change, workbenchId: other, profileAttachmentIds: [file.attachmentId] }))
+      .rejects.toMatchObject({ code: "joi_attachment_already_bound" });
+    expect(await fixture.workbenches.getWorkbench(other)).not.toHaveProperty("profileAttachments");
+    await expect(chat.manage({ ...change, name: "Wrong", profileAttachmentIds: [file.attachmentId, file.attachmentId] }))
+      .rejects.toMatchObject({ code: "joi_attachments_invalid" });
+    expect(profile()).toMatchObject({ name: "Weekly", profileAttachments: [file] });
+    const { goalId } = await chat.send({ intent: "TASK", requestId: "read-guide", workbenchId, text: "Prepare notes" });
+    if (!goalId) throw Error("Missing task");
+    const stager = new WorkAttachmentStager({ database: fixture.database, attachments: storage(fixture), taskDirectory: fixture.root });
+    const staged = await stager.stage({ inputId: goalId, workId: "first", workspacePath: fixture.root });
+    expect(staged).toHaveLength(1);
+    expect(await readFile(join(fixture.root, "first", staged[0]?.relativePath ?? ""), "utf8")).toBe("# Meeting guide");
+    const updated = await upload(fixture, "replacement.txt");
+    await chat.manage({ ...change, profileAttachmentIds: [updated.attachmentId] });
+    await chat.manage({ action: "rename", workbenchId, name: "Revised" });
+    expect(profile()).toMatchObject({ name: "Revised", scopeSummary: "Weekly planning\nTeam notes", profileAttachments: [updated] });
+    expect(await stager.stage({ inputId: goalId, workId: "next", workspacePath: fixture.root })).toMatchObject([{ filename: "replacement.txt" }]);
+    await chat.manage({ ...change, scopeSummary: "", profileAttachmentIds: [] });
+    expect(profile()).not.toHaveProperty("profileAttachments");
+    expect((await fixture.workbenches.getWorkbench(workbenchId))?.profile.scopeSummary).toBe("Weekly");
+    expect(await stager.stage({ inputId: goalId, workId: "last", workspacePath: fixture.root })).toEqual([]);
+  });
+
+  it("J27 rejects missing and binary profile files without changing the saved group", async () => {
+    const { chat } = host();
+    const { workbenchId } = await chat.send(create);
+    if (!workbenchId) throw Error("Missing synthetic group");
+    const file = await upload(fixture, "valid.txt");
+    const change = { action: "rename" as const, workbenchId, name: "Original", profileAttachmentIds: [file.attachmentId] };
+    await chat.manage(change);
+    const binary = await storage(fixture).upload({ filename: "binary.md", mimeType: "text/plain", bytes: new Uint8Array([65, 0, 66]) });
+    for (const id of ["missing", binary.attachmentId]) {
+      await expect(chat.manage({ ...change, name: "Invalid", profileAttachmentIds: [file.attachmentId, id] })).rejects.toThrow();
+    }
+    await expect(chat.manage({ ...change, scopeSummary: "a".repeat(1001) })).rejects.toMatchObject({ code: "workbench_scope_invalid" });
+    expect(chat.read().groups.find(g => g.workbenchId === workbenchId)).toMatchObject({ name: "Original", profileAttachments: [file] });
+  });
   const proposal = {
     kind: "createGroup" as const,
     groupTitle: "Meeting",

@@ -446,7 +446,8 @@ export class ConversationService {
       }
       let session = segment.state;
       const history = session === undefined ? await this.dependencies.store.history(conversationId,turnId) : undefined;
-      const attachmentSection = await this.dependencies.attachments?.stage({ ids: record.turn.config.attachmentIds,turnId }) ?? "";
+      const attachmentIds = [...record.turn.config.attachmentIds, ...(wb.profileAttachments ?? []).map(file => file.attachmentId)];
+      const attachmentSection = await this.dependencies.attachments?.stage({ ids: attachmentIds, turnId }) ?? "";
       const priorStatus = record.conversation.turns.slice(0,record.conversation.turns.findIndex(turn => turn.turnId === turnId)).filter(turn => turn.steeringParentTurnId === undefined).at(-1)?.status;
       const requiredContext = ["Normal conversation: execute the current user's request using prior turns and workbench records as reference. Do not resume earlier tasks without the user's instruction. Runtime continuations and child results support this same request. Follow the partner's tool and safety policy.",
         `Workbench persona:\n${wb.profile.personaSummary}`,inherited.instructions,record.recoveryContext,

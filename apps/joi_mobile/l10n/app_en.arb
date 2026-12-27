@@ -3059,6 +3059,59 @@
     "description": "desk.groupName",
     "placeholders": {}
   },
+  "deskEditGroup": "Edit group profile",
+  "@deskEditGroup": {
+    "description": "desk.editGroup",
+    "placeholders": {}
+  },
+  "deskGroupProfileHint": "What does this group do? What guidelines should it follow?",
+  "@deskGroupProfileHint": {
+    "description": "desk.groupProfileHint",
+    "placeholders": {}
+  },
+  "deskGroupFilesHint": "Add Markdown, TXT or other text files. The group saves a copy immediately.",
+  "@deskGroupFilesHint": {
+    "description": "desk.groupFilesHint",
+    "placeholders": {}
+  },
+  "deskGroupFileInvalid": "Choose a UTF-8 text file.",
+  "@deskGroupFileInvalid": {
+    "description": "desk.groupFileInvalid",
+    "placeholders": {}
+  },
+  "deskGroupUploadFailed": "Some files couldn’t be added. Select them again to retry.",
+  "@deskGroupUploadFailed": {
+    "description": "desk.groupUploadFailed",
+    "placeholders": {}
+  },
+  "deskGroupFileUpdate": "Update",
+  "@deskGroupFileUpdate": {
+    "description": "desk.groupFileUpdate",
+    "placeholders": {}
+  },
+  "deskGroupFileReplace": "Update {name}",
+  "@deskGroupFileReplace": {
+    "description": "desk.groupFileReplace",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskGroupFileDelete": "Delete {name}",
+  "@deskGroupFileDelete": {
+    "description": "desk.groupFileDelete",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deskGroupScopeLong": "Group details must be at most 1,000 characters.",
+  "@deskGroupScopeLong": {
+    "description": "desk.groupScopeLong",
+    "placeholders": {}
+  },
   "deskDirectory": "Project folder",
   "@deskDirectory": {
     "description": "desk.directory",

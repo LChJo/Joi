@@ -114,6 +114,12 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
       const change: ChatManagement = { action, workbenchId: stringField(body, "workbenchId") };
       if (body.goalId !== undefined) change.goalId = stringField(body, "goalId");
       if (action === "rename") change.name = stringField(body, "name");
+      if (body.scopeSummary !== undefined || body.profileAttachmentIds !== undefined) {
+        if (action !== "rename" || change.goalId !== undefined) throw invalid();
+        if (body.scopeSummary !== undefined) change.scopeSummary = stringField(body, "scopeSummary");
+        const files = optionalStringArray(body, "profileAttachmentIds");
+        if (files) change.profileAttachmentIds = files;
+      }
       if (action === "members" || action === "invite") {
         if (body.goalId !== undefined || !Array.isArray(body.partnerIds)) throw invalid();
         change.partnerIds = optionalStringArray(body, "partnerIds") ?? [];

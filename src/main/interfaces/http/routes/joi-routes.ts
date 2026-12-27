@@ -11,6 +11,7 @@ import {
 import { joiHomeFeedService, joiInboxService, modelSourceService } from "../api-dependencies.js";
 import { exact, pattern, type RouteDefinition } from "../route-types.js";
 import { modelSourceRuntime } from "../../../application/model-sources/model-source-health.js";
+import { isProfileText } from "../../../application/joi/joi-attachment-context.js";
 
 export const JOI_READ_ROUTES: RouteDefinition[] = [
   {
@@ -336,11 +337,15 @@ export const JOI_WRITE_ROUTES: RouteDefinition[] = [
     handle: async (ctx) => {
       if (ctx.dependencies.joiAttachments === undefined) throw new HttpError("joi_attachment_service_unavailable", "joi attachment storage is unavailable.", 503);
       const body = await readJson(ctx.request, MAX_ATTACHMENT_REQUEST_BYTES);
-      sendJson(ctx.response, 201, await ctx.dependencies.joiAttachments.upload({
-        ...(body.purpose === "mail" ? { purpose: "mail" } : {}),
+      const file = {
         bytes: base64Field(body, "bytes"),
         filename: stringField(body, "filename"),
         mimeType: stringField(body, "mimeType"),
+      };
+      if (body.purpose === "profile" && !isProfileText(file))
+        throw new HttpError("group_attachment_invalid", "Choose a UTF-8 text file.", 400);
+      sendJson(ctx.response, 201, await ctx.dependencies.joiAttachments.upload({
+        ...file, ...(body.purpose === "mail" ? { purpose: "mail" } : {}),
       }));
     },
   },

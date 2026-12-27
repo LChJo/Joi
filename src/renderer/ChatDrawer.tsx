@@ -48,6 +48,7 @@ import { SafeMarkdown } from "./SafeMarkdown";
 import { MailContext } from "./ChatMail";
 import { useDesk, useEditorDraft } from "./useDesktopChat";
 import { t } from "./i18n";
+import { GroupFiles } from "./GroupProfile";
 import { submitComposerOnEnter } from "./composer-keyboard";
 import "./goal-plan.css";
 
@@ -512,8 +513,15 @@ function GroupInfo({ group }: { group: ChatGroup }) {
       <div className="identity">
         <GroupFace ids={group.partnerIds} size={72} />
         <h2>{group.fullName ?? group.name}</h2>
-        <small>{[t("desk.groupCount", { n: group.partnerIds.length }), groupPurpose(group)].filter(Boolean).join(" · ")}</small>
+        <small className="group-summary">{[t("desk.groupCount", { n: group.partnerIds.length }), groupPurpose(group)].filter(Boolean).join(" · ")}</small>
+        <button className="pill edit-group" type="button" onClick={() => setModal({ kind: "rename", group })}>
+          <PencilSimpleIcon />{t("desk.edit")}
+        </button>
       </div>
+      {group.profileAttachments?.length ? <section className="group-files">
+        <h3>{t("chat.attachments")}</h3>
+        <GroupFiles files={group.profileAttachments} />
+      </section> : null}
       <div className="line">
         <h3>{t("desk.members")}</h3>
         <span className="spacer" />
@@ -549,9 +557,6 @@ function GroupInfo({ group }: { group: ChatGroup }) {
       />
       <Row icon={<SparkleIcon />} title={t("desk.evolution")} onClick={() => setDrawer({ type: "evolution" })} />
       <div className="actions">
-        <button className="pill" type="button" onClick={() => setModal({ kind: "rename", group })}>
-          {t("desk.edit")}
-        </button>
         <button className="pill" type="button" onClick={() => go("agents")}>
           {t("desk.agentDirectory")}
         </button>
