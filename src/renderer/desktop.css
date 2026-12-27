@@ -2916,37 +2916,55 @@ html:has(.desktop-ui) {
       --edge: 18px;
     }
   }
-  @container details (max-width: 350px) {
+  #drawer > .group-tools {
+    width: 100%;
+    padding-inline: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  #drawer > .group-tools button {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  #drawer > .group-tools svg {
+    font-size: 16px;
+  }
+  @container details (max-width: 365px) {
     #drawer > .group-tools {
       padding-inline: 6px;
     }
     #drawer > .group-tools button {
       font-size: 12px;
-      padding-inline: 5px;
+      padding-inline: 3px;
+      gap: 3px;
     }
     #drawer > .drawer-body {
       padding-inline: 16px;
     }
   }
-  @container details (max-width: 390px) {
+  @container details (max-width: 458px) {
     #drawer > .group-tools:where(:lang(en)) button {
       font-size: 12px;
       padding-inline: 3px;
       gap: 3px;
     }
   }
-  @container details (max-width: 310px) {
-    #drawer > .group-tools button {
-      padding-inline: 2px;
-      gap: 2px;
+  @container details (max-width: 412px) {
+    #drawer > .group-tools:lang(en) svg {
+      display: none;
     }
-    #drawer > .group-tools svg {
-      font-size: 14px;
+    #drawer > .group-tools:lang(en) button {
+      padding-inline: clamp(2px, 8cqi - 22px, 7px);
     }
   }
-  #drawer > .group-tools {
-    width: 100%;
-    border-bottom: 1px solid var(--line);
+  @container details (max-width: 320px) {
+    #drawer > .group-tools svg {
+      display: none;
+    }
+  }
+  @container details (max-width: 308px) {
+    #drawer > .group-tools:lang(en) button {
+      font-size: 11px;
+    }
   }
   header > .group-tools {
     height: 100%;
@@ -3037,6 +3055,14 @@ html:has(.desktop-ui) {
   .goal-summary p {
     margin: 0 0 18px;
     overflow-wrap: anywhere;
+  }
+  .task-wait:empty {
+    display: none;
+  }
+  .task-wait small {
+    display: block;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
   }
   .goal-summary {
     border-bottom: 1px solid var(--line);
@@ -4779,6 +4805,8 @@ html:has(.desktop-ui) {
   .status.unknown,
   .status.stopped,
   .status.queued,
+  .status.scheduled,
+  .status.waitRetry,
   .status.paused {
     color: var(--sub);
   }
@@ -5648,31 +5676,37 @@ html:has(.desktop-ui) {
   margin: 14px 0 10px;
   font-weight: 600;
 }
-.desktop-ui .workspace-requirements {
+.desktop-ui .task-requirements {
   color: var(--ink);
   overflow-wrap: anywhere;
-  padding: 0 2px 18px;
+  font-size: 14px;
 }
-.desktop-ui .desk-workspace .workspace-requirements h3 {
+.desktop-ui .task-requirements h3 {
   margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
 }
-.desktop-ui .workspace-requirements section + section {
+.desktop-ui .task-requirements .requirement-heading h3 {
+  margin: 0;
+}
+.desktop-ui .task-requirements section + section {
   margin-top: 20px;
   border-top: 1px solid var(--line);
   padding-top: 16px;
 }
-.desktop-ui .workspace-requirements p {
+.desktop-ui .task-requirements p {
+  color: var(--ink);
   margin: 0;
   white-space: pre-wrap;
   text-wrap: pretty;
   line-height: 1.75;
 }
-.desktop-ui .workspace-requirements ol {
+.desktop-ui .task-requirements ol {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.desktop-ui .workspace-requirements li + li {
+.desktop-ui .task-requirements li + li {
   margin-top: 14px;
 }
 .desktop-ui .requirement-heading {
@@ -5684,11 +5718,11 @@ html:has(.desktop-ui) {
   margin-bottom: 4px;
 }
 .desktop-ui .requirement-heading strong,
-.desktop-ui .workspace-requirements :is(.requirement-empty, [role="status"]) {
+.desktop-ui .task-requirements :is(.requirement-empty, [role="status"]) {
   color: var(--sub);
   font-size: 13px;
 }
-.desktop-ui .workspace-requirements button {
+.desktop-ui .task-requirements button {
   color: var(--green);
   background: var(--wash);
   font: inherit;
@@ -5699,14 +5733,20 @@ html:has(.desktop-ui) {
   border-radius: 8px;
   white-space: nowrap;
 }
-.desktop-ui .workspace-requirements button:hover {
+.desktop-ui .task-requirements .requirement-refresh {
+  padding: 7px;
+  font-size: 16px;
+  color: var(--sub);
+  background: none;
+}
+.desktop-ui .task-requirements button:hover {
   background: var(--select);
 }
-.desktop-ui .workspace-requirements button:focus-visible {
+.desktop-ui .task-requirements button:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 1px;
 }
-.desktop-ui .workspace-requirements [role="alert"] {
+.desktop-ui .task-requirements [role="alert"] {
   font-size: 13px;
   color: var(--warm);
   margin-block: 6px;

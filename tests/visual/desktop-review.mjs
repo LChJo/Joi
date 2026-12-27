@@ -17,7 +17,7 @@ const names = {
   fold: "回答与补充",
   folded: "自动收进任务卡",
   reopen: "在原卡展开回看",
-  tasks: "全部任务",
+  tasks: "任务",
   files: "群工作区",
   group: "群资料",
   member: "成员对话",

@@ -2350,6 +2350,11 @@
     "description": "desk.queued",
     "placeholders": {}
   },
+  "deskScheduled": "Awaiting check",
+  "@deskScheduled": {
+    "description": "desk.scheduled",
+    "placeholders": {}
+  },
   "deskPreparing": "Preparing",
   "@deskPreparing": {
     "description": "desk.preparing",
@@ -2783,9 +2788,59 @@
     "description": "desk.joiAssigning",
     "placeholders": {}
   },
-  "deskJoiQueued": "This round is in the queue",
+  "deskJoiQueued": "Waiting for dispatch",
   "@deskJoiQueued": {
     "description": "desk.joiQueued",
+    "placeholders": {}
+  },
+  "deskWaitCheck": "Waiting for the next check",
+  "@deskWaitCheck": {
+    "description": "desk.waitCheck",
+    "placeholders": {}
+  },
+  "deskWaitRetry": "Waiting to retry",
+  "@deskWaitRetry": {
+    "description": "desk.waitRetry",
+    "placeholders": {}
+  },
+  "deskWaitAssignment": "Waiting to assign work",
+  "@deskWaitAssignment": {
+    "description": "desk.waitAssignment",
+    "placeholders": {}
+  },
+  "deskWaitPartner": "Waiting for partners to start",
+  "@deskWaitPartner": {
+    "description": "desk.waitPartner",
+    "placeholders": {}
+  },
+  "deskWaitInspection": "Waiting to check partner progress",
+  "@deskWaitInspection": {
+    "description": "desk.waitInspection",
+    "placeholders": {}
+  },
+  "deskWaitReview": "Waiting to review the results",
+  "@deskWaitReview": {
+    "description": "desk.waitReview",
+    "placeholders": {}
+  },
+  "deskWaitSummary": "Waiting to summarize the results",
+  "@deskWaitSummary": {
+    "description": "desk.waitSummary",
+    "placeholders": {}
+  },
+  "deskWaitSettlement": "Waiting to finish this round",
+  "@deskWaitSettlement": {
+    "description": "desk.waitSettlement",
+    "placeholders": {}
+  },
+  "deskWaitRecovery": "Waiting to resume work",
+  "@deskWaitRecovery": {
+    "description": "desk.waitRecovery",
+    "placeholders": {}
+  },
+  "deskWaitReconciliation": "Waiting to check task status",
+  "@deskWaitReconciliation": {
+    "description": "desk.waitReconciliation",
     "placeholders": {}
   },
   "deskJoiReviewing": "I’m checking the results",
@@ -3587,7 +3642,7 @@
     "description": "desk.contextHint",
     "placeholders": {}
   },
-  "deskWorkspaceHint": "Files, requirements, changes, Git and browser",
+  "deskWorkspaceHint": "Files, changes, Git and browser",
   "@deskWorkspaceHint": {
     "description": "desk.workspaceHint",
     "placeholders": {}
@@ -4301,6 +4356,24 @@
   "deskQueuedCount": "{n} queued",
   "@deskQueuedCount": {
     "description": "desk.queuedCount",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskScheduledCount": "{n} awaiting a check",
+  "@deskScheduledCount": {
+    "description": "desk.scheduledCount",
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "deskRetryCount": "{n} waiting to retry",
+  "@deskRetryCount": {
+    "description": "desk.retryCount",
     "placeholders": {
       "n": {
         "type": "num"

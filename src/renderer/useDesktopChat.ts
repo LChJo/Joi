@@ -388,7 +388,9 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     go("chat");
     setDirectGroup("");
     setGroup(room.workbenchId);
-    setDrawer({ type: "default" });
+    if (panel.type !== "requirements" || group?.workbenchId !== room.workbenchId || !item) {
+      setDrawer({ type: "default" });
+    }
     const inRoom = active
       .filter((entry) => entry.group.workbenchId === room.workbenchId)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

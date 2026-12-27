@@ -1,5 +1,5 @@
 import type { JoiThinkingItemDto } from "../shared/joi";
-import { activeTask, assignmentState, showsProgress, type DeskTask } from "./desktop-tasks";
+import { activeTask, assignmentState, pendingTask, showsProgress, type DeskTask } from "./desktop-tasks";
 import type { ChatAssignment } from "../shared/desktop-chat";
 
 export const expressions = {
@@ -36,7 +36,7 @@ export function taskActivity(task: DeskTask, jobs: ChatAssignment[] | undefined,
     return state === "running" || state === "queued" || state === "wait";
   })) return;
   if (task.live) return "processing";
-  if (task.state === "queued") return "queued";
+  if (pendingTask(task)) return "queued";
   if (goal.status === "FINALIZING") return "summarizing";
   if (goal.status === "REVIEWING" || goal.interjectionReviewing) return "reviewing";
   if (goal.status === "EXTENDING") return "extending";

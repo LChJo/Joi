@@ -14,15 +14,51 @@ function setup() {
     render(<ConsoleApp api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: group.name }));
     if (goals.length) fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
-    fireEvent.click(screen.getByRole("button", { name: "工作区" }));
-    await waitFor(() => expect(files).toHaveBeenCalledWith(group.workbenchId, ""));
+    return within(screen.getByRole("navigation", { name: "群工具" }));
+  };
+  const requirements = async () => {
+    const tools = await open();
+    fireEvent.click(tools.getByRole("button", { name: "需求" }));
     return within(screen.getByRole("complementary", { name: "详情" }));
   };
-  return { detail, move, git, open, goals, data, feed, chatTask };
+  return { api, detail, move, git, files, open, requirements, goals, data, feed, chatTask };
 }
 
-it("J07 ASK-09 opens requirements between files and changes and moves only the selected numbered entry", async () => {
-  const { open, detail, move, git, feed } = setup();
+it("J07 J23 opens requirements after group info and leaves the workspace on its four file tools", async () => {
+  const { open, detail, files, git } = setup();
+  const tools = await open();
+  expect(tools.getAllByRole("button").map(button => button.textContent)).toEqual(["目标", "任务", "工作区", "群资料", "需求"]);
+  expect(tools.getByRole("button", { name: "任务" })).toHaveAttribute("title", "任务");
+  expect(detail).not.toHaveBeenCalled();
+  fireEvent.click(tools.getByRole("button", { name: "需求" }));
+  expect(await screen.findByRole("heading", { name: "总任务" })).toBeVisible();
+  const active = screen.getByRole("button", { name: "需求", pressed: true });
+  expect(screen.queryByRole("navigation", { name: "工作区" })).toBeNull();
+  expect(files).not.toHaveBeenCalled();
+  expect(git).not.toHaveBeenCalled();
+  fireEvent.click(active);
+  expect(screen.queryByRole("complementary", { name: "详情" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "需求", pressed: false }));
+  expect(await screen.findByRole("heading", { name: "总任务" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "工作区" }));
+  const nav = within(screen.getByRole("navigation", { name: "工作区" }));
+  expect(nav.getAllByRole("button").map(button => button.textContent).filter(Boolean)).toEqual(["文件", "变更", "Git", "浏览器"]);
+  expect(nav.getByRole("button", { name: "文件" })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("button", { name: "需求", pressed: false })).toBeVisible();
+  await waitFor(() => expect(files).toHaveBeenCalledWith(group.workbenchId, ""));
+});
+
+it("J07 reads requirements without a desktop filesystem bridge", async () => {
+  const { api, requirements, files, git } = setup();
+  Object.defineProperty(api, "desktop", { value: false });
+  const drawer = await requirements();
+  expect(await drawer.findByText("暂无需求变更")).toBeVisible();
+  expect(files).not.toHaveBeenCalled();
+  expect(git).not.toHaveBeenCalled();
+});
+
+it("J07 ASK-09 moves only the selected numbered entry", async () => {
+  const { requirements, detail, move, git, feed } = setup();
   const history: GoalReplyHistoryEntry[] = [
     { sequence: 1, kind: "ADDITION", text: "保留采访录音", placement: "REQUIREMENT" },
     { sequence: 2, kind: "ADDITION", text: "先发一份草稿", placement: "EXECUTION" },
@@ -37,14 +73,7 @@ it("J07 ASK-09 opens requirements between files and changes and moves only the s
     if (entry) entry.placement = "EXECUTION";
     return Promise.resolve({ placement: "EXECUTION" as const });
   });
-  const drawer = await open();
-  const nav = within(drawer.getByRole("navigation", { name: "工作区" }));
-  expect(nav.getAllByRole("button").slice(0, 5).map(button => button.textContent)).toEqual(["文件", "需求", "变更", "Git", "浏览器"]);
-  expect(nav.getByRole("button", { name: "文件" })).toHaveAttribute("aria-current", "page");
-  expect(detail).not.toHaveBeenCalled();
-  const tab = nav.getByRole("button", { name: "需求" });
-  fireEvent.click(tab);
-  expect(tab).toHaveAttribute("aria-current", "page");
+  const drawer = await requirements();
   expect(await drawer.findByText("Original a")).toBeVisible();
   expect(drawer.getByRole("heading", { name: "总任务" })).toBeVisible();
   const changes = within(await drawer.findByRole("list", { name: "需求变更" }));
@@ -75,7 +104,7 @@ it("J07 ASK-09 opens requirements between files and changes and moves only the s
 });
 
 it("J07 ASK-09 shows the latest 30 temporary entries without limiting requirement changes", async () => {
-  const { open, detail, move } = setup();
+  const { requirements, detail, move } = setup();
   const replyHistory = Array.from({ length: 62 }, (_, index): GoalReplyHistoryEntry => ({
     sequence: index + 1,
     kind: "ADDITION",
@@ -84,8 +113,7 @@ it("J07 ASK-09 shows the latest 30 temporary entries without limiting requiremen
   }));
   detail.mockResolvedValue({ goalId: "a", fullTitle: "Original a", replyHistory });
   move.mockResolvedValue({ placement: "EXECUTION" });
-  const drawer = await open();
-  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  const drawer = await requirements();
   const temporary = within(await drawer.findByRole("list", { name: "临时需求" }));
   const changes = within(drawer.getByRole("list", { name: "需求变更" }));
   expect(temporary.getAllByRole("listitem")).toHaveLength(30);
@@ -105,13 +133,12 @@ it("J07 ASK-09 shows the latest 30 temporary entries without limiting requiremen
 });
 
 it("J07 caps a read-only temporary history at the latest 30 entries as well", async () => {
-  const { open, goals } = setup();
+  const { requirements, goals } = setup();
   goals[0] = {
     ...goal("a", "采访提纲"),
     executionHistory: Array.from({ length: 31 }, (_, index) => String(index + 1) + " · 本轮草稿"),
   };
-  const drawer = await open();
-  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  const drawer = await requirements();
   const temporary = within(await drawer.findByRole("list", { name: "临时需求" }));
   expect(temporary.getAllByRole("listitem")).toHaveLength(30);
   expect(temporary.queryByText("1 · 本轮草稿")).toBeNull();
@@ -119,12 +146,11 @@ it("J07 caps a read-only temporary history at the latest 30 entries as well", as
 });
 
 it("J07 ASK-09 retries the selected task's summary, keeps legacy text read-only and ignores a late response after switching tasks", async () => {
-  const { open, detail, move, goals, git } = setup();
+  const { requirements, detail, move, goals, git } = setup();
   goals[0] = { ...goal("a", "采访提纲"), requirementHistory: ["补充8：保留初版"], executionHistory: ["4 · 本次导出草稿"] };
   const late = Promise.withResolvers<JoiGoalDetailDto>();
   detail.mockRejectedValueOnce(Error("offline")).mockReturnValueOnce(late.promise);
-  const drawer = await open();
-  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  const drawer = await requirements();
   expect(await drawer.findByRole("alert")).toBeVisible();
   expect(drawer.getByText("补充8：保留初版")).toBeVisible();
   expect(drawer.getByText("4 · 本次导出草稿")).toBeVisible();
@@ -132,9 +158,8 @@ it("J07 ASK-09 retries the selected task's summary, keeps legacy text read-only 
   fireEvent.click(drawer.getByRole("button", { name: "重试" }));
   await waitFor(() => expect(detail).toHaveBeenCalledTimes(2));
   fireEvent.click(screen.getByRole("tab", { name: /订阅页文案/u }));
-  fireEvent.click(screen.getByRole("button", { name: "工作区" }));
   const next = within(screen.getByRole("complementary", { name: "详情" }));
-  fireEvent.click(next.getByRole("button", { name: "需求" }));
+  expect(next.getByRole("button", { name: "需求", pressed: true })).toBeVisible();
   expect(await next.findByText("暂无需求变更")).toBeVisible();
   await act(async () => {
     late.resolve({ goalId: "a", fullTitle: "Original a", replyHistory: [
@@ -151,7 +176,7 @@ it("J07 ASK-09 retries the selected task's summary, keeps legacy text read-only 
 });
 
 it("ASK-09 retains the complete request and a confirmed one-time change across a stale refresh", async () => {
-  const { open, detail, move, git, chatTask } = setup();
+  const { requirements, detail, move, git, chatTask } = setup();
   const original = "按以下材料准备提纲。\n" + "甲乙丙丁".repeat(140) + "\n最后列出采访时间。";
   chatTask.mockImplementation(goalId => Promise.resolve({ goalId, original, files: [], assignments: [], answers: [] }));
   detail.mockResolvedValue({
@@ -159,8 +184,7 @@ it("ASK-09 retains the complete request and a confirmed one-time change across a
     replyHistory: [{ placement: "REQUIREMENT", kind: "ADDITION", sequence: 9, text: "这次先发初稿" }],
   });
   move.mockResolvedValue({ placement: "EXECUTION" });
-  const drawer = await open();
-  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  const drawer = await requirements();
   fireEvent.click(await drawer.findByRole("button", { name: "转为临时需求" }));
   await waitFor(() => expect(move).toHaveBeenCalledWith("a", 9));
   detail.mockClear();
@@ -175,12 +199,11 @@ it("ASK-09 retains the complete request and a confirmed one-time change across a
 });
 
 it("J07 keeps the group requirements tab usable before the first task without fetching an unrelated goal", async () => {
-  const { open, goals, data, detail } = setup();
+  const { requirements, goals, data, detail } = setup();
   goals.length = data.goals.length = 0;
-  const drawer = await open();
-  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  const drawer = await requirements();
   expect(drawer.getByText("还没有任务")).toBeVisible();
   expect(detail).not.toHaveBeenCalled();
-  fireEvent.click(drawer.getByRole("button", { name: "文件" }));
+  fireEvent.click(drawer.getByRole("button", { name: "工作区" }));
   expect(await drawer.findByText("群里的文件")).toBeVisible();
 });

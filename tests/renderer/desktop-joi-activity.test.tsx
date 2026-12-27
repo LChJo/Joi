@@ -1,10 +1,90 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { JoiTurnProgressSnapshotDto } from "../../src/shared/joi";
+import type { JoiGoalLifecycleDto, JoiTurnProgressSnapshotDto } from "../../src/shared/joi";
 import { ConsoleApp } from "../../src/renderer/Console";
 import { fixture, goal, now } from "./desktop-fixture";
 
 const activity = () => document.querySelector("#stream .joi-activity");
+
+const idle: JoiGoalLifecycleDto = {
+  version: 1, policyClass: "EXPLORING", detailedState: "RECONCILING", executionState: "SCHEDULED",
+  observedAt: now, enteredAt: now, nextCheckAt: "2026-12-04T12:03:00.000Z", noProgressCount: 0, noProgressLimit: 3,
+};
+
+it("J19 distinguishes an idle check after a past report from dispatch, retry and resource waits", async () => {
+  const { api, data, goals, chatTask } = fixture();
+  const base = { ...goal("a", "采访提纲"), work: { active: 0, total: 1, completed: 1, failed: 0, executing: 0, resourceWaiting: 0 } };
+  goals.length = data.goals.length = 1;
+  goals[0] = { ...base, lifecycle: idle, status: "ARRANGING" };
+  data.reports.push({ goalId: "a", resultId: "past", version: 3, summary: "上次结论", status: "COMPLETED_WITH_GAPS", completedAt: now });
+  chatTask.mockResolvedValue({ ...await chatTask("a"), assignments: [] });
+  render(<ConsoleApp api={api} />);
+  const room = await screen.findByRole("button", { name: "灵感周刊" });
+  expect(room).toHaveTextContent("1 项待巡查");
+  fireEvent.click(room);
+  await screen.findByText("上次结论");
+  if (!document.querySelector(".goal-body")) fireEvent.click(screen.getByRole("button", { name: "当前目标" }));
+  const summary = () => document.querySelector(".goal-summary");
+  expect(activity()).toHaveTextContent("等待下一次巡查");
+  expect(summary()).toHaveTextContent("待巡查");
+  for (const view of [activity(), summary()]) {
+    expect(view).not.toHaveTextContent("排队");
+    expect(view?.querySelector("time")).toHaveAttribute("datetime", idle.nextCheckAt);
+  }
+  const update = async (lifecycle: JoiGoalLifecycleDto, label: string) => {
+    goals[0] = { ...base, status: "ARRANGING", lifecycle };
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(activity()).toHaveTextContent(label));
+    expect(summary()).toHaveTextContent(label);
+  };
+  const queued = { ...idle, executionState: "QUEUED" as const, policyClass: "DISPATCHING" as const, detailedState: "ARRANGING" };
+  await update(queued, "等待安排分工");
+  expect(activity()?.querySelector("time")).toBeNull();
+  expect(room).toHaveTextContent("1 项排队中");
+  const nextActionAt = "2026-12-04T12:01:00.000Z";
+  await update({ ...queued, nextActionAt }, "等待重试");
+  expect(room).toHaveTextContent("1 项待重试");
+  expect(room).not.toHaveTextContent("排队中");
+  expect(activity()?.querySelector("time")).toHaveAttribute("datetime", nextActionAt);
+  await update({ ...queued, nextActionAt: now, detailedState: "SETTLING" }, "等待本轮收尾");
+  expect(activity()?.querySelector("time")).toBeNull();
+  await update({ ...idle, policyClass: "ORGANIZING", detailedState: "FINALIZING", nextCheckAt: "invalid" }, "等待汇总结果");
+  expect(activity()?.querySelector("time")).toBeNull();
+  goals[0] = { ...base, status: "ARRANGED", work: { ...base.work, resourceWaiting: 2, waitingReasons: ["CAPACITY", "WORKSPACE_READ"] } };
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(activity()).toHaveTextContent("等待执行容量 · 等待工作区可读"));
+  expect(summary()).toHaveTextContent("等待执行容量 · 等待工作区可读");
+  goals[0] = { ...base, status: "COMPLETED_WITH_GAPS", lifecycle: { ...idle, policyClass: "FINISHED", executionState: "NONE" } };
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(activity()).toBeNull());
+  expect(summary()).not.toHaveTextContent("等待");
+});
+
+it("J19 gives an executing inspection priority over planned work and keeps legacy retries distinct", async () => {
+  const { api, goals, chatTask } = fixture();
+  const base = goal("a", "采访提纲");
+  goals[0] = {
+    ...base, work: { ...base.work, executing: 0, resourceWaiting: 1 },
+    lifecycle: { ...idle, executionState: "EXECUTING", detailedState: "INSPECTING_PARTNERS", policyClass: "WAITING_PARTNERS" },
+  };
+  chatTask.mockResolvedValue({ ...await chatTask("a"), assignments: [] });
+  render(<ConsoleApp api={api} />);
+  const room = await screen.findByRole("button", { name: "灵感周刊" });
+  fireEvent.click(room);
+  fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
+  await screen.findByText("Original a");
+  expect(room).not.toHaveTextContent("排队中");
+  expect(activity()).toHaveTextContent("我在处理");
+  const retryAt = "2026-12-04T12:01:30.000Z";
+  goals[0] = { ...base, status: "FINALIZING", recovery: { phase: "WAITING_RETRY", retryAt, attempts: 1 } };
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(room).toHaveTextContent("1 项待重试"));
+  expect(activity()?.querySelector("time")).toHaveAttribute("datetime", retryAt);
+  goals[0] = { ...base, status: "FINALIZING", recovery: { phase: "QUEUED", attempts: 1 } };
+  fireEvent(document, new Event("visibilitychange"));
+  await waitFor(() => expect(activity()).toHaveTextContent("等待汇总结果"));
+  expect(activity()?.querySelector("time")).toBeNull();
+});
 
 it("explains a stalled turn and how to continue without implying that no tools ran", async () => {
   const { api, goals } = fixture();
@@ -118,7 +198,7 @@ it("J19 keeps a planned member in the drawer, then hands the stream to their pro
   expect(activity()).toHaveTextContent("我在安排分工");
   goals[0] = { ...base, work: { ...base.work, executing: 0, resourceWaiting: 1 } };
   fireEvent(document, new Event("visibilitychange"));
-  const queued = await screen.findByText("这轮正在排队");
+  const queued = await screen.findByText("等待伙伴开始工作", { selector: ".activity-label > span" });
   expect(queued.closest(".group-turn")?.querySelector(".joi-art.waiting")).toBeInTheDocument();
   chatTask.mockResolvedValue(task);
   fireEvent.click(screen.getByRole("tab", { name: /订阅页文案/u }));
