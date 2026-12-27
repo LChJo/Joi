@@ -1,3 +1,4 @@
+import type { MessageImageDto, MessageImageRequest } from "../shared/message-images";
 import type {
   AgentDto,
   BackupDto,
@@ -315,6 +316,12 @@ export class DigitalLifeApi {
       `/api/v1/workbenches/${encodeURIComponent(workbenchId)}/agents/${encodeURIComponent(agentId)}`
       + `/tool-traces/${encodeURIComponent(toolCallId)}/reveal`,
       { method: "POST" },
+    );
+  }
+  previewMessageImage(workbenchId: string, input: MessageImageRequest) {
+    return this.request<MessageImageDto>(
+      `/api/v1/workbenches/${encodeURIComponent(workbenchId)}/message-images/preview`,
+      { method: "POST", body: { ...input } },
     );
   }
   openWorkbenchArtifact(workbenchId: string, input: {

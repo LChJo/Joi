@@ -1,0 +1,79 @@
+.message-image-slot {
+  display: block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.message-image-loading {
+  display: inline-grid;
+  place-items: center;
+  min-height: 64px;
+  padding: 8px;
+  font-size: 12px;
+  color: var(--sub, var(--muted));
+}
+button.message-image-retry {
+  font: inherit;
+  color: var(--green, var(--forest));
+  text-decoration: underline;
+}
+button.message-image {
+  display: block;
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  cursor: zoom-in;
+  overflow: hidden;
+  line-height: 0;
+  white-space: normal;
+}
+button.message-image:hover, button.message-image:focus-visible {
+  border-color: var(--green, var(--forest));
+}
+button.message-image > img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(320px, 45dvh);
+  object-fit: contain;
+}
+dialog.message-image-viewer {
+  position: fixed;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  max-width: 96vw;
+  max-height: 94dvh;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+}
+.message-image-viewer::backdrop { background: rgb(12 17 14 / 75%); }
+.message-image-viewer > img {
+  display: block;
+  width: min(90vw, 1200px);
+  max-width: 100%;
+  height: 84dvh;
+  object-fit: contain;
+}
+.message-image-viewer > button {
+  position: fixed;
+  right: max(2.5vw, 12px);
+  top: max(2.5vh, 12px);
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #ffffff40;
+  border-radius: 50%;
+  color: white;
+  background: #0009;
+  cursor: pointer;
+  font-size: 21px;
+}

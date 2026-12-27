@@ -1,3 +1,6 @@
+import { bindWorkspaceRoot } from "../../src/main/infrastructure/persistence/sqlite-workbench-workspace-repository.js";
+import { link, mkdir, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { normalizeAgentConversationEntries } from "../../src/main/application/partners/agent-conversation-presentation.js";
 import { createApiHandler } from "../../src/main/interfaces/http/api-handler.js";
 import { startRuntimeListeners } from "../../src/main/interfaces/http/runtime-listeners.js";
@@ -32,6 +35,7 @@ describe("Workbench Agent HTTP API", () => {
       dismiss: fixture.workbenchAgents.dismiss.bind(fixture.workbenchAgents),
       list: fixture.workbenchAgents.list.bind(fixture.workbenchAgents),
       openArtifact,
+      previewMessageImage: fixture.workbenchAgents.previewMessageImage.bind(fixture.workbenchAgents),
       revealToolTrace: fixture.workbenchAgents.revealToolTrace.bind(fixture.workbenchAgents),
     };
     const listeners = await startRuntimeListeners({ handler: createApiHandler({ ...fixture, workbenchAgents }), loopbackPort: 0 });
@@ -142,6 +146,71 @@ describe("Workbench Agent HTTP API", () => {
     }
   });
 
+  it("J28b previews only verified raster files within the selected work, even while a question is waiting", async () => {
+    const fixture = await createRuntimeFixture();
+    const { workbenchId } = await fixture.workbenchRegistry.create({ name: "Studio", personaSummary: "persona", projectLabel: "joi", scopeSummary: "design" });
+    const root = join(fixture.root, "work");
+    await mkdir(join(root, "images"), {recursive:true});
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+    const filename = "images/sign in.png";
+    await writeFile(join(root, filename), Buffer.from(png, "base64"));
+    await writeFile(join(fixture.root, "outside.png"), Buffer.from(png, "base64"));
+    const groupRoot = join(fixture.root, "group");
+    await mkdir(groupRoot);
+    await writeFile(join(groupRoot, "question.png"), Buffer.from(png, "base64"));
+    await symlink(groupRoot, join(root, "alias"), "junction");
+    await link(join(fixture.root, "outside.png"), join(root, "hardlink.png"));
+    await writeFile(join(root, "fake.png"), "<svg onload='bad'/>");
+    fixture.database.transaction(db => {
+      bindWorkspaceRoot(db, { workbenchId, displayName: "Images", rootPath: groupRoot, updatedAt: "now" });
+      db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+        VALUES ('goal','unique','body','ROUTED',?,'now','now')`).run(workbenchId);
+      db.prepare(`INSERT INTO joi_turns(turn_id,input_id,workbench_id,session_id,status,created_at,updated_at)
+        VALUES ('turn','goal',?,'session','RUNNING','now','now')`).run(workbenchId);
+      db.prepare(`INSERT INTO work_items(work_id,workbench_id,input_id,title,intent_json,access_mode,status,created_at,updated_at)
+        VALUES ('active',?,'goal','question','{}','WRITE','WAITING','now','now')`).run(workbenchId);
+      db.prepare(`INSERT INTO work_run_directories(work_id,workbench_id,kind,root_path,status,created_at)
+        VALUES ('active',?,'MANAGED',?,'READY','now')`).run(workbenchId,root);
+    });
+    const listeners = await startRuntimeListeners({ handler: createApiHandler(fixture), loopbackPort: 0 });
+    try {
+      const url = listeners.loopback.url;
+      const bootstrap = await fixture.auth.issueDesktopBootstrap();
+      const authenticated = await fetch(url + "/api/v1/auth/bootstrap", {
+        body: JSON.stringify({ nonce: bootstrap.nonce }), headers: { "content-type": "application/json", origin: "null" }, method: "POST",
+      });
+      const { csrfToken } = await authenticated.json() as { csrfToken: string };
+      const headers = { cookie: cookieFrom(authenticated), origin: "null", "content-type": "application/json", "x-csrf-token": csrfToken };
+      const read = (path: string, wb = workbenchId, sourceId = "active", creds = headers, source = "WORK") =>
+        fetch(`${url}/api/v1/workbenches/${wb}/message-images/preview`, {
+          method: "POST", headers: creds, body: JSON.stringify({source,sourceId,path}),
+        });
+      const result = await read(filename);
+      expect(result.status).toBe(200);
+      expect(result.headers.get("cache-control")).toBe("no-store");
+      expect(await result.json()).toEqual({dataUrl: "data:image/png;base64," + png});
+      for (const path of ["hardlink.png", "alias/question.png", "../outside.png", "images/../../outside.png", "file:///outside.png", "fake.png", "gone.jpg", "C:/private.png", "foo.svg", "https://example.invalid/qr.png"]) {
+        const res = await read(path);
+        expect(res.ok).toBe(false);
+        expect(await res.text()).not.toContain(fixture.root);
+      }
+      expect((await read("question.png", workbenchId, "goal", headers, "GOAL")).ok).toBe(true);
+      expect((await read("question.png", workbenchId, "missing", headers, "GOAL")).ok).toBe(false);
+      expect((await read("question.png", "wrong", "goal", headers, "GOAL")).ok).toBe(false);
+      expect((await read(filename, "wrong")).ok).toBe(false);
+      expect((await read(filename, workbenchId, "missing")).ok).toBe(false);
+      await fetch(url + "/api/v1/auth/setup", {body:JSON.stringify({password:"correct horse battery staple"}),headers,method:"POST"});
+      const session = await fetch(url + "/api/v1/auth/login", {
+        method:"POST",headers:{"content-type":"application/json",origin:url},body:JSON.stringify({password:"correct horse battery staple"}),
+      });
+      const grant = await session.json() as {csrfToken:string};
+      expect((await read(filename,workbenchId,"active", { ...headers,cookie:cookieFrom(session),origin:url,"x-csrf-token":grant.csrfToken })).status).toBe(403);
+    } finally {
+      await listeners.close();
+      await fixture.close();
+    }
+  });
+
   it("keeps tool bodies off the conversation and returns them only through the desktop reveal", async () => {
     const fixture = await createRuntimeFixture();
     const workbench = await fixture.workbenchRegistry.create({ name: "工程", personaSummary: "persona", projectLabel: "joi", scopeSummary: "调试" });
@@ -165,6 +234,7 @@ describe("Workbench Agent HTTP API", () => {
       dismiss: fixture.workbenchAgents.dismiss.bind(fixture.workbenchAgents),
       list: fixture.workbenchAgents.list.bind(fixture.workbenchAgents),
       openArtifact: vi.fn(() => Promise.resolve({ opened: true as const })),
+      previewMessageImage: fixture.workbenchAgents.previewMessageImage.bind(fixture.workbenchAgents),
       revealToolTrace: fixture.workbenchAgents.revealToolTrace.bind(fixture.workbenchAgents),
     };
     const listeners = await startRuntimeListeners({ handler: createApiHandler({ ...fixture, workbenchAgents }), loopbackPort: 0 });

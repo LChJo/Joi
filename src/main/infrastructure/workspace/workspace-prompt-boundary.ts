@@ -8,8 +8,10 @@
  */
 export function workspaceRootBoundaryLine(workspacePath: string | undefined): string {
   if (workspacePath === undefined) return "Workspace: unavailable; workspace tools are disabled.";
-  return `Workspace root (authoritative): ${workspacePath}. Acceptance checks (FILE_EXISTS / FILE_CONTAINS_EXACT) resolve their relative paths against this root and can never reference files outside it, so every deliverable an acceptance check names must be created inside this root even when the task text calls another directory the workspace root.`;
+  return `Workspace root (authoritative): ${workspacePath}. Acceptance checks (FILE_EXISTS / FILE_CONTAINS_EXACT) resolve their relative paths against this root and can never reference files outside it, so every deliverable an acceptance check names must be created inside this root even when the task text calls another directory the workspace root. ${workspaceImageGuidance}`;
 }
+
+export const workspaceImageGuidance = "When the user needs to see a local image (especially a QR code), include Markdown such as ![Scan to sign in](login.png) in the question itself or in your reply. Use the actual workspace-relative path to a raster image, with forward slashes. Keep temporary sign-in images private to this task. Never paste raw image bytes, send them externally or require a Desktop copy.";
 
 /**
  * Reads are permitted independently of any write policy.

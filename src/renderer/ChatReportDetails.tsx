@@ -8,6 +8,7 @@ import type { ChatReport } from "../shared/desktop-chat";
 import { t } from "./i18n";
 import type { DeskTask } from "./desktop-tasks";
 import { Face, Badge } from "./ChatIdentity";
+import { MessageImages } from "./MessageImage";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { ResultExportMenu } from "./ResultExportMenu";
 import { useDesk } from "./useDesktopChat";
@@ -178,7 +179,7 @@ interface MemberResultProps {
 }
 
 export function MemberResult({ goalId, workbenchId, agentId, workResultId, workId, runId, summary }: MemberResultProps) {
-  const { api } = useDesk();
+  const { api, group } = useDesk();
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState<{ key: string; body?: string }>();
   const canRead = Boolean(workResultId) || Boolean(goalId && workbenchId && agentId && runId);
@@ -211,7 +212,12 @@ export function MemberResult({ goalId, workbenchId, agentId, workResultId, workI
   }, [api, key, canRead, goalId, workbenchId, agentId, workId, runId, workResultId]);
 
   if (canRead && result?.key !== key) return <p role="status">{t("desk.loading")}</p>;
-  if (result?.key === key && result.body) return <SafeMarkdown>{result.body}</SafeMarkdown>;
+  if (result?.key === key && result.body) return (
+    <MessageImages api={api} workbenchId={workbenchId ?? group?.workbenchId ?? ""}
+      source={workId ? "WORK" : runId ? "RUN" : "GOAL"} sourceId={workId ?? runId ?? goalId}>
+      <SafeMarkdown>{result.body}</SafeMarkdown>
+    </MessageImages>
+  );
   const failed = result?.key === key && result.body === undefined;
   return (
     <>
@@ -224,7 +230,7 @@ export function MemberResult({ goalId, workbenchId, agentId, workResultId, workI
   );
 }
 
-function ContributionRow({ goalId, item }: { goalId: string; item: Contribution }) {
+function ContributionRow({ goalId, workbenchId, item }: { goalId: string; workbenchId: string; item: Contribution }) {
   const [expanded, expand] = useState(false);
   return (
     <div className="contribution">
@@ -238,7 +244,7 @@ function ContributionRow({ goalId, item }: { goalId: string; item: Contribution 
       </button>
       {expanded && (
         <div className="desk-native joi-md contribution-copy">
-          <MemberResult goalId={goalId} workResultId={item.workResultId} summary={item.summary} />
+          <MemberResult goalId={goalId} workbenchId={workbenchId} workResultId={item.workResultId} summary={item.summary} />
         </div>
       )}
     </div>
@@ -335,7 +341,9 @@ export function ReportContent({ task, report, children }: { task: DeskTask; repo
       ) : body ? (
         <div className="desk-native">
           <div className="joi-md">
-            <SafeMarkdown>{body}</SafeMarkdown>
+            <MessageImages api={api} workbenchId={task.group.workbenchId} source="GOAL" sourceId={report.goalId}>
+              <SafeMarkdown>{body}</SafeMarkdown>
+            </MessageImages>
           </div>
         </div>
       ) : (
@@ -358,7 +366,7 @@ export function ReportContent({ task, report, children }: { task: DeskTask; repo
         <>
           <h3>{t("desk.reportTeam")}</h3>
           {sources.map((item, i) => (
-            <ContributionRow key={item.workResultId ?? i} item={item} goalId={report.goalId} />
+            <ContributionRow key={item.workResultId ?? i} item={item} goalId={report.goalId} workbenchId={task.group.workbenchId} />
           ))}
         </>
       )}

@@ -6,6 +6,7 @@ import {
   sessionToken,
   stringField,
 } from "../http-core.js";
+import { imageSources } from "../../../../shared/message-images.js";
 import { DESKTOP_MAIL_ROUTES } from "./desktop-mail-routes.js";
 import { DESKTOP_CHAT_ROUTES } from "./desktop-chat-routes.js";
 import { AuthError } from "../../../application/auth/auth-service.js";
@@ -88,6 +89,22 @@ export const WORKBENCH_ROUTES: RouteDefinition[] = [
         agentId: decodeURIComponent(groups[2] ?? ""),
         toolCallId: decodeURIComponent(groups[3] ?? ""),
         workbenchId: decodeURIComponent(groups[1] ?? ""),
+      }));
+    },
+  },
+  {
+    auth: "write",
+    id: "POST /api/v1/workbenches/:workbenchId/message-images/preview",
+    match: pattern("POST", /^\/api\/v1\/workbenches\/([^/]+)\/message-images\/preview$/),
+    handle: async (ctx, match) => {
+      const session = await ctx.dependencies.auth.authenticate(sessionToken(ctx.request));
+      if (session.kind !== "desktop") throw new AuthError("desktop_required", "Workspace images are local to this computer.", 403);
+      const body = await readJson(ctx.request);
+      const source = imageSources.find(item => item === body.source);
+      if (!source) throw new HttpError("message_image_source_invalid", "Choose an image source.", 400);
+      sendJson(ctx.response, 200, await workbenchAgentService(ctx.dependencies).previewMessageImage({
+        workbenchId: decodeURIComponent((match as RegExpExecArray)[1] ?? ""),
+        source, sourceId: stringField(body, "sourceId"), path: stringField(body, "path"),
       }));
     },
   },

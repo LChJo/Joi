@@ -14,7 +14,8 @@ import { CancelInputButton, ClarificationActions } from "./JoiHome";
 import { UserQuestionCard } from "./UserQuestionCard";
 import { t } from "./i18n";
 import { expressions, type Activity } from "./joi-activity";
-import { SafeMarkdown } from "./SafeMarkdown";
+import { MessageImages } from "./MessageImage";
+import { ImageText, SafeMarkdown } from "./SafeMarkdown";
 import { useDesk, type Desk, type PendingChoice } from "./useDesktopChat";
 
 export function JoiTurn({ children, label, ready, mood }: {
@@ -107,7 +108,7 @@ function RoomQuestion({ message, anchor, at }: { at: string; message: PendingCho
   const prompt = host ? message.clarificationPrompt : message.reply;
   return (
     <article className="receipt joi-question" tabIndex={-1} data-anchor={anchor} aria-busy={pending}>
-      <strong>{prompt ?? t("desk.chooseTarget")}</strong>
+      <strong><ImageText>{prompt ?? t("desk.chooseTarget")}</ImageText></strong>
       {proposed && <p>{t("desk.suggestedRoom", { name: proposed.name })}</p>}
       <div className="actions">
         {proposed ? (
@@ -149,7 +150,7 @@ export function HomeQuestion({ message }: { message: ChatMessage }) {
   const desk = useDesk();
   const key = questionKey(message);
   const choose = () => desk.setModal({ kind: "choose", question: message });
-  if (message.answered) return <div className="bubble">{message.reply ?? t("desk.chooseTarget")}<CardTime at={message.createdAt} /></div>;
+  if (message.answered) return <div className="bubble"><ImageText>{message.reply ?? t("desk.chooseTarget")}</ImageText><CardTime at={message.createdAt} /></div>;
   if (message.kind === "choose") return <RoomQuestion at={message.createdAt} message={message} anchor={message.requestId} />;
   const proposed = desk.groups.find((g) => g.workbenchId === desk.proposedRooms[key] && !g.archived);
   const target = proposed ?? desk.groups.find((g) => g.workbenchId === message.workbenchId && !g.archived);
@@ -221,11 +222,11 @@ function AnswerForm({
       data-anchor={anchor}
     >
       {inline ? (
-        <p id={id}>{title}</p>
+        <p id={id}><ImageText>{title}</ImageText></p>
       ) : (
         <>
           <div className="line">
-            <strong id={id}>{title}</strong>
+            <strong id={id}><ImageText>{title}</ImageText></strong>
             <Badge state="wait" />
           </div>
           <p>{hint}</p>
@@ -257,7 +258,7 @@ function AnswerForm({
       {options
         .filter((option) => option.description && chosen.includes(option.id))
         .map((option) => (
-          <p key={option.id}>{option.description}</p>
+          <p key={option.id}><ImageText>{option.description ?? ""}</ImageText></p>
         ))}
       {expanded && (
         <div className="joi-reply">
@@ -376,13 +377,16 @@ export function GoalQuestion({
     />
   );
   if (inline) return body;
-  if (joi) return <JoiTurn>{body}</JoiTurn>;
+  const questionBody = joi && current && current.goal?.goalId === question.scope.id
+    ? <MessageImages api={api} workbenchId={current.group.workbenchId} source="GOAL" sourceId={question.scope.id}>{body}</MessageImages>
+    : body;
+  if (joi) return <JoiTurn>{questionBody}</JoiTurn>;
   return (
     <div className="incoming">
       <Face id={question.ownerId} />
       <div className="stack">
         <strong className="byline">{question.sourceName}</strong>
-        {body}
+        {questionBody}
       </div>
     </div>
   );

@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react";
 import type { GoalReplyHistoryEntry } from "../shared/joi.js";
 import type { AnswerUserQuestionInput, UserQuestionDto } from "../shared/user-questions.js";
+import { imageLabels } from "../shared/message-images";
+import { ImageText } from "./SafeMarkdown";
 import { t, useI18n } from "./i18n.js";
 import "./user-questions.css";
 
@@ -108,7 +110,7 @@ function ActiveQuestion({ question, onAnswer, compact = false }: UserQuestionCar
 
   return <form className="user-question-form" onSubmit={event => { event.preventDefault(); void send(false); }} aria-busy={submission === "pending"}>
     <fieldset disabled={locked} aria-describedby={question.options.length > 0 ? `${id}-choice-hint` : undefined}>
-      <legend>{question.question}</legend>
+      <legend><ImageText>{question.question}</ImageText></legend>
       {question.options.length > 0 ? <p className="user-question-hint" id={`${id}-choice-hint`}>{question.multiSelect ? t("chat.questionChooseMany") : t("chat.questionChooseOne")}</p> : null}
       {question.options.length > 0 ? <div className="user-question-options">
         {question.options.map((option, index) => <label className="user-question-option" key={option.id}>
@@ -205,32 +207,37 @@ function QuestionCard({ question, onAnswer, onResume, compact = false }: UserQue
   };
   const interrupted = question.delivery === "INTERRUPTED";
   const active = question.status === "ACTIVE" && !interrupted;
+  const promptLabel = imageLabels(question.question).trim() || t("mobile.image");
   const className = `user-question-card${compact ? " user-question-card-compact" : ""}${active ? " user-question-card-active" : ""}`;
   if (compact && !interrupted && question.status === "ANSWERED" && question.answer !== undefined) {
-    return <article className={`${className} user-question-card-summary`} aria-label={question.question} data-status={question.status}>
+    return <article className={`${className} user-question-card-summary`} aria-label={promptLabel} data-status={question.status}>
       <details>
         <summary className="user-question-summary">
           <span className="user-question-status" title={question.delivery === "PENDING" ? t("chat.questionDeliveryPending") : undefined}>{statusLabel(question)}</span>
-          <span className="user-question-summary-prompt">{question.question}</span>
+          <span className="user-question-summary-prompt">{promptLabel}</span>
           <span aria-hidden="true">·</span>
           <span className="user-question-summary-reply">{question.answer.text}</span>
           <CaretDownIcon aria-hidden="true" size={14} />
         </summary>
         <div className="user-question-summary-details">
           <span className="user-question-source">{t("chat.questionSource", { name: question.sourceName })}</span>
-          <h3 className="user-question-title">{question.question}</h3>
+          <h3 className="user-question-title"><ImageText>{question.question}</ImageText></h3>
           <RecordedAnswer question={question} compact />
         </div>
       </details>
     </article>;
   }
-  return <article className={className} aria-label={question.question} data-status={question.status}>
+  return <article className={className} aria-label={promptLabel} data-status={question.status}>
     <QuestionHeader question={question} />
     {active ? <ActiveQuestion question={question} onAnswer={onAnswer} compact={compact} /> : <>
       {question.status === "QUEUED" && !interrupted ? <>
-        <details className="user-question-preview"><summary>{question.question}</summary><DefaultAnswer question={question} compact={compact} /></details>
+        <details className="user-question-preview">
+          <summary>{promptLabel}</summary>
+          <ImageText imagesOnly>{question.question}</ImageText>
+          <DefaultAnswer question={question} compact={compact} />
+        </details>
         <p className="user-question-hint">{t("chat.questionQueuedHint")}</p>
-      </> : <h3 className="user-question-title">{question.question}</h3>}
+      </> : <h3 className="user-question-title"><ImageText>{question.question}</ImageText></h3>}
       <QuestionResolution question={question} compact={compact} />
       {interrupted && question.answer === undefined ? <DefaultAnswer question={question} compact={compact} /> : null}
       {interrupted && question.status !== "CANCELED" && question.status !== "SUPERSEDED" && onResume !== undefined ? <button className="user-question-button user-question-button-submit" type="button" disabled={resuming} onClick={() => void resume()}>{resuming ? t("chat.questionSubmitting") : question.answer === undefined ? t("chat.questionResumeDefault") : t("chat.questionResumeSaved")}</button> : null}

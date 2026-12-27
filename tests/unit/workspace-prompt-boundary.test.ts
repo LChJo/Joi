@@ -9,6 +9,15 @@ describe("workspace root prompt boundary", () => {
     expect(line).toContain("can never reference files outside it");
   });
 
+  it("J28b tells partners how to include a scannable image in the waiting question", () => {
+    const line = workspaceRootBoundaryLine("project");
+    expect(line).toContain("![");
+    expect(line).toContain("question");
+    expect(line).toContain("QR");
+    expect(line).toContain("relative");
+    expect(workspaceRootBoundaryLine(undefined)).not.toContain("![");
+  });
+
   it("keeps the legacy unavailable wording when there is no workspace", () => {
     expect(workspaceRootBoundaryLine(undefined)).toBe("Workspace: unavailable; workspace tools are disabled.");
   });

@@ -1,3 +1,4 @@
+import type { MessageImageDto, MessageImageRequest } from "../../../shared/message-images.js";
 import type { AgentConversationMessagesDto, AgentConversationPageDto, WorkbenchAgentCardDto, WorkbenchToolTraceDto } from "../../../shared/joi.js";
 import type { NormalizedAgentConversationEntry } from "../partners/agent-conversation-presentation.js";
 import type { ToolTraceDraft } from "../partners/tool-trace-presentation.js";
@@ -45,6 +46,7 @@ export interface WorkbenchAgentRepository {
   conversationMessages(input: WorkbenchAgentConversationQuery): Promise<AgentConversationMessagesDto>;
   dismiss(input: { agentId: string; workbenchId: string; dismissedAt: string }): Promise<void>;
   listAgents(input: WorkbenchAgentListQuery): Promise<{ items: WorkbenchAgentCardDto[]; nextCursor?: string }>;
+  previewMessageImage(input: MessageImageRequest & { workbenchId: string }): Promise<MessageImageDto>;
   resolveArtifact(input: WorkbenchArtifactResolutionInput): Promise<ResolvedWorkbenchArtifact>;
   /** Reads one tool call's private body on demand; the caller is responsible for the desktop gate. */
   revealToolTrace(input: WorkbenchToolTraceRevealInput): Promise<WorkbenchToolTraceDto>;

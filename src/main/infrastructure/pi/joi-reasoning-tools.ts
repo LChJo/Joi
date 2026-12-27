@@ -14,6 +14,7 @@ import { WORK_INSTRUCTIONS_MAX_CHARS } from "../../application/work/work-instruc
 import type { ModelSourceService } from "../../application/model-sources/model-source-service.js";
 import type { WorkbenchCatalog } from "../../application/ports/workbench-context.js";
 import type { WorkbenchChangeService } from "../../application/joi/workbench-change-service.js";
+import { workspaceImageGuidance } from "../workspace/workspace-prompt-boundary.js";
 import type { WorkbenchWorkspaceService } from "../../application/joi/workbench-workspace-service.js";
 import type { WorkResultService } from "../../application/work/work-result-service.js";
 import type { JoiCoordinatorStore } from "../../application/ports/joi-coordinator.js";
@@ -849,7 +850,7 @@ export function createJoiReasoningTools(input: {
     parameters: Type.Object({}),
   };
   const userAskTool: AgentTool<typeof userAskParameters> = {
-    description: "Classify the blocker. For PROJECT_RULE_CONFLICT state the exact rule, files, action and target in the question; read an existing decision if returned. Ordinary information or preference questions pause the goal. Timeout preserves project rules. Execution failures and result signoff belong to recovery and acceptance.",
+    description: "Classify the blocker. For PROJECT_RULE_CONFLICT state the exact rule, files, action and target in the question; read an existing decision if returned. Ordinary information or preference questions pause the goal. Timeout preserves project rules. Execution failures and result signoff belong to recovery and acceptance. " + workspaceImageGuidance,
     execute: async (_toolCallId, arguments_) => {
       const { purpose, ...prompt } = arguments_;
       if (purpose === "RESULT_SIGNOFF" || purpose === "EXECUTION_FAILURE") {

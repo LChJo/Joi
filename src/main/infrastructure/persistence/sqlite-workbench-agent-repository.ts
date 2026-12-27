@@ -1,5 +1,7 @@
 /* SQLite is synchronous by design; this adapter keeps the async port shape. */
 /* eslint-disable @typescript-eslint/require-await */
+import { messageImagePath, type MessageImageRequest } from "../../../shared/message-images.js";
+import { missingMessageImage, readMessageImage } from "../workspace/message-image.js";
 import { Buffer } from "node:buffer";
 import { realpath, stat } from "node:fs/promises";
 import { gitEnvironmentObservation } from "../../application/partners/tool-trace-presentation.js";
@@ -466,6 +468,38 @@ export class SqliteWorkbenchAgentRepository implements WorkbenchAgentRepository 
       if (!visible) throw new DomainError("workbench_agent_not_found", "Agent was not found.");
       return readConversationMessages(connection, input, window);
     });
+  }
+
+  async previewMessageImage({ source, sourceId, workbenchId, path: requested }: MessageImageRequest & { workbenchId: string }) {
+    const image = messageImagePath(requested);
+    if (!image) throw missingMessageImage();
+    const root = this.database.transaction(db => {
+      if (source === "GOAL") {
+        // A report can combine independent runs. A path alone cannot choose between two different files.
+        const roots = db.prepare(`SELECT DISTINCT d.root_path FROM work_items w
+          JOIN work_run_directories d ON d.work_id=w.work_id AND d.workbench_id=w.workbench_id AND d.status='READY'
+          JOIN work_results r ON r.work_id=w.work_id AND r.is_authoritative=1 AND r.status='COMPLETED'
+          JOIN work_result_artifact_index a ON a.result_id=r.result_id AND a.relative_path=?
+          WHERE w.input_id=? AND w.workbench_id=? LIMIT 2`).all(image.name,sourceId,workbenchId);
+        if (roots.length) return roots.length === 1 ? roots[0]?.root_path : undefined;
+      }
+      if (source === "CONVERSATION" || source === "GOAL") {
+        const owner = source === "GOAL"
+          ? "SELECT workbench_id FROM joi_inbox_messages WHERE input_id=? AND dismissed_at IS NULL"
+          : "SELECT workbench_id FROM conversations WHERE conversation_id=? AND deleted_at IS NULL";
+        const binding = db.prepare(`SELECT r.root_path,b.kind FROM workbench_workspace_bindings b
+          JOIN workbench_workspace_roots r ON r.workspace_ref=b.workspace_ref
+          WHERE b.workbench_id=(${owner}) AND b.workbench_id=? AND b.status='READY'`).get(sourceId, workbenchId);
+        // Managed runs have their own owners and are resolved only through the run or published artifact.
+        if (binding?.kind === "MANAGED" && /^runs\//iu.test(image.name)) return;
+        return binding?.root_path;
+      }
+      return db.prepare(`SELECT d.root_path FROM work_run_directories d
+        WHERE d.work_id=${source === "RUN" ? "(SELECT work_id FROM partner_runs WHERE run_id=?)" : "?"}
+          AND d.workbench_id=? AND d.status='READY'`).get(sourceId,workbenchId)?.root_path;
+    });
+    if (typeof root !== "string") throw missingMessageImage();
+    return readMessageImage(root, image);
   }
 
   async resolveArtifact(input: WorkbenchArtifactResolutionInput): Promise<ResolvedWorkbenchArtifact> {
