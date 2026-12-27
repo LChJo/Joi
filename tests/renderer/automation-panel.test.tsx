@@ -235,7 +235,8 @@ describe("AutomationPanel", () => {
     expect(screen.getByLabelText("关联任务")).toBeDisabled();
     fireEvent.change(field, { target: { value: "修改后的提示词" } });
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
-    await waitFor(() => expect(updateAutomation).toHaveBeenCalledOnce());
+    expect(await screen.findByText("定时任务已保存。")).toBeVisible();
+    expect(updateAutomation).toHaveBeenCalledOnce();
     expect(updateAutomation.mock.calls[0]?.[0]).toBe(routine.routineId);
     expect(updateAutomation.mock.calls[0]?.[1]).toMatchObject({
       prompt: "修改后的提示词",
@@ -310,7 +311,8 @@ describe("AutomationPanel", () => {
     expect(screen.getByLabelText("续聊指令")).toHaveValue("本轮续聊");
     expect(screen.queryByDisplayValue("上一个计划的指令")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "保存" }));
-    await waitFor(() => expect(updateAutomation).toHaveBeenCalledOnce());
+    expect(await screen.findByText("定时任务已保存。")).toBeVisible();
+    expect(updateAutomation).toHaveBeenCalledOnce();
     expect(updateAutomation.mock.calls[0]?.[1]).not.toHaveProperty("prompt");
     expect(screen.queryByDisplayValue("本轮续聊")).toBeNull();
   });
