@@ -1,3 +1,5 @@
+import { isMobileCommand } from "../../../shared/mobile-remote.js";
+import { MobileCommandService, type MobileDependencies } from "./mobile-command-service.js";
 import type { JoiInboxService } from "../joi/joi-inbox-service.js";
 import type { JoiHomeFeedService } from "../joi/joi-home-feed-service.js";
 import type { WorkbenchRegistryService } from "../joi/workbench-registry-service.js";
@@ -56,18 +58,24 @@ function feedPreview(feed: JoiHomeFeedDto): JoiHomeFeedDto {
 
 export class RemoteCommandService {
   #serial = 0;
+  readonly #mobile?: MobileCommandService;
+  get capabilities() { return this.#mobile?.capabilities ?? []; }
   readonly #pages = new Map<string, { scope: string; body: string; offset: number; expires: number }>();
   constructor(private readonly dependencies: {
     homeFeed: Pick<JoiHomeFeedService, "load">;
-    inbox: Pick<JoiInboxService, "accept"> & Partial<Pick<JoiInboxService, "archive" | "attachWorkbench" | "clarify" | "retry" | "cancel" | "dismiss" | "closeHistoricalReview" | "unarchive">>;
+    inbox: Pick<JoiInboxService, "accept"> & Partial<Pick<JoiInboxService, "interject" | "listInterjections" | "archive" | "attachWorkbench" | "clarify" | "retry" | "cancel" | "dismiss" | "closeHistoricalReview" | "unarchive">>;
     workbenchRegistry?: Pick<WorkbenchRegistryService, "create">;
     queries?: RemoteHomeQueries;
     conversations?: RemoteConversations;
     userQuestions?: Pick<UserQuestionService, "answer">;
+    mobile?: MobileDependencies;
     now?: () => number;
-  }) {}
+  }) {
+    if (dependencies.mobile) this.#mobile = new MobileCommandService(dependencies.mobile, dependencies.inbox, dependencies.now);
+  }
 
   release(scope: string): void {
+    this.#mobile?.release(scope);
     for (const [key, page] of this.#pages) if (page.scope === scope) this.#pages.delete(key);
   }
 
@@ -75,6 +83,7 @@ export class RemoteCommandService {
     const base = { kind: "response" as const, requestId: command.requestId };
     try {
       const c = command as RemoteCommand;
+      if (isMobileCommand(c) && this.#mobile) return { ...base, result: this.#page(await this.#mobile.handle(c, scope), scope) };
       const queries = this.dependencies.queries;
       if (c.kind === "question.answer") {
         if (!isRemoteQuestionCommand(c)) throw new DomainError("remote_operation_forbidden", "This remote operation is not available.");
@@ -186,10 +195,12 @@ export class RemoteCommandService {
   #page(value: unknown, scope: string): RemoteReadPage {
     const now = this.dependencies.now?.() ?? Date.now();
     for (const [key, page] of this.#pages) if (page.expires <= now) this.#pages.delete(key);
+    const body = JSON.stringify(safeProjection(value));
+    // A single-frame acknowledgement must not wait for space in the paged-read cache.
+    if (body.length <= 12_000) return { encoding: "json", chunk: body };
     if ([...this.#pages.values()].filter((page) => page.scope === scope).length >= 8 || this.#pages.size >= 64) {
       throw new DomainError("remote_read_busy", "Too many pending reads.");
     }
-    const body = JSON.stringify(safeProjection(value));
     if (new TextEncoder().encode(body).length > 16 * 1024 * 1024) throw new DomainError("remote_read_too_large", "Read is too large.");
     const cursor = `page-${String(++this.#serial)}`;
     this.#pages.set(cursor, { scope, body, offset: 0, expires: now + 60_000 });

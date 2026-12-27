@@ -46,6 +46,7 @@ class Peer implements NativeTransport {
   final commands = <Map<String, dynamic>>[];
   final sequences = <int>[];
   bool modern = true;
+  bool mobile = false;
   bool history = true;
   bool goalTurns = true;
   bool conversations = true;
@@ -143,6 +144,7 @@ class Peer implements NativeTransport {
             if (modern)
               'capabilities': [
                 'home.v2',
+                if (mobile) ...['mobile.chat.v1', 'mobile.mail.v1'],
                 'workbench.create',
                 'workbench.choice.v1',
                 if (history) 'goal.results.v1',
@@ -171,6 +173,14 @@ class Peer implements NativeTransport {
     if ((command['kind'] as String).startsWith('conversation.') &&
         conversationResult != null) {
       result = conversationResult!;
+    }
+    if (command['kind'] == 'mobile.overview') {
+      result = {
+        'encoding': 'json',
+        'chunk': '{"groups":[',
+        'nextCursor': 'page',
+      };
+      tail = '{"name":"Editorial"}]}';
     }
     if (command['kind'] == 'feed.get' && feedResult != null) {
       result = feedResult!;
@@ -597,6 +607,77 @@ void main() {
       }
     },
   );
+
+  test(
+    'M01 negotiates mobile reads and never attempts unavailable operations',
+    () async {
+      final peer = Peer()..mobile = true;
+      final controller = NativeRemoteController(
+        credentials: MemoryCredentials(),
+        transport: peer,
+      );
+      try {
+        await controller.initialize();
+        await settleUntil(
+          () => peer.commands.any((c) => c['kind'] == 'feed.get'),
+        );
+        expect(controller.mobileCapabilities, contains('mobile.mail.v1'));
+        final page = await controller.mobile('overview', {'cards': 100});
+        expect(page['groups'].single['name'], 'Editorial');
+        expect(
+          peer.commands.firstWhere(
+            (c) => c['kind'] == 'mobile.overview',
+          )['cards'],
+          100,
+        );
+        await expectLater(
+          controller.mobile('routine.list'),
+          throwsA(isA<StateError>()),
+        );
+        expect(
+          peer.commands.any((c) => c['kind'] == 'mobile.routine.list'),
+          isFalse,
+        );
+      } finally {
+        controller.dispose();
+        await peer.bus.close();
+      }
+    },
+  );
+
+  test('M01 authenticated revocation clears the device and its feed', () async {
+    final peer = Peer()..mobile = true;
+    final controller = NativeRemoteController(
+      credentials: MemoryCredentials(),
+      transport: peer,
+    );
+    try {
+      await controller.initialize();
+      await settleUntil(
+        () => peer.commands.any((c) => c['kind'] == 'catalog.get'),
+      );
+      final frame = await RemoteSessionCrypto.encrypt(
+        peer.key!,
+        ++peer.sequence,
+        {'kind': 'session.revoked'},
+        credential.deviceId,
+      );
+      peer.bus.add(
+        NativeTransportEvent(
+          type: 'frame',
+          frame: Map<String, dynamic>.from(frame),
+        ),
+      );
+      await settleUntil(
+        () => controller.state.connection == RemoteConnectionState.unpaired,
+      );
+      expect(controller.state.goals, isEmpty);
+      expect(controller.mobileCapabilities, isEmpty);
+    } finally {
+      controller.dispose();
+      await peer.bus.close();
+    }
+  });
 
   test('modern feeds request bounded previews', () async {
     final peer = Peer();

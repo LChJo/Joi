@@ -443,7 +443,14 @@ export class SqliteJoiHomeFeedRepository implements JoiHomeFeedRepository {
         const goalId = text(row, "input_id");
         const harnessProjection = harnessByGoal.get(goalId);
         const lifecycle = queryActiveGoalLifecycle(connection,goalId,now.toISOString());
-        const status = lifecycle?.homeStatus ?? goalStatus(row, harnessProjection);
+        const mailSource = goalId.startsWith("mail-source:") && !row.canceled_at && !row.failed_at && row.inbox_status === "CONSUMED"
+          ? connection.prepare(`SELECT phase,failure FROM desktop_mail_status m WHERE m.origin_goal=? AND m.origin_round=1
+              AND NOT EXISTS(SELECT 1 FROM desktop_continuations c WHERE c.goal_id=m.origin_goal)
+              ORDER BY m.created_at LIMIT 1`).get(goalId)
+          : undefined;
+        const status = lifecycle?.homeStatus ?? (mailSource
+          ? mailSource.failure ? "FAILED" : ["pending", "running"].includes(String(mailSource.phase)) ? "RUNNING" : "COMPLETED"
+          : goalStatus(row, harnessProjection));
         const total = number(row, "work_total");
         const active = number(row, "work_active");
         const activeRuns = number(row, "active_runs");

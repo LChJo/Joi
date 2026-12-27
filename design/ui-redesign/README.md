@@ -1,8 +1,8 @@
 # Joi · 设计与交互演示
 
-## 手机 App · 待评审
+## 手机 App · [Android 应用](../../apps/joi_mobile/README.md)
 
-**[三屏对照](prototypes/mobile-board.html)**　[单屏交互原型](prototypes/mobile.html)　[手机端 Spec](mobile-spec.md)　[操作与复验](mobile-review.md)　[预览图](previews/mobile-overview.png)
+**[三屏对照](prototypes/mobile-board.html)**　[单屏交互原型](prototypes/mobile.html)　[手机端 Spec](mobile-spec.md)　[操作与复验](mobile-review.md)　[Flutter 实现截图](mobile-review.md#android)　[预览图](previews/mobile-overview.png)
 
 用 Edge 直接打开 HTML 即可离线操作。想走完一条流程，请用单屏原型。三屏对照的每块屏幕独立演示。手机端沿用电脑配对身份。写信密钥仍由桌面端管理，飞书授权在独立的写信网页中完成。
 

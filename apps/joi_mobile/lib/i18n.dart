@@ -23,6 +23,7 @@ String resolveUiLocale(String preference, List<Locale> systemLocales) {
 
 class UiLocaleController extends ChangeNotifier with WidgetsBindingObserver {
   String _preference = 'system';
+  ThemeMode themeMode = ThemeMode.system;
   Directory? _directory;
   Future<void> _writes = Future.value();
   int _revision = 0;
@@ -43,6 +44,11 @@ class UiLocaleController extends ChangeNotifier with WidgetsBindingObserver {
         await File('${directory.path}/ui-preferences.json').readAsString(),
       );
       final value = data is Map ? data['uiLocale'] : null;
+      themeMode =
+          ThemeMode.values
+              .where((mode) => data is Map && data['themeMode'] == mode.name)
+              .firstOrNull ??
+          ThemeMode.system;
       _preference =
           value is String &&
               (value == 'system' || uiLanguageNames.containsKey(value))
@@ -57,9 +63,15 @@ class UiLocaleController extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    await setPreference(_preference);
+  }
+
   Future<void> setPreference(String value) async {
     if (value != 'system' && !uiLanguageNames.containsKey(value)) return;
     final revision = ++_revision;
+    final appearance = themeMode.name;
     _preference = value;
     persistenceFailed = false;
     notifyListeners();
@@ -70,7 +82,7 @@ class UiLocaleController extends ChangeNotifier with WidgetsBindingObserver {
         await directory.create(recursive: true);
         final temporary = File('${directory.path}/ui-preferences.json.tmp');
         await temporary.writeAsString(
-          jsonEncode({'uiLocale': value}),
+          jsonEncode({'uiLocale': value, 'themeMode': appearance}),
           flush: true,
         );
         await temporary.rename('${directory.path}/ui-preferences.json');

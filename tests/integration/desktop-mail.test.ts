@@ -1,4 +1,6 @@
 import { join, resolve } from "node:path";
+import { RemoteCommandService } from "../../src/main/application/remote/remote-command-service.js";
+import type { RemoteReadPage } from "../../src/shared/remote.js";
 import { DesktopChatService } from "../../src/main/application/joi/desktop-chat-service.js";
 import { MailboxService } from "../../src/main/application/joi/mailbox-service.js";
 import { JoiInboxService } from "../../src/main/application/joi/joi-inbox-service.js";
@@ -297,6 +299,126 @@ describe("J29–32 internal group mail", () => {
     expect(replies?.map((r) => r.body)).toEqual([body, "Request extra"]);
     expect(desktop.context(b, task().goalId)?.mailReplies).toBeUndefined();
     expect(chat.read().goals).toHaveLength(1);
+  });
+
+  const phone = (services = host()) => {
+    const { inbox, chat, mail } = services;
+    const { clock, ids, database, root, partners } = fixture;
+    const attachments = new JoiAttachmentService({ clock, ids, database, rootDirectory: join(root, "artifacts") });
+    const feed = new SqliteJoiHomeFeedRepository(database);
+    const server = new RemoteCommandService({ inbox, homeFeed: { load: () => feed.load(clock.now()) },
+      mobile: { chat, partners, mail, attachments } });
+    const mobile = async <T = Record<string, string>>(kind: string, args: object = {}) => {
+      const response = await server.handle({ kind: "mobile." + kind, requestId: "wire", ...args }, "mobile");
+      expect(response.error).toBeUndefined();
+      let page = response.result as RemoteReadPage;
+      let result = page.chunk;
+      while (page.nextCursor) {
+        page = (await server.handle({ kind: "read.next", cursor: page.nextCursor, requestId: "page" }, "mobile")).result as RemoteReadPage;
+        result += page.chunk;
+      }
+      return JSON.parse(result) as T;
+    };
+    return { ...services, server, feed, mobile };
+  };
+
+  it("M03 creates a preset group once, dispatches two distinct tasks, and reads a revision on the host", async () => {
+    const { mobile, chat } = phone();
+    const initial = await mobile<{ scenes: { id: string; partnerIds: string[] }[]; revision: string }>("overview");
+    expect(initial.scenes).toHaveLength(12);
+    const selected = initial.scenes.find(s => s.id === "editorial");
+    expect(selected?.partnerIds).toHaveLength(3);
+    expect(await mobile("overview", { revision: initial.revision })).toEqual({ unchanged: true, revision: initial.revision });
+    const command = { requestId: "from-phone", intent: "CREATE", text: "Editors", partnerIds: selected?.partnerIds };
+    const created = await mobile("send", { command });
+    expect(await mobile("send", { command })).toEqual(created);
+    const workbenchId = created.workbenchId;
+    expect(workbenchId).toBeTruthy();
+    const createdView = await mobile<{ groups: { workbenchId: string }[]; goals: unknown[] }>("overview", { revision: initial.revision });
+    expect(createdView.goals).toHaveLength(0);
+    expect(createdView.groups.find(g => g.workbenchId === workbenchId)).toMatchObject({ partnerIds: selected?.partnerIds });
+    const submit = (text: string) => mobile("send", { command: { intent: "TASK", workbenchId, fromGroup: workbenchId, text, requestId: text } });
+    const one = await submit("Design a cover");
+    fixture.clock.advance(200);
+    const two = await submit("Write a story");
+    expect(one.goalId).not.toEqual(two.goalId);
+    expect(await submit("Write a story")).toEqual(two);
+    expect(chat.read().goals).toHaveLength(2);
+    expect(await mobile("task", { goalId: one.goalId })).toMatchObject({ original: "Design a cover" });
+    await mobile("manage", { change: { action: "rename", workbenchId, name: "Magazine" } });
+    expect(chat.read().groups.find(g => g.workbenchId === workbenchId)?.name).toBe("Magazine");
+  });
+
+  it("M02 projects a complete, labeled count table without treating IDs or truncated reports as a chart", async () => {
+    const { mobile } = phone();
+    const submitted = await mobile("send", { command: { workbenchId: a, requestId: "poll", intent: "TASK", text: "Poll" } });
+    if (!submitted.goalId) throw Error("Missing task");
+    const table = "Reader poll\n\n|Topic|Votes|\n|:---|---:|\n|Design|4|\n|Writing|7|";
+    publish(submitted.goalId, table, "poll");
+    publish(submitted.goalId, table.replace("Votes", "ID"), "ids");
+    publish(submitted.goalId, table + "\n|Other |2 items|", "mixed");
+    publish(submitted.goalId, table + "\n|" + "A".repeat(401) + "|12|", "partial");
+    const { reports } = await mobile<{ reports: { resultId: string; breakdown?: unknown }[] }>("overview");
+    expect(reports.find(r => r.resultId === "poll")?.breakdown).toEqual({
+      title: "Reader poll", metric: "Votes", rows: [{ label: "Design", value: 4 }, { label: "Writing", value: 7 }],
+    });
+    expect(reports.filter(r => r.breakdown)).toHaveLength(1);
+  });
+
+  it("M06 streams an attachment, recovers the draft after a new connection and delivers it once", async () => {
+    const { mobile, server, mail } = phone();
+    const upload = { filename: "proof.txt", mimeType: "text/plain", uploadId: "pair-upload", total: 6, purpose: "mail" };
+    expect(await mobile("upload", { ...upload, data: btoa("abc"), offset: 0 })).toEqual({ offset: 3 });
+    const { attachmentId } = await mobile("upload", { ...upload, data: btoa("def"), offset: 3 });
+    expect(attachmentId).toBeTruthy();
+    const command = { ...send("from-phone", "joi", a), attachmentIds: [attachmentId] };
+    await mobile("mail.write", { command: { ...command, action: "draft" } });
+    server.release("mobile");
+    expect(await mobile("mail.list", { folder: "drafts" })).toMatchObject({ items: [{ owner: "joi", attachmentCount: 1 }] });
+    expect(await mobile("mail.get", { owner: "joi", id: command.id, draft: true })).toMatchObject({
+      letter: { attachments: [{ attachmentId, filename: "proof.txt", size: 6 }] },
+    });
+    await mobile("mail.write", { command });
+    expect(mail.read("joi").drafts).toEqual([]);
+    expect(await mobile("mail.list", { folder: "inbox", query: "Joi" })).toMatchObject({ items: [{ owner: a, attachmentCount: 1 }] });
+    expect(await mobile("mail.get", { owner: a, id: command.id })).toMatchObject({
+      letter: { attachments: [{ filename: "proof.txt", size: 6 }] },
+    });
+    expect(await mobile("mail.get", { owner: "joi", id: command.id })).toHaveProperty("letter.id", command.id);
+    expect(mail.read(a).letters).toHaveLength(1);
+  });
+
+  it("M04–M08 creates one source per new mobile mention, couples replies to that task and reopens it on continuation", async () => {
+    const { chat, mail, desktop, feed, mobile } = phone();
+    const command = { ...send("phone"), origin: {} };
+    const created = await mobile("mail.write", { command });
+    const goalId = created.goalId;
+    expect(goalId).toBeTruthy();
+    if (!goalId) throw Error("Missing source");
+    expect(await mobile("mail.write", { command })).toEqual(created);
+    expect(chat.read().goals).toHaveLength(1);
+    expect((await feed.load(fixture.clock.now())).goals.find(g => g.goalId === goalId)?.status).toBe("RUNNING");
+    const other = await mobile("send", { command: { workbenchId: a, requestId: "unrelated", intent: "TASK", text: "Other" } });
+    expect(other.goalId).not.toEqual(goalId);
+    expect(await mobile("task", { goalId })).toMatchObject({ letters: [{ id: "phone", goalId }] });
+    expect(await mobile("mail.get", { owner: a, id: "phone" })).toMatchObject({ originGoalId: goalId });
+    expect(await mobile("mail.get", { owner: b, id: "phone" })).not.toHaveProperty("originGoalId");
+    expect(await mobile("task", { goalId: other.goalId })).toMatchObject({ letters: [] });
+    await advance(33, mail);
+    const job = task("phone");
+    publish(job.goalId);
+    await mail.tick();
+    expect((await feed.load(fixture.clock.now())).goals.find(g => g.goalId === goalId)?.status).toBe("COMPLETED");
+    expect(await mobile("task", { goalId })).toMatchObject({ letters: [{ id: "phone", replies: [{ preview: "Final public result" }] }] });
+    expect(await mobile("mail.get", { owner: b, id: "phone" })).toMatchObject({ letter: { task: { goalId: job.goalId } } });
+    await mobile("mail.write", { command: { action: "hide", owner: b, id: "phone" } });
+    expect(chat.read().goals.some(g => g.goalId === job.goalId)).toBe(false);
+    await mobile("mail.write", { command: { action: "open", owner: b, id: "phone" } });
+    await mobile("mail.write", { command: { action: "keep", owner: b, id: "phone" } });
+    expect(task("phone").kept).toBe(true);
+    await mobile("continue", { goalId, mode: "retry", text: "Follow up", idempotencyKey: "stable" });
+    expect(desktop.task(goalId).continuations).toHaveLength(1);
+    expect((await feed.load(fixture.clock.now())).goals.find(g => g.goalId === goalId)?.status).not.toBe("COMPLETED");
   });
 
   it("J32 carries a card sent in an empty group into the first ordinary task only", async () => {

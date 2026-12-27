@@ -32,7 +32,7 @@ export interface MailDraft {
 }
 export type MailSend = MailDraft & {
   action: "send";
-  origin?: { goalId?: string };
+  origin?: { goalId?: string; newTask?: true };
 };
 export type MailCommand =
   | MailSend
@@ -41,6 +41,7 @@ export type MailCommand =
   | { action: "read" | "discard" | "open" | "keep" | "hide" | "retry"; id: string; owner: string };
 
 export interface MailTask {
+  channel?: "feishu" | "web";
   external?: string;
   goalId: string;
   workbenchId: string;
@@ -63,6 +64,7 @@ export interface MailLetter extends Omit<MailDraft, "replyTo" | "attachmentIds">
   attachments?: MailAttachment[];
   at: string;
   archived: boolean;
+  channel?: "feishu" | "web";
   phase: MailPhase;
   failed?: boolean;
   reason?: MailReason;

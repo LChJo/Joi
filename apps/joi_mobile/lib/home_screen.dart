@@ -199,7 +199,9 @@ String executionStatusLabel({
 }
 
 String goalProgressLabel(RemoteGoalCard goal) {
-  final parts = [tr(Msg.deskGroupCount, {'n': goal.agentCount})];
+  final parts = [
+    tr(Msg.deskGroupCount, {'n': goal.agentCount}),
+  ];
   if (goal.completedWork > 0) {
     parts.add(tr(Msg.homeValueWorkCompleted, {'p0': '${goal.completedWork}'}));
   }
@@ -539,7 +541,13 @@ Future<RemoteChoice?> chooseRemote(
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.controller, required this.state});
+  const HomeScreen({
+    super.key,
+    required this.controller,
+    required this.state,
+    this.openDevices,
+  });
+  final VoidCallback? openDevices;
   final RemoteController controller;
   final RemoteViewState state;
   @override
@@ -713,7 +721,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
           ),
-          ConnectionDiagnosticsButton(controller: widget.controller),
+          if (widget.openDevices != null)
+            IconButton(
+              tooltip: tr(Msg.settingsDeviceConnections),
+              icon: const Icon(Icons.devices_outlined),
+              onPressed: widget.openDevices,
+            )
+          else
+            ConnectionDiagnosticsButton(controller: widget.controller),
         ],
       ),
       body: SafeArea(

@@ -50,6 +50,7 @@ class _ContinuationCountdownState extends State<_ContinuationCountdown> {
 class GoalActions extends StatefulWidget {
   const GoalActions({
     super.key,
+    this.showStop = false,
     required this.controller,
     required this.goal,
     this.onChanged,
@@ -57,6 +58,7 @@ class GoalActions extends StatefulWidget {
   final RemoteController controller;
   final RemoteGoalCard goal;
   final VoidCallback? onChanged;
+  final bool showStop;
   @override
   State<GoalActions> createState() => _GoalActionsState();
 }
@@ -168,6 +170,38 @@ class _GoalActionsState extends State<GoalActions> {
     }
   }
 
+  Future<void> _stop() async {
+    final goal = widget.goal;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr(Msg.mobileShellConfirmStop)),
+        content: Text(goal.title),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(tr(Msg.lettersCancel)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(c).colorScheme.error,
+            ),
+            child: Text(tr(Msg.deskStop)),
+          ),
+        ],
+      ),
+    );
+    if (confirm == true &&
+        mounted &&
+        widget.goal.goalId == goal.goalId &&
+        widget.goal.canCancel &&
+        !_busy &&
+        widget.controller.state.connection == RemoteConnectionState.connected) {
+      await _act('cancel');
+    }
+  }
+
   /// The card's secondary menu.
   ///
   /// A bottom sheet rather than a popup menu: the items are full sentences and this is a phone, so
@@ -193,7 +227,7 @@ class _GoalActionsState extends State<GoalActions> {
                 ),
                 onTap: () => Navigator.pop(context, 'continue'),
               ),
-            if (goal.canCancel)
+            if (goal.canCancel && !(widget.showStop && goal.inProgress))
               ListTile(
                 leading: const Icon(Icons.stop_circle_outlined),
                 title: Text(tr(Msg.homeCancelTask)),
@@ -559,14 +593,28 @@ class _GoalActionsState extends State<GoalActions> {
                 ),
               ),
             ],
-            // One icon button instead of a row of links that grew with every action the card learned.
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: tr(Msg.mobileMoreActions),
-                icon: const Icon(Icons.more_horiz_rounded),
-                onPressed: busy ? null : () => _openActions(),
-              ),
+            Row(
+              children: [
+                if (widget.showStop && goal.inProgress && goal.canCancel)
+                  Expanded(
+                    child: Center(
+                      child: TextButton(
+                        onPressed: busy ? null : _stop,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        child: Text(tr(Msg.mobileShellStopThisTask)),
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                IconButton(
+                  tooltip: tr(Msg.mobileMoreActions),
+                  icon: const Icon(Icons.more_horiz_rounded),
+                  onPressed: busy ? null : () => _openActions(),
+                ),
+              ],
             ),
             if (_notice != null)
               Text(

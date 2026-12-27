@@ -1,3 +1,4 @@
+import { isMobileCommand } from "../../../shared/mobile-remote.js";
 import { isRemoteConversationCommand, isRemoteQuestionCommand } from "../../../shared/remote.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { emitRuntimeDiagnostic, type RuntimeDiagnostics } from "../../application/ports/runtime-diagnostics.js";
@@ -80,6 +81,7 @@ function isEncryptedFrame(value: unknown): value is RemoteEncryptedFrame {
 }
 
 export function isRemoteCommand(value: unknown): value is RemoteCommand {
+  if (isMobileCommand(value)) return true;
   if (isRemoteConversationCommand(value) || isRemoteQuestionCommand(value)) return true;
   if (value === null || Array.isArray(value) || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
@@ -260,7 +262,19 @@ export class RemoteAccessHost implements RemoteAccessControl {
     this.#state = { ...state, devices };
     await this.#store.save(this.#state);
     for (const [connectionId, session] of this.#sessions) {
-      if (session.deviceId === deviceId) this.#reject(connectionId);
+      if (session.deviceId !== deviceId) continue;
+      this.#sessions.delete(connectionId);
+      this.#commands.release?.(connectionId);
+      try {
+        if (session.key) {
+          const frame = encryptRemotePayload(session.key, ++session.outboundSequence, { kind: "session.revoked" }, connectionId);
+          await this.#transport.send(connectionId, frame);
+        }
+      } catch {
+        this.#record("hostSendFailed");
+      } finally {
+        await this.#transport.disconnect(connectionId).catch(() => undefined);
+      }
     }
   }
 
@@ -401,7 +415,7 @@ export class RemoteAccessHost implements RemoteAccessControl {
       await this.#touchDevice(value.deviceId);
     }
     await this.#send(session.connectionId, {
-      capabilities: ["home.v2", "workbench.create", "workbench.choice.v1", "goal.results.v1", "conversations.v1", "questions.v1", "goal.map.v1", "goal.turns.v1", "goal.lifecycle.v1", "conversation.fork.v1", "goal.continuation.instructions.v1"],
+      capabilities: ["home.v2", "workbench.create", "workbench.choice.v1", "goal.results.v1", "conversations.v1", "questions.v1", "goal.map.v1", "goal.turns.v1", "goal.lifecycle.v1", "conversation.fork.v1", "goal.continuation.instructions.v1", ...(this.#commands.capabilities ?? [])],
       hostNonce,
       kind: "handshake.ready",
       proof: remoteReadyProof(secret, context, hostNonce),

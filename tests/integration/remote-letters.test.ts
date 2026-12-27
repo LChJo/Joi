@@ -90,7 +90,11 @@ describe("J33–J36 remote letters", () => {
     const requests = plan.mock.calls.flatMap(([batch]) => batch.requests);
     expect(requests.find(r => r.id === second)?.conversation).toEqual(conversation);
     expect(requests.find(r => r.body === "Please help")?.conversation).toBeUndefined();
-    const job = mail.read("joi").letters.find(l => l.id === second)?.task;
+    const letters = mail.read("joi").letters;
+    expect(letters.find(l => l.id === second)).toMatchObject({ channel: "feishu", task: { channel: "feishu" } });
+    expect(letters.find(l => l.body === "Please help")).toMatchObject({ channel: "web" });
+    expect(letters.find(l => l.body === "Welcome, everyone!")).toMatchObject({ channel: "feishu" });
+    const job = letters.find(l => l.id === second)?.task;
     if (!job) throw Error("Missing task");
     const roster = new SqliteDesktopChat(database).context(group, job.goalId);
     expect(roster?.mailRequest?.conversation).toEqual(conversation);

@@ -234,6 +234,10 @@ export async function createRuntimeHost(configuration: DesktopRuntimeConfigurati
       clock,
       diagnostics: runtimeDiagnostics,
       commands: new RemoteCommandService({ userQuestions,homeFeed: workbenchStack.joiHomeFeed, inbox: joiStack.joiInbox, workbenchRegistry: workbenchStack.workbenchRegistry,
+        mobile: {
+          chat: joiStack.desktopChat, reader: homeFeedReader, mail: joiStack.mailbox, attachments: joiStack.joiAttachmentStorage,
+          automation: joiStack.automation, partners: partnerStack.partners, agents: workbenchStack.workbenchAgents,
+        },
         conversations: {
           service: conversationStack.conversations,
           catalog: async () => {

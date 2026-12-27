@@ -1,3 +1,4 @@
+import type { MobileCommand } from "./mobile-remote.js";
 import type { JoiAcceptedMessageDto, JoiHomeFeedDto } from "./joi.js";
 import type { SendConversationInput } from "./conversations.js";
 import { isConversationPiExtensions } from "./conversations.js";
@@ -64,7 +65,7 @@ export type RemoteConversationCommand =
 
 export interface RemoteQuestionCommand { kind: "question.answer"; requestId: string; scopeKind: "GOAL" | "CONVERSATION"; scopeId: string; questionId: string; input: AnswerUserQuestionInput }
 
-export type RemoteCommand = RemoteConversationCommand | RemoteQuestionCommand
+export type RemoteCommand = MobileCommand | RemoteConversationCommand | RemoteQuestionCommand
   | { kind: "feed.get"; requestId: string; paged?: boolean; preview?: boolean }
   | { kind: "catalog.get"; requestId: string }
   | { kind: "goal.get" | "goal.agents"; requestId: string; goalId: string; cursor?: string }

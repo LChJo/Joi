@@ -20,11 +20,18 @@ export function readMailInput(db: DatabaseSync, jobId: string) {
   return { text, subject: single && !single.in_chat ? String(single.subject) : undefined };
 }
 
+function originChannel(value: unknown) {
+  if (value === "feishu") return { channel: "feishu" as const };
+  if (value === "api") return { channel: "web" as const };
+  return {};
+}
+
 export function mailTasks(db: DatabaseSync, owner?: string) {
   const map = new Map<string, MailTask>();
   const rows = db
     .prepare(
       `SELECT j.*, i.dismissed_at, d.deleted_at, k.name AS external,
+    (SELECT r.source FROM desktop_mail_letters m JOIN remote_letters r ON r.id=m.id WHERE m.job_id=j.id LIMIT 1) AS channel,
     (SELECT json_group_array(m.id ORDER BY m.created_at,m.rowid) FROM desktop_mail_letters m WHERE m.job_id=j.id) AS sources
     FROM desktop_mail_jobs j JOIN joi_inbox_messages i ON i.input_id=j.goal_id
     LEFT JOIN letter_keys k ON j.sender LIKE 'writer:%' AND k.id=substr(j.sender,8)
@@ -39,6 +46,7 @@ export function mailTasks(db: DatabaseSync, owner?: string) {
       workbenchId: String(r.workbench_id),
       owner: String(r.owner),
       from: String(r.sender),
+      ...originChannel(r.channel),
       ...(r.external ? { external: safe(String(r.external)) } : {}),
       title: safe(String(r.title)),
       kept: !!r.kept,
@@ -67,6 +75,8 @@ export function readMailbox(db: DatabaseSync, owner: string): MailboxDto {
   const letters = db
     .prepare(
       `SELECT m.*,k.name AS external,
+      COALESCE((SELECT r.source FROM remote_letters r WHERE r.id=m.id),
+        (SELECT r.source FROM desktop_mail_sources s JOIN remote_letters r ON r.id=s.source_id WHERE s.reply_id=m.id LIMIT 1)) AS channel,
       (SELECT json_group_array(s.source_id) FROM desktop_mail_sources s WHERE s.reply_id=m.id) AS sources,
       (SELECT json_group_array(s.reply_id ORDER BY r.created_at,r.rowid) FROM desktop_mail_sources s
         JOIN desktop_mail_letters r ON r.id=s.reply_id WHERE s.source_id=m.id) AS replies,
@@ -106,6 +116,7 @@ export function readMailbox(db: DatabaseSync, owner: string): MailboxDto {
         id: String(r.id),
         from: String(r.sender),
         to: String(r.recipient),
+        ...originChannel(r.channel),
         subject: safe(String(r.subject)),
         at: String(r.created_at),
         body: safe(String(r.body)),

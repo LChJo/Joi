@@ -125,11 +125,11 @@ The main screens of the joi desktop app.
 
 ![Add partner page with local and remote A2A sources, the Pi core engine, an empty model name and the tool permission list](docs/assets/screenshot-5.png)
 
-Android native remote control at 390 × 844. Design notes: [`docs/design/joi-android-c-package-verification.md`](docs/design/joi-android-c-package-verification.md).
+The [Android app](apps/joi_mobile/README.md) connects to a paired desktop. These [Flutter previews](design/ui-redesign/mobile-review.md#android) use sample data at 390 × 844.
 
-| Pairing | Home |
-| --- | --- |
-| ![Android pairing screen](docs/design/joi-android-pairing.png) | ![Android home screen](docs/design/joi-android-home.png) |
+| Joi | Groups | Mail |
+| --- | --- | --- |
+| ![Android chat](design/ui-redesign/previews/android-home.png) | ![Android groups](design/ui-redesign/previews/android-groups.png) | ![Android mail](design/ui-redesign/previews/android-mail.png) |
 
 ---
 

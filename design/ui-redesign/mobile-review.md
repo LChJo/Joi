@@ -63,4 +63,39 @@ git diff --check
 
 **演示边界**　所有资料均为虚构样本。演示时间由控制按钮推进，33 秒检查与 5 分钟隐藏复用[桌面原型规则](prototypes/mail-state.js)。回复、任务进展、配对、计划和导出均为模拟。附件只保存本页内的文件名与大小。Markdown 演示覆盖标题、强调、列表、引用、代码及表格，链接交互和正式解析器留到实现。原型没有访问真实主机、飞书或模型。
 
-**下一阶段**　先核对 [手机端 Spec 的协议差距](mobile-spec.md)，再实现远程命令与 Flutter 页面。真机另验软键盘、系统手势、屏幕阅读器、后台恢复、配对撤销、附件传输和离线导出。原生端无邮箱命令时不会因原型可操作而自动获得该能力。
+## Android
+
+下图由 [Flutter 复验驱动](../../apps/joi_mobile/test/mobile_review_test.dart)在 390 × 844 逻辑像素下渲染。使用固定的示例会话与邮件，系统状态栏和导航手势区由设备提供。
+
+| Joi | 群聊 | 邮件 |
+| --- | --- | --- |
+| ![Joi 对话和分发](previews/android-home.png) | ![群与任务状态](previews/android-groups.png) | ![全部收件箱](previews/android-mail.png) |
+
+| 群任务 | 当前目标 | 邮件详情 |
+| --- | --- | --- |
+| ![并行任务和伙伴卡](previews/android-group.png) | ![目标与分工](previews/android-goal.png) | ![回信和任务单](previews/android-letter.png) |
+
+在仓库根目录用已配置的 Flutter SDK 复验。第二条测试命令将组件截图写到 `tmp/mobile-check`，便于和上方原型逐屏对照。
+
+```powershell
+Push-Location apps/joi_mobile
+flutter test --no-pub test/mobile_shell_test.dart test/remote_session_test.dart
+flutter test --no-pub --dart-define=MOBILE_REVIEW=true test/mobile_review_test.dart
+Pop-Location
+```
+
+| 规格 | 复验重点 |
+| --- | --- |
+| M01、M10 | [应用与配对](../../apps/joi_mobile/test/widget_test.dart)、[会话](../../apps/joi_mobile/test/remote_session_test.dart)、[原生传输](../../tests/integration/native-remote-access-host.test.ts)与小屏、横屏和外观测试 |
+| M02 至 M05 | [页面交互](../../apps/joi_mobile/test/mobile_shell_test.dart)核对返回、任务切换、分工、答复与输入隔离。[主机命令](../../tests/unit/mobile-remote.test.ts)核对请求格式、范围与增量结果 |
+| M06 至 M09 | [桌面邮箱](../../tests/integration/desktop-mail.test.ts)与[远程来信](../../tests/integration/remote-letters.test.ts)核对草稿、附件、来源、临时任务与回信。页面检查合并收件箱、读信、归档和返回原任务 |
+
+### 安装与配对实测
+
+Android 0.2.1（24）使用 ARM64 安装包，在 Android 36.1 模拟器上通过架构转译运行。检查设备内安装文件与交付 APK 的 SHA-256 一致。模拟器使用三键导航，测试连接走本机直连、真实原生传输和临时 SQLite，决策与任务结果使用测试数据。
+
+- **连接与分发**　从[配对页](previews/android-pairing.png)输入连接码，首页发送后只收到一次请求。点击回执进入对应的群和最前面的新任务。撤销配对后立即返回配对页。
+- **邮件与任务**　@另一群生成邮件，推进收信检查后出现临时任务。任务隐藏后仍能从原信重开，重新计时。手机与主机日期不同的情况下，倒计时跟随主机。任务报告按新到旧显示，Markdown 表格可阅读，成功导出 PDF。
+- **附件与重连**　用 Android 文件选择器添加 218,400 字节的测试文件，分三块上传并存入对应群的草稿。重启测试设备后自动恢复配对，草稿仍有原附件。发送后附件可见，上传次数保持三次。
+
+模拟器的手势导航与系统任务截图曾触发系统图形服务异常。上述重启恢复测试在完整重启模拟器后通过。真机的摄像头扫码、系统手势、跨网中继、多设备并用和读屏仍按[原生远程验收](../../docs/13-native-android-remote-manual-test.md)单独核对。

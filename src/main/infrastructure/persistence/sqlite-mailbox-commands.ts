@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { JOI_MAILBOX, MAX_MAIL_ATTACHMENT_BYTES, MAIL_CHECK_MS, MAIL_HIDE_MS, type MailCommand, type MailSend } from "../../../shared/mailbox.js";
 import { DomainError } from "../../domain/errors.js";
+import { appendGoalRequirementSource } from "./sqlite-goal-requirements.js";
 import { draftFiles } from "./sqlite-chat-attachments.js";
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 import { visibleMailGoal } from "./sqlite-mailbox-read.js";
@@ -54,7 +55,7 @@ function mailFiles(db: DatabaseSync, id: string, sender: string, ids: string[]) 
 function send(db: DatabaseSync, command: MailSend, now: string) {
   const { id, from, to, subject, body, replyTo, origin, attachmentIds = [] } = command;
   const fingerprint = createHash("sha256")
-    .update(JSON.stringify([from, to, subject, body, replyTo, !!origin, origin?.goalId, attachmentIds]))
+    .update(JSON.stringify([from, to, subject, body, replyTo, !!origin, origin?.newTask ? { newTask: true } : origin?.goalId, attachmentIds]))
     .digest("hex");
   const previous = db.prepare("SELECT fingerprint FROM desktop_mail_letters WHERE id=?").get(id);
   if (previous) {
@@ -70,7 +71,19 @@ function send(db: DatabaseSync, command: MailSend, now: string) {
   )
     throw stale();
   if (origin && (from === JOI_MAILBOX || to === JOI_MAILBOX)) throw stale();
+  let sourceId = origin?.goalId;
   let round: number | null = null;
+  if (origin?.newTask) {
+    if (origin.goalId) throw stale();
+    // Sending a mention is already the user's action. Only the recipient executes it.
+    // The source holds the conversation and is runnable only after explicit continuation.
+    sourceId = "mail-source:" + createHash("sha256").update(id).digest("hex");
+    db.prepare(`INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,workbench_id,created_at,updated_at)
+      VALUES (?,?,?,'CONSUMED',?,?,?)`).run(sourceId, sourceId, body, from, now, now);
+    appendGoalRequirementSource(db, sourceId, body);
+    db.prepare("INSERT INTO desktop_tasks(goal_id,title) VALUES (?,?)").run(sourceId, subject.trim());
+    round = 1;
+  }
   if (origin?.goalId) {
     const goal = db
       .prepare(
@@ -101,7 +114,7 @@ function send(db: DatabaseSync, command: MailSend, now: string) {
     now,
     fingerprint,
     origin ? 1 : 0,
-    origin?.goalId ?? null,
+    sourceId ?? null,
     round,
   );
   for (const file of files)
