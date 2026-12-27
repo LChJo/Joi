@@ -1,8 +1,16 @@
-# Joi 桌面端 · 设计与交互演示
+# Joi · 设计与交互演示
+
+## 手机 App · 待评审
+
+**[三屏对照](prototypes/mobile-board.html)**　[单屏交互原型](prototypes/mobile.html)　[手机端 Spec](mobile-spec.md)　[操作与复验](mobile-review.md)　[预览图](previews/mobile-overview.png)
+
+用 Edge 直接打开 HTML 即可离线操作。想走完一条流程，请用单屏原型。三屏对照的每块屏幕独立演示。手机端沿用电脑配对身份。写信密钥仍由桌面端管理，飞书授权在独立的写信网页中完成。
+
+## 桌面端
 
 **[打开主界面](prototypes/index.html)**　[群聊邮箱](prototypes/index.html#mail/weekly)　[看两位成员实时输出](prototypes/index.html#parallel)　[直接和小墨聊](prototypes/index.html#group/weekly/chat/story/r0a0)　[看两轮完成报告](prototypes/index.html#reports)　[看读书会的三位成员](prototypes/index.html#group/book)　[看对话收进任务卡](prototypes/index.html#fold)　[试试建群](prototypes/index.html#new)　[从安装开始](prototypes/index.html#install)　[原型导览](prototypes/index.html#guide)　[产品规格与验收](spec.md)　[正式客户端复验](verification.md)
 
-用 Edge 打开 `prototypes/index.html`。评审只需这一份原型，保留同目录脚本、样式和角色资源即可离线使用。默认展示有历史的对话。安装体验从空白用户开始，左下角「全部功能 → 原型导览 → 重置演示」可切回历史示例。
+用 Edge 打开 `prototypes/index.html`。保留同目录脚本、样式和角色资源即可离线评审桌面端。默认展示有历史的对话。安装体验从空白用户开始，左下角「全部功能 → 原型导览 → 重置演示」可切回历史示例。
 
 ## 远程写信
 
