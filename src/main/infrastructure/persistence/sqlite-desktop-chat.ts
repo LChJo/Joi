@@ -1,7 +1,7 @@
 import { mailContext, mailOverview, mailTasks, readMailInput, visibleMailGoal } from "./sqlite-mailbox-read.js";
 import { bindWorkspaceRoot } from "./sqlite-workbench-workspace-repository.js";
 import { messageImagePath } from "../../../shared/message-images.js";
-import { CHAT_CARD_PAGE, conclusionPreview } from "../../../shared/desktop-chat.js";
+import { CHAT_CARD_PAGE, conclusionPreview, reportBreakdown } from "../../../shared/desktop-chat.js";
 import { draftFiles, sourceFiles } from "./sqlite-chat-attachments.js";
 import { listUserQuestionsInTransaction } from "./sqlite-user-question-store.js";
 import { existing, insertReceipt } from "./sqlite-chat-receipts.js";
@@ -33,15 +33,16 @@ const busy = () => new DomainError("workbench_busy", "Some tasks are still runni
 const root = joiUserGoalRootSql("i");
 
 // Preserve complete local image references from the existing preview window without loading full reports.
-function reportPreview(text: string): Pick<ChatReport, "summary" | "previewImages"> {
-  const summary = conclusionPreview(text);
-  if (!text.includes("![")) return { summary };
+function reportPreview(text: string, complete: boolean): Pick<ChatReport, "summary" | "previewImages" | "breakdown"> {
+  const breakdown = complete && text.includes("|") ? reportBreakdown(text) : undefined;
+  const preview = { summary: conclusionPreview(text), ...(breakdown ? { breakdown } : {}) };
+  if (!text.includes("![")) return preview;
   const previewImages = [];
   for (const match of text.matchAll(/!\[([^\]\n]*)\]\((?:<([^>\n]+)>|([^)\s]+))\)/gu)) {
     const path = match[2] ?? match[3];
     if (path && messageImagePath(path)) previewImages.push({ alt: match[1] ?? "", path });
   }
-  return previewImages.length ? { summary, previewImages } : { summary };
+  return previewImages.length ? { ...preview, previewImages } : preview;
 }
 
 // AC-63 freezes the creating instruction as name：prompt. A continuation can change automation_routine_id.
@@ -189,7 +190,7 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
   for (const group of groups) group.taskCount = totals.get(group.workbenchId) ?? 0;
   const reports: ChatReport[] = db
     .prepare(
-      `SELECT h.goal_input_id,h.result_id,h.status,h.completed_at,substr(h.body,1,400) AS summary,
+      `SELECT h.goal_input_id,h.result_id,h.status,h.completed_at,substr(h.body,1,400) AS summary, substr(h.body,401,1) AS remainder,
       row_number() OVER(PARTITION BY h.goal_input_id ORDER BY h.completed_at,h.result_id) AS revision
     FROM joi_published_goal_results h JOIN joi_inbox_messages i ON h.goal_input_id=i.input_id
     WHERE ${root} AND ${visibleMailGoal("i")} AND i.dismissed_at IS NULL ORDER BY h.completed_at,h.result_id`,
@@ -199,7 +200,7 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
       goalId: String(r.goal_input_id),
       resultId: String(r.result_id),
       status: r.status as ChatReport["status"],
-      ...reportPreview(string(r.summary)),
+      ...reportPreview(string(r.summary), !r.remainder),
       version: Number(r.revision),
       completedAt: String(r.completed_at),
     }));

@@ -119,7 +119,7 @@ describe("native RemoteAccessHost", () => {
     }));
     const host = new RemoteAccessHost({
       clock: { now: () => new Date("2026-08-27T00:00:00.000Z") },
-      commands: { handle },
+      commands: { handle, capabilities: ["mobile.chat.v1"] },
       store,
       transport,
       vault,
@@ -157,6 +157,7 @@ describe("native RemoteAccessHost", () => {
       });
       await vi.waitFor(() => expect(transport.sent.some((item) => item.connectionId === connectionId)).toBe(true));
       const ready = transport.sent.findLast((item) => item.connectionId === connectionId)!.frame as RemoteHandshakeReady;
+      expect(ready.capabilities).toContain("mobile.chat.v1");
       expect(ready.capabilities).toContain("goal.map.v1");
       expect(ready.capabilities).toContain("goal.turns.v1");
       expect(ready.capabilities).toContain("goal.lifecycle.v1");
@@ -183,9 +184,15 @@ describe("native RemoteAccessHost", () => {
       });
       await vi.waitFor(() => expect(transport.sent.filter((item) => item.connectionId === connectionId).length).toBe(3));
       expect(handle).toHaveBeenCalledWith(clarification, expect.any(String));
+      if (connectionId === "connection-b") {
+        expect((await host.status()).devices.map((device) => device.name)).toEqual(["手机 A", "手机 B"]);
+        await host.revokeDevice(fields.device!);
+        const last = transport.sent.findLast(item => item.connectionId === connectionId)!.frame as RemoteEncryptedFrame;
+        expect(decryptRemotePayload(key, last, connectionId)).toEqual({ kind: "session.revoked" });
+      }
     }
 
-    expect((await host.status()).devices.map((device) => device.name)).toEqual(["手机 A", "手机 B"]);
+    expect((await host.status()).devices.map((device) => device.name)).toEqual(["手机 A"]);
     expect(JSON.stringify(store.state)).not.toContain("secret");
     expect(transport.starts).toEqual([expect.objectContaining({ relayUrl: "https://cudex.joilab.top" })]);
     await host.close();

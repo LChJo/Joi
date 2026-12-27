@@ -505,6 +505,8 @@ void main() {
     expect(find.text('完整结论', findRichText: true), findsOneWidget);
     expect(find.text('报告.md'), findsOneWidget);
     await tester.ensureVisible(find.text('研究搭档'));
+    await tester.pumpAndSettle();
+    expect(find.text('研究搭档').hitTestable(), findsOneWidget);
     await tester.tap(find.text('研究搭档'));
     await tester.pumpAndSettle();
     expect(find.text('完整搭档工作记录', findRichText: true), findsOneWidget);

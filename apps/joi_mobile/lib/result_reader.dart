@@ -15,12 +15,16 @@ class ResultReaderPage extends StatefulWidget {
     required this.goal,
     this.resultId,
     this.fromHistory = false,
+    this.header,
+    this.heading,
     this.service,
   });
   final RemoteController controller;
   final RemoteGoalCard goal;
   final String? resultId;
   final bool fromHistory;
+  final Widget? header;
+  final String? heading;
   final ResultExportService? service;
   @override
   State<ResultReaderPage> createState() => _ResultReaderPageState();
@@ -140,7 +144,7 @@ class _ResultReaderPageState extends State<ResultReaderPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          leading: widget.fromHistory
+          leading: widget.fromHistory && widget.header == null
               ? IconButton(
                   tooltip: tr(Msg.homeBackToResultHistory),
                   icon: const Icon(Icons.arrow_back),
@@ -148,9 +152,10 @@ class _ResultReaderPageState extends State<ResultReaderPage> {
                 )
               : null,
           title: Text(
-            !widget.fromHistory && widget.goal.needsContinuationDecision
-                ? tr(Msg.homeCurrentResult)
-                : tr(Msg.mobileViewFullText),
+            widget.heading ??
+                (!widget.fromHistory && widget.goal.needsContinuationDecision
+                    ? tr(Msg.homeCurrentResult)
+                    : tr(Msg.mobileViewFullText)),
           ),
           actions: [
             AnimatedBuilder(
@@ -176,7 +181,8 @@ class _ResultReaderPageState extends State<ResultReaderPage> {
                     )
                   : const SizedBox.shrink(),
             ),
-            ConnectionDiagnosticsButton(controller: widget.controller),
+            if (widget.header == null)
+              ConnectionDiagnosticsButton(controller: widget.controller),
           ],
         ),
         body: Stack(
@@ -184,6 +190,7 @@ class _ResultReaderPageState extends State<ResultReaderPage> {
             ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 180),
               children: [
+                if (widget.header != null) widget.header!,
                 if (_error != null) ...[
                   Text(noticeText(_error!)),
                   TextButton(
@@ -193,9 +200,11 @@ class _ResultReaderPageState extends State<ResultReaderPage> {
                 ] else if (_body == null)
                   const LinearProgressIndicator()
                 else
-                  MessageBody(_body!),
+                  MessageBody(_body!, scrollTables: widget.header != null),
                 if (!widget.fromHistory)
-                  GoalRequirementHistory(entries: widget.goal.requirementHistory),
+                  GoalRequirementHistory(
+                    entries: widget.goal.requirementHistory,
+                  ),
               ],
             ),
             if (_menu)

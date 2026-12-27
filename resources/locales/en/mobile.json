@@ -679,5 +679,574 @@
       "p0": "string",
       "p1": "string"
     }
+  },
+  "shellPending": {
+    "message": "Pending",
+    "description": "Paired Android workspace. Pending"
+  },
+  "shellUnreadReply": {
+    "message": "Unread reply",
+    "description": "Paired Android workspace. Unread reply"
+  },
+  "shellAttachmentsMustTotal8MBOrLess": {
+    "message": "Attachments must total 8 MB or less",
+    "description": "Paired Android workspace. Attachments must total 8 MB or less"
+  },
+  "shellAnswerThePendingQuestionFirst": {
+    "message": "Answer the pending question first",
+    "description": "Paired Android workspace. Answer the pending question first"
+  },
+  "shellRefreshToSeeTheCurrentLetter": {
+    "message": "Refresh to see the current letter",
+    "description": "Paired Android workspace. Refresh to see the current letter"
+  },
+  "shellSelectTheTaskAgain": {
+    "message": "Select the task again",
+    "description": "Paired Android workspace. Select the task again"
+  },
+  "shellConnectAModelOnYourComputerFirst": {
+    "message": "Connect a model on your computer first",
+    "description": "Paired Android workspace. Connect a model on your computer first"
+  },
+  "shellGroupMembersChangedChooseAgain": {
+    "message": "Group members changed. Choose again.",
+    "description": "Paired Android workspace. Group members changed. Choose again."
+  },
+  "shellCouldNotCompleteThisActionTryAgain": {
+    "message": "Could not complete this action. Try again.",
+    "description": "Paired Android workspace. Could not complete this action. Try again."
+  },
+  "shellConnectionInterruptedCheckDeliveryBeforeTryi": {
+    "message": "Connection interrupted. Check delivery before trying again.",
+    "description": "Paired Android workspace. Connection interrupted. Check delivery before trying again."
+  },
+  "shellConnectToJoi": {
+    "message": "Connect to Joi",
+    "description": "Paired Android workspace. Connect to Joi"
+  },
+  "shellTakeJoiWithYou": {
+    "message": "Take Joi with you",
+    "description": "Paired Android workspace. Take Joi with you"
+  },
+  "shellOpenAllFeaturesDevicesOnYourComputerThenScan": {
+    "message": "Open All features → Devices on your computer, then scan the pairing QR code.",
+    "description": "Paired Android workspace. Open All features → Devices on your computer, then scan the pairing QR code."
+  },
+  "shellUpdateJoiOnYourComputer": {
+    "message": "Update Joi on your computer",
+    "description": "Paired Android workspace. Update Joi on your computer"
+  },
+  "shellReconnectAfterUpdatingToUseThisFeature": {
+    "message": "Reconnect after updating to use this feature.",
+    "description": "Paired Android workspace. Reconnect after updating to use this feature."
+  },
+  "shellNotSyncedRetrying": {
+    "message": "Not synced. Retrying…",
+    "description": "Paired Android workspace. Not synced. Retrying…"
+  },
+  "shellOfflineDraftsKept": {
+    "message": "Offline · Drafts kept",
+    "description": "Paired Android workspace. Offline · Drafts kept"
+  },
+  "shellActivity": {
+    "message": "Activity",
+    "description": "Paired Android workspace. Activity"
+  },
+  "shellMore": {
+    "message": "More",
+    "description": "Paired Android workspace. More"
+  },
+  "shellPairedWithThisComputer": {
+    "message": "Paired with this computer",
+    "description": "Paired Android workspace. Paired with this computer"
+  },
+  "shellMyPhone": {
+    "message": "My phone",
+    "description": "Paired Android workspace. My phone"
+  },
+  "shellPairAnotherComputer": {
+    "message": "Pair another computer",
+    "description": "Paired Android workspace. Pair another computer"
+  },
+  "shellGenerateANewCodeOnTheComputer": {
+    "message": "Generate a new code on the computer",
+    "description": "Paired Android workspace. Generate a new code on the computer"
+  },
+  "shellToReviewOrRevokePairedDevicesOpenAllFeatures": {
+    "message": "To review or revoke paired devices, open All features → Devices on your computer.",
+    "description": "Paired Android workspace. To review or revoke paired devices, open All features → Devices on your computer."
+  },
+  "shellRefreshGroupsFirst": {
+    "message": "Refresh groups first",
+    "description": "Paired Android workspace. Refresh groups first"
+  },
+  "shellSearchGroupsOrPartners": {
+    "message": "Search groups or partners",
+    "description": "Paired Android workspace. Search groups or partners"
+  },
+  "shellAll": {
+    "message": "All",
+    "description": "Paired Android workspace. All"
+  },
+  "shellNeedsMyReply": {
+    "message": "Needs my reply",
+    "description": "Paired Android workspace. Needs my reply"
+  },
+  "shellNoMatchingGroups": {
+    "message": "No matching groups",
+    "description": "Paired Android workspace. No matching groups"
+  },
+  "shellNoGroupsYet": {
+    "message": "No groups yet",
+    "description": "Paired Android workspace. No groups yet"
+  },
+  "shellTellJoiWhatYouWouldLikeToWorkOn": {
+    "message": "Tell Joi what you would like to work on.",
+    "description": "Paired Android workspace. Tell Joi what you would like to work on."
+  },
+  "shellChoosePartners": {
+    "message": "Choose partners",
+    "description": "Paired Android workspace. Choose partners"
+  },
+  "shellAddALittleMoreDetail": {
+    "message": "Add a little more detail",
+    "description": "Paired Android workspace. Add a little more detail"
+  },
+  "shellWhatWillThisGroupWorkOn": {
+    "message": "What will this group work on?",
+    "description": "Paired Android workspace. What will this group work on?"
+  },
+  "shellForExampleSummarizeEachWeeklyMeetingAndTrack": {
+    "message": "For example, summarize each weekly meeting and track owners and deadlines.",
+    "description": "Paired Android workspace. For example, summarize each weekly meeting and track owners and deadlines."
+  },
+  "shellCreating": {
+    "message": "Creating…",
+    "description": "Paired Android workspace. Creating…"
+  },
+  "shellStartWithAPreset": {
+    "message": "Start with a preset",
+    "description": "Paired Android workspace. Start with a preset"
+  },
+  "shellGroupUnavailable": {
+    "message": "Group unavailable",
+    "description": "Paired Android workspace. Group unavailable"
+  },
+  "shellCouldNotLoad": {
+    "message": "Could not load",
+    "description": "Paired Android workspace. Could not load"
+  },
+  "shellWhatShallWeWorkOnToday": {
+    "message": "What shall we work on today?",
+    "description": "Paired Android workspace. What shall we work on today?"
+  },
+  "shellShareAnIdeaOrAskMeToTakeCareOfATask": {
+    "message": "Share an idea or ask me to take care of a task.",
+    "description": "Paired Android workspace. Share an idea or ask me to take care of a task."
+  },
+  "shellSendARequestToStartYourFirstTask": {
+    "message": "Send a request to start your first task.",
+    "description": "Paired Android workspace. Send a request to start your first task."
+  },
+  "shellLoadEarlierMessages": {
+    "message": "Load earlier messages",
+    "description": "Paired Android workspace. Load earlier messages"
+  },
+  "shellJumpToLatest": {
+    "message": "Jump to latest",
+    "description": "Paired Android workspace. Jump to latest"
+  },
+  "shellSendTo": {
+    "message": "Send to",
+    "description": "Paired Android workspace. Send to"
+  },
+  "shellOtherGroupsSendMail": {
+    "message": "Other groups · Send mail",
+    "description": "Paired Android workspace. Other groups · Send mail"
+  },
+  "shellChatWithJoi": {
+    "message": "Chat with Joi…",
+    "description": "Paired Android workspace. Chat with Joi…"
+  },
+  "shellDescribeANewTask": {
+    "message": "Describe a new task…",
+    "description": "Paired Android workspace. Describe a new task…"
+  },
+  "shellContinueOrAddDetails": {
+    "message": "Continue or add details…",
+    "description": "Paired Android workspace. Continue or add details…"
+  },
+  "shellGroupMailReplyToTheNewTask": {
+    "message": "Group mail · Reply to the new task",
+    "description": "Paired Android workspace. Group mail · Reply to the new task"
+  },
+  "shellAuto": {
+    "message": "Auto",
+    "description": "Paired Android workspace. Auto"
+  },
+  "shellMention": {
+    "message": "Mention",
+    "description": "Paired Android workspace. Mention"
+  },
+  "shellICouldNotFinishThisRound": {
+    "message": "I could not finish this round.",
+    "description": "Paired Android workspace. I could not finish this round."
+  },
+  "shellIMPreparingTheReport": {
+    "message": "I’m preparing the report",
+    "description": "Paired Android workspace. I’m preparing the report"
+  },
+  "shellViewTask": {
+    "message": "View task",
+    "description": "Paired Android workspace. View task"
+  },
+  "shellReviewDraft": {
+    "message": "Review draft",
+    "description": "Paired Android workspace. Review draft"
+  },
+  "shellDiagnosticCode": {
+    "message": "Diagnostic code",
+    "description": "Paired Android workspace. Diagnostic code"
+  },
+  "shellAssignments": {
+    "message": "Assignments",
+    "description": "Paired Android workspace. Assignments"
+  },
+  "shellViewPlan": {
+    "message": "View plan",
+    "description": "Paired Android workspace. View plan"
+  },
+  "shellReceivedNotes": {
+    "message": "Received notes",
+    "description": "Paired Android workspace. Received notes"
+  },
+  "shellChatOnly": {
+    "message": "Chat only",
+    "description": "Paired Android workspace. Chat only"
+  },
+  "shellWhichGroupShouldHandleThis": {
+    "message": "Which group should handle this?",
+    "description": "Paired Android workspace. Which group should handle this?"
+  },
+  "shellUngroupedTasks": {
+    "message": "Ungrouped tasks",
+    "description": "Paired Android workspace. Ungrouped tasks"
+  },
+  "shellFindAPartner": {
+    "message": "Find a partner",
+    "description": "Paired Android workspace. Find a partner"
+  },
+  "shellRecentActivity": {
+    "message": "Recent activity",
+    "description": "Paired Android workspace. Recent activity"
+  },
+  "shellRefreshTasksFirst": {
+    "message": "Refresh tasks first",
+    "description": "Paired Android workspace. Refresh tasks first"
+  },
+  "shellNoTasksYet": {
+    "message": "No tasks yet",
+    "description": "Paired Android workspace. No tasks yet"
+  },
+  "shellTaskOptions": {
+    "message": "Task options",
+    "description": "Paired Android workspace. Task options"
+  },
+  "shellManagePartners": {
+    "message": "Manage partners",
+    "description": "Paired Android workspace. Manage partners"
+  },
+  "shellArchiveTask": {
+    "message": "Archive task",
+    "description": "Paired Android workspace. Archive task"
+  },
+  "shellArchiveGroup": {
+    "message": "Archive group",
+    "description": "Paired Android workspace. Archive group"
+  },
+  "shellRestoreFromMoreArchive": {
+    "message": "Restore from More → Archive.",
+    "description": "Paired Android workspace. Restore from More → Archive."
+  },
+  "shellNothingArchived": {
+    "message": "Nothing archived",
+    "description": "Paired Android workspace. Nothing archived"
+  },
+  "shellReloadVersions": {
+    "message": "Reload versions",
+    "description": "Paired Android workspace. Reload versions"
+  },
+  "shellNoDeliverablesYet": {
+    "message": "No deliverables yet",
+    "description": "Paired Android workspace. No deliverables yet"
+  },
+  "shellFileDetailsAreAvailableHereOpenFilesOnYourCo": {
+    "message": "File details are available here. Open files on your computer.",
+    "description": "Paired Android workspace. File details are available here. Open files on your computer."
+  },
+  "shellWaitingForARelatedTask": {
+    "message": "Waiting for a related task",
+    "description": "Paired Android workspace. Waiting for a related task"
+  },
+  "shellWaitingForOtherWorkToFinish": {
+    "message": "Waiting for other work to finish",
+    "description": "Paired Android workspace. Waiting for other work to finish"
+  },
+  "shellConnectAModelOnYourComputer": {
+    "message": "Connect a model on your computer",
+    "description": "Paired Android workspace. Connect a model on your computer"
+  },
+  "shellRestoreTheReceivingGroupFirst": {
+    "message": "Restore the receiving group first",
+    "description": "Paired Android workspace. Restore the receiving group first"
+  },
+  "shellAddPartnersToTheReceivingGroup": {
+    "message": "Add partners to the receiving group",
+    "description": "Paired Android workspace. Add partners to the receiving group"
+  },
+  "shellRecipientUnavailable": {
+    "message": "Recipient unavailable",
+    "description": "Paired Android workspace. Recipient unavailable"
+  },
+  "shellPlanningAReply": {
+    "message": "Planning a reply",
+    "description": "Paired Android workspace. Planning a reply"
+  },
+  "shellDispatchUnavailable": {
+    "message": "Dispatch unavailable",
+    "description": "Paired Android workspace. Dispatch unavailable"
+  },
+  "shellReplyNotDelivered": {
+    "message": "Reply not delivered",
+    "description": "Paired Android workspace. Reply not delivered"
+  },
+  "shellDeliveryFailed": {
+    "message": "Delivery failed",
+    "description": "Paired Android workspace. Delivery failed"
+  },
+  "shellFeishu": {
+    "message": "Feishu",
+    "description": "Paired Android workspace. Feishu"
+  },
+  "shellWebMail": {
+    "message": "Web mail",
+    "description": "Paired Android workspace. Web mail"
+  },
+  "shellExternalMail": {
+    "message": "External mail",
+    "description": "Paired Android workspace. External mail"
+  },
+  "shellAllInboxes": {
+    "message": "All inboxes",
+    "description": "Paired Android workspace. All inboxes"
+  },
+  "shellChooseAMailbox": {
+    "message": "Choose a mailbox",
+    "description": "Paired Android workspace. Choose a mailbox"
+  },
+  "shellSearchMail": {
+    "message": "Search mail",
+    "description": "Paired Android workspace. Search mail"
+  },
+  "shellNoMatches": {
+    "message": "No matches",
+    "description": "Paired Android workspace. No matches"
+  },
+  "shellNoMailHereYet": {
+    "message": "No mail here yet",
+    "description": "Paired Android workspace. No mail here yet"
+  },
+  "shellWriteToJoiOrAnotherGroup": {
+    "message": "Write to Joi or another group.",
+    "description": "Paired Android workspace. Write to Joi or another group."
+  },
+  "shellMessage": {
+    "message": "Message",
+    "description": "Paired Android workspace. Message"
+  },
+  "shellFromTheWeb": {
+    "message": "From the web",
+    "description": "Paired Android workspace. From the web"
+  },
+  "shellNewMessage": {
+    "message": "New message",
+    "description": "Paired Android workspace. New message"
+  },
+  "shellTo": {
+    "message": "To",
+    "description": "Paired Android workspace. To"
+  },
+  "shellTaskUnavailable": {
+    "message": "Task unavailable",
+    "description": "Paired Android workspace. Task unavailable"
+  },
+  "shellCombinedMail": {
+    "message": "Combined mail",
+    "description": "Paired Android workspace. Combined mail"
+  },
+  "shellOriginalMessage": {
+    "message": "Original message",
+    "description": "Paired Android workspace. Original message"
+  },
+  "shellCancelAutoHide": {
+    "message": "Cancel auto-hide",
+    "description": "Paired Android workspace. Cancel auto-hide"
+  },
+  "shellUntilHidden": {
+    "message": "until hidden",
+    "description": "Paired Android workspace. until hidden"
+  },
+  "shellFrom": {
+    "message": "From",
+    "description": "Paired Android workspace. From"
+  },
+  "shellViaJoi": {
+    "message": "Via Joi",
+    "description": "Paired Android workspace. Via Joi"
+  },
+  "shellNotSynced": {
+    "message": "Not synced",
+    "description": "Paired Android workspace. Not synced"
+  },
+  "shellRemoveAttachment": {
+    "message": "Remove attachment",
+    "description": "Paired Android workspace. Remove attachment"
+  },
+  "shellChooseFiles": {
+    "message": "Choose files",
+    "description": "Paired Android workspace. Choose files"
+  },
+  "shellPasteAttachment": {
+    "message": "Paste attachment",
+    "description": "Paired Android workspace. Paste attachment"
+  },
+  "shellUpTo8MiBInTotal": {
+    "message": "Up to 8 MiB in total",
+    "description": "Paired Android workspace. Up to 8 MiB in total"
+  },
+  "shellNoAvailableAttachmentsOnTheClipboard": {
+    "message": "No available attachments on the clipboard",
+    "description": "Paired Android workspace. No available attachments on the clipboard"
+  },
+  "shellChooseTheAttachmentAgain": {
+    "message": "Choose the attachment again",
+    "description": "Paired Android workspace. Choose the attachment again"
+  },
+  "shellCheckDeliveryBeforeTryingAgain": {
+    "message": "Check delivery before trying again.",
+    "description": "Paired Android workspace. Check delivery before trying again."
+  },
+  "shellDiscardDraft": {
+    "message": "Discard draft?",
+    "description": "Paired Android workspace. Discard draft?"
+  },
+  "shellKeepThisMessage": {
+    "message": "Keep this message?",
+    "description": "Paired Android workspace. Keep this message?"
+  },
+  "shellSaveDraft": {
+    "message": "Save draft",
+    "description": "Paired Android workspace. Save draft"
+  },
+  "shellKeptForThisSessionSendAfterReconnecting": {
+    "message": "Kept for this session. Send after reconnecting.",
+    "description": "Paired Android workspace. Kept for this session. Send after reconnecting."
+  },
+  "shellCheckDeliveryAgain": {
+    "message": "Check delivery again",
+    "description": "Paired Android workspace. Check delivery again"
+  },
+  "shellNotFoundInSentYouCanRetryNow": {
+    "message": "Not found in Sent. You can retry now.",
+    "description": "Paired Android workspace. Not found in Sent. You can retry now."
+  },
+  "shellSelectJoiOrAGroup": {
+    "message": "Select Joi or a group",
+    "description": "Paired Android workspace. Select Joi or a group"
+  },
+  "shellCheckDelivery": {
+    "message": "Check delivery",
+    "description": "Paired Android workspace. Check delivery"
+  },
+  "shellWhatDoYouNeed": {
+    "message": "What do you need?",
+    "description": "Paired Android workspace. What do you need?"
+  },
+  "shellDescribeYourRequestContextAndExpectedOutcome": {
+    "message": "Describe your request, context and expected outcome…",
+    "description": "Paired Android workspace. Describe your request, context and expected outcome…"
+  },
+  "shellOnce": {
+    "message": "Once",
+    "description": "Paired Android workspace. Once"
+  },
+  "shellInterval": {
+    "message": "Interval",
+    "description": "Paired Android workspace. Interval"
+  },
+  "shellNoSchedulesYet": {
+    "message": "No schedules yet",
+    "description": "Paired Android workspace. No schedules yet"
+  },
+  "shellNextRun": {
+    "message": "Next run",
+    "description": "Paired Android workspace. Next run"
+  },
+  "shellChooseATask": {
+    "message": "Choose a task",
+    "description": "Paired Android workspace. Choose a task"
+  },
+  "shellRunTime": {
+    "message": "Run time",
+    "description": "Paired Android workspace. Run time"
+  },
+  "shellEditSchedule": {
+    "message": "Edit schedule",
+    "description": "Paired Android workspace. Edit schedule"
+  },
+  "shellCreateATaskOnTheFirstRunAndContinueItLater": {
+    "message": "Create a task on the first run and continue it later.",
+    "description": "Paired Android workspace. Create a task on the first run and continue it later."
+  },
+  "shellRunsInTheComputerSTimeZone": {
+    "message": "Runs in the computer’s time zone",
+    "description": "Paired Android workspace. Runs in the computer’s time zone"
+  },
+  "shellDone": {
+    "message": "Done",
+    "description": "Paired Android workspace. Done"
+  },
+  "shellMessagePartner": {
+    "message": "Message {name}…",
+    "description": "Paired Android workspace. Message {name}…",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "shellMaterialsRead": {
+    "message": "Read {count} items",
+    "description": "Paired Android workspace. Read {count} items",
+    "placeholders": {
+      "count": "string"
+    }
+  },
+  "shellToolsCompleted": {
+    "message": "Completed {count} tool calls",
+    "description": "Paired Android workspace. Completed {count} tool calls",
+    "placeholders": {
+      "count": "string"
+    }
+  },
+  "shellConfirmStop": {
+    "message": "Stop this task?",
+    "description": "Paired Android workspace. Stop this task?"
+  },
+  "shellStopThisTask": {
+    "message": "Stop this task",
+    "description": "Paired Android workspace. Stop this task"
+  },
+  "shellToolCallFailed": {
+    "message": "Tool call failed",
+    "description": "Paired Android workspace. Tool call failed"
   }
 }

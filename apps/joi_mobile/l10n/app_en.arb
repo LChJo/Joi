@@ -12214,6 +12214,718 @@
       }
     }
   },
+  "mobileShellPending": "Pending",
+  "@mobileShellPending": {
+    "description": "Paired Android workspace. Pending",
+    "placeholders": {}
+  },
+  "mobileShellUnreadReply": "Unread reply",
+  "@mobileShellUnreadReply": {
+    "description": "Paired Android workspace. Unread reply",
+    "placeholders": {}
+  },
+  "mobileShellAttachmentsMustTotal8MBOrLess": "Attachments must total 8 MB or less",
+  "@mobileShellAttachmentsMustTotal8MBOrLess": {
+    "description": "Paired Android workspace. Attachments must total 8 MB or less",
+    "placeholders": {}
+  },
+  "mobileShellAnswerThePendingQuestionFirst": "Answer the pending question first",
+  "@mobileShellAnswerThePendingQuestionFirst": {
+    "description": "Paired Android workspace. Answer the pending question first",
+    "placeholders": {}
+  },
+  "mobileShellRefreshToSeeTheCurrentLetter": "Refresh to see the current letter",
+  "@mobileShellRefreshToSeeTheCurrentLetter": {
+    "description": "Paired Android workspace. Refresh to see the current letter",
+    "placeholders": {}
+  },
+  "mobileShellSelectTheTaskAgain": "Select the task again",
+  "@mobileShellSelectTheTaskAgain": {
+    "description": "Paired Android workspace. Select the task again",
+    "placeholders": {}
+  },
+  "mobileShellConnectAModelOnYourComputerFirst": "Connect a model on your computer first",
+  "@mobileShellConnectAModelOnYourComputerFirst": {
+    "description": "Paired Android workspace. Connect a model on your computer first",
+    "placeholders": {}
+  },
+  "mobileShellGroupMembersChangedChooseAgain": "Group members changed. Choose again.",
+  "@mobileShellGroupMembersChangedChooseAgain": {
+    "description": "Paired Android workspace. Group members changed. Choose again.",
+    "placeholders": {}
+  },
+  "mobileShellCouldNotCompleteThisActionTryAgain": "Could not complete this action. Try again.",
+  "@mobileShellCouldNotCompleteThisActionTryAgain": {
+    "description": "Paired Android workspace. Could not complete this action. Try again.",
+    "placeholders": {}
+  },
+  "mobileShellConnectionInterruptedCheckDeliveryBeforeTryi": "Connection interrupted. Check delivery before trying again.",
+  "@mobileShellConnectionInterruptedCheckDeliveryBeforeTryi": {
+    "description": "Paired Android workspace. Connection interrupted. Check delivery before trying again.",
+    "placeholders": {}
+  },
+  "mobileShellConnectToJoi": "Connect to Joi",
+  "@mobileShellConnectToJoi": {
+    "description": "Paired Android workspace. Connect to Joi",
+    "placeholders": {}
+  },
+  "mobileShellTakeJoiWithYou": "Take Joi with you",
+  "@mobileShellTakeJoiWithYou": {
+    "description": "Paired Android workspace. Take Joi with you",
+    "placeholders": {}
+  },
+  "mobileShellOpenAllFeaturesDevicesOnYourComputerThenScan": "Open All features → Devices on your computer, then scan the pairing QR code.",
+  "@mobileShellOpenAllFeaturesDevicesOnYourComputerThenScan": {
+    "description": "Paired Android workspace. Open All features → Devices on your computer, then scan the pairing QR code.",
+    "placeholders": {}
+  },
+  "mobileShellUpdateJoiOnYourComputer": "Update Joi on your computer",
+  "@mobileShellUpdateJoiOnYourComputer": {
+    "description": "Paired Android workspace. Update Joi on your computer",
+    "placeholders": {}
+  },
+  "mobileShellReconnectAfterUpdatingToUseThisFeature": "Reconnect after updating to use this feature.",
+  "@mobileShellReconnectAfterUpdatingToUseThisFeature": {
+    "description": "Paired Android workspace. Reconnect after updating to use this feature.",
+    "placeholders": {}
+  },
+  "mobileShellNotSyncedRetrying": "Not synced. Retrying…",
+  "@mobileShellNotSyncedRetrying": {
+    "description": "Paired Android workspace. Not synced. Retrying…",
+    "placeholders": {}
+  },
+  "mobileShellOfflineDraftsKept": "Offline · Drafts kept",
+  "@mobileShellOfflineDraftsKept": {
+    "description": "Paired Android workspace. Offline · Drafts kept",
+    "placeholders": {}
+  },
+  "mobileShellActivity": "Activity",
+  "@mobileShellActivity": {
+    "description": "Paired Android workspace. Activity",
+    "placeholders": {}
+  },
+  "mobileShellMore": "More",
+  "@mobileShellMore": {
+    "description": "Paired Android workspace. More",
+    "placeholders": {}
+  },
+  "mobileShellPairedWithThisComputer": "Paired with this computer",
+  "@mobileShellPairedWithThisComputer": {
+    "description": "Paired Android workspace. Paired with this computer",
+    "placeholders": {}
+  },
+  "mobileShellMyPhone": "My phone",
+  "@mobileShellMyPhone": {
+    "description": "Paired Android workspace. My phone",
+    "placeholders": {}
+  },
+  "mobileShellPairAnotherComputer": "Pair another computer",
+  "@mobileShellPairAnotherComputer": {
+    "description": "Paired Android workspace. Pair another computer",
+    "placeholders": {}
+  },
+  "mobileShellGenerateANewCodeOnTheComputer": "Generate a new code on the computer",
+  "@mobileShellGenerateANewCodeOnTheComputer": {
+    "description": "Paired Android workspace. Generate a new code on the computer",
+    "placeholders": {}
+  },
+  "mobileShellToReviewOrRevokePairedDevicesOpenAllFeatures": "To review or revoke paired devices, open All features → Devices on your computer.",
+  "@mobileShellToReviewOrRevokePairedDevicesOpenAllFeatures": {
+    "description": "Paired Android workspace. To review or revoke paired devices, open All features → Devices on your computer.",
+    "placeholders": {}
+  },
+  "mobileShellRefreshGroupsFirst": "Refresh groups first",
+  "@mobileShellRefreshGroupsFirst": {
+    "description": "Paired Android workspace. Refresh groups first",
+    "placeholders": {}
+  },
+  "mobileShellSearchGroupsOrPartners": "Search groups or partners",
+  "@mobileShellSearchGroupsOrPartners": {
+    "description": "Paired Android workspace. Search groups or partners",
+    "placeholders": {}
+  },
+  "mobileShellAll": "All",
+  "@mobileShellAll": {
+    "description": "Paired Android workspace. All",
+    "placeholders": {}
+  },
+  "mobileShellNeedsMyReply": "Needs my reply",
+  "@mobileShellNeedsMyReply": {
+    "description": "Paired Android workspace. Needs my reply",
+    "placeholders": {}
+  },
+  "mobileShellNoMatchingGroups": "No matching groups",
+  "@mobileShellNoMatchingGroups": {
+    "description": "Paired Android workspace. No matching groups",
+    "placeholders": {}
+  },
+  "mobileShellNoGroupsYet": "No groups yet",
+  "@mobileShellNoGroupsYet": {
+    "description": "Paired Android workspace. No groups yet",
+    "placeholders": {}
+  },
+  "mobileShellTellJoiWhatYouWouldLikeToWorkOn": "Tell Joi what you would like to work on.",
+  "@mobileShellTellJoiWhatYouWouldLikeToWorkOn": {
+    "description": "Paired Android workspace. Tell Joi what you would like to work on.",
+    "placeholders": {}
+  },
+  "mobileShellChoosePartners": "Choose partners",
+  "@mobileShellChoosePartners": {
+    "description": "Paired Android workspace. Choose partners",
+    "placeholders": {}
+  },
+  "mobileShellAddALittleMoreDetail": "Add a little more detail",
+  "@mobileShellAddALittleMoreDetail": {
+    "description": "Paired Android workspace. Add a little more detail",
+    "placeholders": {}
+  },
+  "mobileShellWhatWillThisGroupWorkOn": "What will this group work on?",
+  "@mobileShellWhatWillThisGroupWorkOn": {
+    "description": "Paired Android workspace. What will this group work on?",
+    "placeholders": {}
+  },
+  "mobileShellForExampleSummarizeEachWeeklyMeetingAndTrack": "For example, summarize each weekly meeting and track owners and deadlines.",
+  "@mobileShellForExampleSummarizeEachWeeklyMeetingAndTrack": {
+    "description": "Paired Android workspace. For example, summarize each weekly meeting and track owners and deadlines.",
+    "placeholders": {}
+  },
+  "mobileShellCreating": "Creating…",
+  "@mobileShellCreating": {
+    "description": "Paired Android workspace. Creating…",
+    "placeholders": {}
+  },
+  "mobileShellStartWithAPreset": "Start with a preset",
+  "@mobileShellStartWithAPreset": {
+    "description": "Paired Android workspace. Start with a preset",
+    "placeholders": {}
+  },
+  "mobileShellGroupUnavailable": "Group unavailable",
+  "@mobileShellGroupUnavailable": {
+    "description": "Paired Android workspace. Group unavailable",
+    "placeholders": {}
+  },
+  "mobileShellCouldNotLoad": "Could not load",
+  "@mobileShellCouldNotLoad": {
+    "description": "Paired Android workspace. Could not load",
+    "placeholders": {}
+  },
+  "mobileShellWhatShallWeWorkOnToday": "What shall we work on today?",
+  "@mobileShellWhatShallWeWorkOnToday": {
+    "description": "Paired Android workspace. What shall we work on today?",
+    "placeholders": {}
+  },
+  "mobileShellShareAnIdeaOrAskMeToTakeCareOfATask": "Share an idea or ask me to take care of a task.",
+  "@mobileShellShareAnIdeaOrAskMeToTakeCareOfATask": {
+    "description": "Paired Android workspace. Share an idea or ask me to take care of a task.",
+    "placeholders": {}
+  },
+  "mobileShellSendARequestToStartYourFirstTask": "Send a request to start your first task.",
+  "@mobileShellSendARequestToStartYourFirstTask": {
+    "description": "Paired Android workspace. Send a request to start your first task.",
+    "placeholders": {}
+  },
+  "mobileShellLoadEarlierMessages": "Load earlier messages",
+  "@mobileShellLoadEarlierMessages": {
+    "description": "Paired Android workspace. Load earlier messages",
+    "placeholders": {}
+  },
+  "mobileShellJumpToLatest": "Jump to latest",
+  "@mobileShellJumpToLatest": {
+    "description": "Paired Android workspace. Jump to latest",
+    "placeholders": {}
+  },
+  "mobileShellSendTo": "Send to",
+  "@mobileShellSendTo": {
+    "description": "Paired Android workspace. Send to",
+    "placeholders": {}
+  },
+  "mobileShellOtherGroupsSendMail": "Other groups · Send mail",
+  "@mobileShellOtherGroupsSendMail": {
+    "description": "Paired Android workspace. Other groups · Send mail",
+    "placeholders": {}
+  },
+  "mobileShellChatWithJoi": "Chat with Joi…",
+  "@mobileShellChatWithJoi": {
+    "description": "Paired Android workspace. Chat with Joi…",
+    "placeholders": {}
+  },
+  "mobileShellDescribeANewTask": "Describe a new task…",
+  "@mobileShellDescribeANewTask": {
+    "description": "Paired Android workspace. Describe a new task…",
+    "placeholders": {}
+  },
+  "mobileShellContinueOrAddDetails": "Continue or add details…",
+  "@mobileShellContinueOrAddDetails": {
+    "description": "Paired Android workspace. Continue or add details…",
+    "placeholders": {}
+  },
+  "mobileShellGroupMailReplyToTheNewTask": "Group mail · Reply to the new task",
+  "@mobileShellGroupMailReplyToTheNewTask": {
+    "description": "Paired Android workspace. Group mail · Reply to the new task",
+    "placeholders": {}
+  },
+  "mobileShellAuto": "Auto",
+  "@mobileShellAuto": {
+    "description": "Paired Android workspace. Auto",
+    "placeholders": {}
+  },
+  "mobileShellMention": "Mention",
+  "@mobileShellMention": {
+    "description": "Paired Android workspace. Mention",
+    "placeholders": {}
+  },
+  "mobileShellICouldNotFinishThisRound": "I could not finish this round.",
+  "@mobileShellICouldNotFinishThisRound": {
+    "description": "Paired Android workspace. I could not finish this round.",
+    "placeholders": {}
+  },
+  "mobileShellIMPreparingTheReport": "I’m preparing the report",
+  "@mobileShellIMPreparingTheReport": {
+    "description": "Paired Android workspace. I’m preparing the report",
+    "placeholders": {}
+  },
+  "mobileShellViewTask": "View task",
+  "@mobileShellViewTask": {
+    "description": "Paired Android workspace. View task",
+    "placeholders": {}
+  },
+  "mobileShellReviewDraft": "Review draft",
+  "@mobileShellReviewDraft": {
+    "description": "Paired Android workspace. Review draft",
+    "placeholders": {}
+  },
+  "mobileShellDiagnosticCode": "Diagnostic code",
+  "@mobileShellDiagnosticCode": {
+    "description": "Paired Android workspace. Diagnostic code",
+    "placeholders": {}
+  },
+  "mobileShellAssignments": "Assignments",
+  "@mobileShellAssignments": {
+    "description": "Paired Android workspace. Assignments",
+    "placeholders": {}
+  },
+  "mobileShellViewPlan": "View plan",
+  "@mobileShellViewPlan": {
+    "description": "Paired Android workspace. View plan",
+    "placeholders": {}
+  },
+  "mobileShellReceivedNotes": "Received notes",
+  "@mobileShellReceivedNotes": {
+    "description": "Paired Android workspace. Received notes",
+    "placeholders": {}
+  },
+  "mobileShellChatOnly": "Chat only",
+  "@mobileShellChatOnly": {
+    "description": "Paired Android workspace. Chat only",
+    "placeholders": {}
+  },
+  "mobileShellWhichGroupShouldHandleThis": "Which group should handle this?",
+  "@mobileShellWhichGroupShouldHandleThis": {
+    "description": "Paired Android workspace. Which group should handle this?",
+    "placeholders": {}
+  },
+  "mobileShellUngroupedTasks": "Ungrouped tasks",
+  "@mobileShellUngroupedTasks": {
+    "description": "Paired Android workspace. Ungrouped tasks",
+    "placeholders": {}
+  },
+  "mobileShellFindAPartner": "Find a partner",
+  "@mobileShellFindAPartner": {
+    "description": "Paired Android workspace. Find a partner",
+    "placeholders": {}
+  },
+  "mobileShellRecentActivity": "Recent activity",
+  "@mobileShellRecentActivity": {
+    "description": "Paired Android workspace. Recent activity",
+    "placeholders": {}
+  },
+  "mobileShellRefreshTasksFirst": "Refresh tasks first",
+  "@mobileShellRefreshTasksFirst": {
+    "description": "Paired Android workspace. Refresh tasks first",
+    "placeholders": {}
+  },
+  "mobileShellNoTasksYet": "No tasks yet",
+  "@mobileShellNoTasksYet": {
+    "description": "Paired Android workspace. No tasks yet",
+    "placeholders": {}
+  },
+  "mobileShellTaskOptions": "Task options",
+  "@mobileShellTaskOptions": {
+    "description": "Paired Android workspace. Task options",
+    "placeholders": {}
+  },
+  "mobileShellManagePartners": "Manage partners",
+  "@mobileShellManagePartners": {
+    "description": "Paired Android workspace. Manage partners",
+    "placeholders": {}
+  },
+  "mobileShellArchiveTask": "Archive task",
+  "@mobileShellArchiveTask": {
+    "description": "Paired Android workspace. Archive task",
+    "placeholders": {}
+  },
+  "mobileShellArchiveGroup": "Archive group",
+  "@mobileShellArchiveGroup": {
+    "description": "Paired Android workspace. Archive group",
+    "placeholders": {}
+  },
+  "mobileShellRestoreFromMoreArchive": "Restore from More → Archive.",
+  "@mobileShellRestoreFromMoreArchive": {
+    "description": "Paired Android workspace. Restore from More → Archive.",
+    "placeholders": {}
+  },
+  "mobileShellNothingArchived": "Nothing archived",
+  "@mobileShellNothingArchived": {
+    "description": "Paired Android workspace. Nothing archived",
+    "placeholders": {}
+  },
+  "mobileShellReloadVersions": "Reload versions",
+  "@mobileShellReloadVersions": {
+    "description": "Paired Android workspace. Reload versions",
+    "placeholders": {}
+  },
+  "mobileShellNoDeliverablesYet": "No deliverables yet",
+  "@mobileShellNoDeliverablesYet": {
+    "description": "Paired Android workspace. No deliverables yet",
+    "placeholders": {}
+  },
+  "mobileShellFileDetailsAreAvailableHereOpenFilesOnYourCo": "File details are available here. Open files on your computer.",
+  "@mobileShellFileDetailsAreAvailableHereOpenFilesOnYourCo": {
+    "description": "Paired Android workspace. File details are available here. Open files on your computer.",
+    "placeholders": {}
+  },
+  "mobileShellWaitingForARelatedTask": "Waiting for a related task",
+  "@mobileShellWaitingForARelatedTask": {
+    "description": "Paired Android workspace. Waiting for a related task",
+    "placeholders": {}
+  },
+  "mobileShellWaitingForOtherWorkToFinish": "Waiting for other work to finish",
+  "@mobileShellWaitingForOtherWorkToFinish": {
+    "description": "Paired Android workspace. Waiting for other work to finish",
+    "placeholders": {}
+  },
+  "mobileShellConnectAModelOnYourComputer": "Connect a model on your computer",
+  "@mobileShellConnectAModelOnYourComputer": {
+    "description": "Paired Android workspace. Connect a model on your computer",
+    "placeholders": {}
+  },
+  "mobileShellRestoreTheReceivingGroupFirst": "Restore the receiving group first",
+  "@mobileShellRestoreTheReceivingGroupFirst": {
+    "description": "Paired Android workspace. Restore the receiving group first",
+    "placeholders": {}
+  },
+  "mobileShellAddPartnersToTheReceivingGroup": "Add partners to the receiving group",
+  "@mobileShellAddPartnersToTheReceivingGroup": {
+    "description": "Paired Android workspace. Add partners to the receiving group",
+    "placeholders": {}
+  },
+  "mobileShellRecipientUnavailable": "Recipient unavailable",
+  "@mobileShellRecipientUnavailable": {
+    "description": "Paired Android workspace. Recipient unavailable",
+    "placeholders": {}
+  },
+  "mobileShellPlanningAReply": "Planning a reply",
+  "@mobileShellPlanningAReply": {
+    "description": "Paired Android workspace. Planning a reply",
+    "placeholders": {}
+  },
+  "mobileShellDispatchUnavailable": "Dispatch unavailable",
+  "@mobileShellDispatchUnavailable": {
+    "description": "Paired Android workspace. Dispatch unavailable",
+    "placeholders": {}
+  },
+  "mobileShellReplyNotDelivered": "Reply not delivered",
+  "@mobileShellReplyNotDelivered": {
+    "description": "Paired Android workspace. Reply not delivered",
+    "placeholders": {}
+  },
+  "mobileShellDeliveryFailed": "Delivery failed",
+  "@mobileShellDeliveryFailed": {
+    "description": "Paired Android workspace. Delivery failed",
+    "placeholders": {}
+  },
+  "mobileShellFeishu": "Feishu",
+  "@mobileShellFeishu": {
+    "description": "Paired Android workspace. Feishu",
+    "placeholders": {}
+  },
+  "mobileShellWebMail": "Web mail",
+  "@mobileShellWebMail": {
+    "description": "Paired Android workspace. Web mail",
+    "placeholders": {}
+  },
+  "mobileShellExternalMail": "External mail",
+  "@mobileShellExternalMail": {
+    "description": "Paired Android workspace. External mail",
+    "placeholders": {}
+  },
+  "mobileShellAllInboxes": "All inboxes",
+  "@mobileShellAllInboxes": {
+    "description": "Paired Android workspace. All inboxes",
+    "placeholders": {}
+  },
+  "mobileShellChooseAMailbox": "Choose a mailbox",
+  "@mobileShellChooseAMailbox": {
+    "description": "Paired Android workspace. Choose a mailbox",
+    "placeholders": {}
+  },
+  "mobileShellSearchMail": "Search mail",
+  "@mobileShellSearchMail": {
+    "description": "Paired Android workspace. Search mail",
+    "placeholders": {}
+  },
+  "mobileShellNoMatches": "No matches",
+  "@mobileShellNoMatches": {
+    "description": "Paired Android workspace. No matches",
+    "placeholders": {}
+  },
+  "mobileShellNoMailHereYet": "No mail here yet",
+  "@mobileShellNoMailHereYet": {
+    "description": "Paired Android workspace. No mail here yet",
+    "placeholders": {}
+  },
+  "mobileShellWriteToJoiOrAnotherGroup": "Write to Joi or another group.",
+  "@mobileShellWriteToJoiOrAnotherGroup": {
+    "description": "Paired Android workspace. Write to Joi or another group.",
+    "placeholders": {}
+  },
+  "mobileShellMessage": "Message",
+  "@mobileShellMessage": {
+    "description": "Paired Android workspace. Message",
+    "placeholders": {}
+  },
+  "mobileShellFromTheWeb": "From the web",
+  "@mobileShellFromTheWeb": {
+    "description": "Paired Android workspace. From the web",
+    "placeholders": {}
+  },
+  "mobileShellNewMessage": "New message",
+  "@mobileShellNewMessage": {
+    "description": "Paired Android workspace. New message",
+    "placeholders": {}
+  },
+  "mobileShellTo": "To",
+  "@mobileShellTo": {
+    "description": "Paired Android workspace. To",
+    "placeholders": {}
+  },
+  "mobileShellTaskUnavailable": "Task unavailable",
+  "@mobileShellTaskUnavailable": {
+    "description": "Paired Android workspace. Task unavailable",
+    "placeholders": {}
+  },
+  "mobileShellCombinedMail": "Combined mail",
+  "@mobileShellCombinedMail": {
+    "description": "Paired Android workspace. Combined mail",
+    "placeholders": {}
+  },
+  "mobileShellOriginalMessage": "Original message",
+  "@mobileShellOriginalMessage": {
+    "description": "Paired Android workspace. Original message",
+    "placeholders": {}
+  },
+  "mobileShellCancelAutoHide": "Cancel auto-hide",
+  "@mobileShellCancelAutoHide": {
+    "description": "Paired Android workspace. Cancel auto-hide",
+    "placeholders": {}
+  },
+  "mobileShellUntilHidden": "until hidden",
+  "@mobileShellUntilHidden": {
+    "description": "Paired Android workspace. until hidden",
+    "placeholders": {}
+  },
+  "mobileShellFrom": "From",
+  "@mobileShellFrom": {
+    "description": "Paired Android workspace. From",
+    "placeholders": {}
+  },
+  "mobileShellViaJoi": "Via Joi",
+  "@mobileShellViaJoi": {
+    "description": "Paired Android workspace. Via Joi",
+    "placeholders": {}
+  },
+  "mobileShellNotSynced": "Not synced",
+  "@mobileShellNotSynced": {
+    "description": "Paired Android workspace. Not synced",
+    "placeholders": {}
+  },
+  "mobileShellRemoveAttachment": "Remove attachment",
+  "@mobileShellRemoveAttachment": {
+    "description": "Paired Android workspace. Remove attachment",
+    "placeholders": {}
+  },
+  "mobileShellChooseFiles": "Choose files",
+  "@mobileShellChooseFiles": {
+    "description": "Paired Android workspace. Choose files",
+    "placeholders": {}
+  },
+  "mobileShellPasteAttachment": "Paste attachment",
+  "@mobileShellPasteAttachment": {
+    "description": "Paired Android workspace. Paste attachment",
+    "placeholders": {}
+  },
+  "mobileShellUpTo8MiBInTotal": "Up to 8 MiB in total",
+  "@mobileShellUpTo8MiBInTotal": {
+    "description": "Paired Android workspace. Up to 8 MiB in total",
+    "placeholders": {}
+  },
+  "mobileShellNoAvailableAttachmentsOnTheClipboard": "No available attachments on the clipboard",
+  "@mobileShellNoAvailableAttachmentsOnTheClipboard": {
+    "description": "Paired Android workspace. No available attachments on the clipboard",
+    "placeholders": {}
+  },
+  "mobileShellChooseTheAttachmentAgain": "Choose the attachment again",
+  "@mobileShellChooseTheAttachmentAgain": {
+    "description": "Paired Android workspace. Choose the attachment again",
+    "placeholders": {}
+  },
+  "mobileShellCheckDeliveryBeforeTryingAgain": "Check delivery before trying again.",
+  "@mobileShellCheckDeliveryBeforeTryingAgain": {
+    "description": "Paired Android workspace. Check delivery before trying again.",
+    "placeholders": {}
+  },
+  "mobileShellDiscardDraft": "Discard draft?",
+  "@mobileShellDiscardDraft": {
+    "description": "Paired Android workspace. Discard draft?",
+    "placeholders": {}
+  },
+  "mobileShellKeepThisMessage": "Keep this message?",
+  "@mobileShellKeepThisMessage": {
+    "description": "Paired Android workspace. Keep this message?",
+    "placeholders": {}
+  },
+  "mobileShellSaveDraft": "Save draft",
+  "@mobileShellSaveDraft": {
+    "description": "Paired Android workspace. Save draft",
+    "placeholders": {}
+  },
+  "mobileShellKeptForThisSessionSendAfterReconnecting": "Kept for this session. Send after reconnecting.",
+  "@mobileShellKeptForThisSessionSendAfterReconnecting": {
+    "description": "Paired Android workspace. Kept for this session. Send after reconnecting.",
+    "placeholders": {}
+  },
+  "mobileShellCheckDeliveryAgain": "Check delivery again",
+  "@mobileShellCheckDeliveryAgain": {
+    "description": "Paired Android workspace. Check delivery again",
+    "placeholders": {}
+  },
+  "mobileShellNotFoundInSentYouCanRetryNow": "Not found in Sent. You can retry now.",
+  "@mobileShellNotFoundInSentYouCanRetryNow": {
+    "description": "Paired Android workspace. Not found in Sent. You can retry now.",
+    "placeholders": {}
+  },
+  "mobileShellSelectJoiOrAGroup": "Select Joi or a group",
+  "@mobileShellSelectJoiOrAGroup": {
+    "description": "Paired Android workspace. Select Joi or a group",
+    "placeholders": {}
+  },
+  "mobileShellCheckDelivery": "Check delivery",
+  "@mobileShellCheckDelivery": {
+    "description": "Paired Android workspace. Check delivery",
+    "placeholders": {}
+  },
+  "mobileShellWhatDoYouNeed": "What do you need?",
+  "@mobileShellWhatDoYouNeed": {
+    "description": "Paired Android workspace. What do you need?",
+    "placeholders": {}
+  },
+  "mobileShellDescribeYourRequestContextAndExpectedOutcome": "Describe your request, context and expected outcome…",
+  "@mobileShellDescribeYourRequestContextAndExpectedOutcome": {
+    "description": "Paired Android workspace. Describe your request, context and expected outcome…",
+    "placeholders": {}
+  },
+  "mobileShellOnce": "Once",
+  "@mobileShellOnce": {
+    "description": "Paired Android workspace. Once",
+    "placeholders": {}
+  },
+  "mobileShellInterval": "Interval",
+  "@mobileShellInterval": {
+    "description": "Paired Android workspace. Interval",
+    "placeholders": {}
+  },
+  "mobileShellNoSchedulesYet": "No schedules yet",
+  "@mobileShellNoSchedulesYet": {
+    "description": "Paired Android workspace. No schedules yet",
+    "placeholders": {}
+  },
+  "mobileShellNextRun": "Next run",
+  "@mobileShellNextRun": {
+    "description": "Paired Android workspace. Next run",
+    "placeholders": {}
+  },
+  "mobileShellChooseATask": "Choose a task",
+  "@mobileShellChooseATask": {
+    "description": "Paired Android workspace. Choose a task",
+    "placeholders": {}
+  },
+  "mobileShellRunTime": "Run time",
+  "@mobileShellRunTime": {
+    "description": "Paired Android workspace. Run time",
+    "placeholders": {}
+  },
+  "mobileShellEditSchedule": "Edit schedule",
+  "@mobileShellEditSchedule": {
+    "description": "Paired Android workspace. Edit schedule",
+    "placeholders": {}
+  },
+  "mobileShellCreateATaskOnTheFirstRunAndContinueItLater": "Create a task on the first run and continue it later.",
+  "@mobileShellCreateATaskOnTheFirstRunAndContinueItLater": {
+    "description": "Paired Android workspace. Create a task on the first run and continue it later.",
+    "placeholders": {}
+  },
+  "mobileShellRunsInTheComputerSTimeZone": "Runs in the computer’s time zone",
+  "@mobileShellRunsInTheComputerSTimeZone": {
+    "description": "Paired Android workspace. Runs in the computer’s time zone",
+    "placeholders": {}
+  },
+  "mobileShellDone": "Done",
+  "@mobileShellDone": {
+    "description": "Paired Android workspace. Done",
+    "placeholders": {}
+  },
+  "mobileShellMessagePartner": "Message {name}…",
+  "@mobileShellMessagePartner": {
+    "description": "Paired Android workspace. Message {name}…",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileShellMaterialsRead": "Read {count} items",
+  "@mobileShellMaterialsRead": {
+    "description": "Paired Android workspace. Read {count} items",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileShellToolsCompleted": "Completed {count} tool calls",
+  "@mobileShellToolsCompleted": {
+    "description": "Paired Android workspace. Completed {count} tool calls",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "mobileShellConfirmStop": "Stop this task?",
+  "@mobileShellConfirmStop": {
+    "description": "Paired Android workspace. Stop this task?",
+    "placeholders": {}
+  },
+  "mobileShellStopThisTask": "Stop this task",
+  "@mobileShellStopThisTask": {
+    "description": "Paired Android workspace. Stop this task",
+    "placeholders": {}
+  },
+  "mobileShellToolCallFailed": "Tool call failed",
+  "@mobileShellToolCallFailed": {
+    "description": "Paired Android workspace. Tool call failed",
+    "placeholders": {}
+  },
   "onboardingJoiIsGettingReady": "joi is getting ready",
   "@onboardingJoiIsGettingReady": {
     "description": "onboarding: joi is getting ready",

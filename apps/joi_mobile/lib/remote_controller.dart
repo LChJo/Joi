@@ -279,6 +279,9 @@ class RemoteGoalCard {
     this.workbenchId = '',
     this.workbenchName = '',
     this.canArchive = false,
+    this.canInterject,
+    this.updatedAt,
+    this.failureCode,
     this.canDelete = false,
     this.archivedAt,
     this.summary,
@@ -319,6 +322,9 @@ class RemoteGoalCard {
   final String goalId;
   final String workbenchId;
   final String workbenchName;
+  final bool? canInterject;
+  final String? updatedAt;
+  final String? failureCode;
   final bool canDelete;
 
   /// Whether the host will file this card away. Removal is stricter than archiving — a failed goal
@@ -344,6 +350,9 @@ class RemoteGoalCard {
     workbenchName: workbenchName,
     canArchive: canArchive,
     canDelete: canDelete,
+    canInterject: canInterject,
+    updatedAt: updatedAt,
+    failureCode: failureCode,
     archivedAt: value,
     summary: summary,
     resultId: resultId,
@@ -429,6 +438,9 @@ class RemoteGoalCard {
         : json['status'] as String? ?? 'ARRANGING';
     return RemoteGoalCard(
       goalId: json['goalId'] as String? ?? json['inputId'] as String? ?? '',
+      canInterject: json['canInterject'] as bool?,
+      updatedAt: json['updatedAt'] as String? ?? json['acceptedAt'] as String?,
+      failureCode: (json['failure'] as Map?)?['reasonCode'] as String?,
       title: json['title'] as String? ?? json['textPreview'] as String? ?? '',
       status: status,
       workbenchId:
@@ -659,6 +671,18 @@ abstract interface class RemoteController implements Listenable {
     int? questionVersion,
   });
   void setForeground(bool value);
+}
+
+/// Negotiated native controls. The identity changes on re-pairing, the generation on reconnect.
+abstract interface class MobileRemoteController implements RemoteController {
+  Set<String> get mobileCapabilities;
+  String get mobileIdentity;
+  int get mobileGeneration;
+  Future<void> reconnect();
+  Future<Map<String, dynamic>> mobile(
+    String operation, [
+    Map<String, dynamic> input = const {},
+  ]);
 }
 
 abstract interface class ConversationRemoteController implements Listenable {

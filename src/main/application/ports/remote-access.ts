@@ -33,6 +33,7 @@ export interface RemoteAccessControl {
 }
 
 export interface RemoteCommandHandler {
+  readonly capabilities?: readonly string[];
   handle(command: RemoteCommand, scope?: string): Promise<RemoteCommandResponse>;
   release?(scope: string): void;
 }

@@ -229,7 +229,12 @@ abstract interface class RemoteCredentialStore {
   Future<void> write(String value);
 }
 
-class SecureRemoteCredentialStore implements RemoteCredentialStore {
+abstract interface class RemovableCredentials {
+  Future<void> remove();
+}
+
+class SecureRemoteCredentialStore
+    implements RemoteCredentialStore, RemovableCredentials {
   const SecureRemoteCredentialStore([
     this._storage = const FlutterSecureStorage(),
   ]);
@@ -240,13 +245,16 @@ class SecureRemoteCredentialStore implements RemoteCredentialStore {
   Future<String?> read() => _storage.read(key: _credentialKey);
 
   @override
+  Future<void> remove() => _storage.delete(key: _credentialKey);
+
+  @override
   Future<void> write(String value) =>
       _storage.write(key: _credentialKey, value: value);
 }
 
 class NativeRemoteController extends ChangeNotifier
     implements
-        RemoteController,
+        MobileRemoteController,
         ConversationRemoteController,
         QuestionRemoteController {
   NativeRemoteController({
@@ -295,6 +303,90 @@ class NativeRemoteController extends ChangeNotifier
 
   @override
   RemoteViewState get state => _state;
+
+  Set<String> _mobileCapabilities = const {};
+  @override
+  Set<String> get mobileCapabilities => _mobileCapabilities;
+  @override
+  String get mobileIdentity =>
+      jsonEncode([_credential?.hostId, _credential?.deviceId]);
+  @override
+  int get mobileGeneration => _generation;
+
+  @override
+  Future<Map<String, dynamic>> mobile(
+    String operation, [
+    Map<String, dynamic> input = const {},
+  ]) async {
+    final capability = switch (operation) {
+      'overview' ||
+      'task' ||
+      'partner' ||
+      'conclusion' ||
+      'send' ||
+      'continue' => 'chat',
+      'mail.get' || 'mail.list' || 'mail.write' => 'mail',
+      'routine.list' ||
+      'routine.save' ||
+      'routine.prompt' ||
+      'routine.toggle' => 'routine',
+      'manage' => 'manage',
+      'upload' => 'upload',
+      _ => throw StateError('remote_operation_forbidden'),
+    };
+    if (!_mobileCapabilities.contains('mobile.$capability.v1')) {
+      throw StateError('remote_upgrade_required');
+    }
+    if (!_foreground || _state.connection != RemoteConnectionState.connected) {
+      throw StateError('joi_remote_not_ready');
+    }
+    final generation = _generation;
+    final response = await _sendCommand({
+      ...input,
+      'kind': 'mobile.$operation',
+      'requestId': _requestId('mobile'),
+    });
+    return _readResponse(response, generation);
+  }
+
+  @override
+  Future<void> reconnect() async {
+    final credential = _credential;
+    if (credential == null) return initialize();
+    if (_state.connection == RemoteConnectionState.connected) return refresh();
+    await _connect(
+      credential,
+      mode: credential.pairingId == null ? 'resume' : 'pair',
+    );
+  }
+
+  Future<void> _revoke() async {
+    _generation++;
+    _credential = null;
+    _key = null;
+    _mobileCapabilities = const {};
+    _pendingMessageKey = null;
+    _pendingMessageSignature = null;
+    _supportsQuestions = false;
+    _supportsConversations = false;
+    _supportsConversationForks = false;
+    _refreshTimer?.cancel();
+    _handshakeTimer?.cancel();
+    _pairingTimer?.cancel();
+    _reconnectTimer?.cancel();
+    for (final waiter in _pending.values) {
+      if (!waiter.isCompleted) {
+        waiter.completeError(StateError('joi_remote_disconnected'));
+      }
+    }
+    _pending.clear();
+    _setState(const RemoteViewState());
+    await _transport.close();
+    final stored = _credentials;
+    if (stored is RemovableCredentials) {
+      await (stored as RemovableCredentials).remove();
+    }
+  }
 
   Future<void> initialize() async {
     try {
@@ -345,7 +437,9 @@ class NativeRemoteController extends ChangeNotifier
       }
     }
     _pending.clear();
-    if (_credential?.hostId != credential.hostId) {
+    if (_credential?.hostId != credential.hostId ||
+        _credential?.deviceId != credential.deviceId) {
+      _mobileCapabilities = const {};
       _state = const RemoteViewState();
       _pendingMessageKey = null;
       _pendingMessageSignature = null;
@@ -1086,6 +1180,9 @@ class NativeRemoteController extends ChangeNotifier
       _mode = 'resume';
       final capabilities = value['capabilities'];
       final supported = capabilities is List ? capabilities : const [];
+      _mobileCapabilities = Set.unmodifiable(
+        supported.whereType<String>().where((s) => s.startsWith('mobile.')),
+      );
       _supportsQuestions = supported.contains('questions.v1');
       _supportsConversations = supported.contains('conversations.v1');
       _supportsConversationForks = supported.contains('conversation.fork.v1');
@@ -1124,6 +1221,10 @@ class NativeRemoteController extends ChangeNotifier
     );
     if (generation != _generation || _disposed) return;
     _inboundSequence = sequence;
+    if (response is Map && response['kind'] == 'session.revoked') {
+      await _revoke();
+      return;
+    }
     if (response is! Map<String, dynamic> || response['requestId'] is! String) {
       return;
     }

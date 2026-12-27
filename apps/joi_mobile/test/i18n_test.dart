@@ -12,6 +12,22 @@ import 'widget_test.dart' show FakeRemoteController;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('M10 keeps appearance alongside language across launches', () async {
+    final directory = await Directory.systemTemp.createTemp('joi-appearance-');
+    final first = UiLocaleController(), second = UiLocaleController();
+    try {
+      await first.initialize(directory);
+      await first.setThemeMode(ThemeMode.dark);
+      await first.setPreference('en');
+      await second.initialize(directory);
+      expect(second.themeMode, ThemeMode.dark);
+      expect(second.preference, 'en');
+    } finally {
+      first.dispose();
+      second.dispose();
+      await directory.delete(recursive: true);
+    }
+  });
   test('AC-I18N-02 resolves system and explicit preferences', () {
     expect(resolveUiLocale('system', [const Locale('zh', 'TW')]), 'zh-CN');
     expect(resolveUiLocale('system', [const Locale('fr')]), 'en');
