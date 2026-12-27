@@ -21,6 +21,7 @@ import { mention, useChatSend } from "./useChatSend";
 import { Badge, Blank, Face, GroupFace, JoiArt, Row } from "./ChatIdentity";
 import { Activity, GroupTools, TaskRow } from "./ChatNavigation";
 import { Discussion } from "./ChatSupplements";
+import { WorkspaceRequirements } from "./WorkspaceRequirements";
 import {
   activeSections,
   activeTask,
@@ -728,6 +729,8 @@ function Invite({ group }: { group: ChatGroup }) {
 function Workspace({ group }: { group: ChatGroup }) {
   const { api, refresh, onError, available, snapshot, current, openTask } = useDesk();
   const [busy, wait] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const refreshRequirements = () => setRevision(value => value + 1);
   const bind = async (rebuild: boolean) => {
     wait(true);
     try {
@@ -779,7 +782,14 @@ function Workspace({ group }: { group: ChatGroup }) {
           </>
         ) : (
           <ConversationWorkspace
-            drawer={{ directory, artifacts }}
+            drawer={{
+              directory,
+              artifacts,
+              requirements: {
+                content: <WorkspaceRequirements key={current?.key} revision={revision} refresh={refreshRequirements} />,
+                refresh: refreshRequirements,
+              },
+            }}
             key={group.workbenchId}
             api={api}
             conversation={

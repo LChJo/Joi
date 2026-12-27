@@ -5563,6 +5563,7 @@ html:has(.desktop-ui) {
   display: flex;
   align-items: center;
   gap: 3px;
+  margin-inline: 0;
   padding: 0 0 16px;
   overflow: auto;
   border: 0;
@@ -5594,6 +5595,21 @@ html:has(.desktop-ui) {
   margin-left: auto;
   color: var(--sub);
   padding: 6px;
+}
+@container details (max-width: 435px) {
+  .desktop-ui .desk-workspace .conversation-workspace > nav:lang(en) button {
+    padding-inline: 5px;
+    font-size: 13px;
+  }
+}
+@container details (max-width: 365px) {
+  .desktop-ui .desk-workspace .conversation-workspace > nav button {
+    padding-inline: 6px;
+  }
+  .desktop-ui .desk-workspace .conversation-workspace > nav:lang(en) button {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
 }
 .desktop-ui .desk-workspace .binding-tools {
   display: flex;
@@ -5631,6 +5647,69 @@ html:has(.desktop-ui) {
   font-size: 15px;
   margin: 14px 0 10px;
   font-weight: 600;
+}
+.desktop-ui .workspace-requirements {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  padding: 0 2px 18px;
+}
+.desktop-ui .desk-workspace .workspace-requirements h3 {
+  margin: 0 0 8px;
+}
+.desktop-ui .workspace-requirements section + section {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.desktop-ui .workspace-requirements p {
+  margin: 0;
+  white-space: pre-wrap;
+  text-wrap: pretty;
+  line-height: 1.75;
+}
+.desktop-ui .workspace-requirements ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.desktop-ui .workspace-requirements li + li {
+  margin-top: 14px;
+}
+.desktop-ui .requirement-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-bottom: 4px;
+}
+.desktop-ui .requirement-heading strong,
+.desktop-ui .workspace-requirements :is(.requirement-empty, [role="status"]) {
+  color: var(--sub);
+  font-size: 13px;
+}
+.desktop-ui .workspace-requirements button {
+  color: var(--green);
+  background: var(--wash);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  border: 0;
+  padding: 4px 9px;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+.desktop-ui .workspace-requirements button:hover {
+  background: var(--select);
+}
+.desktop-ui .workspace-requirements button:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+.desktop-ui .workspace-requirements [role="alert"] {
+  font-size: 13px;
+  color: var(--warm);
+  margin-block: 6px;
 }
 .desktop-ui .workspace-tasks button {
   color: inherit;

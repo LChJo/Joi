@@ -7,7 +7,7 @@ import { DigitalLifeApi } from "../../src/renderer/api";
 import { configureLocale } from "../../src/renderer/i18n";
 import type { ChatGroup, ChatAssignment, DesktopChatDto } from "../../src/shared/desktop-chat";
 import type { StatisticsQuery } from "../../src/shared/statistics";
-import type { JoiGoalCardDto, JoiRuntimeDto, ModelSourceDto, PartnerDto, WorkbenchArtifactDto } from "../../src/shared/joi";
+import type { GoalReplyHistoryEntry, JoiGoalCardDto, JoiRuntimeDto, ModelSourceDto, PartnerDto, WorkbenchArtifactDto } from "../../src/shared/joi";
 import { starterRoles, type StarterRole } from "../../src/shared/starter-scenes";
 
 const scene = location.hash.slice(1);
@@ -348,6 +348,12 @@ const source: ModelSourceDto = {
   status: "READY",
 };
 class PreviewApi extends DigitalLifeApi {
+  private readonly changes: GoalReplyHistoryEntry[] = [
+    { sequence: 1, kind: "ADDITION", placement: "REQUIREMENT", text: "每篇访谈都保留一段受访者的原话。" },
+    { sequence: 2, kind: "REVISION", placement: "REQUIREMENT", text: "改到周四交稿，周五上午发布。" },
+    { sequence: 3, kind: "ADDITION", placement: "EXECUTION", text: "先把封面草图发给我看一下。" },
+    { sequence: 4, kind: "LESSON", placement: "REQUIREMENT", text: "发布前核对受访者的姓名和职务。" },
+  ];
   override chatConclusion(goalId: string, workResultId: string) {
     if (goalId !== "survey" || workResultId !== "poll-tally") return Promise.reject(new Error("Missing delivery"));
     return Promise.resolve({ goalId, workResultId, workId: "job-violet", runId: "run-violet", body: surveyConclusion });
@@ -571,7 +577,16 @@ class PreviewApi extends DigitalLifeApi {
     });
   }
   override joiGoalDetail(goalId: string) {
-    return Promise.resolve({ goalId, fullTitle: requests[goalId] ?? "" });
+    return Promise.resolve({
+      goalId, fullTitle: requests[goalId] ?? "",
+      ...(scene === "requirements" && goalId === "issue" ? { replyHistory: structuredClone(this.changes) } : {}),
+    });
+  }
+  override moveReplyToExecution(goalId: string, sequence: number) {
+    const entry = this.changes.find(row => row.sequence === sequence);
+    if (scene !== "requirements" || goalId !== "issue" || !entry) return Promise.reject(Error("Unknown requirement"));
+    entry.placement = "EXECUTION";
+    return Promise.resolve({ placement: "EXECUTION" as const });
   }
   override engineCatalog() {
     return Promise.resolve({ items: [] });

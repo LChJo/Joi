@@ -9,7 +9,14 @@ import { FileRowLabel } from "./ArtifactRow";
 import { t, useI18n } from "./i18n";
 import { randomUuid } from "./random-uuid";
 
-type Tab = "changes" | "git" | "browser" | "files";
+const tabLabels = {
+  files: "chat.files",
+  requirements: "desk.requirements",
+  changes: "chat.changes",
+  git: "chat.git",
+  browser: "chat.browser",
+} as const;
+type Tab = keyof typeof tabLabels;
 
 function WorkspaceFileMenu({ name,path,onAction }: { name: string;path: string;onAction: (path: string,mode: ConversationWorkspaceOpenMode) => Promise<void> }) {
   const [position,setPosition] = useState<{ left: number;top: number } | null>(null);
@@ -68,7 +75,11 @@ function DiffView({ patch,sideBySide }: { patch: string;sideBySide: boolean }) {
 }
 
 interface WorkspaceProps {
-  drawer?: {directory:ReactNode;artifacts?:ReactNode};
+  drawer?: {
+    directory: ReactNode;
+    artifacts?: ReactNode;
+    requirements?: { content: ReactNode; refresh: () => void };
+  };
   api:DigitalLifeApi;
   conversation:ConversationDto|null;
   workbenchId:string;
@@ -166,16 +177,19 @@ function GroupWorkspace({api,conversation,workbenchId,workbenchName,drawer}:Work
     try { const value = new URL(urlDraft);if (!["http:","https:"].includes(value.protocol) || value.username !== "" || value.password !== "") throw new Error("invalid_url");setUrl(value.toString());setNotice(null); }
     catch { setNotice(t("chat.invalidUrl")); }
   };
-  const tabs:Tab[]=drawer?["files","changes","git","browser"]:["changes","git","browser","files"];
+  const tabs: Tab[] = !drawer ? ["changes", "git", "browser", "files"]
+    : drawer.requirements ? ["files", "requirements", "changes", "git", "browser"] : ["files", "changes", "git", "browser"];
   return <aside className="conversation-workspace" id="conversation-workspace">{!drawer && <header><FolderIcon /><strong>{t("chat.workspace")}</strong><small>{workbenchName}</small><button aria-label={t("chat.refresh")} className="icon-button" onClick={() => void refresh()} type="button"><ArrowClockwiseIcon /></button></header>}
-    <nav aria-label={t("chat.workspace")}>{tabs.map(key => <button aria-current={tab === key ? "page" : undefined} key={key} onClick={() => { fileRequest.current++;setTab(key);setDiff(null);setFile(null);setNotice(null); }} type="button">{key === "changes" ? t("chat.changes") : key === "git" ? t("chat.git") : key === "browser" ? t("chat.browser") : t("chat.files")}{key === "changes" && changed.length > 0 ? <small>{changed.length}</small> : null}</button>)}{drawer && tab!=="browser" && <button className="workspace-refresh" aria-label={t("chat.refresh")} title={t("chat.refresh")} type="button" onClick={()=>{
+    <nav aria-label={t("chat.workspace")}>{tabs.map(key => <button aria-current={tab === key ? "page" : undefined} key={key} onClick={() => { fileRequest.current++;setTab(key);setDiff(null);setFile(null);setNotice(null); }} type="button">{t(tabLabels[key])}{key === "changes" && changed.length > 0 ? <small>{changed.length}</small> : null}</button>)}{drawer && tab!=="browser" && <button className="workspace-refresh" aria-label={t("chat.refresh")} title={t("chat.refresh")} type="button" onClick={()=>{
       setNotice(null);
       if(tab==="files"){if(file)void previewFile(file.path);else reloadFiles(i=>i+1);}
+      else if(tab==="requirements") drawer.requirements?.refresh();
       else void refresh();
     }}><ArrowClockwiseIcon/></button>}</nav>
-    {drawer?.directory}
-    {notice === null ? null : <p className="chat-workspace-notice" role="status">{notice}</p>}
-    <div className="chat-workspace-body">{diff !== null ? <><button className="chat-back" onClick={() => setDiff(null)} type="button"><ArrowLeftIcon />{t("chat.back")}</button><h3>{diff.path}</h3><div className="chat-view-switch"><button aria-pressed={!sideBySide} onClick={() => setSideBySide(false)} type="button">{t("chat.unified")}</button><button aria-pressed={sideBySide} onClick={() => setSideBySide(true)} type="button">{t("chat.sideBySide")}</button></div>{diff.truncated ? <p>{t("chat.truncated")}</p> : null}<DiffView patch={diff.patch} sideBySide={sideBySide} /></>
+    {tab !== "requirements" && drawer?.directory}
+    {notice === null || tab === "requirements" ? null : <p className="chat-workspace-notice" role="status">{notice}</p>}
+    <div className="chat-workspace-body">{tab === "requirements" ? drawer?.requirements?.content
+      : diff !== null ? <><button className="chat-back" onClick={() => setDiff(null)} type="button"><ArrowLeftIcon />{t("chat.back")}</button><h3>{diff.path}</h3><div className="chat-view-switch"><button aria-pressed={!sideBySide} onClick={() => setSideBySide(false)} type="button">{t("chat.unified")}</button><button aria-pressed={sideBySide} onClick={() => setSideBySide(true)} type="button">{t("chat.sideBySide")}</button></div>{diff.truncated ? <p>{t("chat.truncated")}</p> : null}<DiffView patch={diff.patch} sideBySide={sideBySide} /></>
       : tab === "changes" ? <>
         <p className="chat-workspace-caption">{t("chat.attributed")}</p>
         {changed.length === 0 ? <div className="chat-workspace-empty"><FileTextIcon /><p>{t("chat.noChanges")}</p></div>
