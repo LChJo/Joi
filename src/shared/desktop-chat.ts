@@ -1,3 +1,4 @@
+import { imageLabels } from "./message-images.js";
 import type { MailOverview, MailTask } from "./mailbox.js";
 import type { WorkbenchDto, WorkbenchWorkspaceDto } from "./joi.js";
 import type { GoalResultSummaryDto } from "./goal-results.js";
@@ -77,6 +78,7 @@ export interface ChatGoal {
 }
 
 export interface ChatReport extends GoalResultSummaryDto {
+  previewImages?: { alt: string; path: string }[];
   contributions?: { workResultId?: string; partnerId: string; name: string; title: string; summary: string }[];
   hasFiles?: boolean;
   goalId: string;
@@ -174,8 +176,9 @@ export function localGroupMember(activeIds: string[]) {
 }
 
 export function conclusionPreview(raw: string) {
-  const lines = raw.split(/\r?\n/u).filter((line) => line.trim() && !/^\s*(?:#{1,6} |```|\|[\s:|-]+\|)/u.test(line));
-  const preview = (lines.join(" ").trim() || raw)
+  const text = imageLabels(raw);
+  const lines = text.split(/\r?\n/u).filter((line) => line.trim() && !/^\s*(?:#{1,6} |```|\|[\s:|-]+\|)/u.test(line));
+  const preview = (lines.join(" ").trim() || text)
     .replace(/!?\[([^\]]*)\]\([^)]+\)/gu, "$1")
     .replace(/(?:\*\*|__|`|^#+\s*|^[-*+]\s+)/gu, "")
     .replace(/\s+/gu, " ")

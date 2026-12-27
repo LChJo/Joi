@@ -40,6 +40,7 @@ import { WorkbenchEvolutionPanel } from "./EvolutionSettings";
 import { AgentMessageStream } from "./JoiHome";
 import { WorkspaceWait } from "./WorkspaceWait";
 import { ChatPanel } from "./SplitHandle";
+import { MessageImages } from "./MessageImage";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { MailContext } from "./ChatMail";
 import { useDesk, useEditorDraft } from "./useDesktopChat";
@@ -464,7 +465,9 @@ function MemberPane({ assignment, conclusion }: { assignment: ChatAssignment; co
               />
             ) : (
               <div className="desk-native desk-agent-fallback">
-                <SafeMarkdown>{item.result ?? (item.latest.join("\n") || t("desk.privateNote"))}</SafeMarkdown>
+                <MessageImages api={api} workbenchId={group.workbenchId} source="WORK" sourceId={item.workId}>
+                  <SafeMarkdown>{item.result ?? (item.latest.join("\n") || t("desk.privateNote"))}</SafeMarkdown>
+                </MessageImages>
               </div>
             )}
           </div>

@@ -3,6 +3,7 @@ import { ArrowUpIcon, FolderIcon, GearSixIcon, GitForkIcon, ListIcon, NetworkIco
 import { ApiError, type DigitalLifeApi } from "./api";
 import { t, useI18n } from "./i18n";
 import { randomUuid } from "./random-uuid";
+import { MessageImages } from "./MessageImage";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { ConversationWorkspace } from "./ConversationWorkspace";
 import { ConversationOutput } from "./ConversationOutput";
@@ -512,7 +513,7 @@ export function ConversationPage({ api,onSettings,host }: { api: DigitalLifeApi;
           {visibleConversationTurns(conversation.turns).map(turn => <article className="chat-turn" key={turn.turnId}>
           <div className="chat-user"><SafeMarkdown>{turn.text}</SafeMarkdown>{turn.config.attachmentIds.length === 0 ? null : <small><PaperclipIcon />{turn.config.attachmentIds.length}</small>}</div>
           {turn.status === "QUEUED" || turn.steeringParentTurnId !== undefined ? null : <><div className="chat-agent-heading"><span className="chat-agent-mark">j</span><strong>{turn.config.partnerName}</strong><small>{turn.config.modelName}</small></div>
-          <div className="chat-output"><ConversationOutput entries={turn.entries} status={turn.status} {...(turn.questions === undefined ? {} : { questions: turn.questions })} {...(busy ? {} : { onResumeQuestion: async (questionId: string) => {
+          <div className="chat-output"><MessageImages api={api} workbenchId={conversation.workbenchId} source="CONVERSATION" sourceId={conversation.conversationId}><ConversationOutput entries={turn.entries} status={turn.status} {...(turn.questions === undefined ? {} : { questions: turn.questions })} {...(busy ? {} : { onResumeQuestion: async (questionId: string) => {
             const epoch = selection.current;
             const resumed = await api.resumeConversationQuestion(conversation.conversationId,questionId);
             if (selection.current === epoch && activeId.current === resumed.conversationId) {
@@ -545,7 +546,7 @@ export function ConversationPage({ api,onSettings,host }: { api: DigitalLifeApi;
             ...(conversation.context === undefined || turn.entries.some(entry => entry.kind === "ACTIVITY" && entry.activity.type === "CONTEXT") ? {} : { context: conversation.context }),
             ...(conversation.children === undefined ? {} : { children: conversation.children }),
             onCancel: childId => void api.cancelConversationChild(conversation.conversationId,childId).catch(showError),
-          })} /></div></>}
+          })} /></MessageImages></div></>}
           {turn.failure === undefined ? null : <div className="chat-turn-failure" role="alert"><p>{failureText(turn.failure.reasonCode)}</p>{turn.failure.sideEffectState === "NONE" ? null : <p>{t("chat.verifyEffects")}</p>}</div>}
           <footer className={`chat-turn-footer status-${turn.status.toLowerCase()}`}><span className="chat-turn-status">{turn.status === "RUNNING" || turn.status === "QUEUED" ? <span aria-hidden="true" className="chat-turn-activity" /> : null}{turn.waitingForUser ? t("chat.questionActive") : turn.status === "COMPLETED" && turn.steeringParentTurnId !== undefined ? t("chat.steered") : statusText(turn.status)}</span>{turn.status !== "COMPLETED" && turn.config.skills.length > 0 ? <small>Skills · {turn.config.skills.length}</small> : null}
             <div className="chat-turn-actions">

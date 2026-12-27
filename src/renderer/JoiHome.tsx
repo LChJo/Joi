@@ -16,6 +16,7 @@ import { agentExecutionLabel, useWorkbenchAgentPage } from "./useWorkbenchAgentP
 import { WorkbenchEvolutionPanel } from './EvolutionSettings';
 import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftIcon, CaretRightIcon, GlobeIcon, ArrowUpIcon, ArrowUpRightIcon, ClockIcon, DotsThreeIcon, PaperclipIcon, XIcon } from "@phosphor-icons/react";
+import { MessageImages } from "./MessageImage";
 import { SafeMarkdown as Markdown } from "./SafeMarkdown";
 
 import { REVIEW_RETRY_TEXT, MODEL_SOURCE_CHOICES, THINKING_EFFORTS, type AgentConversationEntryDto, type AgentConversationMessagesDto, type ThinkingEffort, type WorkbenchAgentCardDto, type WorkbenchAgentStatusDto, type WorkbenchArtifactDto, type WorkbenchDetailDto, type WorkbenchDto, type WorkbenchToolTraceDto, type AntigravityDiagnosticsDto, type JoiAcceptedMessageDto, type JoiAttachmentDto, type JoiGoalCardDto, type JoiHomeFeedDto, type JoiSnapshotDto, type JoiThinkingItemDto, type ModelSourceAccessModeDto, type ModelSourceKindDto, type ModelSourceProtocolDto, type PartnerDto } from "../shared/joi";
@@ -895,6 +896,7 @@ function AgentStreamWindow({agent,api,workbenchId,goalId,runId,live=false,faces}
     }}>
     {page?.nextCursor === undefined ? null : <p className="agent-history-hint">{loadingHistory ? t("home.loadingEarlierEntries") : t("home.scrollUpForEarlierEntries")}</p>}
     {page === null ? <p className="content-state">{t("home.preparingTheConversation")}</p> : <div className="agent-message-stream chat-output">
+      <MessageImages api={api} workbenchId={workbenchId} source={runId ? "RUN" : "GOAL"} sourceId={runId ?? goalId ?? ""}>
       {page.items.length === 0 ? <p className="plain-empty">{t("home.thisAgentHasNoExecutionMessagesToShowYet")}</p> : <ConversationOutput
         entries={stream.entries} renderEntry={renderEntry} renderSteering={!!faces} memberTools={!!faces}
         status={status === "CANCELED" ? "STOPPED" : status === "RUNNING" || status === "COMPLETED" || status === "FAILED" ? status : "IDLE"}
@@ -903,6 +905,7 @@ function AgentStreamWindow({agent,api,workbenchId,goalId,runId,live=false,faces}
           {faces || !api.desktop || toolCallId === undefined ? null : <ToolTraceBody onReveal={() => void revealToolTrace(toolCallId)} view={toolTraces[toolCallId]} />}
         </>}
       />}
+      </MessageImages>
     </div>}
     </div>
     {following ? null : <button className="button ghost agent-load-more" onClick={() => {

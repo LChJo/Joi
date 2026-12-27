@@ -1,3 +1,4 @@
+import type { MessageImageRequest } from "../../../shared/message-images.js";
 import type { WorkbenchAgentConversationQuery, WorkbenchAgentRepository } from "../ports/workbench-agents.js";
 import type { WorkbenchArtifactOpenMode, WorkbenchArtifactOpener, WorkbenchArtifactSource } from "../ports/workbench-artifacts.js";
 import type { Clock } from "../ports/runtime-store.js";
@@ -35,6 +36,10 @@ export class WorkbenchAgentService {
   /** Reads one tool call's private body. The HTTP layer owns the desktop gate; this only resolves. */
   revealToolTrace(input: { agentId: string; toolCallId: string; workbenchId: string }) {
     return this.dependencies.repository.revealToolTrace(input);
+  }
+
+  previewMessageImage(input: MessageImageRequest & { workbenchId: string }) {
+    return this.dependencies.repository.previewMessageImage(input);
   }
 
   async openArtifact(input: {

@@ -1,5 +1,6 @@
 import { mailContext, mailOverview, mailTasks, readMailInput, visibleMailGoal } from "./sqlite-mailbox-read.js";
 import { bindWorkspaceRoot } from "./sqlite-workbench-workspace-repository.js";
+import { messageImagePath } from "../../../shared/message-images.js";
 import { CHAT_CARD_PAGE, conclusionPreview } from "../../../shared/desktop-chat.js";
 import { draftFiles, sourceFiles } from "./sqlite-chat-attachments.js";
 import { listUserQuestionsInTransaction } from "./sqlite-user-question-store.js";
@@ -30,6 +31,18 @@ const string = (value: unknown) => (typeof value === "string" ? stripPathRedacti
 const ids = (value: unknown) => (typeof value === "string" ? (JSON.parse(value) as string[]) : []);
 const busy = () => new DomainError("workbench_busy", "Some tasks are still running. Stop them before deleting this group.");
 const root = joiUserGoalRootSql("i");
+
+// Preserve complete local image references from the existing preview window without loading full reports.
+function reportPreview(text: string): Pick<ChatReport, "summary" | "previewImages"> {
+  const summary = conclusionPreview(text);
+  if (!text.includes("![")) return { summary };
+  const previewImages = [];
+  for (const match of text.matchAll(/!\[([^\]\n]*)\]\((?:<([^>\n]+)>|([^)\s]+))\)/gu)) {
+    const path = match[2] ?? match[3];
+    if (path && messageImagePath(path)) previewImages.push({ alt: match[1] ?? "", path });
+  }
+  return previewImages.length ? { summary, previewImages } : { summary };
+}
 
 // AC-63 freezes the creating instruction as name：prompt. A continuation can change automation_routine_id.
 const routineRequest = `COALESCE(i.automation_goal_title, CASE
@@ -186,7 +199,7 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
       goalId: String(r.goal_input_id),
       resultId: String(r.result_id),
       status: r.status as ChatReport["status"],
-      summary: conclusionPreview(string(r.summary)),
+      ...reportPreview(string(r.summary)),
       version: Number(r.revision),
       completedAt: String(r.completed_at),
     }));

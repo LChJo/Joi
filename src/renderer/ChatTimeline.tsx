@@ -38,7 +38,9 @@ import { ApiError } from "./api";
 import { goalFailureAdvice } from "./goal-failure-advice";
 import { GoalArtifacts } from "./JoiHome";
 import { taskActivity, thinkingActivity } from "./joi-activity";
-import { SafeMarkdown } from "./SafeMarkdown";
+import { MessageImage, MessageImages } from "./MessageImage";
+import { hasImageReference, imageLabels } from "../shared/message-images";
+import { ImageText, SafeMarkdown } from "./SafeMarkdown";
 import { chatFailure, useDesk, type Desk, type Supplement } from "./useDesktopChat";
 
 function decisionNote(label: string, text?: string) {
@@ -208,7 +210,7 @@ function FailedTurn({ task }: { task: DeskTask }) {
 }
 
 function Completion({ task, report }: { task: DeskTask; report: ChatReport }) {
-  const { group, setDrawer } = useDesk();
+  const { api, group, setDrawer } = useDesk();
   const open = () => setDrawer({ type: "report", task, report });
   const contributors = report.contributions ? [...new Set(report.contributions.map((c) => c.partnerId))] : task.participantIds;
   const body = (
@@ -217,6 +219,11 @@ function Completion({ task, report }: { task: DeskTask; report: ChatReport }) {
       <button type="button" className="result-copy" onClick={open}>
         {report.summary || task.title}
       </button>
+      {report.previewImages?.length && (
+        <MessageImages api={api} workbenchId={task.group.workbenchId} source="GOAL" sourceId={report.goalId}>
+          {report.previewImages.map(({ alt, path }, i) => <MessageImage key={i} src={path} alt={alt} />)}
+        </MessageImages>
+      )}
       <ReportBasis report={report} />
       <div className="actions result-actions">
         {group && <ReportFiles defer key={report.resultId} report={report} workbenchId={task.group.workbenchId} />}
@@ -283,7 +290,7 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
   const question = message.kind === "ask" || message.kind === "choose";
   return (
     <>
-      <Mine at={message.createdAt} {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>
+      <Mine at={message.createdAt} {...(prompt ? { note: t("desk.answerTo", { prompt: imageLabels(prompt) }) } : {})}>
         {sentContent(message.input, message.files)}
       </Mine>
       {(question || !!message.reply || !!group || !!delegation) && (
@@ -355,8 +362,10 @@ function Progress({ work, question, notes, members, setDrawer }: {
   const open = () => setDrawer({ type: "member", assignment: work });
   const done = state === "done";
   const live = state === "running";
+  const pictureText = !live && work.result && hasImageReference(work.result)
+    ? work.result : work.latest.filter(hasImageReference).join("\n\n");
   const preview = work.latest
-    .map((text, index) => ({ text: concise(text), key: work.latestSequences?.[index] ?? index }))
+    .map((text, index) => ({ text: concise(text.includes("![") ? conclusionPreview(text) : text), key: work.latestSequences?.[index] ?? index }))
     .filter((line) => line.text)
     .slice(-2);
   return (
@@ -375,6 +384,7 @@ function Progress({ work, question, notes, members, setDrawer }: {
             <Badge state={state} />
             <CaretRightIcon />
           </button>
+          {question && pictureText && !hasImageReference(question.question) && <ImageText imagesOnly>{pictureText}</ImageText>}
           {question ? (
             <GoalQuestion
               key={JSON.stringify([question.questionId, question.version])}
@@ -399,6 +409,7 @@ function Progress({ work, question, notes, members, setDrawer }: {
               {work.result ? conclusionPreview(work.result) : preview.at(-1)?.text ?? t(`desk.${state}`)}
             </button>
           )}
+          {!question && pictureText && <ImageText imagesOnly>{pictureText}</ImageText>}
           <div className="actions agent-actions">
             {done && (
               <button
@@ -672,8 +683,10 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
         }
       }
       add("work:" + work.workId, at, (
-        <Progress work={work} question={inline.get(work)} notes={discussions.get(work.workId) ?? []}
-          members={desk.members} setDrawer={desk.setDrawer} />
+        <MessageImages api={desk.api} workbenchId={current.group.workbenchId} source="WORK" sourceId={work.workId}>
+          <Progress work={work} question={inline.get(work)} notes={discussions.get(work.workId) ?? []}
+            members={desk.members} setDrawer={desk.setDrawer} />
+        </MessageImages>
       ));
     }
     if (shared[0])
@@ -695,7 +708,13 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
         <>
           {prompt && (
             <JoiTurn label={t("desk.answered")}>
-              <div className="bubble">{prompt}<CardTime at={answer.at} /></div>
+              <div className="bubble">
+                <MessageImages api={desk.api} workbenchId={current.group.workbenchId} source={answer.workId ? "WORK" : "GOAL"}
+                  sourceId={answer.workId ?? goal.goalId}>
+                  <ImageText>{prompt}</ImageText>
+                </MessageImages>
+                <CardTime at={answer.at} />
+              </div>
             </JoiTurn>
           )}
           {answer.automatic && text ? (
@@ -703,7 +722,7 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
               <div className="bubble">{text}<CardTime at={answer.at} /></div>
             </JoiTurn>
           ) : (
-            <Mine at={answer.at} {...(prompt ? { note: t("desk.answerTo", { prompt }) } : {})}>{text}</Mine>
+            <Mine at={answer.at} {...(prompt ? { note: t("desk.answerTo", { prompt: imageLabels(prompt) }) } : {})}>{text}</Mine>
           )}
         </>,
       );

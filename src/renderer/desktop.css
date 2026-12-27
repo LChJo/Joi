@@ -987,6 +987,8 @@ html:has(.desktop-ui) {
     justify-content: flex-start;
   }
   .task-head strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
     flex: 1;
   }
   .task-head > svg {
@@ -3154,9 +3156,18 @@ html:has(.desktop-ui) {
     gap: 12px;
     text-align: left;
   }
+  .joi-question,
+  .joi-question > *,
+  .joi-question .line > *,
+  .joi-question .joi-reply > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
   .member-question {
     margin-top: 6px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
   .agent-progress .member-question p {
@@ -3204,8 +3215,26 @@ html:has(.desktop-ui) {
     gap: 7px;
     flex-wrap: wrap;
   }
-  .joi-option {
-    padding: 5px 12px;
+  .joi-options .joi-option,
+  .joi-question .answer-custom,
+  .joi-question .joi-decision .pill,
+  .agent-actions .agent-at {
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .joi-options .joi-option {
+    display: block;
+    text-align: start;
+    padding: 6px 12px;
+    border-radius: 16px;
+    line-height: 1.55;
+  }
+  .joi-option small {
+    display: inline-block;
+    color: var(--green);
+    white-space: nowrap;
   }
   .joi-option[aria-pressed="true"] {
     background: color-mix(in srgb, var(--green) 8%, var(--surface));

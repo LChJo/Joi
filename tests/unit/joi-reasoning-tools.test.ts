@@ -846,6 +846,7 @@ describe("joi reasoning tools", () => {
 
   it("persists a concrete blocking question through user_ask", async () => {
     const harness = makeTools();
+    expect(harness.tools.find(tool => tool.name === "user_ask")?.description).toContain("![Scan to sign in](login.png)");
     await harness.call("user_ask", { question: "验收必须覆盖哪些浏览器？" });
     expect(harness.clarificationCalls).toEqual([{
       inputId: "input_1", prompt: "验收必须覆盖哪些浏览器？", reasonCode: "question_required",

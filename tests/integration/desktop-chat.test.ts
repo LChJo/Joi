@@ -426,10 +426,11 @@ describe("J02–08, J13–15, J18, J23–28 desktop chat", () => {
       db.prepare(
         `INSERT INTO joi_goal_result_history(result_id,goal_input_id,source_key,completed_at,status,body)
         VALUES('v1',?,'turn:t1',?,'COMPLETED',?)`,
-      ).run(goalId, now, "# Report\n\n**Readers** preferred AI collaboration.\n\nA long paragraph".repeat(15));
+      ).run(goalId, now, "# Report\n\n**Readers** preferred AI collaboration.\n\n![Stats](<images/a b.png>)\n![bad](https://example.invalid/pixel.png)\n" + "A long paragraph".repeat(25));
     });
     expect(chat.task(goalId).answers).toMatchObject([{ id: "audience", text: "Readers", prompt: "Audience?" }]);
     const summary = chat.read().reports[0]?.summary;
+    expect(chat.read().reports[0]?.previewImages).toEqual([{alt: "Stats", path: "images/a b.png"}]);
     expect(summary).toContain("Readers preferred AI collaboration.");
     expect(summary).not.toMatch(/[#*]/u);
     const file = await upload(fixture, "version2.txt");
