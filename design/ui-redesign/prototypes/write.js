@@ -13,7 +13,7 @@
     trip: ['周末出行', '短途旅行计划与备忘', ['route','budget']],
   };
   const samples = {
-    weekly: ['确认周刊发布时间', '请确认第 07 期周刊能否在周五发出，并告诉我最晚交稿时间。', '可以按计划在周五 10:00 发布。请在周四 16:00 前交齐正文和封面，留出两小时校对。'],
+    weekly: ['确认周刊发布时间', '请确认第 07 期周刊能否在周五发出，并告诉我最晚交稿时间。', '可以按计划在**周五 10:00** 发布。请在**周四 16:00 前**交齐正文和封面，留出两小时校对。'],
     research: ['整理选题投票', '请整理这次读者投票的结果，给一个下期选题建议。', '128 位读者中有 76 位选择了 AI 协作。建议下一期从三个人如何接力写稿讲起。'],
     site: ['检查订阅页', '请检查移动端订阅页的首屏。', '手机上订阅按钮落在首屏下方。建议把邮箱和订阅按钮放到标题下面。'],
     insights: ['核对新增订阅', '请帮我看一下本周的订阅增长。', '本周新增 86 位订阅者，其中 52 位来自朋友转发。'],
@@ -155,11 +155,13 @@
     if (!bridges.has(scope)) {
       const bot = createFeishuBridge();
       if (!key.hash && key.id === 'team') {
-        bot.connect('青禾编辑部 · 林夏');
+        bot.authorize('Joi 助手','林夏');
+        bot.authorize('周刊小编','陈晨');
+        bot.authorize('调研助手','林夏');
         bot.bind('Joi 助手','joi');
         bot.bind('周刊小编','weekly');
       } else if (!key.hash && key.id === 'bot') {
-        bot.connect('远行工作室 · 林舟');
+        bot.authorize('出行助手','林舟');
         bot.bind('出行助手','trip');
       }
       bridges.set(scope,bot);
@@ -343,7 +345,7 @@
       <section class="letter response"><div class="from">${art(target,44)}<div class="grow"><b>${people[target][0]}</b>
       <small>${done ? '回复 · ' : '收件人 · '}${esc(subject)}</small></div>
       <span class="phase">${i(done?'CheckCircle':'Clock')}${done?'已回信':step?'处理中':'已送达'}</span></div>
-      ${done ? `<div class="answer">${esc(result(item))}</div>` : `<div class="waiting">${target === 'joi' ? joiArt(62,'thinking') : art(target,56)}
+      ${done ? `<div class="answer">${letters.answer(result(item))}</div>` : `<div class="waiting">${target === 'joi' ? joiArt(62,'thinking') : art(target,56)}
       <p>${text}</p><small id="beat"></small>${item.offline ? btn('reconnect','重新连接','pill') : ''}</div>`}
       ${item.source ? `<div class="line fs-origin"><small>来自飞书 · ${esc(item.source.bot)}</small>${btn('fs-view','查看飞书卡片','text-action')}</div>` : ''}
       <details><summary>查看原信 ${i('CaretDown')}</summary><p>${esc(body)}</p></details>

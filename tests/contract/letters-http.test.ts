@@ -272,6 +272,33 @@ describe("J33, J35–J36 /write and letter HTTP", () => {
     expect((await call("/" + id + "/read", { method: "POST" })).ok).toBe(true);
     expect(await (await call("")).json()).toMatchObject([{ unread: false, state: "replied" }]);
   });
+  it("J37 retains the selected recipient through authorization, confirms the route, and removes one grant", async () => {
+    desktop = false;
+    const post = (data: unknown) => call("/feishu", { method: "POST", body: JSON.stringify(data) });
+    const recipient = { kind: "joi" };
+    expect((await post({ action: "request", recipient, principal: "other" })).status).toBe(400);
+    expect((await post({ action: "request", recipient })).ok).toBe(true);
+    const setup = (await (await call("/feishu")).json()) as { bots: { id: string }[] };
+    const id = setup.bots[0]?.id;
+    expect(setup).toMatchObject({
+      setupRecipient: recipient,
+      connection: { stage: "confirm", id },
+      bots: [{ authorizedBy: "Remote", status: "available" }],
+    });
+    expect(JSON.stringify(setup)).not.toMatch(/hidden-|cli_web|ou_web/);
+    expect((await post({ action: "bind", id, recipient, expectedRecipient: null, replaceId: "stale" })).status).toBe(
+      409,
+    );
+    expect(await (await post({ action: "bind", id, recipient, expectedRecipient: null })).json()).toMatchObject({
+      bots: [{ recipient, status: "ready" }],
+    });
+    expect((await post({ action: "remove", id, profiles: ["local-profile"] })).status).toBe(400);
+    expect((await post({ action: "remove", id, expectedRecipient: null })).status).toBe(409);
+    expect((await post({ action: "unbind", id, expectedRecipient: null })).status).toBe(409);
+    expect((await post({ action: "unbind", id, expectedRecipient: recipient })).ok).toBe(true);
+    expect((await post({ action: "remove", id, expectedRecipient: recipient })).status).toBe(409);
+    expect(await (await post({ action: "remove", id, expectedRecipient: null })).json()).toMatchObject({ bots: [] });
+  });
   it("J37 allows full web onboarding but keeps local profile selection desktop-only", async () => {
     const admin = url + "/api/v1/remote/letter-keys/feishu";
     const write = (data: unknown) => call("/feishu", { method: "POST", body: JSON.stringify(data) });

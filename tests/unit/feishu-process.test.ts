@@ -24,6 +24,22 @@ it("J40 records only the command stage, exit and upstream code on failures", () 
   expect(JSON.stringify(record.mock.calls)).not.toContain("private");
 });
 
+it("J37 classifies app authentication failures without exposing CLI diagnostics", async () => {
+  const proc = Object.assign(new EventEmitter(), {
+    stdin: new PassThrough(),
+    stdout: new PassThrough(),
+    stderr: new PassThrough(),
+  });
+  spawn.mockReturnValueOnce(proc);
+  const request = larkProcess("isolated").run([
+    "api",
+    "GET",
+    "/open-apis/application/v6/applications/cli_example/app_versions",
+  ]);
+  proc.stderr.end('{"error":{"code":20140,"message":"private"}}\n');
+  proc.emit("close", 3);
+  await expect(request).rejects.toMatchObject({ message: "lark_app_auth_failed" });
+});
 it("J40 extracts a structured CLI failure from stdout without storing CLI output", async () => {
   const record = vi.fn();
   const proc = Object.assign(new EventEmitter(), {

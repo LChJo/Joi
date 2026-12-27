@@ -58,6 +58,51 @@ describe("JOI-01 non-destructive migration", () => {
     } finally { await rm(root, { force: true, recursive: true }); }
   });
 
+  it("J37 preserves per-bot authorizations and routes when upgrading a 154 writer database", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-feishu-bots-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const old = path.join(root, "previous");
+    try {
+      await copyMigrationsThrough(old, 154);
+      const previous = await openRuntimeDatabase({ databasePath, migrationsDirectory: old });
+      try {
+        previous.transaction((db) =>
+          db.exec(`
+          INSERT INTO letter_keys(id,name,verifier,tail,created_at) VALUES('a','one','mock','mock','2026-01-01');
+          INSERT INTO feishu_accounts(key_id,label,principal) VALUES('a','Team','user-a');
+          INSERT INTO feishu_bots(id,key_id,app,profile,open_id,name,recipient,binding)
+            VALUES('one','a','cli_one','p1','ou_one','News','joi','bound'),
+                  ('two','a','cli_two','p2','ou_two','Report',NULL,NULL),
+                  ('three','a','cli_three','p3','ou_three','Archive','joi','older');
+          UPDATE feishu_bots SET bound_at='2026-12-24' WHERE id='one';
+          UPDATE feishu_bots SET bound_at='2026-12-19' WHERE id='three';`),
+        );
+      } finally {
+        previous.close();
+      }
+      const db = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve("resources/migrations") });
+      try {
+        expect(
+          db.transaction((c) =>
+            c.prepare("SELECT authorized_by,authorized_principal,recipient,binding FROM feishu_bots ORDER BY id").all(),
+          ),
+        ).toEqual([
+          { authorized_by: "Team", authorized_principal: "user-a", recipient: "joi", binding: "bound" },
+          { authorized_by: "Team", authorized_principal: "user-a", recipient: null, binding: null },
+          { authorized_by: "Team", authorized_principal: "user-a", recipient: null, binding: null },
+        ]);
+        expect(() =>
+          db.transaction((c) =>
+            c.prepare("UPDATE feishu_bots SET recipient='joi', binding='duplicate' WHERE id='two'").run(),
+          ),
+        ).toThrow(/UNIQUE/);
+      } finally {
+        db.close();
+      }
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
   it("J03 J07 projects 0.1.23 workbenches as distinct groups without copying history or reviving archives", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-group-upgrade-"));
     const databasePath = path.join(root, "runtime.sqlite");
@@ -506,7 +551,7 @@ describe("JOI-01 non-destructive migration", () => {
             "119_goal_continuation_progress.sql","120_partner_run_supervision.sql","121_joi_goal_liveness.sql","122_goal_control_watermarks.sql","123_reveal_reactivated_goals.sql","124_exclude_internal_goal_roots.sql","125_goal_idle_and_recovery.sql","126_effective_work_brief_receipts.sql","127_goal_requirement_scope_repair_receipts.sql","128_statistics_projection_version.sql","129_automation_goal_titles.sql","130_conversation_followups.sql","131_conversation_subagent_artifacts.sql","132_joi_leader_directions.sql","133_leader_execution_receipts.sql","134_goal_reply_history.sql",
             "135_work_planned_layer.sql","136_goal_reply_work.sql","137_goal_interjections.sql","138_goal_completion_receipts.sql","139_goal_obligation_governance.sql","140_joi_turn_failure_reason.sql",
             "141_full_turn_completions.sql", "142_desktop_chat.sql", "143_result_publication.sql", "144_supplement_files.sql",
-            "145_desktop_titles.sql", "146_desktop_deliveries.sql", "147_group_mail.sql", "148_routine_first_goal.sql", "149_remote_letters.sql", "150_feishu_letters.sql", "151_feishu_self_service.sql", "152_letter_key_copy.sql", "153_mail_draft_files.sql", "154_writer_sessions.sql",
+            "145_desktop_titles.sql", "146_desktop_deliveries.sql", "147_group_mail.sql", "148_routine_first_goal.sql", "149_remote_letters.sql", "150_feishu_letters.sql", "151_feishu_self_service.sql", "152_letter_key_copy.sql", "153_mail_draft_files.sql", "154_writer_sessions.sql", "155_feishu_bot_authorizations.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

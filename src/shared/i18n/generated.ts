@@ -1791,6 +1791,8 @@ export interface MessageParameters {
   "letters.resumeSetup": undefined;
   "letters.botChecks": undefined;
   "letters.botFix": undefined;
+  "letters.botAuthError": undefined;
+  "letters.botAuthHint": undefined;
   "letters.botUnknown": undefined;
   "letters.botPublish": undefined;
   "letters.botGuide": undefined;
@@ -1866,18 +1868,46 @@ export interface MessageParameters {
   "letters.cancel": undefined;
   "letters.feishu": undefined;
   "letters.bind": undefined;
-  "letters.connect": undefined;
-  "letters.change": undefined;
-  "letters.disconnect": undefined;
-  "letters.disconnectWarning": undefined;
+  "letters.routeRecipient": undefined;
+  "letters.routeStatus": undefined;
+  "letters.routeAuthFailed": undefined;
+  "letters.routeOffline": undefined;
+  "letters.routeText": undefined;
+  "letters.routeSearch": undefined;
+  "letters.routeEmpty": undefined;
+  "letters.routeBind": { "name": string };
+  "letters.routeSwap": { "name": string };
+  "letters.routeSwitch": undefined;
+  "letters.routeHint": undefined;
+  "letters.routeRule": undefined;
+  "letters.routeUnused": undefined;
+  "letters.routeOwner": undefined;
+  "letters.authorizeBot": undefined;
+  "letters.authorizeInfo": undefined;
+  "letters.routeChoose": undefined;
+  "letters.routeCurrent": undefined;
+  "letters.routeChange": undefined;
+  "letters.confirmChange": undefined;
+  "letters.routeReplaceNotice": undefined;
+  "letters.routeAlready": { "name": string };
+  "letters.routeManage": undefined;
+  "letters.routeManageHint": undefined;
+  "letters.routeRemove": undefined;
+  "letters.routeRemoveLabel": { "name": string };
+  "letters.routeRemoveWarning": undefined;
+  "letters.routeStale": undefined;
+  "letters.routeReturn": undefined;
+  "letters.routeRetry": undefined;
+  "letters.routeLater": undefined;
+  "letters.routeUnavailable": undefined;
+  "letters.routeInUse": undefined;
+  "letters.routeBusy": { "name": string };
+  "letters.routeKeep": undefined;
+  "letters.routeAvailable": { "count": number };
   "letters.pending": undefined;
-  "letters.noIdentity": undefined;
-  "letters.authHint": undefined;
   "letters.cancelRequest": undefined;
   "letters.refresh": undefined;
-  "letters.bots": undefined;
   "letters.addBot": undefined;
-  "letters.noBot": undefined;
   "letters.bot": undefined;
   "letters.recipient": undefined;
   "letters.edit": undefined;
@@ -1885,7 +1915,6 @@ export interface MessageParameters {
   "letters.unbindWarning": undefined;
   "letters.confirmBind": undefined;
   "letters.confirm": undefined;
-  "letters.botHint": undefined;
   "letters.editHint": undefined;
   "letters.available": undefined;
   "letters.connecting": undefined;
@@ -1949,8 +1978,6 @@ export interface MessageParameters {
   "letters.openApp": undefined;
   "letters.openUser": undefined;
   "letters.verifying": undefined;
-  "letters.newBot": undefined;
-  "letters.replaceWarning": undefined;
   "letters.setupUnavailable": undefined;
   "letters.setupAppError": undefined;
   "letters.setupUserError": undefined;
@@ -1959,6 +1986,7 @@ export interface MessageParameters {
   "letters.setupBotError": undefined;
   "letters.setupCheckError": undefined;
   "letters.setupConflict": undefined;
+  "letters.editBinding": undefined;
   "mail.title": undefined;
   "mail.addFiles": undefined;
   "mail.fileHint": undefined;
@@ -4624,9 +4652,11 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.resumeSetup": "Resume authorization",
     "letters.botChecks": "Permissions and events",
     "letters.botFix": "Configure in Feishu",
+    "letters.botAuthError": "Bot app authentication failed",
+    "letters.botAuthHint": "Feishu rejected the app authentication method (20140). Check the app settings in Feishu, then recheck. Your binding is unchanged.",
     "letters.botUnknown": "Published settings could not be verified. Connected features remain available.",
     "letters.botPublish": "No published version. Enable the bot and publish the app.",
-    "letters.botGuide": "Enable missing app permissions and configure persistent events and callbacks. Publish, then recheck.",
+    "letters.botGuide": "Enable only the items marked Missing in Feishu. Message events and card callbacks have separate settings. Recheck when the changes take effect.",
     "letters.botDirect": "Direct messages",
     "letters.botGroup": "Group mentions",
     "letters.botSend": "Send replies",
@@ -4699,18 +4729,46 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.cancel": "Cancel",
     "letters.feishu": "Feishu",
     "letters.bind": "Connect Feishu",
-    "letters.connect": "Connect Feishu",
-    "letters.change": "Change account",
-    "letters.disconnect": "Disconnect",
-    "letters.disconnectWarning": "All bots will stop receiving and delivering. Accepted letters remain available on the web.",
+    "letters.routeRecipient": "Recipient",
+    "letters.routeStatus": "Status",
+    "letters.routeAuthFailed": "Auth failed",
+    "letters.routeOffline": "Offline",
+    "letters.routeText": "Text only",
+    "letters.routeSearch": "Find a recipient or bot",
+    "letters.routeEmpty": "No matching recipients or bots",
+    "letters.routeBind": "Bind a bot to {name}",
+    "letters.routeSwap": "Change the bot for {name}",
+    "letters.routeSwitch": "Change",
+    "letters.routeHint": "Message a bot directly or mention it in a group to write to its recipient.",
+    "letters.routeRule": "Each recipient can have one bot for this writing key.",
+    "letters.routeUnused": "Unbound",
+    "letters.routeOwner": "Authorized by",
+    "letters.authorizeBot": "Authorize a new bot",
+    "letters.authorizeInfo": "You can use different Feishu accounts for different bots. Delivery starts after you confirm.",
+    "letters.routeChoose": "Choose an authorized bot",
+    "letters.routeCurrent": "Current bot",
+    "letters.routeChange": "Change bot",
+    "letters.confirmChange": "Confirm change",
+    "letters.routeReplaceNotice": "Once confirmed, the previous bot will stop receiving and replying. It stays authorized for reuse.",
+    "letters.routeAlready": "This bot is already bound to {name}. Its binding is unchanged.",
+    "letters.routeManage": "Manage access",
+    "letters.routeManageHint": "Each bot has its own authorization. Removing one leaves the others connected.",
+    "letters.routeRemove": "Remove access",
+    "letters.routeRemoveLabel": "Remove access for {name}",
+    "letters.routeRemoveWarning": "This bot will stop receiving and replying. Your letters remain available. You’ll need to authorize it again to use it.",
+    "letters.routeStale": "This binding has changed. Refresh and choose again.",
+    "letters.routeReturn": "Back",
+    "letters.routeRetry": "Try authorization again",
+    "letters.routeLater": "Bind later",
+    "letters.routeUnavailable": "This recipient is unavailable. Return to the list and choose another recipient.",
+    "letters.routeInUse": "Already has a bot",
+    "letters.routeBusy": "Authorizing a bot for {name}",
+    "letters.routeKeep": "Existing bindings remain active",
+    "letters.routeAvailable": "{count} available",
     "letters.pending": "Preparing the Feishu link…",
-    "letters.noIdentity": "No Feishu account linked",
-    "letters.authHint": "Set up a bot in Feishu, authorize your account, then choose Joi or a group to receive mail.",
     "letters.cancelRequest": "Cancel setup",
     "letters.refresh": "Refresh",
-    "letters.bots": "Bots",
     "letters.addBot": "Link bot",
-    "letters.noBot": "No bots linked yet",
     "letters.bot": "Feishu bot",
     "letters.recipient": "Letter recipient",
     "letters.edit": "Edit",
@@ -4718,12 +4776,11 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.unbindWarning": "Delivery to the original chat will stop. Accepted letters are still available on the web.",
     "letters.confirmBind": "Link bot",
     "letters.confirm": "Confirm",
-    "letters.botHint": "Message a bot directly or mention it in a Feishu group. Each message sends a new letter.",
     "letters.editHint": "Changing the recipient applies to future letters only.",
     "letters.available": "Available",
     "letters.connecting": "Connecting",
     "letters.ready": "Connected",
-    "letters.text": "Text only. Check card permissions.",
+    "letters.text": "Card listener offline. Using text replies for now.",
     "letters.error": "Connection failed. Check app permissions and subscriptions.",
     "letters.deliveryError": "Delivery failed",
     "letters.recheck": "Check again",
@@ -4733,7 +4790,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.settings": "Remote writing",
     "letters.shareHint": "Key holders can run tasks with the receiving group’s history, tools and approval rules. Share only with trusted users. Share the address and key separately. Use HTTPS for remote access.",
     "letters.noUrl": "Enable device access below to get a writing address.",
-    "letters.keyHint": "Each key has its own mail and Feishu settings. Connect Feishu and manage bots on the writing page. People sharing a key can see each other’s replies.",
+    "letters.keyHint": "Each key has its own letters and bot bindings. People sharing the key can view replies and manage bots on the writing page.",
     "letters.create": "New key",
     "letters.name": "Name",
     "letters.issue": "Create key",
@@ -4777,13 +4834,11 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.manage": "Manage",
     "letters.fold": "Collapse",
     "letters.configured": "Webhook set",
-    "letters.setupApp": "Step 1 · Create an app and enable its bot in Feishu. Return here to authorize your account.",
-    "letters.setupUser": "Step 2 · Use the same Feishu account. Review the recommended permissions requested by lark-cli before authorizing.",
+    "letters.setupApp": "Create an app in Feishu, enable its bot, then return here to authorize it.",
+    "letters.setupUser": "Authorize with the account used to set up this bot. Other bots stay connected.",
     "letters.openApp": "Set up bot in Feishu",
     "letters.openUser": "Authorize Feishu account",
     "letters.verifying": "Checking account and bot…",
-    "letters.newBot": "Add another Feishu bot",
-    "letters.replaceWarning": "Once authorized, the previous bots will stop receiving and replying. Cancelling or failing preserves the current setup.",
     "letters.setupUnavailable": "No authorization link available. Retry or check the service’s lark-cli installation and network.",
     "letters.setupAppError": "Bot setup was interrupted or expired. Reconnect and finish app setup in Feishu.",
     "letters.setupUserError": "Account authorization failed or expired. Reconnect and grant basic profile access.",
@@ -4791,7 +4846,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.setupProfileError": "Could not find the authorized Feishu app. Reconnect and finish app setup. If this persists, ask the administrator to check lark-cli on the desktop.",
     "letters.setupBotError": "Could not read bot information. Check that the Feishu app has bot capabilities enabled and is published, then reconnect.",
     "letters.setupCheckError": "Could not verify the account or bot. Check bot features and permissions in Feishu and try again.",
-    "letters.setupConflict": "Use the current account and an unassigned bot. Choose Change account to switch identities.",
+    "letters.setupConflict": "A different account or writing key already uses this bot. Existing bindings are unchanged. Choose another bot.",
+    "letters.editBinding": "Edit binding",
     "mail.title": "Mailbox",
     "mail.addFiles": "Attach files",
     "mail.fileHint": "Paste or drop files, up to 8 MB total",
@@ -7455,9 +7511,11 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.resumeSetup": "继续授权已有应用",
     "letters.botChecks": "权限与事件",
     "letters.botFix": "前往飞书配置",
+    "letters.botAuthError": "机器人应用认证失败",
+    "letters.botAuthHint": "飞书拒绝了应用认证（20140）。请在飞书核对应用认证方式，修正后点「重新检测」。当前绑定已保留。",
     "letters.botUnknown": "暂时无法核实已发布版本的配置，可继续使用已连接的功能。",
     "letters.botPublish": "还没有已发布的版本。请启用机器人并发布应用。",
-    "letters.botGuide": "在飞书开通缺少的应用权限，配置长连接事件与回调。发布后点「重新检测」。",
+    "letters.botGuide": "请在飞书补齐标为「待配置」的项目。消息事件和卡片回调分别在「事件配置」和「回调配置」中设置，生效后点「重新检测」。",
     "letters.botDirect": "接收单聊",
     "letters.botGroup": "接收群内 @",
     "letters.botSend": "机器人回信",
@@ -7530,18 +7588,46 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.cancel": "取消",
     "letters.feishu": "飞书",
     "letters.bind": "绑定飞书",
-    "letters.connect": "连接飞书",
-    "letters.change": "更换身份",
-    "letters.disconnect": "断开身份",
-    "letters.disconnectWarning": "断开后所有机器人将停止收发。已受理的信仍可在网页查收。",
+    "letters.routeRecipient": "收件人",
+    "letters.routeStatus": "状态",
+    "letters.routeAuthFailed": "认证失败",
+    "letters.routeOffline": "连接异常",
+    "letters.routeText": "仅文字",
+    "letters.routeSearch": "搜索收件人或机器人",
+    "letters.routeEmpty": "找不到匹配的收件人或机器人",
+    "letters.routeBind": "为 {name} 绑定机器人",
+    "letters.routeSwap": "为 {name} 更换机器人",
+    "letters.routeSwitch": "更换",
+    "letters.routeHint": "单聊机器人或在群里 @ 它，消息会寄给对应的收件人。",
+    "letters.routeRule": "每个收件人可绑定一个机器人，仅在此密钥下生效。",
+    "letters.routeUnused": "未绑定",
+    "letters.routeOwner": "授权人",
+    "letters.authorizeBot": "授权新机器人",
+    "letters.authorizeInfo": "可以用不同的飞书账号授权不同的机器人。确认绑定后才开始收信。",
+    "letters.routeChoose": "选择已授权的机器人",
+    "letters.routeCurrent": "当前机器人",
+    "letters.routeChange": "更换机器人",
+    "letters.confirmChange": "确认更换",
+    "letters.routeReplaceNotice": "更换后，原机器人停止收发，保留授权。",
+    "letters.routeAlready": "这个机器人已绑定给 {name}，原绑定已保留。",
+    "letters.routeManage": "管理授权",
+    "letters.routeManageHint": "每个机器人单独授权。移除某个机器人的授权不会影响其他机器人。",
+    "letters.routeRemove": "移除授权",
+    "letters.routeRemoveLabel": "移除 {name} 的授权",
+    "letters.routeRemoveWarning": "移除后，这个机器人将停止收发。历史邮件仍可查阅，再次使用需要重新授权。",
+    "letters.routeStale": "绑定已变更，请刷新后重新选择。",
+    "letters.routeReturn": "返回",
+    "letters.routeRetry": "重新授权",
+    "letters.routeLater": "稍后绑定",
+    "letters.routeUnavailable": "收件人已不可用。请返回列表，选择其他收件人。",
+    "letters.routeInUse": "已绑定其他机器人",
+    "letters.routeBusy": "正在为 {name} 授权机器人",
+    "letters.routeKeep": "现有绑定继续收信",
+    "letters.routeAvailable": "{count} 个机器人待绑定",
     "letters.pending": "正在获取飞书授权链接…",
-    "letters.noIdentity": "尚未连接飞书身份",
-    "letters.authHint": "在飞书配置机器人并授权你的身份，然后选择由 Joi 或哪个群收信。",
     "letters.cancelRequest": "取消连接",
     "letters.refresh": "刷新",
-    "letters.bots": "机器人",
     "letters.addBot": "绑定机器人",
-    "letters.noBot": "暂无已绑定的机器人",
     "letters.bot": "飞书机器人",
     "letters.recipient": "邮件收件人",
     "letters.edit": "编辑",
@@ -7549,12 +7635,11 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.unbindWarning": "解除后停止向原会话投递，已受理的信仍可在网页查收。",
     "letters.confirmBind": "确认绑定",
     "letters.confirm": "确认",
-    "letters.botHint": "单聊机器人，或在飞书群里 @ 它，每条消息都会寄出一封新信。",
     "letters.editHint": "更换收件人只影响之后的新信。",
     "letters.available": "可绑定",
     "letters.connecting": "连接中",
     "letters.ready": "已连接",
-    "letters.text": "文字回信，检查卡片权限",
+    "letters.text": "卡片监听未连接，暂用文字回信",
     "letters.error": "连接异常，检查应用权限与消息订阅",
     "letters.deliveryError": "回传失败",
     "letters.recheck": "重新检测",
@@ -7564,7 +7649,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.settings": "远程写信",
     "letters.shareHint": "持钥人发到群里的任务可使用群历史和工具，沿用群内审批。仅向可信用户分享。把地址和密钥分开发送。远程访问请使用 HTTPS。",
     "letters.noUrl": "启用下方的设备访问后，可以复制写信地址。",
-    "letters.keyHint": "每个密钥独享邮件列表和飞书配置。请在写信网页绑定飞书身份和机器人。共用密钥的人可以互相查看回信。",
+    "letters.keyHint": "每个密钥独享邮件列表和机器人绑定。共用密钥的人可以互相查看回信，并在写信页管理机器人。",
     "letters.create": "新建密钥",
     "letters.name": "名称",
     "letters.issue": "创建密钥",
@@ -7608,13 +7693,11 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.manage": "管理",
     "letters.fold": "收起",
     "letters.configured": "已设回调",
-    "letters.setupApp": "第 1 步 · 在飞书创建应用并启用机器人。完成后回到这里，继续授权身份。",
-    "letters.setupUser": "第 2 步 · 使用同一飞书账号，核对并授权 lark-cli 推荐的免审权限。",
+    "letters.setupApp": "请在飞书创建应用并启用机器人，再回到这里完成授权。",
+    "letters.setupUser": "请使用刚才配置该机器人的账号完成授权，其他机器人不受影响。",
     "letters.openApp": "前往飞书配置机器人",
-    "letters.openUser": "授权飞书身份",
+    "letters.openUser": "授权飞书账号",
     "letters.verifying": "正在核对身份和机器人信息…",
-    "letters.newBot": "添加飞书机器人",
-    "letters.replaceWarning": "授权成功后，原身份的所有机器人都会停止收发。取消或失败会保留原绑定。",
     "letters.setupUnavailable": "无法获取授权链接，请重试。若持续失败，请检查写信服务的 lark-cli 安装和网络。",
     "letters.setupAppError": "机器人配置未完成或链接已过期。请重新连接，并在飞书中完成应用配置。",
     "letters.setupUserError": "身份授权未完成或链接已过期。请重新连接并允许读取基本身份信息。",
@@ -7622,7 +7705,8 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.setupProfileError": "未找到本次授权的飞书应用。请重新连接并完成应用配置，若仍失败，请让管理员检查桌面端的 lark-cli 配置。",
     "letters.setupBotError": "未能读取机器人信息。请确认飞书应用已启用机器人能力并发布，然后重新连接。",
     "letters.setupCheckError": "未能验证身份或机器人，请检查飞书应用的机器人能力和权限后重试。",
-    "letters.setupConflict": "请使用当前飞书身份和未绑定的机器人。如需切换账号，请选择「更换身份」。",
+    "letters.setupConflict": "此机器人已由其他账号授权或已用于另一个写信密钥。原绑定已保留，请选择其他机器人。",
+    "letters.editBinding": "编辑绑定",
     "mail.title": "邮箱",
     "mail.addFiles": "添加附件",
     "mail.fileHint": "可粘贴或拖入，合计最多 8 MB",
@@ -9084,8 +9168,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "所选内容暂无可显示的文本差异": "chat.noDiff",
   "Preview was truncated": "chat.truncated",
   "预览内容已截断": "chat.truncated",
-  "Back": "desk.back",
-  "返回": "desk.back",
+  "Back": "letters.routeReturn",
+  "返回": "letters.routeReturn",
   "Working folder": "chat.root",
   "工作路径": "chat.root",
   "This folder is empty": "chat.emptyFiles",
@@ -11548,12 +11632,16 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "权限与事件": "letters.botChecks",
   "Configure in Feishu": "letters.botFix",
   "前往飞书配置": "letters.botFix",
+  "Bot app authentication failed": "letters.botAuthError",
+  "机器人应用认证失败": "letters.botAuthError",
+  "Feishu rejected the app authentication method (20140). Check the app settings in Feishu, then recheck. Your binding is unchanged.": "letters.botAuthHint",
+  "飞书拒绝了应用认证（20140）。请在飞书核对应用认证方式，修正后点「重新检测」。当前绑定已保留。": "letters.botAuthHint",
   "Published settings could not be verified. Connected features remain available.": "letters.botUnknown",
   "暂时无法核实已发布版本的配置，可继续使用已连接的功能。": "letters.botUnknown",
   "No published version. Enable the bot and publish the app.": "letters.botPublish",
   "还没有已发布的版本。请启用机器人并发布应用。": "letters.botPublish",
-  "Enable missing app permissions and configure persistent events and callbacks. Publish, then recheck.": "letters.botGuide",
-  "在飞书开通缺少的应用权限，配置长连接事件与回调。发布后点「重新检测」。": "letters.botGuide",
+  "Enable only the items marked Missing in Feishu. Message events and card callbacks have separate settings. Recheck when the changes take effect.": "letters.botGuide",
+  "请在飞书补齐标为「待配置」的项目。消息事件和卡片回调分别在「事件配置」和「回调配置」中设置，生效后点「重新检测」。": "letters.botGuide",
   "Direct messages": "letters.botDirect",
   "接收单聊": "letters.botDirect",
   "Group mentions": "letters.botGroup",
@@ -11672,29 +11760,71 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "这封信未能完成。如仍需处理，请另写一封。": "letters.failHint",
   "Feishu": "letters.feishu",
   "飞书": "letters.feishu",
-  "Connect Feishu": "letters.connect",
+  "Connect Feishu": "letters.bind",
   "绑定飞书": "letters.bind",
-  "连接飞书": "letters.connect",
-  "Change account": "letters.change",
-  "更换身份": "letters.change",
-  "Disconnect": "letters.removeGrant",
-  "断开身份": "letters.disconnect",
-  "All bots will stop receiving and delivering. Accepted letters remain available on the web.": "letters.disconnectWarning",
-  "断开后所有机器人将停止收发。已受理的信仍可在网页查收。": "letters.disconnectWarning",
+  "Recipient": "letters.routeRecipient",
+  "Status": "letters.routeStatus",
+  "状态": "letters.routeStatus",
+  "Auth failed": "letters.routeAuthFailed",
+  "认证失败": "letters.routeAuthFailed",
+  "Offline": "mobile.offline",
+  "连接异常": "status.connectionIssue",
+  "Text only": "letters.routeText",
+  "仅文字": "letters.routeText",
+  "Find a recipient or bot": "letters.routeSearch",
+  "搜索收件人或机器人": "letters.routeSearch",
+  "No matching recipients or bots": "letters.routeEmpty",
+  "找不到匹配的收件人或机器人": "letters.routeEmpty",
+  "Change": "letters.routeSwitch",
+  "更换": "letters.routeSwitch",
+  "Message a bot directly or mention it in a group to write to its recipient.": "letters.routeHint",
+  "单聊机器人或在群里 @ 它，消息会寄给对应的收件人。": "letters.routeHint",
+  "Each recipient can have one bot for this writing key.": "letters.routeRule",
+  "每个收件人可绑定一个机器人，仅在此密钥下生效。": "letters.routeRule",
+  "Unbound": "letters.routeUnused",
+  "未绑定": "letters.routeUnused",
+  "Authorized by": "letters.routeOwner",
+  "授权人": "letters.routeOwner",
+  "Authorize a new bot": "letters.authorizeBot",
+  "授权新机器人": "letters.authorizeBot",
+  "You can use different Feishu accounts for different bots. Delivery starts after you confirm.": "letters.authorizeInfo",
+  "可以用不同的飞书账号授权不同的机器人。确认绑定后才开始收信。": "letters.authorizeInfo",
+  "Choose an authorized bot": "letters.routeChoose",
+  "选择已授权的机器人": "letters.routeChoose",
+  "Current bot": "letters.routeCurrent",
+  "当前机器人": "letters.routeCurrent",
+  "Change bot": "letters.routeChange",
+  "更换机器人": "letters.routeChange",
+  "Confirm change": "letters.confirmChange",
+  "确认更换": "letters.confirmChange",
+  "Once confirmed, the previous bot will stop receiving and replying. It stays authorized for reuse.": "letters.routeReplaceNotice",
+  "更换后，原机器人停止收发，保留授权。": "letters.routeReplaceNotice",
+  "Manage access": "letters.routeManage",
+  "管理授权": "letters.routeManage",
+  "Each bot has its own authorization. Removing one leaves the others connected.": "letters.routeManageHint",
+  "每个机器人单独授权。移除某个机器人的授权不会影响其他机器人。": "letters.routeManageHint",
+  "Remove access": "letters.routeRemove",
+  "移除授权": "letters.routeRemove",
+  "This bot will stop receiving and replying. Your letters remain available. You’ll need to authorize it again to use it.": "letters.routeRemoveWarning",
+  "移除后，这个机器人将停止收发。历史邮件仍可查阅，再次使用需要重新授权。": "letters.routeRemoveWarning",
+  "This binding has changed. Refresh and choose again.": "letters.routeStale",
+  "绑定已变更，请刷新后重新选择。": "letters.routeStale",
+  "Try authorization again": "letters.routeRetry",
+  "重新授权": "letters.routeRetry",
+  "Bind later": "letters.routeLater",
+  "稍后绑定": "letters.routeLater",
+  "This recipient is unavailable. Return to the list and choose another recipient.": "letters.routeUnavailable",
+  "收件人已不可用。请返回列表，选择其他收件人。": "letters.routeUnavailable",
+  "Already has a bot": "letters.routeInUse",
+  "已绑定其他机器人": "letters.routeInUse",
+  "Existing bindings remain active": "letters.routeKeep",
+  "现有绑定继续收信": "letters.routeKeep",
   "Preparing the Feishu link…": "letters.pending",
   "正在获取飞书授权链接…": "letters.pending",
-  "No Feishu account linked": "letters.noIdentity",
-  "尚未连接飞书身份": "letters.noIdentity",
-  "Set up a bot in Feishu, authorize your account, then choose Joi or a group to receive mail.": "letters.authHint",
-  "在飞书配置机器人并授权你的身份，然后选择由 Joi 或哪个群收信。": "letters.authHint",
   "Cancel setup": "letters.cancelRequest",
   "取消连接": "letters.cancelRequest",
-  "Bots": "letters.bots",
-  "机器人": "letters.bots",
   "Link bot": "letters.confirmBind",
   "绑定机器人": "letters.addBot",
-  "No bots linked yet": "letters.noBot",
-  "暂无已绑定的机器人": "letters.noBot",
   "Feishu bot": "letters.bot",
   "飞书机器人": "letters.bot",
   "Letter recipient": "letters.recipient",
@@ -11706,16 +11836,14 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "确认绑定": "letters.confirmBind",
   "Confirm": "letters.confirm",
   "确认": "letters.confirm",
-  "Message a bot directly or mention it in a Feishu group. Each message sends a new letter.": "letters.botHint",
-  "单聊机器人，或在飞书群里 @ 它，每条消息都会寄出一封新信。": "letters.botHint",
   "Changing the recipient applies to future letters only.": "letters.editHint",
   "更换收件人只影响之后的新信。": "letters.editHint",
   "可绑定": "letters.available",
   "Connecting": "mobile.connecting",
   "连接中": "mobile.connecting",
   "已连接": "mobile.connected",
-  "Text only. Check card permissions.": "letters.text",
-  "文字回信，检查卡片权限": "letters.text",
+  "Card listener offline. Using text replies for now.": "letters.text",
+  "卡片监听未连接，暂用文字回信": "letters.text",
   "Connection failed. Check app permissions and subscriptions.": "letters.error",
   "连接异常，检查应用权限与消息订阅": "letters.error",
   "Delivery failed": "letters.deliveryError",
@@ -11734,8 +11862,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "持钥人发到群里的任务可使用群历史和工具，沿用群内审批。仅向可信用户分享。把地址和密钥分开发送。远程访问请使用 HTTPS。": "letters.shareHint",
   "Enable device access below to get a writing address.": "letters.noUrl",
   "启用下方的设备访问后，可以复制写信地址。": "letters.noUrl",
-  "Each key has its own mail and Feishu settings. Connect Feishu and manage bots on the writing page. People sharing a key can see each other’s replies.": "letters.keyHint",
-  "每个密钥独享邮件列表和飞书配置。请在写信网页绑定飞书身份和机器人。共用密钥的人可以互相查看回信。": "letters.keyHint",
+  "Each key has its own letters and bot bindings. People sharing the key can view replies and manage bots on the writing page.": "letters.keyHint",
+  "每个密钥独享邮件列表和机器人绑定。共用密钥的人可以互相查看回信，并在写信页管理机器人。": "letters.keyHint",
   "New key": "letters.create",
   "新建密钥": "letters.create",
   "Create key": "letters.issue",
@@ -11794,6 +11922,7 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "取消勾选会停止对应机器人收发，原会话不再收到更新。": "letters.grantWarning",
   "Approve": "letters.confirmGrant",
   "确认授权": "letters.confirmGrant",
+  "Disconnect": "letters.removeGrant",
   "断开授权": "letters.removeGrant",
   "Assigned": "letters.profileTaken",
   "已分配": "letters.profileTaken",
@@ -11805,20 +11934,16 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "管理": "letters.manage",
   "Webhook set": "letters.configured",
   "已设回调": "letters.configured",
-  "Step 1 · Create an app and enable its bot in Feishu. Return here to authorize your account.": "letters.setupApp",
-  "第 1 步 · 在飞书创建应用并启用机器人。完成后回到这里，继续授权身份。": "letters.setupApp",
-  "Step 2 · Use the same Feishu account. Review the recommended permissions requested by lark-cli before authorizing.": "letters.setupUser",
-  "第 2 步 · 使用同一飞书账号，核对并授权 lark-cli 推荐的免审权限。": "letters.setupUser",
+  "Create an app in Feishu, enable its bot, then return here to authorize it.": "letters.setupApp",
+  "请在飞书创建应用并启用机器人，再回到这里完成授权。": "letters.setupApp",
+  "Authorize with the account used to set up this bot. Other bots stay connected.": "letters.setupUser",
+  "请使用刚才配置该机器人的账号完成授权，其他机器人不受影响。": "letters.setupUser",
   "Set up bot in Feishu": "letters.openApp",
   "前往飞书配置机器人": "letters.openApp",
   "Authorize Feishu account": "letters.openUser",
-  "授权飞书身份": "letters.openUser",
+  "授权飞书账号": "letters.openUser",
   "Checking account and bot…": "letters.verifying",
   "正在核对身份和机器人信息…": "letters.verifying",
-  "Add another Feishu bot": "letters.newBot",
-  "添加飞书机器人": "letters.newBot",
-  "Once authorized, the previous bots will stop receiving and replying. Cancelling or failing preserves the current setup.": "letters.replaceWarning",
-  "授权成功后，原身份的所有机器人都会停止收发。取消或失败会保留原绑定。": "letters.replaceWarning",
   "No authorization link available. Retry or check the service’s lark-cli installation and network.": "letters.setupUnavailable",
   "无法获取授权链接，请重试。若持续失败，请检查写信服务的 lark-cli 安装和网络。": "letters.setupUnavailable",
   "Bot setup was interrupted or expired. Reconnect and finish app setup in Feishu.": "letters.setupAppError",
@@ -11833,8 +11958,10 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "未能读取机器人信息。请确认飞书应用已启用机器人能力并发布，然后重新连接。": "letters.setupBotError",
   "Could not verify the account or bot. Check bot features and permissions in Feishu and try again.": "letters.setupCheckError",
   "未能验证身份或机器人，请检查飞书应用的机器人能力和权限后重试。": "letters.setupCheckError",
-  "Use the current account and an unassigned bot. Choose Change account to switch identities.": "letters.setupConflict",
-  "请使用当前飞书身份和未绑定的机器人。如需切换账号，请选择「更换身份」。": "letters.setupConflict",
+  "A different account or writing key already uses this bot. Existing bindings are unchanged. Choose another bot.": "letters.setupConflict",
+  "此机器人已由其他账号授权或已用于另一个写信密钥。原绑定已保留，请选择其他机器人。": "letters.setupConflict",
+  "Edit binding": "letters.editBinding",
+  "编辑绑定": "letters.editBinding",
   "Mailbox": "mail.title",
   "邮箱": "mail.title",
   "Attach files": "mail.addFiles",
@@ -12027,7 +12154,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "没有匹配项，请在桌面配置后刷新。": "mobile.noMatchesConfigureOnTheDesktopThenRefresh",
   "Delivery was not confirmed. Your input is preserved. Retry when connected.": "mobile.deliveryWasNotConfirmedYourInputIsPreservedRetry",
   "未确认发送成功，已保留输入。连接恢复后可重试。": "mobile.deliveryWasNotConfirmedYourInputIsPreservedRetry",
-  "Offline": "mobile.offline",
   "离线": "mobile.offline",
   "Reconnecting": "mobile.reconnecting",
   "重连中": "mobile.reconnecting",
@@ -13324,7 +13450,6 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "仅协作": "status.collaborationOnly",
   "待检查": "status.notChecked",
   "Connection issue": "status.connectionIssue",
-  "连接异常": "status.connectionIssue",
   "需要重新确认": "status.needsConfirmation",
   "Credentials need updating": "status.credentialsNeedUpdating",
   "需要更新密钥": "status.credentialsNeedUpdating",

@@ -6,10 +6,13 @@ import type {
   FeishuDelivery,
   FeishuTransport,
 } from "../../application/ports/feishu.js";
+import type { FeishuCapabilities } from "../../../shared/feishu.js";
 import { DomainError } from "../../domain/errors.js";
+import { markdownPages, textPages } from "./lark-message-pages.js";
 import { managedProfile } from "./lark-process.js";
 
 export interface CliRunner {
+  detach?(profile: string): Promise<void>;
   interact(args: string[], signal: AbortSignal, line: (text: string) => void): Promise<void>;
   run(args: string[], input?: string, signal?: AbortSignal): Promise<unknown>;
   listen(
@@ -32,6 +35,8 @@ function result(value: unknown) {
 const invalid = () =>
   new DomainError("letter_profile_missing", "Check the approved lark-cli profile and bot permissions.");
 const commands = (profile: string, args: string[]) => ["--profile", profile, ...args, "--as", "bot"];
+const messageEvent = "im.message.receive_v1";
+const cardEvent = "card.action.trigger";
 const messagesPath = "/open-apis/im/v1/messages";
 const uuidWindowMs = 60 * 60 * 1000;
 const messagePath = (id: string) => {
@@ -49,6 +54,7 @@ const labels = {
 };
 const plain = (content: string) => ({ tag: "plain_text", content });
 const detail = (text: string) => ({ tag: "div", text: plain(text) });
+const markdown = (content: string) => ({ tag: "markdown", content });
 
 function deliveryText(item: FeishuDelivery) {
   switch (item.state) {
@@ -65,32 +71,12 @@ function deliveryText(item: FeishuDelivery) {
   }
 }
 
-// Split the rendered text on code point boundaries. Envelope and navigation bytes also count.
-function pages(text: string, available: number) {
-  const parts: string[] = [];
-  let part = "",
-    bytes = 0;
-  for (const ch of text) {
-    const size = Buffer.byteLength(JSON.stringify(ch)) - 2;
-    if (bytes + size > available && part) {
-      parts.push(part);
-      part = "";
-      bytes = 0;
-    }
-    part += ch;
-    bytes += size;
-  }
-  parts.push(part);
-  return parts;
-}
-
 function card(item: FeishuDelivery) {
   const done = item.state === "replied";
   const button = (text: string, action: string, page?: number) => ({
     tag: "button",
     text: plain(text),
-    type: "primary_filled",
-    width: "fill",
+    ...(action === "hide" ? { type: "default" } : { type: "primary_filled", width: "fill" }),
     behaviors: [{ type: "callback", value: { action, nonce: item.nonce, ...(page !== undefined ? { page } : {}) } }],
   });
   const elements: unknown[] = [];
@@ -116,12 +102,12 @@ function card(item: FeishuDelivery) {
       detail("999999999 / 999999999"),
       button("上一页", "page", 999999999),
       button("下一页", "page", 999999999),
-      detail(""),
+      markdown(""),
     ];
     const room = 30000 - Buffer.byteLength(encode()) - Buffer.byteLength(JSON.stringify(nav));
-    const pieces = pages(reply, room);
+    const pieces = markdownPages(reply, room);
     const index = Math.min(item.page ?? 0, pieces.length - 1);
-    elements.push(detail(pieces[index] ?? ""));
+    elements.push(markdown(pieces[index] ?? ""));
     if (pieces.length > 1) {
       elements.push(detail(String(index + 1) + " / " + String(pieces.length)));
       if (index > 0) elements.push(button("上一页", "page", index - 1));
@@ -161,7 +147,10 @@ function authorizationLink(stage: "app" | "user", line: string) {
 }
 
 export class LarkLetters implements FeishuTransport {
-  constructor(private readonly runner: CliRunner) {}
+  constructor(
+    private readonly runner: CliRunner,
+    private readonly profileUse?: (app: string, profile: string) => "profile" | "app" | "unused",
+  ) {}
 
   async authorize(
     signal: AbortSignal,
@@ -234,9 +223,20 @@ export class LarkLetters implements FeishuTransport {
 
   release(profile: string) {
     if (!managedProfile(profile)) return;
-    void this.runner
-      .interact(["--profile", profile, "config", "remove"], AbortSignal.timeout(30000), () => undefined)
-      .catch(() => undefined);
+    void this.#release(profile).catch(() => undefined);
+  }
+
+  async #release(profile: string) {
+    // lark-cli config remove clears OS credentials by app ID, even across config directories.
+    if (this.profileUse) {
+      const profiles = await this.#profiles(profile);
+      const app = profiles.find((p) => p.name === profile)?.app;
+      if (!app || profiles.length !== 1) return;
+      const use = this.profileUse(app, profile);
+      if (use === "profile") return;
+      if (use === "app") return this.runner.detach?.(profile);
+    }
+    await this.runner.interact(["--profile", profile, "config", "remove"], AbortSignal.timeout(30000), () => undefined);
   }
 
   async #profiles(profile?: string) {
@@ -255,6 +255,21 @@ export class LarkLetters implements FeishuTransport {
     const match = await this.inspect(bot.profile);
     if (match.app !== bot.app || match.openId !== bot.openId) throw invalid();
   }
+  async #application(profile: string, app: string) {
+    const data = result(
+      await this.runner.run(
+        commands(profile, [
+          "api",
+          "GET",
+          "/open-apis/application/v6/applications/" + app,
+          "--params",
+          JSON.stringify({ lang: "zh_cn" }),
+        ]),
+      ),
+    );
+    return record(data.app);
+  }
+
   async inspect(profile: string, onBotCheck?: () => void) {
     try {
       const app = (await this.#profiles(profile)).find((p) => p.name === profile)?.app;
@@ -267,18 +282,7 @@ export class LarkLetters implements FeishuTransport {
         .catch(() => null);
       let bot = record(info?.bot ?? info);
       if (!/^ou_[\w-]+$/u.test(string(bot.open_id))) {
-        const appData = result(
-          await this.runner.run(
-            commands(profile, [
-              "api",
-              "GET",
-              "/open-apis/application/v6/applications/" + app,
-              "--params",
-              JSON.stringify({ lang: "zh_cn" }),
-            ]),
-          ),
-        );
-        const details = record(appData.app);
+        const details = await this.#application(profile, app);
         bot = { ...details, open_id: record(details.bot_info).open_id ?? details.open_id };
       }
       const openId = string(bot.open_id);
@@ -289,69 +293,72 @@ export class LarkLetters implements FeishuTransport {
     }
   }
 
-  async check(bot: BotProfile) {
-    try {
-      const data = result(
-        await this.runner.run(
-          commands(bot.profile, [
-            "api",
-            "GET",
-            "/open-apis/application/v6/applications/" + bot.app + "/app_versions",
-            "--params",
-            JSON.stringify({ lang: "zh_cn", page_size: 2 }),
-          ]),
-        ),
-      );
-      if (!Array.isArray(data.items)) return {};
-      const live = data.items.map(record).find((item) => item.status === 1 && item.publish_time);
-      if (!live) return { published: false };
-      const grants = Array.isArray(live.scopes)
-        ? new Set(
-            live.scopes
-              .map(record)
-              .filter((s) => Array.isArray(s.token_types) && s.token_types.includes("tenant"))
-              .map((s) => s.scope),
-          )
-        : undefined;
-      const events = Array.isArray(live.event_infos)
-        ? new Set(live.event_infos.map(record).map((e) => e.event_type))
-        : undefined;
-      return {
-        published: true,
-        ...(grants
-          ? {
-              direct: grants.has("im:message.p2p_msg:readonly"),
-              group:
-                grants.has("im:message.group_at_msg:readonly") ||
-                grants.has("im:message.group_at_msg") ||
-                grants.has("im:message.group_msg"),
-              send: grants.has("im:message:send_as_bot") || grants.has("im:message"),
-              cards: grants.has("im:message:readonly"),
-            }
-          : {}),
-        ...(events
-          ? {
-              messages: events.has("im.message.receive_v1"),
-              cardEvent: events.has("card.action.trigger"),
-            }
-          : {}),
-      };
-    } catch {
-      // A missing metadata grant does not imply that messaging is disabled.
-      return {};
+  async check(bot: BotProfile): Promise<FeishuCapabilities> {
+    // Feishu publishes message events on the app version and card callbacks on the app itself.
+    const [version, app] = await Promise.allSettled([
+      this.#versionChecks(bot),
+      this.#application(bot.profile, bot.app),
+    ]);
+    const checks: FeishuCapabilities = version.status === "fulfilled" ? version.value : {};
+    if (app.status === "fulfilled") {
+      const callbacks = record(app.value.callback_info).subscribed_callbacks;
+      if (Array.isArray(callbacks) && callbacks.every((name) => typeof name === "string" && name.trim())) {
+        checks.cardEvent = callbacks.includes(cardEvent);
+      }
     }
+    for (const part of [version, app]) {
+      if (part.status === "rejected" && part.reason instanceof Error && part.reason.message === "lark_app_auth_failed") {
+        checks.authFailed = true;
+      }
+    }
+    return checks;
+  }
+
+  async #versionChecks(bot: BotProfile): Promise<FeishuCapabilities> {
+    const data = result(
+      await this.runner.run(
+        commands(bot.profile, [
+          "api",
+          "GET",
+          "/open-apis/application/v6/applications/" + bot.app + "/app_versions",
+          "--params",
+          JSON.stringify({ lang: "zh_cn", page_size: 2 }),
+        ]),
+      ),
+    );
+    if (!Array.isArray(data.items)) return {};
+    const live = data.items.map(record).find((item) => item.status === 1 && item.publish_time);
+    if (!live) return { published: false };
+    const checks: FeishuCapabilities = { published: true };
+    if (Array.isArray(live.scopes)) {
+      const grants = new Set(
+        live.scopes
+          .map(record)
+          .filter((s) => Array.isArray(s.token_types) && s.token_types.includes("tenant"))
+          .map((s) => s.scope),
+      );
+      checks.direct = grants.has("im:message.p2p_msg:readonly");
+      checks.group =
+        grants.has("im:message.group_at_msg:readonly") ||
+        grants.has("im:message.group_at_msg") ||
+        grants.has("im:message.group_msg");
+      checks.send = grants.has("im:message:send_as_bot") || grants.has("im:message");
+      checks.cards = grants.has("im:message:readonly");
+    }
+    if (Array.isArray(live.event_infos)) {
+      checks.messages = live.event_infos.some((event) => record(event).event_type === messageEvent);
+    }
+    return checks;
   }
 
   connect(bot: BoundBot, channel: BotConnection) {
     let closed = false;
-    const im = "im.message.receive_v1",
-      card = "card.action.trigger";
     const consumers = new Map<string, { ready: boolean; stop: () => void }>();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const status = () => {
       if (closed) return;
-      const messages = consumers.get(im),
-        cards = consumers.get(card);
+      const messages = consumers.get(messageEvent),
+        cards = consumers.get(cardEvent);
       channel.status(!messages ? "error" : !messages.ready ? "connecting" : cards?.ready ? "ready" : "text");
     };
     const start = (key: string) => {
@@ -385,8 +392,8 @@ export class LarkLetters implements FeishuTransport {
     function repair() {
       clearTimeout(timer);
       timer = undefined;
-      start(im);
-      start(card);
+      start(messageEvent);
+      start(cardEvent);
     }
     void this.#verify(bot)
       .then(() => {
@@ -516,7 +523,7 @@ export class LarkLetters implements FeishuTransport {
           .slice(0, 32)
       : item.nonce;
     const contents = textOnly
-      ? pages(deliveryText(item), 150000 - Buffer.byteLength(JSON.stringify({ text: "" }))).map((part) =>
+      ? textPages(deliveryText(item), 150000 - Buffer.byteLength(JSON.stringify({ text: "" }))).map((part) =>
           JSON.stringify({ text: part }),
         )
       : [card(item)];

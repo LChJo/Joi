@@ -5,6 +5,7 @@ import type {
   FeishuCommand,
   FeishuAccount,
 } from "../../../shared/feishu.js";
+import type { LetterRecipient } from "../../../shared/letters.js";
 import { DomainError } from "../../domain/errors.js";
 import type { BotConnection, BotProfile, BoundBot, FeishuStore, FeishuTransport, Mention } from "../ports/feishu.js";
 import type { Clock } from "../ports/runtime-store.js";
@@ -58,6 +59,7 @@ interface SetupFlow {
   controller: AbortController;
   state: NonNullable<FeishuAccount["connection"]>;
   replace: boolean;
+  recipient?: LetterRecipient;
   profile?: string;
 }
 
@@ -119,16 +121,20 @@ export class FeishuService {
     if (flow?.profile) this.transport.release(flow.profile);
   }
 
-  async #authorize(key: string, replace: boolean) {
+  async #authorize(key: string, replace: boolean, recipient?: LetterRecipient) {
     if (this.#stopped) return;
     const previous = this.#flows.get(key);
-    if (previous && previous.state.stage !== "error") return;
-    const profile = previous?.profile;
-    if (previous) delete previous.profile;
+    if (previous && previous.state.stage !== "error" && previous.state.stage !== "confirm") return;
+    // Only an explicit resume may use a partially authorized app from this key.
+    const resume = !replace && !recipient && previous?.state.stage === "error" && previous.profile;
+    const profile = resume ? previous.profile : undefined;
+    if (resume) recipient = previous.recipient;
+    if (previous && profile) delete previous.profile;
     this.#cancel(key);
     const controller = new AbortController();
     const flow: SetupFlow = {
-      replace: profile ? previous.replace : replace,
+      replace: resume ? previous.replace : replace,
+      ...(recipient ? { recipient } : {}),
       ...(profile ? { profile } : {}),
       controller,
       state: { stage: "starting" },
@@ -154,10 +160,19 @@ export class FeishuService {
       }
       orphan = grant.bot.profile;
       delete flow.profile;
-      this.store.approve(key, grant.identity, [grant.bot], { principal: grant.principal, append: !flow.replace });
+      const id = this.store.approve(key, grant.identity, [grant.bot], {
+        principal: grant.principal,
+        append: !flow.replace,
+      });
       if (flow.replace) this.#clearChecks(key);
+      else {
+        for (const [id, entry] of this.#checks) {
+          if (entry.key === key && !this.#sessions.has(id)) this.#checks.delete(id);
+        }
+      }
       orphan = undefined;
-      this.#flows.delete(key);
+      if (flow.recipient) flow.state = { stage: "confirm", id };
+      else this.#flows.delete(key);
       this.reconcile();
       this.#syncProfiles();
     } catch {
@@ -167,7 +182,7 @@ export class FeishuService {
       const reason =
         state.stage === "checking"
           ? (state.check ?? "checking")
-          : state.stage === "starting" || state.stage === "error"
+          : state.stage === "starting" || state.stage === "error" || state.stage === "confirm"
             ? "unavailable"
             : state.stage;
       flow.state = { stage: "error", ...(flow.profile ? { resume: true } : {}), reason: orphan ? "conflict" : reason };
@@ -178,7 +193,8 @@ export class FeishuService {
     const flow = this.#flows.get(key);
     if (flow) {
       account.connection = flow.state;
-      account.requested = flow.state.stage !== "error";
+      if (flow.recipient) account.setupRecipient = flow.recipient;
+      account.requested = flow.state.stage !== "error" && flow.state.stage !== "confirm";
     }
     for (const bot of account.bots) {
       const session = this.#sessions.get(bot.id);
@@ -195,11 +211,24 @@ export class FeishuService {
   command(key: string, command: FeishuCommand) {
     if (command.action === "request" || command.action === "replace") {
       this.store.view(key);
-      void this.#authorize(key, command.action === "replace");
+      void this.#authorize(
+        key,
+        command.action === "replace",
+        command.action === "request" ? command.recipient : undefined,
+      );
       return;
     }
     this.store.command(key, command);
-    if (command.action === "disconnect" || command.action === "cancel") this.#cancel(key);
+    const setup = this.#flows.get(key)?.state;
+    if (
+      command.action === "disconnect" ||
+      command.action === "cancel" ||
+      (setup?.stage === "confirm" &&
+        (command.action === "bind" || command.action === "remove") &&
+        setup.id === command.id)
+    )
+      this.#cancel(key);
+    if (command.action === "remove") this.#checks.delete(command.id);
     if (command.action === "retry") {
       const session = this.#sessions.get(command.id);
       if (session?.channel?.repair) {
@@ -211,10 +240,8 @@ export class FeishuService {
       }
     }
     this.reconcile();
-    if (command.action === "disconnect") {
-      this.#clearChecks(key);
-      this.#syncProfiles();
-    }
+    if (command.action === "disconnect") this.#clearChecks(key);
+    if (command.action === "disconnect" || command.action === "remove") this.#syncProfiles();
   }
 
   #check(key: string, id: string, bot: BotProfile) {
@@ -262,7 +289,7 @@ export class FeishuService {
     const time = this.clock.now().getTime();
     for (const [id, session] of this.#sessions) {
       if (
-        !active.some((b) => b.binding === session.bot.binding) ||
+        !active.some((b) => b.binding === session.bot.binding && b.profile === session.bot.profile) ||
         (session.reconnectAt !== undefined && session.reconnectAt <= time)
       )
         this.#close(id);
@@ -275,12 +302,10 @@ export class FeishuService {
       const connection: BotConnection = {
         status: (state) => {
           if (controller.signal.aborted) return;
-          if (
-            state === "ready" &&
-            this.#checks.get(bot.id)?.result &&
-            (session.state === "text" || session.state === "error")
-          ) {
-            this.#check(bot.keyId, bot.id, bot);
+          if (state === "ready" && (session.state === "text" || session.state === "error")) {
+            // A check started before recovery may still report a missing subscription.
+            const checks = this.#checks.get(bot.id)?.result;
+            if (!checks?.cardEvent || !checks.messages || checks.authFailed) this.#check(bot.keyId, bot.id, bot);
           }
           session.state = state;
           if (state === "error" && !connection.repair) session.reconnectAt = this.clock.now().getTime() + 120000;

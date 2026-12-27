@@ -8,9 +8,11 @@
   "resumeSetup": "Resume authorization",
   "botChecks": "Permissions and events",
   "botFix": "Configure in Feishu",
+  "botAuthError": "Bot app authentication failed",
+  "botAuthHint": "Feishu rejected the app authentication method (20140). Check the app settings in Feishu, then recheck. Your binding is unchanged.",
   "botUnknown": "Published settings could not be verified. Connected features remain available.",
   "botPublish": "No published version. Enable the bot and publish the app.",
-  "botGuide": "Enable missing app permissions and configure persistent events and callbacks. Publish, then recheck.",
+  "botGuide": "Enable only the items marked Missing in Feishu. Message events and card callbacks have separate settings. Recheck when the changes take effect.",
   "botDirect": "Direct messages",
   "botGroup": "Group mentions",
   "botSend": "Send replies",
@@ -93,18 +95,76 @@
   "cancel": "Cancel",
   "feishu": "Feishu",
   "bind": "Connect Feishu",
-  "connect": "Connect Feishu",
-  "change": "Change account",
-  "disconnect": "Disconnect",
-  "disconnectWarning": "All bots will stop receiving and delivering. Accepted letters remain available on the web.",
+  "routeRecipient": "Recipient",
+  "routeStatus": "Status",
+  "routeAuthFailed": "Auth failed",
+  "routeOffline": "Offline",
+  "routeText": "Text only",
+  "routeSearch": "Find a recipient or bot",
+  "routeEmpty": "No matching recipients or bots",
+  "routeBind": {
+    "message": "Bind a bot to {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "routeSwap": {
+    "message": "Change the bot for {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "routeSwitch": "Change",
+  "routeHint": "Message a bot directly or mention it in a group to write to its recipient.",
+  "routeRule": "Each recipient can have one bot for this writing key.",
+  "routeUnused": "Unbound",
+  "routeOwner": "Authorized by",
+  "authorizeBot": "Authorize a new bot",
+  "authorizeInfo": "You can use different Feishu accounts for different bots. Delivery starts after you confirm.",
+  "routeChoose": "Choose an authorized bot",
+  "routeCurrent": "Current bot",
+  "routeChange": "Change bot",
+  "confirmChange": "Confirm change",
+  "routeReplaceNotice": "Once confirmed, the previous bot will stop receiving and replying. It stays authorized for reuse.",
+  "routeAlready": {
+    "message": "This bot is already bound to {name}. Its binding is unchanged.",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "routeManage": "Manage access",
+  "routeManageHint": "Each bot has its own authorization. Removing one leaves the others connected.",
+  "routeRemove": "Remove access",
+  "routeRemoveLabel": {
+    "message": "Remove access for {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "routeRemoveWarning": "This bot will stop receiving and replying. Your letters remain available. You’ll need to authorize it again to use it.",
+  "routeStale": "This binding has changed. Refresh and choose again.",
+  "routeReturn": "Back",
+  "routeRetry": "Try authorization again",
+  "routeLater": "Bind later",
+  "routeUnavailable": "This recipient is unavailable. Return to the list and choose another recipient.",
+  "routeInUse": "Already has a bot",
+  "routeBusy": {
+    "message": "Authorizing a bot for {name}",
+    "placeholders": {
+      "name": "string"
+    }
+  },
+  "routeKeep": "Existing bindings remain active",
+  "routeAvailable": {
+    "message": "{count} available",
+    "placeholders": {
+      "count": "number"
+    }
+  },
   "pending": "Preparing the Feishu link…",
-  "noIdentity": "No Feishu account linked",
-  "authHint": "Set up a bot in Feishu, authorize your account, then choose Joi or a group to receive mail.",
   "cancelRequest": "Cancel setup",
   "refresh": "Refresh",
-  "bots": "Bots",
   "addBot": "Link bot",
-  "noBot": "No bots linked yet",
   "bot": "Feishu bot",
   "recipient": "Letter recipient",
   "edit": "Edit",
@@ -112,12 +172,11 @@
   "unbindWarning": "Delivery to the original chat will stop. Accepted letters are still available on the web.",
   "confirmBind": "Link bot",
   "confirm": "Confirm",
-  "botHint": "Message a bot directly or mention it in a Feishu group. Each message sends a new letter.",
   "editHint": "Changing the recipient applies to future letters only.",
   "available": "Available",
   "connecting": "Connecting",
   "ready": "Connected",
-  "text": "Text only. Check card permissions.",
+  "text": "Card listener offline. Using text replies for now.",
   "error": "Connection failed. Check app permissions and subscriptions.",
   "deliveryError": "Delivery failed",
   "recheck": "Check again",
@@ -127,7 +186,7 @@
   "settings": "Remote writing",
   "shareHint": "Key holders can run tasks with the receiving group’s history, tools and approval rules. Share only with trusted users. Share the address and key separately. Use HTTPS for remote access.",
   "noUrl": "Enable device access below to get a writing address.",
-  "keyHint": "Each key has its own mail and Feishu settings. Connect Feishu and manage bots on the writing page. People sharing a key can see each other’s replies.",
+  "keyHint": "Each key has its own letters and bot bindings. People sharing the key can view replies and manage bots on the writing page.",
   "create": "New key",
   "name": "Name",
   "issue": "Create key",
@@ -176,13 +235,11 @@
   "manage": "Manage",
   "fold": "Collapse",
   "configured": "Webhook set",
-  "setupApp": "Step 1 · Create an app and enable its bot in Feishu. Return here to authorize your account.",
-  "setupUser": "Step 2 · Use the same Feishu account. Review the recommended permissions requested by lark-cli before authorizing.",
+  "setupApp": "Create an app in Feishu, enable its bot, then return here to authorize it.",
+  "setupUser": "Authorize with the account used to set up this bot. Other bots stay connected.",
   "openApp": "Set up bot in Feishu",
   "openUser": "Authorize Feishu account",
   "verifying": "Checking account and bot…",
-  "newBot": "Add another Feishu bot",
-  "replaceWarning": "Once authorized, the previous bots will stop receiving and replying. Cancelling or failing preserves the current setup.",
   "setupUnavailable": "No authorization link available. Retry or check the service’s lark-cli installation and network.",
   "setupAppError": "Bot setup was interrupted or expired. Reconnect and finish app setup in Feishu.",
   "setupUserError": "Account authorization failed or expired. Reconnect and grant basic profile access.",
@@ -190,5 +247,6 @@
   "setupProfileError": "Could not find the authorized Feishu app. Reconnect and finish app setup. If this persists, ask the administrator to check lark-cli on the desktop.",
   "setupBotError": "Could not read bot information. Check that the Feishu app has bot capabilities enabled and is published, then reconnect.",
   "setupCheckError": "Could not verify the account or bot. Check bot features and permissions in Feishu and try again.",
-  "setupConflict": "Use the current account and an unassigned bot. Choose Change account to switch identities."
+  "setupConflict": "A different account or writing key already uses this bot. Existing bindings are unchanged. Choose another bot.",
+  "editBinding": "Edit binding"
 }

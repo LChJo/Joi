@@ -91,7 +91,7 @@ export interface FeishuStore {
   managedProfiles(): string[];
   accounts(): FeishuAdmin["accounts"];
   view(key: string): FeishuAccount;
-  approve(key: string, identity: string, profiles: BotProfile[], web?: { principal: string; append: boolean }): void;
+  approve(key: string, identity: string, profiles: BotProfile[], web?: { principal: string; append: boolean }): string;
   command(key: string, command: FeishuCommand): void;
   active(): BoundBot[];
   ingest(bot: BoundBot, input: IncomingFeishu): void;

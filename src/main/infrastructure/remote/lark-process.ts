@@ -1,6 +1,7 @@
 import type { RuntimeDiagnosticEventMap } from "../../application/ports/runtime-diagnostics.js";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
+import { unlink } from "node:fs/promises";
 import { join, isAbsolute } from "node:path";
 import { createInterface } from "node:readline";
 import type { CliRunner } from "./lark-letters.js";
@@ -29,7 +30,7 @@ function stageOf(args: string[]): Failure["stage"] {
   return "profile";
 }
 export function larkProcess(root: string, record?: (failure: Failure) => void): CliRunner {
-  function start(args: string[], signal?: AbortSignal) {
+  function start(args: string[], signal?: AbortSignal, onFailure?: (failure: Failure) => void) {
     const env = { ...process.env };
     for (const key of Object.keys(env)) {
       if (
@@ -50,7 +51,7 @@ export function larkProcess(root: string, record?: (failure: Failure) => void): 
       env.LARK_CLI_NO_UPDATE_CHECK = "1";
     }
     const child = spawn(executable(), args, { shell: false, windowsHide: true, env, ...(signal ? { signal } : {}) });
-    if (record) {
+    if (record || onFailure) {
       const diagnostic: Failure = { stage: stageOf(args), exit: -1 };
       const capture = (line: string) => {
         const code = /\b(?:code|api_code|error_code)\b["'\s:=]+([1-9]\d{3,9})\b/iu.exec(line)?.[1];
@@ -67,12 +68,19 @@ export function larkProcess(root: string, record?: (failure: Failure) => void): 
         });
       }
       child.once("close", (code: number | null) => {
-        if (!signal?.aborted && code !== 0) record({ ...diagnostic, exit: code ?? -1 });
+        if (signal?.aborted || code === 0) return;
+        diagnostic.exit = code ?? -1;
+        onFailure?.(diagnostic);
+        record?.(diagnostic);
       });
     }
     return child;
   }
   return {
+    async detach(profile) {
+      if (!managedProfile(profile)) return;
+      await unlink(join(root, profile, "config.json"));
+    },
     interact(args, signal, line) {
       signal.throwIfAborted();
       const child = start(args, signal);
@@ -96,9 +104,12 @@ export function larkProcess(root: string, record?: (failure: Failure) => void): 
     },
     run(args, body, signal) {
       const timeout = AbortSignal.timeout(30000);
-      const child = start(args, signal ? AbortSignal.any([signal, timeout]) : timeout);
+      let authFailed = false;
+      const child = start(args, signal ? AbortSignal.any([signal, timeout]) : timeout, (failure) => {
+        authFailed = failure.code === 20140;
+      });
       return new Promise<unknown>((resolve, reject) => {
-        const fail = () => reject(new Error("lark_command_failed"));
+        const fail = () => reject(new Error(authFailed ? "lark_app_auth_failed" : "lark_command_failed"));
         let output = "";
         child.on("error", fail);
         child.stdin.on("error", fail);

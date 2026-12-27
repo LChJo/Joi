@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import type { LetterRecipient } from "../../../shared/letters.js";
 import type { FeishuAccount, FeishuCommand } from "../../../shared/feishu.js";
 import type {
   BoundBot,
@@ -16,6 +17,7 @@ import type { RuntimeDatabase } from "./runtime-database.js";
 import { acceptLetter } from "./sqlite-letters.js";
 import { identityProblem } from "./sqlite-mailbox-commands.js";
 
+const recipientId = (value: LetterRecipient) => (value.kind === "joi" ? "joi" : value.id);
 const stale = () => new DomainError("letter_binding_conflict", "The Feishu connection has changed.");
 function requireWriter(db: DatabaseSync, id: string) {
   if (!db.prepare("SELECT 1 FROM letter_keys WHERE id=? AND verifier IS NOT NULL AND enabled").get(id)) throw stale();
@@ -49,11 +51,17 @@ export class SqliteFeishu implements FeishuStore {
       };
     }, "deferred");
   }
+  profileUse(app: string, profile: string) {
+    return this.database.transaction((db) => {
+      if (db.prepare("SELECT 1 FROM feishu_bots WHERE profile=?").get(profile)) return "profile" as const;
+      return db.prepare("SELECT 1 FROM feishu_bots WHERE app=?").get(app) ? ("app" as const) : ("unused" as const);
+    }, "deferred");
+  }
   managedProfiles() {
     return this.database.transaction(
       (db) =>
         db
-          .prepare("SELECT profile FROM feishu_bots JOIN feishu_accounts USING(key_id) WHERE principal IS NOT NULL")
+          .prepare("SELECT profile FROM feishu_bots WHERE authorized_principal IS NOT NULL")
           .all()
           .map((r) => String(r.profile)),
       "deferred",
@@ -65,7 +73,8 @@ export class SqliteFeishu implements FeishuStore {
         db
           .prepare(
             `SELECT a.*,
-      (SELECT json_group_array(profile) FROM feishu_bots b WHERE b.key_id=a.key_id) AS profiles FROM feishu_accounts a WHERE a.principal IS NULL`,
+      (SELECT json_group_array(profile) FROM feishu_bots b WHERE b.key_id=a.key_id AND b.authorized_principal IS NULL)
+        AS profiles FROM feishu_accounts a WHERE a.principal IS NULL`,
           )
           .all()
           .map((r) => ({
@@ -83,18 +92,21 @@ export class SqliteFeishu implements FeishuStore {
       const row = db.prepare("SELECT * FROM feishu_accounts WHERE key_id=?").get(key);
       const entries = db
         .prepare(
-          `SELECT id,name,recipient,EXISTS(SELECT 1 FROM feishu_deliveries d
+          `SELECT id,name,recipient,authorized_by,authorized_principal,EXISTS(SELECT 1 FROM feishu_deliveries d
         WHERE d.binding=b.binding AND d.settled=0 AND d.retry_at IS NOT NULL) AS failed
         FROM feishu_bots b WHERE key_id=? ORDER BY rowid`,
         )
         .all(key);
+      const owners = new Set(entries.map((entry) => entry.authorized_principal));
+      const identity = entries[0]?.authorized_by ?? row?.label;
       return {
         requested: false,
-        ...(row?.principal ? { managed: true } : {}),
-        ...(row?.label ? { identity: String(row.label) } : {}),
+        ...(entries.some((entry) => entry.authorized_principal) ? { managed: true } : {}),
+        ...(owners.size <= 1 && identity ? { identity: String(identity) } : {}),
         bots: entries.map((r) => ({
           id: String(r.id),
           name: String(r.name),
+          ...(r.authorized_by ? { authorizedBy: String(r.authorized_by) } : {}),
           status: r.recipient ? ("connecting" as const) : ("available" as const),
           ...(r.recipient && identityProblem(db, String(r.recipient)) ? { recipientUnavailable: true } : {}),
           ...(r.failed ? { pendingRetry: true } : {}),
@@ -111,44 +123,55 @@ export class SqliteFeishu implements FeishuStore {
     }, "deferred");
   }
   approve(key: string, identity: string, profiles: BotProfile[], web?: { principal: string; append: boolean }) {
-    this.database.transaction((db) => {
+    return this.database.transaction((db) => {
       requireWriter(db, key);
-      if (!identity.trim() || !profiles.length || new Set(profiles.map((p) => p.app)).size !== profiles.length)
+      if (
+        !identity.trim() ||
+        !profiles.length ||
+        (web && !web.principal) ||
+        new Set(profiles.map((p) => p.app)).size !== profiles.length ||
+        new Set(profiles.map((p) => p.profile)).size !== profiles.length
+      )
         throw stale();
       const existing = db.prepare("SELECT * FROM feishu_bots WHERE key_id=?").all(key);
-      if (web && !web.principal) throw stale();
-      if (web?.append && existing.length) {
-        const owner = db.prepare("SELECT principal FROM feishu_accounts WHERE key_id=?").get(key);
-        if (owner?.principal !== web.principal) throw stale();
-        profiles = [
-          ...existing.map((r) => ({
-            app: String(r.app),
-            profile: String(r.profile),
-            openId: String(r.open_id),
-            name: String(r.name),
-          })),
-          ...profiles,
-        ];
-        if (new Set(profiles.map((p) => p.app)).size !== profiles.length) throw stale();
-      }
       for (const p of profiles) {
         if (db.prepare("SELECT 1 FROM feishu_bots WHERE (app=? OR profile=?) AND key_id<>?").get(p.app, p.profile, key))
           throw stale();
+        // A fresh app may have a different owner. Renewals must match the app, bot and verified person.
+        if (
+          web?.append &&
+          existing.some(
+            (row) =>
+              (row.app === p.app && (row.open_id !== p.openId || row.authorized_principal !== web.principal)) ||
+              (row.profile === p.profile && row.app !== p.app),
+          )
+        )
+          throw stale();
       }
-      db.prepare(
-        `INSERT INTO feishu_accounts(key_id,label,principal) VALUES(?,?,?)
-        ON CONFLICT(key_id) DO UPDATE SET label=excluded.label,requested=0,principal=excluded.principal`,
-      ).run(key, identity, web?.principal ?? null);
-      for (const row of existing) {
-        if (!profiles.some((p) => p.app === row.app && p.profile === row.profile && p.openId === row.open_id))
-          db.prepare("DELETE FROM feishu_bots WHERE id=?").run(String(row.id));
-      }
-      for (const p of profiles) {
+      if (!web?.append || !existing.length) {
         db.prepare(
-          `INSERT INTO feishu_bots(id,key_id,app,profile,open_id,name) VALUES(?,?,?,?,?,?)
-          ON CONFLICT(app) DO UPDATE SET name=excluded.name`,
-        ).run(randomUUID(), key, p.app, p.profile, p.openId, p.name);
+          `INSERT INTO feishu_accounts(key_id,label,principal) VALUES(?,?,?)
+          ON CONFLICT(key_id) DO UPDATE SET label=excluded.label,requested=0,principal=excluded.principal`,
+        ).run(key, identity, web?.principal ?? null);
+        for (const row of existing) {
+          if (!profiles.some((p) => p.app === row.app && p.profile === row.profile && p.openId === row.open_id))
+            db.prepare("DELETE FROM feishu_bots WHERE id=?").run(String(row.id));
+        }
       }
+      const save = db.prepare(
+        `INSERT INTO feishu_bots(id,key_id,app,profile,open_id,name,authorized_by,authorized_principal)
+        VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(app) DO UPDATE SET name=excluded.name,profile=excluded.profile,
+        authorized_by=excluded.authorized_by,authorized_principal=excluded.authorized_principal
+        RETURNING id`,
+      );
+      let first = "";
+      for (const p of profiles) {
+        const bot = save.get(randomUUID(), key, p.app, p.profile, p.openId, p.name, identity, web?.principal ?? null);
+        if (!bot) throw stale();
+        first ||= String(bot.id);
+      }
+      return first;
     });
   }
   command(key: string, command: FeishuCommand) {
@@ -161,14 +184,43 @@ export class SqliteFeishu implements FeishuStore {
       if (!("id" in command)) return;
       const bot = db.prepare("SELECT * FROM feishu_bots WHERE id=? AND key_id=?").get(command.id, key);
       if (!bot) throw stale();
-      if (command.action === "retry") {
+      if (
+        "expectedRecipient" in command &&
+        bot.recipient !== (command.expectedRecipient ? recipientId(command.expectedRecipient) : null)
+      )
+        throw stale();
+      if (command.action === "remove") {
+        db.prepare("DELETE FROM feishu_bots WHERE id=? AND key_id=?").run(command.id, key);
+        const next = db
+          .prepare("SELECT authorized_by,authorized_principal FROM feishu_bots WHERE key_id=? ORDER BY rowid LIMIT 1")
+          .get(key);
+        if (next) {
+          db.prepare("UPDATE feishu_accounts SET label=?,principal=? WHERE key_id=?").run(
+            next.authorized_by ?? null,
+            next.authorized_principal ?? null,
+            key,
+          );
+        } else {
+          db.prepare("DELETE FROM feishu_accounts WHERE key_id=?").run(key);
+        }
+      } else if (command.action === "retry") {
         db.prepare("UPDATE feishu_deliveries SET retry_at=NULL WHERE binding=? AND settled=0").run(String(bot.binding));
       } else if (command.action === "unbind") {
         db.prepare("UPDATE feishu_bots SET binding=NULL,recipient=NULL,bound_at=NULL WHERE id=?").run(command.id);
       } else {
-        const to = command.recipient.kind === "joi" ? "joi" : command.recipient.id;
+        const to = recipientId(command.recipient);
         if (identityProblem(db, to))
           throw new DomainError("letter_recipient_unavailable", "Select an active recipient.");
+        const occupied = db
+          .prepare("SELECT id FROM feishu_bots WHERE key_id=? AND recipient=? AND id<>?")
+          .get(key, to, command.id);
+        if (occupied?.id !== command.replaceId) throw stale();
+        if (occupied) {
+          db.prepare("UPDATE feishu_bots SET binding=NULL,recipient=NULL,bound_at=NULL WHERE key_id=? AND id=?").run(
+            key,
+            String(occupied.id),
+          );
+        }
         db.prepare(
           `UPDATE feishu_bots SET binding=coalesce(binding,?),recipient=?,bound_at=coalesce(bound_at,?) WHERE id=?`,
         ).run(randomUUID(), to, this.clock.now().toISOString(), command.id);
@@ -292,7 +344,7 @@ export class SqliteFeishu implements FeishuStore {
         state: letter?.state ?? (row.notice === "unavailable" ? "unavailable" : "empty"),
         recipient: letter?.recipientName ?? "",
         version: Number(row.version),
-        expanded: !!row.expanded,
+        expanded: !!row.expanded || (letter?.state === "replied" && row.last_state !== "replied"),
         textOnly: !!row.notice || (row.card_id ? !!row.text_only : textOnly),
         ...(row.card_id ? { cardId: String(row.card_id) } : {}),
         ...(letter ? { receipt: letter.id } : {}),
@@ -307,10 +359,10 @@ export class SqliteFeishu implements FeishuStore {
       if (!current(db, item.bot)) return false;
       return !!db
         .prepare(
-          `UPDATE feishu_deliveries SET started_at=coalesce(started_at,?)
+          `UPDATE feishu_deliveries SET started_at=coalesce(started_at,?),expanded=?
         WHERE binding=? AND nonce=? AND version=? AND settled=0`,
         )
-        .run(this.clock.now().toISOString(), item.bot.binding, item.nonce, item.version).changes;
+        .run(this.clock.now().toISOString(), item.expanded ? 1 : 0, item.bot.binding, item.nonce, item.version).changes;
     });
   }
   sent(item: FeishuDelivery, card: string) {

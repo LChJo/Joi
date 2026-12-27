@@ -357,25 +357,189 @@ describe("J33–40 write-only service", () => {
     press("取消");
     press("解除绑定");
     press("确认");
-    await screen.findByText("暂无已绑定的机器人");
-    expect(feishuCommands()).toEqual([{ action: "unbind", id: "b" }]);
+    await screen.findByRole("button", { name: "为 Joi 绑定机器人" });
+    expect(feishuCommands()).toEqual([{ action: "unbind", id: "b", expectedRecipient: account.bots[0]?.recipient }]);
   });
-  it.each([
-    ["更换身份", "replace"],
-    ["断开身份", "disconnect"],
-  ])("J37 confirms %s and handles server refusal", async (label, action) => {
+  it("J37 removes only the chosen authorization after confirmation and exposes stale changes", async () => {
     await enter();
-    feishuResponses.push(json({}, 503), json({ identity: "Studio", bots: [] }), json({}, 409));
+    const account = {
+      bots: [
+        { id: "first", name: "News", authorizedBy: "Ming", status: "ready", recipient: { kind: "joi" } },
+        { id: "second", name: "Docs", authorizedBy: "Lin", status: "available" },
+      ],
+    };
+    feishuResponses.push(json({}, 503), json(account), json({}, 409), json(account));
     press("绑定飞书");
     await screen.findByRole("alert");
     press("刷新");
-    await screen.findByText("Studio");
-    press(label);
+    await screen.findByText("News");
+    press("管理授权");
+    press("移除 Docs 的授权");
+    expect(feishuCommands()).toEqual([]);
     press("确认");
-    expect(await screen.findByRole("alert")).toHaveTextContent("暂时无法更新");
-    expect(feishuCommands()).toEqual([{ action }]);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/绑定已变更/);
+    expect(feishuCommands()).toEqual([{ action: "remove", id: "second", expectedRecipient: null }]);
+    press("刷新");
+    await screen.findByText("News");
+  });
+  it("J37 connects a group through a new bot, keeps Joi active and confirms the selected recipient", async () => {
+    await enter();
+    const first = { id: "old", name: "收信助手", authorizedBy: "Lin", recipient: { kind: "joi" }, status: "ready" };
+    const second = { id: "second", name: "排版助手", authorizedBy: "Min", status: "available" };
+    const recipient = { kind: "group", id: "weekly" };
+    feishuResponses.push(
+      json({ bots: [first] }),
+      json({
+        bots: [first],
+        setupRecipient: recipient,
+        connection: { stage: "app", url: "https://open.feishu.cn/page/cli?user_code=sample" },
+      }),
+      json({ bots: [first, second], setupRecipient: recipient, connection: { stage: "confirm", id: "second" } }),
+      json({ bots: [first, { ...second, recipient, status: "ready" }] }),
+    );
+    press("绑定飞书");
+    await screen.findByText("收信助手");
+    expect(screen.queryByRole("button", { name: "更换身份" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "断开身份" })).toBeNull();
+    press("为 灵感周刊 绑定机器人");
+    expect(feishuCommands()).toEqual([]);
+    press("授权新机器人");
+    await screen.findByRole("link", { name: "前往飞书配置机器人" });
+    expect(screen.getByText("收信助手")).toBeVisible();
+    press("刷新");
+    await screen.findByText("排版助手");
+    expect(screen.getByText("Min")).toBeVisible();
+    expect(feishuCommands()).toEqual([{ action: "request", recipient }]);
+    press("确认绑定");
+    await screen.findByRole("button", { name: "为 灵感周刊 更换机器人" });
+    expect(feishuCommands()[1]).toEqual({ action: "bind", id: "second", recipient, expectedRecipient: null });
+    expect(screen.getByRole("button", { name: "为 Joi 更换机器人" })).toBeVisible();
+    expect(screen.getByText("Lin")).toBeVisible();
+    expect(screen.getByText("Min")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("搜索收件人或机器人"), { target: { value: "排版" } });
+    expect(screen.queryByText("收信助手")).toBeNull();
+    expect(screen.getByText("排版助手")).toBeVisible();
+  });
+  it("J37 replaces a recipient's bot only after user confirmation and never silently moves another bound bot", async () => {
+    await enter();
+    const recipient = { kind: "joi" };
+    const account = {
+      bots: [
+        { id: "old", name: "Original", status: "ready", recipient },
+        { id: "other", name: "Group bot", status: "ready", recipient: { kind: "group", id: "weekly" } },
+        { id: "new", name: "New app", status: "available", authorizedBy: "Editor" },
+      ],
+    };
+    feishuResponses.push(json(account), json({ bots: [{ ...account.bots[2], recipient, status: "ready" }] }));
+    press("绑定飞书");
+    await screen.findByText("Original");
+    press("为 Joi 更换机器人");
+    expect(screen.getByText("New app")).toBeVisible();
+    expect(screen.queryByText("Group bot")).toBeNull();
     press("取消");
-    expect(screen.getByText("Studio")).toBeVisible();
+    expect(feishuCommands()).toEqual([]);
+    press("为 Joi 更换机器人");
+    press("确认更换");
+    await waitFor(() =>
+      expect(feishuCommands()).toEqual([
+        { action: "bind", recipient, id: "new", replaceId: "old", expectedRecipient: null },
+      ]),
+    );
+    await screen.findByRole("button", { name: "为 Joi 更换机器人" });
+  });
+  it("J37 highlights confirmed missing permissions even if both bots have live listeners", async () => {
+    await enter();
+    feishuResponses.push(json({
+      bots: [
+        { id: "one", name: "News", status: "ready", recipient: { kind: "joi" }, checks: { published: true, direct: false } },
+        { id: "two", name: "Design", status: "ready", recipient: { kind: "group", id: "weekly" }, checks: { published: true } },
+      ],
+    }));
+    press("绑定飞书");
+    const warning = await screen.findByRole("button", { name: "待配置 权限与事件" });
+    expect(warning).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: "已连接 权限与事件" })).toBeVisible();
+    fireEvent.click(warning);
+    expect(screen.getByText("im:message.p2p_msg:readonly")).toBeVisible();
+    expect(screen.getByRole("button", { name: "为 灵感周刊 更换机器人" })).toBeEnabled();
+  });
+  it("J37 keeps multiple routes visible when a bot needs attention and expands only that row", async () => {
+    await enter();
+    feishuResponses.push(
+      json({
+        bots: [
+          {
+            id: "one",
+            name: "News",
+            status: "text",
+            recipient: { kind: "joi" },
+            checks: { published: true, cardEvent: false },
+          },
+          {
+            id: "two",
+            name: "Art",
+            status: "error",
+            recipient: { kind: "group", id: "weekly" },
+            checks: { authFailed: true },
+          },
+        ],
+      }),
+    );
+    press("绑定飞书");
+    const first = await screen.findByRole("button", { name: "仅文字 权限与事件" });
+    const second = screen.getByRole("button", { name: "认证失败 权限与事件" });
+    expect(first).toHaveAttribute("aria-expanded", "false");
+    expect(second).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(second);
+    expect(screen.getByText(/20140/)).toBeVisible();
+    expect(screen.getByText(/卡片监听未连接/)).not.toBeVisible();
+  });
+  it("J37 updates a rechecked available bot without leaving the selected recipient", async () => {
+    await enter();
+    const free = { id: "unused", name: "Weekly", authorizedBy: "Lin", status: "available" };
+    feishuResponses.push(
+      json({ bots: [{ ...free, checks: { published: false } }] }),
+      json({ bots: [free] }),
+      json({ bots: [{ ...free, checks: { published: true, cardEvent: true } }] }),
+    );
+    press("绑定飞书");
+    fireEvent.click(await screen.findByRole("button", { name: "为 灵感周刊 绑定机器人" }));
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        press("重新检测");
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3100);
+      });
+      expect(screen.getByRole("button", { name: "可绑定 权限与事件" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "确认绑定" })).toBeEnabled();
+      expect(within(screen.getByRole("dialog")).getByText("灵感周刊")).toBeVisible();
+      expect(feishuCommands()).toEqual([{ action: "retry", id: "unused" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("J37 shows which bot was renewed without offering to reassign an active route", async () => {
+    await enter();
+    const recipient = { kind: "joi" };
+    const bot = { id: "same", name: "Publisher", status: "ready", recipient, authorizedBy: "Editor" };
+    feishuResponses.push(
+      json({
+        bots: [bot],
+        connection: { stage: "confirm", id: "same" },
+        setupRecipient: { kind: "group", id: "weekly" },
+      }),
+      json({ bots: [bot] }),
+    );
+    press("绑定飞书");
+    await screen.findByText(/这个机器人已绑定给 Joi/);
+    expect(screen.getByText("Publisher")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "确认绑定" })).toBeNull();
+    press("返回");
+    await screen.findByRole("button", { name: "为 Joi 更换机器人" });
+    expect(feishuCommands()).toEqual([{ action: "cancel" }]);
   });
   it("J37 resumes an existing application and cancels while checking the identity", async () => {
     await enter();
@@ -388,10 +552,27 @@ describe("J33–40 write-only service", () => {
     press("刷新");
     await screen.findByText(/正在核对身份/);
     press("取消连接");
-    await screen.findByText("连接飞书");
+    await screen.findByRole("button", { name: "为 Joi 绑定机器人" });
     expect(feishuCommands()).toEqual([{ action: "request" }, { action: "cancel" }]);
   });
-  it("J37 rechecks bot permissions without changing the recipient and starts a second authorization", async () => {
+  it("J37 keeps existing bindings visible while an unfinished authorization is cancelled", async () => {
+    await enter();
+    const account = {
+      identity: "Studio",
+      managed: true,
+      bots: [{ id: "bot", name: "News", recipient: { kind: "joi" }, status: "ready" }],
+    };
+    feishuResponses.push(json({ ...account, connection: { stage: "starting" } }), json(account));
+    press("绑定飞书");
+    await screen.findByText("Studio");
+    expect(screen.getByText("News")).toBeVisible();
+    expect(screen.getByText("已连接")).toBeVisible();
+    press("取消连接");
+    await screen.findByRole("button", { name: "编辑" });
+    expect(screen.getByText("News")).toBeVisible();
+    expect(feishuCommands()).toEqual([{ action: "cancel" }]);
+  });
+  it("J37 rechecks a managed bot in place without offering a second login or changing the recipient", async () => {
     await enter();
     const account = {
       identity: "Studio",
@@ -401,16 +582,19 @@ describe("J33–40 write-only service", () => {
     feishuResponses.push(
       json(account),
       json({ ...account, bots: [{ ...account.bots[0], status: "ready", checks: { published: true } }] }),
-      json({ ...account, connection: { stage: "starting" } }),
     );
     press("绑定飞书");
     await screen.findByText(/暂时无法核实/);
     press("重新检测");
     await screen.findByText("已连接");
     expect(screen.getAllByText("未核实").length).toBeGreaterThan(0);
-    press("添加飞书机器人");
-    await screen.findByText(/正在获取飞书授权链接/);
-    expect(feishuCommands()).toEqual([{ action: "retry", id: "bot" }, { action: "request" }]);
+    expect(screen.getByRole("button", { name: "为 灵感周刊 绑定机器人" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "连接飞书" })).toBeNull();
+    press("编辑");
+    expect(screen.getByLabelText("邮件收件人")).toHaveValue("joi");
+    press("取消");
+    expect(screen.getByText("Studio")).toBeVisible();
+    expect(feishuCommands()).toEqual([{ action: "retry", id: "bot" }]);
   });
   it("J34 reconnects a broken inbox stream without dropping the current draft", async () => {
     const original = request.getMockImplementation();
@@ -442,6 +626,72 @@ describe("J33–40 write-only service", () => {
     restored.unmount();
     render(<WriterApp />);
     expect(screen.getByLabelText("写信密钥")).toHaveValue("");
+  });
+  it("J37 explains app authentication failures without advising an identity switch or a permission change", async () => {
+    await enter();
+    feishuResponses.push(
+      json({
+        identity: "Studio",
+        managed: true,
+        bots: [
+          {
+            name: "News",
+            id: "one",
+            recipient: { kind: "joi" },
+            status: "error",
+            checks: { authFailed: true },
+          },
+        ],
+      }),
+    );
+    press("绑定飞书");
+    expect(await screen.findByText("机器人应用认证失败")).toBeVisible();
+    expect(screen.getByRole("button", { name: "认证失败 权限与事件" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/20140/)).toBeVisible();
+    expect(screen.queryByText(/添加飞书机器人/)).toBeNull();
+    expect(screen.queryByText(/检查应用权限与消息订阅/)).toBeNull();
+    expect(screen.queryByText(/开通缺少的应用权限/)).toBeNull();
+    expect(screen.queryByText(/暂时无法核实/)).toBeNull();
+  });
+  it("J37 keeps configured callbacks distinct from an offline card listener", async () => {
+    await enter();
+    const checks = {
+      published: true,
+      group: true,
+      direct: true,
+      send: true,
+      messages: true,
+      cards: true,
+      cardEvent: true,
+    };
+    feishuResponses.push(
+      json({
+        identity: "Studio",
+        managed: true,
+        bots: [{ id: "b", name: "News", recipient: { kind: "joi" }, status: "text", checks }],
+      }),
+    );
+    press("绑定飞书");
+    expect(await screen.findByText(/卡片监听未连接/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "仅文字 权限与事件" })).toBeVisible();
+    expect(screen.getAllByText("已配置")).toHaveLength(6);
+    expect(screen.queryByText("待配置")).toBeNull();
+    expect(screen.queryByText(/开通缺少|检查卡片权限/)).toBeNull();
+  });
+  it("J37 displays a verified callback even when version metadata cannot be read", async () => {
+    await enter();
+    feishuResponses.push(
+      json({
+        identity: "Studio",
+        bots: [{ id: "b", name: "News", recipient: { kind: "joi" }, status: "ready", checks: { cardEvent: true } }],
+      }),
+    );
+    press("绑定飞书");
+    await screen.findByText("已连接");
+    fireEvent.click(screen.getByText("权限与事件"));
+    expect(screen.getByText("卡片回调").parentElement).toHaveTextContent("已配置");
+    expect(screen.getByText("接收消息事件").parentElement).toHaveTextContent("未核实");
+    expect(screen.queryByText("待配置")).toBeNull();
   });
   it("J37 names missing bot permissions while preserving text replies", async () => {
     await enter();
@@ -593,20 +843,24 @@ describe("J33–40 write-only service", () => {
     await screen.findByText("M-1");
     expect(posts[0]?.requestId).toBe(new Headers(original?.[1]?.headers).get("idempotency-key"));
   });
-  it.each([["identity", "未能读取飞书身份"], ["profile", "未找到本次授权的飞书应用"], ["bot", "未能读取机器人信息"]])(
-    "J37 explains a failed %s check and keeps reconnect available", async (reason, hint) => {
-      await enter();
-      feishuResponses.push(json({ requested: false, bots: [], connection: { stage: "error", reason } }));
-      press("绑定飞书");
-      expect(await screen.findByRole("alert")).toHaveTextContent(hint);
-      expect(screen.getByRole("button", { name: "连接飞书" })).toBeEnabled();
-    },
-  );
+  it.each([
+    ["identity", "未能读取飞书身份"],
+    ["profile", "未找到本次授权的飞书应用"],
+    ["bot", "未能读取机器人信息"],
+  ])("J37 explains a failed %s check and keeps reconnect available", async (reason, hint) => {
+    await enter();
+    feishuResponses.push(json({ requested: false, bots: [], connection: { stage: "error", reason } }));
+    press("绑定飞书");
+    expect(await screen.findByRole("alert")).toHaveTextContent(hint);
+    expect(screen.getByRole("button", { name: "重新授权" })).toBeEnabled();
+  });
   it("J37 authorizes in the browser, then binds to Joi without a desktop grant", async () => {
     await enter();
     feishuResponses.push(json({ requested: true, bots: [] }));
     press("绑定飞书");
-    const connect = await screen.findByRole("button", { name: "连接飞书" });
+    fireEvent.click(await screen.findByRole("button", { name: "为 Joi 绑定机器人" }));
+    const connect = await screen.findByRole("button", { name: "授权新机器人" });
+    expect(connect).toHaveClass("primary");
     expect(screen.queryByText(/桌面端/)).toBeNull();
     feishuResponses.push(
       json({
@@ -625,10 +879,16 @@ describe("J33–40 write-only service", () => {
       }),
     );
     press("刷新");
-    expect(await screen.findByRole("link", { name: "授权飞书身份" })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(await screen.findByRole("link", { name: "授权飞书账号" })).toHaveAttribute("rel", "noopener noreferrer");
+    feishuResponses.push(
+      json({
+        bots: [{ name: "Weekly bot", status: "available", id: "one", authorizedBy: "Studio" }],
+        connection: { stage: "confirm", id: "one" },
+        setupRecipient: { kind: "joi" },
+      }),
+    );
     press("刷新");
     await screen.findByText("Studio");
-    press("绑定机器人");
     press("确认绑定");
     await waitFor(() =>
       expect(
@@ -643,11 +903,13 @@ describe("J33–40 write-only service", () => {
     await enter();
     fireEvent.change(screen.getByLabelText("主题"), { target: { value: "Unsent" } });
     press("绑定飞书");
-    await screen.findByText("Studio");
-    press("绑定机器人");
-    fireEvent.change(screen.getByLabelText("邮件收件人"), { target: { value: "weekly" } });
+    fireEvent.click(await screen.findByRole("button", { name: "为 灵感周刊 绑定机器人" }));
+    expect(screen.getByText("Weekly bot")).toBeVisible();
     press("确认绑定");
     await waitFor(() => expect(grants).toBe(true));
+    expect(feishuCommands()).toEqual([
+      { action: "bind", id: "one", recipient: { kind: "group", id: "weekly" }, expectedRecipient: null },
+    ]);
     expect(await within(screen.getByRole("dialog")).findByText("灵感周刊")).toBeInTheDocument();
     press("关闭");
     expect(screen.getByLabelText("主题")).toHaveValue("Unsent");
