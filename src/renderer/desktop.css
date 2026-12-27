@@ -3736,8 +3736,30 @@ html:has(.desktop-ui) {
     }
   }
   @media (max-width: 365px) {
+    header:has(.room-title) {
+      display: grid;
+      grid-template-columns: 30px minmax(0, 1fr) auto;
+      padding-block: 4px;
+    }
+    header:has(.room-title) .room-title {
+      justify-self: start;
+      max-width: 100%;
+    }
+    header:has(.room-title) > .spacer {
+      display: none;
+    }
+    header:has(.room-title) .group-tools {
+      grid-area: 2 / 1 / 3 / -1;
+      min-width: 0;
+      height: 36px;
+    }
     header:has(.room-title) .group-tools button {
+      flex: 1;
+      gap: 3px;
       padding-inline: 4px;
+    }
+    header:has(.room-title) .group-tools:lang(zh) button span {
+      display: inline;
     }
     .send-choices button {
       padding-inline: 5px;
