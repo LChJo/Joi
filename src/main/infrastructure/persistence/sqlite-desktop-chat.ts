@@ -2,7 +2,7 @@ import { mailContext, mailOverview, mailTasks, readMailInput, visibleMailGoal } 
 import { bindWorkspaceRoot } from "./sqlite-workbench-workspace-repository.js";
 import { messageImagePath } from "../../../shared/message-images.js";
 import { CHAT_CARD_PAGE, conclusionPreview, reportBreakdown } from "../../../shared/desktop-chat.js";
-import { draftFiles, sourceFiles } from "./sqlite-chat-attachments.js";
+import { draftFiles, groupFiles, replaceGroupFiles, sourceFiles } from "./sqlite-chat-attachments.js";
 import { listUserQuestionsInTransaction } from "./sqlite-user-question-store.js";
 import { existing, insertReceipt } from "./sqlite-chat-receipts.js";
 import type { DatabaseSync } from "node:sqlite";
@@ -113,6 +113,7 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
     .all()) {
     include(members, String(row.workbench_id), String(row.partner_id));
   }
+  const profiles = groupFiles(db);
   const groups: ChatGroup[] = db
     .prepare(
       `SELECT w.workbench_id,w.name,w.scope_summary,w.status,w.updated_at,
@@ -131,6 +132,7 @@ function overview(db: DatabaseSync, view?: "groups" | "routing", timings?: { del
       name: string(r.alias ?? r.name),
       ...(r.alias && r.alias !== r.name && r.first_label !== r.name ? { fullName: string(r.name) } : {}),
       scopeSummary: string(r.scope_summary),
+      ...profiles.get(String(r.workbench_id)),
       updatedAt: String(r.updated_at),
       partnerIds: r.partner_ids === null ? [...(members.get(String(r.workbench_id)) ?? [])] : ids(r.partner_ids),
       archived: r.archived === 1 || r.status === "ARCHIVED",
@@ -376,6 +378,7 @@ function removeGroup(db: DatabaseSync, workbenchId: string, now: string) {
   );
   db.prepare("UPDATE workbenches SET status='ARCHIVED',updated_at=? WHERE workbench_id=?").run(now, workbenchId);
   db.prepare("UPDATE desktop_groups SET deleted_at=? WHERE workbench_id=?").run(now, workbenchId);
+  db.prepare("DELETE FROM desktop_group_attachments WHERE workbench_id=?").run(workbenchId);
 }
 
 function managedTask(db: DatabaseSync, workbenchId: string, goalId: string) {
@@ -436,11 +439,11 @@ function manage(db: DatabaseSync, change: ChatManagement, now: string) {
       workbenchId,
     );
   if (action === "rename") {
-    db.prepare("UPDATE workbenches SET name=?,updated_at=? WHERE workbench_id=?").run(
-      change.name?.trim() ?? "",
-      now,
-      workbenchId,
-    );
+    const name = change.name?.trim() ?? "";
+    db.prepare(`UPDATE workbenches SET name=?,updated_at=?,
+      scope_summary=COALESCE(?, CASE WHEN scope_summary=name THEN ? ELSE scope_summary END)
+      WHERE workbench_id=?`).run(name, now, change.scopeSummary ?? null, name, workbenchId);
+    if (change.profileAttachmentIds !== undefined) replaceGroupFiles(db, workbenchId, change.profileAttachmentIds);
     db.prepare("UPDATE desktop_groups SET display_title=NULL,title_for=NULL,title_request=NULL WHERE workbench_id=?").run(
       workbenchId,
     );

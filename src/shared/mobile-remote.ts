@@ -4,7 +4,7 @@ import type { MailCommand, MailFolder } from "./mailbox.js";
 import type { AutomationTarget, CreateAutomationInput } from "./automation.js";
 
 type ChatInput = Omit<ChatCommand, "directory" | "directorySelectionId">;
-type GroupChange = Omit<ChatManagement, "action"> & { action: Exclude<ChatManagement["action"], "delete"> };
+type GroupChange = Pick<ChatManagement, "workbenchId" | "goalId" | "name" | "partnerIds"> & { action: Exclude<ChatManagement["action"], "delete"> };
 type Schedule = Omit<CreateAutomationInput, "preferredPartnerId" | "target" | "frequency"> & {
   workbenchId: string;
   target: Exclude<AutomationTarget, { kind: "NEW_GOAL" }>;

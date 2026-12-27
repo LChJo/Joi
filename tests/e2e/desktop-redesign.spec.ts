@@ -118,26 +118,27 @@ test("J01 J07 J09–15 J25–27 opens a fresh desktop, installs roles and persis
     await expect(page.locator("#drawer")).toContainText("小墨");
     await expect(page.locator("#drawer .identity")).toContainText("1 位伙伴");
     const tools = page.locator("#drawer > .group-tools");
+    await expect(tools.locator("button span")).toHaveText(["目标", "任务", "工作区", "群资料", "需求"]);
     for (const key of ["End", "Home"]) {
       await drawer.press(key);
       const layout = await tools.evaluate((bar) => {
         const { left, right } = bar.getBoundingClientRect();
         const style = getComputedStyle(bar);
         const boxes = [...bar.querySelectorAll("button")].map((item) => item.getBoundingClientRect());
-        const [goal, tasks, workspace, info] = boxes;
-        if (!goal || !tasks || !workspace || !info || boxes.length !== 4) throw new Error("Expected four group tools");
+        const [goal, tasks, workspace, info, requirements] = boxes;
+        if (!goal || !tasks || !workspace || !info || !requirements) throw new Error("Expected five group tools");
         return {
           rows: new Set(boxes.map((box) => Math.round(box.top))).size,
           leftAligned: Math.abs(goal.left - left - parseFloat(style.paddingLeft)) < 1,
-          inside: info.right <= right,
-          gaps: [tasks.left - goal.right, workspace.left - tasks.right, info.left - workspace.right].map(Math.round),
+          inside: requirements.right <= right,
+          gaps: [tasks.left - goal.right, workspace.left - tasks.right, info.left - workspace.right, requirements.left - info.right].map(Math.round),
           gap: parseFloat(style.columnGap),
         };
       });
       expect(layout.rows).toBe(1);
       expect(layout.leftAligned).toBe(true);
       expect(layout.inside).toBe(true);
-      expect(layout.gaps).toEqual([layout.gap, layout.gap, layout.gap]);
+      expect(layout.gaps).toEqual([layout.gap, layout.gap, layout.gap, layout.gap]);
     }
     await drawer.dblclick();
     await capture("group");
@@ -182,8 +183,18 @@ test("J01 J07 J09–15 J25–27 opens a fresh desktop, installs roles and persis
     await room.hover();
     await room.getByRole("button", { name: /更多操作/u }).click();
     await page.getByRole("menuitem", { name: "编辑" }).click();
-    await page.locator("#edit-title input").fill("我的群");
-    await page.getByRole("dialog").getByRole("button", { name: "保存" }).click();
+    const editor = page.getByRole("dialog", { name: "编辑群资料" });
+    await editor.getByRole("textbox", { name: "群名称" }).fill("我的群");
+    await editor.getByRole("textbox", { name: "群资料" }).fill("一起整理周刊\n每周一开会");
+    const source = path.join(root, "weekly.md");
+    await writeFile(source, "Weekly reference");
+    const picker = page.waitForEvent("filechooser");
+    await editor.getByRole("button", { name: "添加附件" }).click();
+    await (await picker).setFiles(source);
+    await expect(editor.getByText("weekly.md")).toBeVisible();
+    await rm(source);
+    await capture("group-editor");
+    await editor.getByRole("button", { name: "保存" }).click();
     await expect(room).toContainText("我的群");
     await room.hover();
     await room.getByRole("button", { name: /更多操作/u }).click();
@@ -198,9 +209,25 @@ test("J01 J07 J09–15 J25–27 opens a fresh desktop, installs roles and persis
     await page.reload();
     await expect(button(page, "我的群")).toBeVisible();
     await button(page, "我的群").click();
+    await button(page, "群资料").click();
+    await expect(page.locator("#drawer .identity")).toContainText("每周一开会");
+    await expect(page.locator("#drawer .group-file-list")).toContainText("weekly.md");
+    await page.locator("#drawer").getByRole("button", { name: "编辑", exact: true }).click();
+    const replace = page.waitForEvent("filechooser");
+    await editor.getByRole("button", { name: "更新 weekly.md" }).click();
+    await (await replace).setFiles({ name: "revised.txt", mimeType: "text/plain", buffer: Buffer.from("Updated reference") });
+    await expect(editor.getByText("revised.txt")).toBeVisible();
+    await editor.getByRole("button", { name: "保存" }).click();
+    await expect(page.locator("#drawer .group-file-list")).toHaveText("revised.txt");
+    await page.locator("#drawer").getByRole("button", { name: "编辑", exact: true }).click();
+    await editor.getByRole("button", { name: "删除 revised.txt" }).click();
+    await editor.getByRole("button", { name: "保存" }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(page.locator("#drawer .group-file-list")).toHaveCount(0);
+    await button(page, "群资料").click();
     for (const width of [1440, 1180, 960]) {
       await page.setViewportSize({ width, height: 760 });
-      await expect(page.locator(".group-tools button")).toHaveCount(4);
+      await expect(page.locator(".group-tools button")).toHaveCount(5);
       const rows = await page
         .locator(".group-tools button")
         .evaluateAll((items) => new Set(items.map((node) => Math.round(node.getBoundingClientRect().top))).size);

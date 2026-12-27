@@ -52,10 +52,13 @@ async function seed(fixture: RuntimeFixture, reply?: string, largeHistory = fals
 }
 
 describe("failed requirement processing with historical results", () => {
-  it("RUN-02 compresses 126 rules, retains 59 completed items and dispatches one fresh repeat on the first model response", async () => {
+  it.each([false, true])("RUN-02 compresses 126 rules, retains 59 completed items and dispatches one fresh repeat on the first model response (group file=%s)", async groupFile => {
     const fixture = await createRuntimeFixture();
     try {
       const { inbox, wb, requirements } = await seed(fixture, "再做一轮", true);
+      if (groupFile) vi.spyOn(fixture.workbenches, "getWorkbench").mockResolvedValue({ ...wb, profileAttachments: [
+        { attachmentId: "guide", filename: "guide.md", mimeType: "text/markdown", size: 5, createdAt: wb.createdAt },
+      ] });
       await inbox.recordTurnProgress("failed", { formalOutputStarted: true, sideEffectStarted: true });
       await inbox.failTurn("goal", "failed", { reasonCode: "joi_turn_outcome_uncommitted" });
       fixture.clock.advance(1000);
@@ -94,6 +97,7 @@ describe("failed requirement processing with historical results", () => {
       const events: string[] = [];
       const diagnostics = new JsonLineRuntimeDiagnostics({ clock: fixture.clock, write: line => { events.push(line); } });
       const coordinator = new JoiCoordinator({ clock: fixture.clock, ids: fixture.ids, runtime, workbenches: fixture.workbenches, requirements, diagnostics,
+        attachments: { read: () => Promise.resolve({ bytes: new TextEncoder().encode("Guide"), filename: "guide.md", mimeType: "text/markdown" }) },
         store: {
           hasCommittedDispatch: (turnId, planId) => inbox.hasCommittedDispatch(turnId, planId),
           loadInput: id => inbox.loadInput(id),

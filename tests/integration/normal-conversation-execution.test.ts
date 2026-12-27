@@ -40,6 +40,27 @@ async function setup(run: PartnerInstanceManager["dispatch"], native: boolean | 
 }
 
 describe("normal conversation execution", () => {
+  it("J27 stages current group files for a conversation without saving them in the submitted turn", async () => {
+    const run = vi.fn<PartnerInstanceManager["dispatch"]>(async p => ({
+      actionId: p.request.actionId, workId: p.request.workId, externalRunId: "group", status: "COMPLETED", body: "Done", artifacts: [],
+    }));
+    const { f, service, input, dependencies, accept } = await setup(run);
+    try {
+      const stage = vi.fn(async () => "GROUP_FILES");
+      dependencies.attachments = { stage, validate: vi.fn() };
+      const turn = await accept();
+      const wb = await f.workbenches.getWorkbench(input.workbenchId);
+      if (!wb) throw Error("Missing workbench");
+      vi.spyOn(f.workbenches, "getWorkbench").mockResolvedValue({ ...wb, profileAttachments: [{
+        attachmentId: "guide", filename: "guide.txt", size: 20, mimeType: "text/plain", createdAt: wb.createdAt,
+      }] });
+      await service.deliver(turn.turnId);
+      expect(stage).toHaveBeenCalledWith({ ids: ["guide"], turnId: turn.turnId });
+      expect(run.mock.calls[0]?.[0].request.conversationAttachmentContext).toBe("GROUP_FILES");
+      expect(turn.config.attachmentIds).toEqual([]);
+    } finally { await f.close(); }
+  });
+
   it.each([false,true])("records Pi steering delivery in authoritative history without dispatching the supplemental turn again (failed=%s)", async failed => {
     const connected = Promise.withResolvers<undefined>(), received = Promise.withResolvers<undefined>(), finish = Promise.withResolvers<undefined>();
     const offer = vi.fn(async (_message: { turnId: string; text: string }) => { received.resolve(undefined);return "DELIVERED" as const; });

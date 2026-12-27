@@ -217,6 +217,21 @@
   "localGroup": "Create locally",
   "localHint": "No available model. Enter a group name to create locally.",
   "groupName": "Group name",
+  "editGroup": "Edit group profile",
+  "groupProfileHint": "What does this group do? What guidelines should it follow?",
+  "groupFilesHint": "Add Markdown, TXT or other text files. The group saves a copy immediately.",
+  "groupFileInvalid": "Choose a UTF-8 text file.",
+  "groupUploadFailed": "Some files couldn’t be added. Select them again to retry.",
+  "groupFileUpdate": "Update",
+  "groupFileReplace": {
+    "message": "Update {name}",
+    "placeholders": { "name": "string" }
+  },
+  "groupFileDelete": {
+    "message": "Delete {name}",
+    "placeholders": { "name": "string" }
+  },
+  "groupScopeLong": "Group details must be at most 1,000 characters.",
   "directory": "Project folder",
   "moreGroups": "More preset groups",
   "clearDirectory": "Remove working folder",

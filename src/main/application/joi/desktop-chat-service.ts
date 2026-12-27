@@ -7,7 +7,7 @@ import type { ChatDecision, ChatModel, DesktopChatStore, GroupDirectory, Pending
 import type { Clock, IdGenerator } from "../ports/runtime-store.js";
 import type { PartnerRegistryService } from "../partners/partner-registry-service.js";
 import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
-import { buildJoiAttachmentContext } from "./joi-attachment-context.js";
+import { buildJoiAttachmentContext, isProfileText } from "./joi-attachment-context.js";
 import type { JoiInboxService } from "./joi-inbox-service.js";
 import { sanitizeAgentConversationText as safe } from "../partners/agent-conversation-presentation.js";
 
@@ -133,6 +133,19 @@ export class DesktopChatService {
     if (change.action === "members" || change.action === "invite") await this.#checkMembers(change.partnerIds ?? []);
     if (change.action === "rename" && !validName(change.name))
       throw new DomainError("workbench_name_invalid", "The name is invalid.");
+    if (change.scopeSummary !== undefined || change.profileAttachmentIds !== undefined) {
+      if (change.action !== "rename" || change.goalId !== undefined)
+        throw new DomainError("workbench_update_invalid", "Select a group to edit its profile.");
+      if (change.scopeSummary !== undefined) {
+        const scopeSummary = change.scopeSummary.trim() || (change.name?.trim() ?? "");
+        if (scopeSummary.length > 1_000) throw new DomainError("workbench_scope_invalid", "The group description is too long.");
+        change = { ...change, scopeSummary };
+      }
+      for (const id of change.profileAttachmentIds ?? []) {
+        if (!this.deps.attachments || !isProfileText(await this.deps.attachments.read(id)))
+          throw new DomainError("group_attachment_invalid", "Choose a UTF-8 text file.");
+      }
+    }
     if (change.action === "restore" && change.goalId !== undefined && this.deps.store.isHostArchived(change.workbenchId, change.goalId)) {
       await this.deps.inbox.unarchive({ inputId: change.goalId });
     }

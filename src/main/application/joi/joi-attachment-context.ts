@@ -65,6 +65,11 @@ function decodeStrictUtf8(bytes: Uint8Array): string | null {
   }
 }
 
+export function isProfileText(file: { bytes: Uint8Array; filename: string; mimeType: string }): boolean {
+  const type = file.mimeType.toLowerCase().split(";", 1)[0]?.trim() ?? "";
+  return !type.startsWith("image/") && looksTextual(file.filename, type) && decodeStrictUtf8(file.bytes) !== null;
+}
+
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 0x8000) {

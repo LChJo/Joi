@@ -17,7 +17,8 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ChatGroup } from "../shared/desktop-chat";
+import type { ChatGroup, GroupProfileChange } from "../shared/desktop-chat";
+import { GroupProfileEditor } from "./GroupProfile";
 import { starterScenes } from "../shared/starter-scenes";
 import { Badge, Blank, Face, GroupFace, JoiArt, Row, Team } from "./ChatIdentity";
 import { t } from "./i18n";
@@ -190,12 +191,12 @@ function DialogBody({ modal }: { modal: Modal }) {
     desk.setError("");
   };
   if ("group" in modal) {
-    const confirm = async (newName?: string) => {
+    const confirm = async (newName?: string, profile?: GroupProfileChange) => {
       if (busy) return;
       wait(true);
       desk.setError("");
       try {
-        await manageChatTarget(desk, modal, modal.kind, newName);
+        await manageChatTarget(desk, modal, modal.kind, newName, profile);
         if (modal.kind === "delete") modal.onDeleted?.();
         if (mounted.current) close();
       } catch (error) {
@@ -221,6 +222,7 @@ function DialogBody({ modal }: { modal: Modal }) {
         </>
       );
     }
+    if (!modal.task) return <GroupProfileEditor group={modal.group} busy={busy} onCancel={close} onSave={confirm} />;
     return (
       <form
         id="edit-title"
@@ -470,7 +472,7 @@ export function ChatDialog({ modal }: { modal: Modal }) {
   const title =
     "group" in modal
       ? modal.kind === "rename"
-        ? t("desk.edit")
+        ? t(modal.task ? "desk.edit" : "desk.editGroup")
         : t("desk.deleteTitle", { name: modal.task?.title ?? modal.group.name })
       : modal.kind === "preview"
         ? modal.task.title

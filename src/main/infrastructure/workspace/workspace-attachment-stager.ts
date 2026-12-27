@@ -31,11 +31,14 @@ export class WorkAttachmentStager implements WorkAttachmentStagerPort {
 
   async stage(input: { inputId: string; workspacePath: string; workId?: string }): Promise<StagedAttachment[]> {
     const rows = this.dependencies.database.transaction((connection) => connection.prepare(`
-      SELECT a.attachment_id, a.filename
-        FROM joi_task_attachments ia
-        JOIN joi_attachments a ON a.attachment_id = ia.attachment_id
-       WHERE ia.input_id = ?
-       ORDER BY a.created_at, a.attachment_id`).all(input.inputId)) as Record<string, unknown>[];
+      SELECT a.attachment_id, a.filename FROM joi_attachments a
+       WHERE a.attachment_id IN (
+         SELECT attachment_id FROM joi_task_attachments WHERE input_id = ?
+         UNION ALL
+         SELECT g.attachment_id FROM joi_inbox_messages i
+         JOIN desktop_group_attachments g USING(workbench_id) WHERE i.input_id = ?
+       )
+       ORDER BY a.created_at, a.attachment_id`).all(input.inputId, input.inputId)) as Record<string, unknown>[];
     if (rows.length === 0) return [];
     if (input.workId !== undefined && !/^[a-z0-9_-]+$/iu.test(input.workId)) throw new DomainError("work_attachment_staging_path_invalid", "Invalid task input directory identifier.");
     const inputRoot = input.workId === undefined ? input.workspacePath : path.join(this.dependencies.taskDirectory ?? path.join(os.tmpdir(), "joi-task-inputs"), input.workId);
