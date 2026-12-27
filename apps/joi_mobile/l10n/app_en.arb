@@ -3587,9 +3587,39 @@
     "description": "desk.contextHint",
     "placeholders": {}
   },
-  "deskWorkspaceHint": "Files, changes, Git and browser",
+  "deskWorkspaceHint": "Files, requirements, changes, Git and browser",
   "@deskWorkspaceHint": {
     "description": "desk.workspaceHint",
+    "placeholders": {}
+  },
+  "deskRequirements": "Requirements",
+  "@deskRequirements": {
+    "description": "desk.requirements",
+    "placeholders": {}
+  },
+  "deskOverallTask": "Overall task",
+  "@deskOverallTask": {
+    "description": "desk.overallTask",
+    "placeholders": {}
+  },
+  "deskNoTaskRequirements": "Select a group task to see its requirements.",
+  "@deskNoTaskRequirements": {
+    "description": "desk.noTaskRequirements",
+    "placeholders": {}
+  },
+  "deskNoRequirementChanges": "No requirement changes yet",
+  "@deskNoRequirementChanges": {
+    "description": "desk.noRequirementChanges",
+    "placeholders": {}
+  },
+  "deskTemporaryRequirements": "One-time requirements",
+  "@deskTemporaryRequirements": {
+    "description": "desk.temporaryRequirements",
+    "placeholders": {}
+  },
+  "deskMakeTemporary": "Make one-time",
+  "@deskMakeTemporary": {
+    "description": "desk.makeTemporary",
     "placeholders": {}
   },
   "deskProject": "Project",

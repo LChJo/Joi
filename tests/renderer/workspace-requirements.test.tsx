@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ConsoleApp } from "../../src/renderer/Console";
+import type { GoalReplyHistoryEntry, JoiGoalDetailDto } from "../../src/shared/joi";
+import { fixture, goal, group } from "./desktop-fixture";
+
+function setup() {
+  const { api, goals, data, feed, chatTask } = fixture();
+  const files = vi.spyOn(api, "conversationFiles").mockResolvedValue({ items: [] });
+  const git = vi.spyOn(api, "conversationGit");
+  const detail = vi.spyOn(api, "joiGoalDetail");
+  const move = vi.spyOn(api, "moveReplyToExecution");
+  const open = async () => {
+    render(<ConsoleApp api={api} />);
+    fireEvent.click(await screen.findByRole("button", { name: group.name }));
+    if (goals.length) fireEvent.click(await screen.findByRole("tab", { name: /采访提纲/u }));
+    fireEvent.click(screen.getByRole("button", { name: "工作区" }));
+    await waitFor(() => expect(files).toHaveBeenCalledWith(group.workbenchId, ""));
+    return within(screen.getByRole("complementary", { name: "详情" }));
+  };
+  return { detail, move, git, open, goals, data, feed, chatTask };
+}
+
+it("J07 ASK-09 opens requirements between files and changes and moves only the selected numbered entry", async () => {
+  const { open, detail, move, git, feed } = setup();
+  const history: GoalReplyHistoryEntry[] = [
+    { sequence: 1, kind: "ADDITION", text: "保留采访录音", placement: "REQUIREMENT" },
+    { sequence: 2, kind: "ADDITION", text: "先发一份草稿", placement: "EXECUTION" },
+    { sequence: 31, kind: "REVISION", text: "改为采访三位作者", placement: "REQUIREMENT" },
+    { sequence: 32, kind: "LESSON", text: "核对作者姓名", placement: "REQUIREMENT" },
+  ];
+  detail.mockImplementation(goalId => Promise.resolve({
+    goalId, fullTitle: "Original a\n\n补充1：保留采访录音\n修订31：改为采访三位作者", replyHistory: structuredClone(history),
+  }));
+  move.mockRejectedValueOnce(Error("unavailable")).mockImplementation((_id, sequence) => {
+    const entry = history.find(item => item.sequence === sequence);
+    if (entry) entry.placement = "EXECUTION";
+    return Promise.resolve({ placement: "EXECUTION" as const });
+  });
+  const drawer = await open();
+  const nav = within(drawer.getByRole("navigation", { name: "工作区" }));
+  expect(nav.getAllByRole("button").slice(0, 5).map(button => button.textContent)).toEqual(["文件", "需求", "变更", "Git", "浏览器"]);
+  expect(nav.getByRole("button", { name: "文件" })).toHaveAttribute("aria-current", "page");
+  expect(detail).not.toHaveBeenCalled();
+  const tab = nav.getByRole("button", { name: "需求" });
+  fireEvent.click(tab);
+  expect(tab).toHaveAttribute("aria-current", "page");
+  expect(await drawer.findByText("Original a")).toBeVisible();
+  expect(drawer.getByRole("heading", { name: "总任务" })).toBeVisible();
+  const changes = within(await drawer.findByRole("list", { name: "需求变更" }));
+  expect(detail).toHaveBeenCalledWith("a", { view: "summary" });
+  const temporary = within(drawer.getByRole("list", { name: "临时需求" }));
+  expect(temporary.getByText("先发一份草稿")).toBeVisible();
+  expect(temporary.queryByRole("button")).toBeNull();
+  expect(changes.getByText(/修订\s*31/u)).toBeVisible();
+  expect(changes.getByText(/教训\s*32/u)).toBeVisible();
+  expect(drawer.getAllByText(/保留采访录音/u)).toHaveLength(1);
+  const addition = changes.getByText("保留采访录音").closest("li");
+  if (!addition) throw Error("Missing addition");
+  expect(addition).toHaveTextContent(/补充\s*1/u);
+  const convert = within(addition).getByRole("button", { name: "转为临时需求" });
+  fireEvent.click(convert);
+  expect(await drawer.findByRole("alert")).toHaveTextContent("未能移动这条记录");
+  expect(move).toHaveBeenCalledWith("a", 1);
+  expect(convert).toBeEnabled();
+  feed.mockClear();
+  fireEvent.click(convert);
+  expect(await temporary.findByText("保留采访录音")).toBeVisible();
+  expect(changes.queryByText("保留采访录音")).toBeNull();
+  expect(changes.getByText("改为采访三位作者")).toBeVisible();
+  expect(drawer.queryByRole("alert")).toBeNull();
+  expect(move).toHaveBeenCalledTimes(2);
+  expect(feed).toHaveBeenCalled();
+  expect(git).not.toHaveBeenCalled();
+});
+
+it("J07 ASK-09 shows the latest 30 temporary entries without limiting requirement changes", async () => {
+  const { open, detail, move } = setup();
+  const replyHistory = Array.from({ length: 62 }, (_, index): GoalReplyHistoryEntry => ({
+    sequence: index + 1,
+    kind: "ADDITION",
+    text: "条目 " + String(index + 1),
+    placement: index < 30 ? "EXECUTION" : "REQUIREMENT",
+  }));
+  detail.mockResolvedValue({ goalId: "a", fullTitle: "Original a", replyHistory });
+  move.mockResolvedValue({ placement: "EXECUTION" });
+  const drawer = await open();
+  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  const temporary = within(await drawer.findByRole("list", { name: "临时需求" }));
+  const changes = within(drawer.getByRole("list", { name: "需求变更" }));
+  expect(temporary.getAllByRole("listitem")).toHaveLength(30);
+  expect(temporary.getByText("条目 1")).toBeVisible();
+  expect(changes.getAllByRole("listitem")).toHaveLength(32);
+  const next = changes.getByText("条目 31").closest("li");
+  if (!next) throw Error("Missing requirement");
+  fireEvent.click(within(next).getByRole("button", { name: "转为临时需求" }));
+  expect(await temporary.findByText("条目 31")).toBeVisible();
+  const visible = temporary.getAllByRole("listitem");
+  expect(visible).toHaveLength(30);
+  expect(visible[0]).toHaveTextContent("补充 2");
+  expect(visible.at(-1)).toHaveTextContent("补充 31");
+  expect(temporary.queryByText("条目 1")).toBeNull();
+  expect(changes.getAllByRole("listitem")).toHaveLength(31);
+  expect(move).toHaveBeenCalledWith("a", 31);
+});
+
+it("J07 caps a read-only temporary history at the latest 30 entries as well", async () => {
+  const { open, goals } = setup();
+  goals[0] = {
+    ...goal("a", "采访提纲"),
+    executionHistory: Array.from({ length: 31 }, (_, index) => String(index + 1) + " · 本轮草稿"),
+  };
+  const drawer = await open();
+  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  const temporary = within(await drawer.findByRole("list", { name: "临时需求" }));
+  expect(temporary.getAllByRole("listitem")).toHaveLength(30);
+  expect(temporary.queryByText("1 · 本轮草稿")).toBeNull();
+  expect(temporary.getByText("31 · 本轮草稿")).toBeVisible();
+});
+
+it("J07 ASK-09 retries the selected task's summary, keeps legacy text read-only and ignores a late response after switching tasks", async () => {
+  const { open, detail, move, goals, git } = setup();
+  goals[0] = { ...goal("a", "采访提纲"), requirementHistory: ["补充8：保留初版"], executionHistory: ["4 · 本次导出草稿"] };
+  const late = Promise.withResolvers<JoiGoalDetailDto>();
+  detail.mockRejectedValueOnce(Error("offline")).mockReturnValueOnce(late.promise);
+  const drawer = await open();
+  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  expect(await drawer.findByRole("alert")).toBeVisible();
+  expect(drawer.getByText("补充8：保留初版")).toBeVisible();
+  expect(drawer.getByText("4 · 本次导出草稿")).toBeVisible();
+  expect(drawer.queryByRole("button", { name: "转为临时需求" })).toBeNull();
+  fireEvent.click(drawer.getByRole("button", { name: "重试" }));
+  await waitFor(() => expect(detail).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole("tab", { name: /订阅页文案/u }));
+  fireEvent.click(screen.getByRole("button", { name: "工作区" }));
+  const next = within(screen.getByRole("complementary", { name: "详情" }));
+  fireEvent.click(next.getByRole("button", { name: "需求" }));
+  expect(await next.findByText("暂无需求变更")).toBeVisible();
+  await act(async () => {
+    late.resolve({ goalId: "a", fullTitle: "Original a", replyHistory: [
+      { sequence: 8, kind: "ADDITION", placement: "REQUIREMENT", text: "保留初版" },
+    ] });
+    await late.promise;
+  });
+  expect(next.getByText("Original b")).toBeVisible();
+  expect(next.queryByText(/保留初版/u)).toBeNull();
+  expect(next.queryByText(/本次导出草稿/u)).toBeNull();
+  expect(detail).toHaveBeenLastCalledWith("b", { view: "summary" });
+  expect(move).not.toHaveBeenCalled();
+  expect(git).not.toHaveBeenCalled();
+});
+
+it("ASK-09 retains the complete request and a confirmed one-time change across a stale refresh", async () => {
+  const { open, detail, move, git, chatTask } = setup();
+  const original = "按以下材料准备提纲。\n" + "甲乙丙丁".repeat(140) + "\n最后列出采访时间。";
+  chatTask.mockImplementation(goalId => Promise.resolve({ goalId, original, files: [], assignments: [], answers: [] }));
+  detail.mockResolvedValue({
+    goalId: "a", fullTitle: original + "\n\n补充9：这次先发初稿",
+    replyHistory: [{ placement: "REQUIREMENT", kind: "ADDITION", sequence: 9, text: "这次先发初稿" }],
+  });
+  move.mockResolvedValue({ placement: "EXECUTION" });
+  const drawer = await open();
+  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  fireEvent.click(await drawer.findByRole("button", { name: "转为临时需求" }));
+  await waitFor(() => expect(move).toHaveBeenCalledWith("a", 9));
+  detail.mockClear();
+  fireEvent.click(drawer.getByRole("button", { name: "刷新" }));
+  await waitFor(() => expect(detail).toHaveBeenCalledWith("a", { view: "summary" }));
+  expect(drawer.getByText(/最后列出采访时间/u).textContent).toBe(original);
+  expect(drawer.queryByRole("button", { name: "转为临时需求" })).toBeNull();
+  expect(drawer.getByText("暂无需求变更")).toBeVisible();
+  expect(drawer.getByRole("list", { name: "临时需求" })).toHaveTextContent("这次先发初稿");
+  expect(move).toHaveBeenCalledTimes(1);
+  expect(git).not.toHaveBeenCalled();
+});
+
+it("J07 keeps the group requirements tab usable before the first task without fetching an unrelated goal", async () => {
+  const { open, goals, data, detail } = setup();
+  goals.length = data.goals.length = 0;
+  const drawer = await open();
+  fireEvent.click(drawer.getByRole("button", { name: "需求" }));
+  expect(drawer.getByText("还没有任务")).toBeVisible();
+  expect(detail).not.toHaveBeenCalled();
+  fireEvent.click(drawer.getByRole("button", { name: "文件" }));
+  expect(await drawer.findByText("群里的文件")).toBeVisible();
+});

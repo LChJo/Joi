@@ -683,6 +683,12 @@ export interface MessageParameters {
   "desk.sendToMember": { "name": string };
   "desk.contextHint": undefined;
   "desk.workspaceHint": undefined;
+  "desk.requirements": undefined;
+  "desk.overallTask": undefined;
+  "desk.noTaskRequirements": undefined;
+  "desk.noRequirementChanges": undefined;
+  "desk.temporaryRequirements": undefined;
+  "desk.makeTemporary": undefined;
   "desk.project": undefined;
   "desk.responsibility": undefined;
   "desk.persona": undefined;
@@ -3683,7 +3689,13 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.archiveGroup": "Joi suggests archiving a group",
     "desk.sendToMember": "Send to {name}",
     "desk.contextHint": "Project, scope and outcomes",
-    "desk.workspaceHint": "Files, changes, Git and browser",
+    "desk.workspaceHint": "Files, requirements, changes, Git and browser",
+    "desk.requirements": "Requirements",
+    "desk.overallTask": "Overall task",
+    "desk.noTaskRequirements": "Select a group task to see its requirements.",
+    "desk.noRequirementChanges": "No requirement changes yet",
+    "desk.temporaryRequirements": "One-time requirements",
+    "desk.makeTemporary": "Make one-time",
     "desk.project": "Project",
     "desk.responsibility": "Scope",
     "desk.persona": "Group instructions",
@@ -6682,7 +6694,13 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "desk.archiveGroup": "Joi 建议归档群聊",
     "desk.sendToMember": "发送给{name}",
     "desk.contextHint": "项目、工作范围、结果",
-    "desk.workspaceHint": "文件、变更、Git、浏览器",
+    "desk.workspaceHint": "文件、需求、变更、Git、浏览器",
+    "desk.requirements": "需求",
+    "desk.overallTask": "总任务",
+    "desk.noTaskRequirements": "选择一项群聊任务后，即可查看需求。",
+    "desk.noRequirementChanges": "暂无需求变更",
+    "desk.temporaryRequirements": "临时需求",
+    "desk.makeTemporary": "转为临时需求",
     "desk.project": "项目",
     "desk.responsibility": "工作范围",
     "desk.persona": "群协作说明",
@@ -10174,8 +10192,20 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "Joi 建议归档群聊": "desk.archiveGroup",
   "Project, scope and outcomes": "desk.contextHint",
   "项目、工作范围、结果": "desk.contextHint",
-  "Files, changes, Git and browser": "desk.workspaceHint",
-  "文件、变更、Git、浏览器": "desk.workspaceHint",
+  "Files, requirements, changes, Git and browser": "desk.workspaceHint",
+  "文件、需求、变更、Git、浏览器": "desk.workspaceHint",
+  "Requirements": "desk.requirements",
+  "需求": "desk.requirements",
+  "Overall task": "desk.overallTask",
+  "总任务": "desk.overallTask",
+  "Select a group task to see its requirements.": "desk.noTaskRequirements",
+  "选择一项群聊任务后，即可查看需求。": "desk.noTaskRequirements",
+  "No requirement changes yet": "desk.noRequirementChanges",
+  "暂无需求变更": "desk.noRequirementChanges",
+  "One-time requirements": "desk.temporaryRequirements",
+  "临时需求": "desk.temporaryRequirements",
+  "Make one-time": "desk.makeTemporary",
+  "转为临时需求": "desk.makeTemporary",
   "Project": "desk.project",
   "项目": "desk.project",
   "Scope": "desk.responsibility",
