@@ -2,7 +2,9 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { JoiGoalLifecycleDto, JoiTurnProgressSnapshotDto } from "../../src/shared/joi";
 import { ConsoleApp } from "../../src/renderer/Console";
-import { fixture, goal, now } from "./desktop-fixture";
+import { TaskWait } from "../../src/renderer/TaskWait";
+import { taskActivity } from "../../src/renderer/joi-activity";
+import { fixture, goal, group, now } from "./desktop-fixture";
 
 const activity = () => document.querySelector("#stream .joi-activity");
 
@@ -10,6 +12,54 @@ const idle: JoiGoalLifecycleDto = {
   version: 1, policyClass: "EXPLORING", detailedState: "RECONCILING", executionState: "SCHEDULED",
   observedAt: now, enteredAt: now, nextCheckAt: "2026-12-04T12:03:00.000Z", noProgressCount: 0, noProgressLimit: 3,
 };
+
+it.each([
+  ["INSPECTING_PARTNERS", "WAITING_PARTNERS", "等待检查伙伴进展"],
+  ["REVIEWING", "ORGANIZING", "等待核对结果"],
+  ["RECOVERING", "RECOVERING", "等待恢复执行"],
+  ["RECONCILING", "EXPLORING", "等待核查任务状态"],
+  ["RUNNING", "WAITING_PARTNERS", "等待伙伴开始工作"],
+  ["RUNNING", "RECOVERING", "等待恢复执行"],
+  ["ARRANGED", "DISPATCHING", "等待调度"],
+] as const)("J19 explains queued %s work under %s without a scheduled time", (detailedState, policyClass, label) => {
+  const lifecycle = { ...idle, executionState: "QUEUED" as const, detailedState, policyClass };
+  const { container } = render(<TaskWait goal={{ ...goal("a", "采访提纲"), lifecycle }} />);
+  expect(container).toHaveTextContent(label);
+  expect(container.querySelector("time")).toBeNull();
+});
+
+it("J19 includes the date for a later inspection and suppresses elapsed deadlines and duplicate workspace waits", () => {
+  const base = goal("a", "采访提纲");
+  const nextCheckAt = "2026-12-06T12:03:00.000Z";
+  const lifecycle = { ...idle, detailedState: "RUNNING", nextCheckAt };
+  const { container, rerender } = render(<TaskWait goal={{ ...base, lifecycle }} />);
+  expect(container).toHaveTextContent("等待下一次巡查");
+  expect(container.querySelector("time")).toHaveTextContent(new Date(nextCheckAt).toLocaleDateString("zh-CN", { dateStyle: "short" }));
+  rerender(<TaskWait goal={{ ...base, lifecycle: { ...lifecycle, observedAt: nextCheckAt } }} />);
+  expect(container.querySelector("time")).toBeNull();
+  const workspaceWaits = [{ reason: "WORKSPACE_READ" as const, waitingSince: now, blockerCount: 0, blockers: [] }];
+  rerender(<TaskWait goal={base} workspaceWaits={workspaceWaits} />);
+  expect(container).toBeEmptyDOMElement();
+  rerender(<TaskWait goal={{ ...base, work: { ...base.work, waitingReasons: ["CAPACITY", "WORKSPACE_READ"] } }} workspaceWaits={workspaceWaits} />);
+  expect(container.textContent).toBe("等待执行容量");
+});
+
+it("J19 uses only live thinking stages and gives pending and extending tasks priority", () => {
+  const base = goal("a", "采访提纲");
+  const task = { key: "a", group, goal: base, title: base.title, summary: "", state: "running" as const,
+    updatedAt: now, createdAt: now, archived: false, participantIds: [], reports: [] };
+  const turn = { agentCount: 0, goalId: "a", turnId: "turn", startedAt: now, work: base.work };
+  for (const [stage, activity] of [
+    ["PLANNING", "preparing"], ["DISPATCHING", "assigning"], ["RUNNING", "processing"],
+    ["REVIEWING", "reviewing"], ["FINALIZING", "summarizing"], ["EXTENDING", "extending"],
+  ] as const) {
+    expect(taskActivity(task, undefined, { ...turn, stage, phase: "progressing" })).toBe(activity);
+  }
+  const review = { ...turn, stage: "REVIEWING" as const, phase: "queued" as const };
+  expect(taskActivity(task, undefined, review)).toBe("queued");
+  expect(taskActivity(task, undefined, { ...review, phase: "settled" })).toBeUndefined();
+  expect(taskActivity({ ...task, goal: { ...base, status: "EXTENDING" } }, undefined, review)).toBe("extending");
+});
 
 it("J19 distinguishes an idle check after a past report from dispatch, retry and resource waits", async () => {
   const { api, data, goals, chatTask } = fixture();
