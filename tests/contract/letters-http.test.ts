@@ -75,6 +75,7 @@ describe("J33, J35–J36 /write and letter HTTP", () => {
           return () => undefined;
         },
         mentions: vi.fn(),
+        forwarded: vi.fn(),
         deliver: vi.fn(),
       },
       fixture.clock,

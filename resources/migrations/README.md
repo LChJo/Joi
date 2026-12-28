@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 158 keeps pending Feishu forwards and their companion replies across restarts. Both message IDs resolve to one delivery. Existing delivery IDs remain unchanged. See [J38](../../design/ui-redesign/remote-write.md#feishu).
+
 Migration 157 links managed text attachments to a group in display order. Existing group descriptions remain in the workbench scope. See [J27](../../design/ui-redesign/spec.md).
 
 Migration 156 retains Feishu thread, quote and source ordering metadata for scoped follow-ups. Existing messages keep their arrival order. Older threaded messages lack a thread identifier and are excluded from inferred history. See [J38a](../../design/ui-redesign/remote-write.md).
