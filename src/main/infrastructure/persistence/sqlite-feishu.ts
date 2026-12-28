@@ -9,12 +9,14 @@ import type {
   FeishuDelivery,
   FeishuStore,
   IncomingFeishu,
+  PendingFeishu,
 } from "../../application/ports/feishu.js";
 import type { LetterStore } from "../../application/ports/letters.js";
 import type { Clock } from "../../application/ports/runtime-store.js";
 import { DomainError } from "../../domain/errors.js";
 import type { RuntimeDatabase } from "./runtime-database.js";
 import { acceptLetter } from "./sqlite-letters.js";
+import { queueForward, received } from "./sqlite-feishu-forward.js";
 import { identityProblem } from "./sqlite-mailbox-commands.js";
 
 const recipientId = (value: LetterRecipient) => (value.kind === "joi" ? "joi" : value.id);
@@ -249,56 +251,69 @@ export class SqliteFeishu implements FeishuStore {
       "deferred",
     );
   }
-  ingest(bot: BoundBot, input: IncomingFeishu) {
+  ingest(bot: BoundBot, input: IncomingFeishu, kind: "forward" | "note" | "other" = "other", needsMention = false) {
     this.database.transaction((db) => {
       const row = current(db, bot);
-      if (
-        !row ||
-        db
-          .prepare("SELECT 1 FROM feishu_deliveries WHERE app=? AND tenant=? AND origin=?")
-          .get(bot.app, input.tenant, input.origin)
-      )
-        return;
-      const target = String(row.recipient);
-      const body = input.body.trim();
-      const subject = Array.from(body.split(/\r?\n/u)[0] ?? "");
-      const notice = !body ? "empty" : identityProblem(db, target) ? "unavailable" : null;
-      const id = !notice
-        ? acceptLetter(
-            db,
-            bot.keyId,
-            JSON.stringify([bot.app, input.tenant, input.origin]),
-            {
-              recipient: target === "joi" ? { kind: "joi" } : { kind: "group", id: target },
-              subject: subject.slice(0, 36).join("") + (subject.length > 36 ? "…" : ""),
-              body,
-            },
-            this.clock.now().toISOString(),
-            "feishu",
-            bot.name,
-          ).id
-        : null;
-      db.prepare(
-        `INSERT INTO feishu_deliveries(nonce,app,tenant,origin,binding,chat,author,in_thread,letter_id,notice,
-          message_ms,thread_id,parent_id,root_id)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      ).run(
-        randomUUID(),
-        bot.app,
-        input.tenant,
-        input.origin,
-        bot.binding,
-        input.chat,
-        input.author,
-        input.inThread ? 1 : 0,
-        id,
-        notice,
-        input.messageMs ?? this.clock.now().getTime(),
-        input.threadId ?? null,
-        input.parentId ?? null,
-        input.rootId ?? null,
-      );
+      if (!row || received(db, bot.app, input.tenant, input.origin)) return;
+      if (kind !== "other" && queueForward(db, bot, input, kind === "forward", needsMention, this.clock.now().getTime())) return;
+      this.#accept(db, bot, String(row.recipient), input);
     });
+  }
+  pending(bot: BoundBot): PendingFeishu[] {
+    return this.database.transaction(db => db.prepare(`SELECT payload FROM feishu_forward_queue
+      WHERE binding=? AND payload IS NOT NULL AND due_ms<=? ORDER BY rowid`)
+      .all(bot.binding, this.clock.now().getTime()).map(row => JSON.parse(String(row.payload)) as PendingFeishu), "deferred");
+  }
+  finish(bot: BoundBot, { input, forwardId, needsMention }: PendingFeishu, body: string) {
+    this.database.transaction(db => {
+      const row = current(db, bot);
+      if (!row) return;
+      const removed = db.prepare(`DELETE FROM feishu_forward_queue
+        WHERE binding=? AND tenant=? AND origin=? AND forward_id IS ? AND payload IS NOT NULL`)
+        .run(bot.binding, input.tenant, input.origin, forwardId ?? null);
+      if (removed.changes && !needsMention) this.#accept(db, bot, String(row.recipient), { ...input, body }, forwardId);
+    });
+  }
+  #accept(db: DatabaseSync, bot: BoundBot, target: string, input: IncomingFeishu, forwardId?: string) {
+    const body = input.body.trim();
+    const subject = Array.from(body.split(/\r?\n/u)[0] ?? "");
+    const notice = !body ? "empty" : identityProblem(db, target) ? "unavailable" : null;
+    const id = !notice
+      ? acceptLetter(
+          db,
+          bot.keyId,
+          JSON.stringify([bot.app, input.tenant, input.origin]),
+          {
+            recipient: target === "joi" ? { kind: "joi" } : { kind: "group", id: target },
+            subject: subject.slice(0, 36).join("") + (subject.length > 36 ? "…" : ""),
+            body,
+          },
+          this.clock.now().toISOString(),
+          "feishu",
+          bot.name,
+        ).id
+      : null;
+    db.prepare(
+      `INSERT INTO feishu_deliveries(nonce,app,tenant,origin,binding,chat,author,in_thread,letter_id,notice,
+        message_ms,thread_id,parent_id,root_id,forward_id)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      randomUUID(),
+      bot.app,
+      input.tenant,
+      input.origin,
+      bot.binding,
+      input.chat,
+      input.author,
+      input.inThread ? 1 : 0,
+      id,
+      notice,
+      input.messageMs ?? this.clock.now().getTime(),
+      input.threadId ?? null,
+      input.parentId ?? null,
+      input.rootId ?? null,
+      forwardId !== input.origin ? forwardId ?? null : null,
+    );
   }
   click(bot: BoundBot, click: FeishuClick) {
     this.database.transaction((db) => {

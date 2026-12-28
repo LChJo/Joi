@@ -45,6 +45,26 @@ describe("J38–J40 lark-cli binding", () => {
     });
   });
 
+  it("J38 reads only the requested forward's children, including rich text and nested replies", async () => {
+    const child = (id: string, type: string, content: unknown, parent = "om_1") => ({
+      message_id: id, upper_message_id: parent, msg_type: type, body: { content: JSON.stringify(content) },
+      sender: { id: "ou_" + id },
+    });
+    run.mockResolvedValueOnce([{ name: bot.profile, appId: bot.app }])
+      .mockResolvedValueOnce({ data: { bot: { open_id: bot.openId } } })
+      .mockResolvedValueOnce({ data: { items: [
+        { msg_type: "merge_forward", message_id: "om_1" },
+        { ...child("a", "text", { text: "@_user_1 版本？" }), mentions: [{ key: "@_user_1", name: "小明" }] },
+        child("b", "merge_forward", {}),
+        child("c", "post", { title: "版本信息", content: [[{ tag: "text", text: "2.0.19" }, { tag: "img", image_key: "secret" }]] }, "b"),
+        { ...child("d", "text", { text: "deleted" }), deleted: true },
+        child("e", "text", { text: "unrelated" }, "other"),
+      ] } });
+    const body = await transport.forwarded(bot, "om_1", new AbortController().signal);
+    expect(run.mock.calls.at(-1)?.[0]).toEqual(["--profile", bot.profile, "api", "GET", "/open-apis/im/v1/messages/om_1", "--as", "bot"]);
+    expect(body).toMatch(/@小明 版本？.*版本信息.*2\.0\.19.*图片/su);
+    expect(body).not.toMatch(/secret|deleted|unrelated|ou_|Merged forward/u);
+  });
   it("J37 exposes only the two official verification URLs and pins subsequent commands to a fresh bot", async () => {
     const notify = vi.fn<(state: unknown) => void>();
     let profile = "";

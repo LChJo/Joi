@@ -12,6 +12,7 @@ describe("J37–J40 Feishu deliveries", () => {
   const events = new Map<string, BotConnection>();
   const deliver = vi.fn<FeishuTransport["deliver"]>();
   const hydrate = vi.fn<FeishuTransport["mentions"]>();
+  const forwarded = vi.fn<FeishuTransport["forwarded"]>();
   const inspect = vi.fn<FeishuTransport["inspect"]>();
   const authorize = vi.fn<FeishuTransport["authorize"]>();
   const release = vi.fn();
@@ -22,6 +23,7 @@ describe("J37–J40 Feishu deliveries", () => {
     inspect,
     deliver,
     mentions: hydrate,
+    forwarded,
     connect: (source, channel) => {
       events.set(source.profile, channel);
       channel.status("ready");
@@ -67,6 +69,7 @@ describe("J37–J40 Feishu deliveries", () => {
       );
     deliver.mockReset().mockResolvedValue("om_card");
     hydrate.mockReset().mockResolvedValue([]);
+    forwarded.mockReset().mockResolvedValue("发言人 1：版本是多少？\n发言人 2：2.0.19");
     fixture = await createRuntimeFixture();
     const { database, clock } = fixture;
     letters = new SqliteLetters(database, clock, { isAvailable: () => false, encrypt: vi.fn(), decrypt: vi.fn() });
@@ -507,6 +510,120 @@ describe("J37–J40 Feishu deliveries", () => {
     hydrate.mockResolvedValueOnce([{ id: "ou_writer", name: "writer bot", key: "@_user_1" }]);
     await receive({ ...group, message_id: "om_next" });
     expect(letters.recent(a)).toHaveLength(2);
+  });
+  const bundle = { ...dm, message_type: "merge_forward", content: "[Merged forward]", create_time: "1800000000000" };
+  const note = { ...dm, message_id: "om_note", content: "分析恢复方案", create_time: "1800000000100" };
+  it.each([false, true])("J38 pairs a forwarded topic and its quoted instruction once, reversed=%s", async reverse => {
+    const quote = { ...note, reply_to: bundle.message_id, root_id: bundle.message_id, thread_id: "omt_new" };
+    await receive(reverse ? quote : bundle);
+    expect(letters.recent(a)).toHaveLength(0);
+    service.stop();
+    service = new FeishuService(bots, transport, fixture.clock);
+    await service.tick();
+    await receive(reverse ? bundle : quote);
+    await receive(bundle);
+    await receive(quote);
+    fixture.clock.advance(10000);
+    await service.tick();
+    expect(letters.recent(a)).toHaveLength(1);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver.mock.calls[0]?.[0]).toMatchObject({ origin: note.message_id, inThread: true });
+    expect(forwarded).toHaveBeenCalledTimes(1);
+    const requests = checkConversation();
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.body).toMatch(/^分析恢复方案.*版本是多少？.*2\.0\.19/su);
+    expect(requests[0]?.body).not.toContain("[Merged forward]");
+    await receive({ ...dm, message_id: "om_follow", reply_to: bundle.message_id, thread_id: "omt_new", create_time: "1800000010100" });
+    expect(checkConversation().find(r => r.body === dm.content)?.conversation?.[0]).toMatchObject({
+      input: requests[0]?.body, relation: "parent",
+    });
+  });
+  it("J38 only attaches one immediate unquoted note from the same sender and conversation", async () => {
+    await receive(bundle);
+    for (const [i, extra] of [
+      { sender_id: "ou_other" }, { chat_id: "oc_other" }, { tenant_key: "elsewhere" },
+      { thread_id: "omt_other" }, { reply_to: "om_unrelated" },
+    ].entries()) await receive({ ...note, message_id: "om_" + String(i), content: "other", ...extra });
+    await receive(note);
+    await receive({ ...note, message_id: "om_next", content: "another" });
+    fixture.clock.advance(10000);
+    await service.tick();
+    const requests = checkConversation();
+    expect(requests.filter(r => r.body === "other")).toHaveLength(5);
+    expect(requests.filter(r => r.body === "another")).toHaveLength(1);
+    expect(requests.filter(r => r.body.includes("2.0.19")).map(r => r.body)).toEqual([expect.stringContaining(note.content)]);
+    expect(requests).toHaveLength(7);
+  });
+  it("J38 resolves a standalone forward, leaves a late instruction separate and keeps text on lookup failure", async () => {
+    await receive(bundle);
+    await receive({ ...note, create_time: "1800000010000" });
+    fixture.clock.advance(10000);
+    await service.tick();
+    expect(letters.recent(a)).toHaveLength(2);
+    forwarded.mockRejectedValueOnce(Error("unavailable"));
+    await receive({ ...bundle, message_id: "om_missing" });
+    await receive({ ...note, message_id: "om_last", content: "check", parent_id: "om_missing" });
+    const bodies = checkConversation().map(r => r.body);
+    expect(bodies).toContain(note.content);
+    expect(bodies).toContainEqual(expect.stringContaining("2.0.19"));
+    expect(bodies).toContainEqual(expect.stringMatching(/^check.*未能读取/su));
+    expect(bodies.join("")).not.toContain("[Merged forward]");
+  });
+  it("J38 uses the same Feishu timestamp second for adjacency and requires a direct reference across a boundary", async () => {
+    await receive({ ...bundle, create_time: "1800000000999" });
+    await receive({ ...note, create_time: "1800000001000" });
+    await receive({ ...note, message_id: "om_missing_time", create_time: undefined, content: "No timestamp" });
+    await receive({ ...note, message_id: "om_attached", reply_to: bundle.message_id, create_time: "1800000001001", content: "Attached" });
+    fixture.clock.advance(10000);
+    await service.tick();
+    const bodies = checkConversation().map(r => r.body);
+    expect(bodies).toContain(note.content);
+    expect(bodies).toContain("No timestamp");
+    expect(bodies.filter(body => body.includes("2.0.19"))).toEqual([expect.stringMatching(/^Attached/u)]);
+  });
+  it("J38 requires a real bot mention before reading a group forward", async () => {
+    const group = { ...bundle, chat_type: "group" };
+    await receive(group);
+    await receive({ ...note, chat_type: "group", reply_to: group.message_id });
+    fixture.clock.advance(10000);
+    await service.tick();
+    expect(forwarded).not.toHaveBeenCalled();
+    expect(letters.recent(a)).toHaveLength(0);
+    await receive({ ...group, message_id: "om_group" });
+    await receive({
+      ...note, chat_type: "group", reply_to: "om_group", content: "@_user_1 总结",
+      mentions: [{ key: "@_user_1", id: "ou_writer", name: "writer bot" }],
+    });
+    expect(checkConversation().map(r => r.body)).toEqual([expect.stringMatching(/^总结.*2\.0\.19/su)]);
+    expect(forwarded).toHaveBeenCalledTimes(1);
+  });
+  it("J38 never combines a later reply even if it explicitly references the pending forward", async () => {
+    await receive(bundle);
+    await receive({ ...note, reply_to: bundle.message_id, create_time: "1800000001000" });
+    fixture.clock.advance(10000);
+    await service.tick();
+    const requests = checkConversation();
+    expect(requests).toHaveLength(2);
+    expect(requests.find(r => r.body === note.content)?.conversation?.[0]?.input).toContain("2.0.19");
+  });
+  it("J40 prevents a late forward lookup or replay from following a changed binding", async () => {
+    let finish!: (value: string) => void;
+    forwarded.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await receive(bundle);
+    await events.get("writer")?.receive({ ...note, reply_to: bundle.message_id });
+    const reading = service.tick();
+    await service.tick();
+    expect(forwarded).toHaveBeenCalledTimes(1);
+    service.command(a, { action: "unbind", id: bot });
+    service.command(a, { action: "bind", id: bot, recipient: { kind: "joi" } });
+    finish("late");
+    await reading;
+    await receive(bundle);
+    await receive(note);
+    fixture.clock.advance(10000);
+    await service.tick();
+    expect(letters.recent(a)).toHaveLength(0);
+    expect(deliver).not.toHaveBeenCalled();
   });
   function checkConversation() {
     fixture.clock.advance(33000);

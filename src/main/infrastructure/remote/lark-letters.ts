@@ -9,6 +9,7 @@ import type {
 import type { FeishuCapabilities } from "../../../shared/feishu.js";
 import { DomainError } from "../../domain/errors.js";
 import { markdownPages, textPages } from "./lark-message-pages.js";
+import { forwardedText } from "./lark-forward.js";
 import { managedProfile } from "./lark-process.js";
 
 export interface CliRunner {
@@ -410,6 +411,14 @@ export class LarkLetters implements FeishuTransport {
       for (const consumer of consumers.values()) consumer.stop();
       consumers.clear();
     };
+  }
+
+  async forwarded(bot: BoundBot, origin: string, signal: AbortSignal) {
+    const path = messagePath(origin);
+    await this.#verify(bot);
+    signal.throwIfAborted();
+    const data = result(await this.runner.run(commands(bot.profile, ["api", "GET", path]), undefined, signal));
+    return forwardedText(origin, data.items);
   }
 
   async mentions(bot: BoundBot, origin: string) {

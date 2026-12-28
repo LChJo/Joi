@@ -7,8 +7,8 @@ import { sanitizeAgentConversationText as safe } from "../../application/partner
 // Resolve references inside the original grant. A later rebind cannot redirect older correspondence.
 const candidates = `
   SELECT d.rowid AS sequence, d.message_ms, m.body, r.body AS reply,
-    CASE WHEN c.parent_id IN (d.origin, d.card_id) THEN 'parent'
-         WHEN c.root_id IN (d.origin, d.card_id) THEN 'root' END AS relation
+    CASE WHEN c.parent_id IN (d.origin, d.card_id, d.forward_id) THEN 'parent'
+         WHEN c.root_id IN (d.origin, d.card_id, d.forward_id) THEN 'root' END AS relation
   FROM feishu_deliveries c
   JOIN remote_letters current ON current.id=c.letter_id
   JOIN desktop_mail_letters request ON request.id=current.id
@@ -49,12 +49,12 @@ export function feishuConversation(db: DatabaseSync, id: string): { conversation
       ORDER BY d.message_ms DESC,d.rowid DESC LIMIT 6`);
   }
   if (references.size) {
-    // Both identifiers are indexed. Only a unique origin/card can establish a quoted turn.
+    // Only a unique source or card can establish a quoted turn.
     const lookup = db.prepare(`
-      SELECT rowid AS sequence FROM feishu_deliveries WHERE app=? AND tenant=? AND origin=?
+      SELECT rowid AS sequence FROM feishu_deliveries WHERE app=? AND tenant=? AND (origin=? OR forward_id=?)
       UNION SELECT rowid AS sequence FROM feishu_deliveries WHERE binding=? AND card_id=? LIMIT 2`);
     for (const ref of references) {
-      const matches = lookup.all(String(source.app), String(source.tenant), ref, String(source.binding), ref);
+      const matches = lookup.all(String(source.app), String(source.tenant), ref, ref, String(source.binding), ref);
       if (matches.length === 1) {
         collect(" AND d.rowid=? AND (d.in_thread=0 OR d.thread_id=c.thread_id)", Number(matches[0]?.sequence));
       }

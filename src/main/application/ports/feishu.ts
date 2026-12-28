@@ -42,6 +42,11 @@ export interface IncomingFeishu {
   messageMs?: number;
   body: string;
 }
+export interface PendingFeishu {
+  input: IncomingFeishu;
+  forwardId?: string;
+  needsMention?: boolean;
+}
 export interface FeishuClick {
   tenant: string;
   chat: string;
@@ -88,6 +93,7 @@ export interface FeishuTransport {
   inspect(profile: string): Promise<BotProfile>;
   connect(bot: BoundBot, channel: BotConnection): () => void;
   mentions(bot: BoundBot, origin: string): Promise<Mention[]>;
+  forwarded(bot: BoundBot, origin: string, signal: AbortSignal): Promise<string>;
   deliver(item: FeishuDelivery, signal: AbortSignal): Promise<string>;
 }
 export interface FeishuStore {
@@ -98,7 +104,9 @@ export interface FeishuStore {
   approve(key: string, identity: string, profiles: BotProfile[], web?: { principal: string; append: boolean }): string;
   command(key: string, command: FeishuCommand): void;
   active(): BoundBot[];
-  ingest(bot: BoundBot, input: IncomingFeishu): void;
+  ingest(bot: BoundBot, input: IncomingFeishu, kind?: "forward" | "note" | "other", needsMention?: boolean): void;
+  pending(bot: BoundBot): PendingFeishu[];
+  finish(bot: BoundBot, item: PendingFeishu, body: string): void;
   click(bot: BoundBot, action: FeishuClick): void;
   due(bot: BoundBot, textOnly: boolean): FeishuDelivery[];
   start(item: FeishuDelivery): boolean;
