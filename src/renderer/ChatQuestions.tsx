@@ -7,7 +7,8 @@ import { needsWorkbenchChoice } from "../shared/workbench-choice";
 import { createForChoice, questionKey, routeAnswer } from "./useChatSend";
 import type { ChatMessage } from "../shared/desktop-chat";
 import type { AnswerUserQuestionInput, UserQuestionDto, UserQuestionOption } from "../shared/user-questions";
-import type { JoiGoalCardDto } from "../shared/joi";
+import type { GoalReplyHistoryEntry, JoiGoalCardDto } from "../shared/joi";
+import { ReplyRequirements } from "./TaskRequirements";
 import { Badge, Face, JoiArt } from "./ChatIdentity";
 import { visibleMessageText, type DeskTask } from "./desktop-tasks";
 import { TaskWait } from "./TaskWait";
@@ -85,16 +86,22 @@ export function JoiActivity({ activity, goalId, task }: { activity: Activity; go
   );
 }
 
-export function Mine({ children, note, at }: { at: string; children: ReactNode; note?: string }) {
+export function Mine({ children, note, at, requirements }: {
+  at: string;
+  children: ReactNode;
+  note?: string;
+  requirements?: GoalReplyHistoryEntry[] | undefined;
+}) {
   const content = typeof children === "string" ? visibleMessageText(children) : children;
   if (!content) return null;
   return (
-    <div className="mine">
+    <div className={requirements?.length ? "mine with-requirements" : "mine"}>
       <div className="bubble">
         {note && <small>{note}</small>}
         {content}
         <CardTime at={at} />
       </div>
+      <ReplyRequirements entries={requirements} />
     </div>
   );
 }

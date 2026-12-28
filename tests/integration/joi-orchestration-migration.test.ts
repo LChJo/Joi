@@ -36,6 +36,35 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("J05 keeps pending chat replies through upgrade and consumption without fabricating lost text", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-chat-replies-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const old = path.join(root, "previous");
+    try {
+      await copyMigrationsThrough(old, 158);
+      const previous = await openRuntimeDatabase({ databasePath, migrationsDirectory: old });
+      try {
+        previous.transaction(db => db.exec(`
+          INSERT INTO joi_inbox_messages(input_id,idempotency_key,body,status,created_at,updated_at)
+            VALUES ('g','g','original','CONSUMED','now','now');
+          INSERT INTO joi_goal_requirement_sources(goal_input_id,source_revision,kind,body,body_chars,source_key) VALUES
+            ('g',2,'USER','gone',4,NULL),('g',3,'USER','next',4,NULL),('g',4,'USER','choice',6,'question:q');
+          INSERT INTO desktop_continuations(goal_id,source_revision,created_at) VALUES ('g',2,'first'),('g',3,'second');
+          UPDATE joi_goal_requirement_sources SET handled_once=1 WHERE source_revision=2;`));
+      } finally { previous.close(); }
+      const upgraded = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve("resources/migrations") });
+      try {
+        upgraded.transaction(db => db.exec("UPDATE joi_goal_requirement_sources SET handled_once=1 WHERE source_revision IN (3,4)"));
+      } finally { upgraded.close(); }
+      const reopened = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve("resources/migrations") });
+      try {
+        expect(new SqliteDesktopChat(reopened).task("g").continuations).toMatchObject([{ id: "2", text: "" }, { id: "3", text: "next" }]);
+        expect(reopened.transaction(db => db.prepare("SELECT source_revision FROM desktop_reply_transcripts").all())).toEqual([{ source_revision: 3 }]);
+        expect(reopened.transaction(db => db.prepare("SELECT sum(body_chars) AS n FROM joi_goal_requirement_sources").get()?.n)).toBe(0);
+      } finally { reopened.close(); }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
   it("J37 upgrades pending requests without disturbing an already linked bot", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-feishu-upgrade-"));
     const databasePath = path.join(root, "runtime.sqlite");
@@ -552,7 +581,7 @@ describe("JOI-01 non-destructive migration", () => {
             "135_work_planned_layer.sql","136_goal_reply_work.sql","137_goal_interjections.sql","138_goal_completion_receipts.sql","139_goal_obligation_governance.sql","140_joi_turn_failure_reason.sql",
             "141_full_turn_completions.sql", "142_desktop_chat.sql", "143_result_publication.sql", "144_supplement_files.sql",
             "145_desktop_titles.sql", "146_desktop_deliveries.sql", "147_group_mail.sql", "148_routine_first_goal.sql", "149_remote_letters.sql", "150_feishu_letters.sql", "151_feishu_self_service.sql", "152_letter_key_copy.sql", "153_mail_draft_files.sql", "154_writer_sessions.sql", "155_feishu_bot_authorizations.sql", "156_feishu_conversation.sql",
-            "157_group_profile_attachments.sql", "158_feishu_forwards.sql",
+            "157_group_profile_attachments.sql", "158_feishu_forwards.sql", "159_desktop_reply_transcripts.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

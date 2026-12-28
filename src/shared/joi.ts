@@ -675,7 +675,7 @@ export interface GoalInterjectionReceiptDto {
 }
 
 export interface GoalInterjectionsPageDto {
-  items: (GoalInterjectionReceiptDto & { text: string })[];
+  items: (GoalInterjectionReceiptDto & { text: string; requirements?: GoalReplyHistoryEntry[] })[];
   nextCursor?: string;
 }
 

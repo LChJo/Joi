@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import {matchesSourceFiles,sourceFiles} from "./sqlite-chat-attachments.js";
+import { chatRequirements } from "./sqlite-goal-reply-history-read.js";
 import type { GoalSupplementOptions, InterjectionTarget, GoalInterjectionReceiptDto, GoalInterjectionsPageDto } from "../../../shared/joi.js";
 import { DomainError } from "../../domain/errors.js";
 import { sanitizeAgentConversationText } from '../../application/partners/agent-conversation-presentation.js';
@@ -14,7 +15,7 @@ export function pendingInterjections(db: DatabaseSync, goalId: string): boolean 
 const rowSql = `SELECT j.*,target.partner_id,target.work_id,target.run_id,target.received_at,s.body,l.epoch AS current_epoch,g.canceled_at,g.failed_at,g.dismissed_at,g.archived_at,l.user_paused,l.paused_reason,
   EXISTS(SELECT 1 FROM joi_goal_interjection_reviews r JOIN joi_main_turn_supervision t ON t.turn_id=r.turn_id
     WHERE r.goal_input_id=j.goal_input_id AND r.epoch=l.epoch AND r.reviewed_at IS NULL AND r.cutoff_source_revision>=j.source_revision AND t.state='RUNNING') AS reviewing
-  FROM joi_goal_interjections j JOIN joi_goal_requirement_sources s USING(goal_input_id,source_revision)
+  FROM joi_goal_interjections j JOIN desktop_reply_sources s USING(goal_input_id,source_revision)
   LEFT JOIN desktop_interjection_targets target ON target.interjection_id=j.interjection_id
   JOIN joi_inbox_messages g ON g.input_id=j.goal_input_id JOIN joi_goal_liveness l ON l.goal_input_id=j.goal_input_id`;
 
@@ -40,7 +41,9 @@ export function listGoalInterjections(db:DatabaseSync,goalId:string,page:{limit?
   const cursor=page.cursor===undefined ? Number.MAX_SAFE_INTEGER : Number(page.cursor);
   if(!Number.isSafeInteger(cursor)||cursor<1)throw new DomainError('goal_interjection_invalid','The interjection cursor is invalid.');
   const rows=db.prepare(`${rowSql} WHERE j.goal_input_id=? AND j.source_revision<? ORDER BY j.source_revision DESC LIMIT ?`).all(goalId,cursor,limit+1);
-  const items=rows.slice(0,limit).map(row=>({...receipt(db,row),text:sanitizeAgentConversationText(String(row.body))}));
+  const visible = rows.slice(0,limit);
+  const requirements = chatRequirements(db, goalId, visible.map(row => Number(row.source_revision)));
+  const items=visible.map(row=>({...receipt(db,row),text:sanitizeAgentConversationText(String(row.body)),...requirements(Number(row.source_revision))}));
   return {items,...(rows.length>limit ? {nextCursor:String(items.at(-1)?.sourceRevision)} : {})};
 }
 

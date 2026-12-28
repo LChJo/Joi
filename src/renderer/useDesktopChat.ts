@@ -6,7 +6,7 @@ import { createContext, useSyncExternalStore, useCallback, useContext, useEffect
 import type { StarterScene } from "../shared/starter-scenes";
 import type { ConversationDto } from "../shared/conversations";
 import type { ChatCommand, ChatGroup, ChatManagement, ChatMessage, ChatTaskDetail, DesktopChatDto, GroupDirectoryChoice, GroupProfileChange } from "../shared/desktop-chat";
-import type { JoiAcceptedMessageDto, JoiGoalDetailDto, GoalInterjectionsPageDto, JoiRuntimeDto } from "../shared/joi";
+import type { GoalReplyHistoryEntry, JoiAcceptedMessageDto, JoiGoalDetailDto, GoalInterjectionsPageDto, JoiRuntimeDto } from "../shared/joi";
 import { ApiError, type DigitalLifeApi } from "./api";
 import {
   activeTask,
@@ -142,6 +142,7 @@ async function readWork(api: DigitalLifeApi, goalId: string, cards: number, work
       text: answer.text,
       acceptedAt: answer.at,
       status: "PENDING",
+      ...(answer.requirements ? { requirements: answer.requirements } : {}),
       target: { partnerId: owner.partnerId, workId: owner.workId },
       question: { prompt: answer.prompt, name: owner.name ?? t("desk.agent"), delivered: answer.delivered === true },
     });
@@ -292,6 +293,25 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     });
   const taskId = current?.goal?.goalId;
   const scoped = taskId ? visited.get(taskId) ?? null : null;
+  // A confirmed move applies to both the message and drawer, even if an older snapshot arrives.
+  type ReplyMove = "saving" | "moved" | "failed";
+  const [replyMoves, setReplyMoves] = useState(() => new Map<string, ReplyMove>());
+  const moveKey = (sequence: number) => JSON.stringify([taskId, sequence]);
+  const replyState = (entry: GoalReplyHistoryEntry) =>
+    entry.placement === "EXECUTION" ? "moved" : replyMoves.get(moveKey(entry.sequence));
+  const makeTemporary = async (sequence: number) => {
+    if (!taskId) return;
+    const key = moveKey(sequence);
+    const mark = (state: ReplyMove) => setReplyMoves(previous => new Map(previous).set(key, state));
+    mark("saving");
+    try {
+      await api.moveReplyToExecution(taskId, sequence);
+      mark("moved");
+      void reload();
+    } catch {
+      mark("failed");
+    }
+  };
   const needsPolling = active.some(activeTask) || !!data?.feed.thinking.length || !data || offline;
   const status = runtime ?? data?.snapshot.runtime;
   const configured = status?.configured === true;
@@ -534,6 +554,8 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     },
     refresh,
     reload,
+    replyState,
+    makeTemporary,
     deleted,
     configured,
     readyForCreation,

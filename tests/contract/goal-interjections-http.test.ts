@@ -43,5 +43,17 @@ it('GI-01/02/10 uses authenticated, idempotent goal-scoped HTTP intake and bound
     await inbox.cancel({inputId:goal.inputId});
     expect((await send('Late note','key3')).status).toBe(409);
     expect((await (await fetch(path,{headers})).json() as GoalInterjectionsPageDto).items[0]?.status).toBe('UNREVIEWED');
+    fixture.database.transaction(db => {
+      db.prepare("UPDATE joi_goal_requirement_sources SET handled_once=1 WHERE goal_input_id=? AND source_revision=?")
+        .run(goal.inputId, first.sourceRevision);
+      db.prepare("INSERT INTO joi_goal_requirements VALUES (?,?,1,3)").run(goal.inputId, wb.workbenchId);
+      db.prepare("INSERT INTO joi_goal_requirement_changes VALUES (?,1,1,'rule',3,'ADDITION','Review both')").run(goal.inputId);
+    });
+    const page = await (await fetch(path, { headers })).json() as GoalInterjectionsPageDto;
+    expect(page.items[1]?.text).toBe("First note");
+    expect(page.items[1]?.requirements).toBeUndefined();
+    expect(page.items[0]?.requirements).toEqual([{ kind: "ADDITION", sequence: 1, placement: "REQUIREMENT", text: "Review both" }]);
+    expect((await send("First note", "key1")).status).toBe(202);
+    expect((await send("Different", "key1")).status).toBe(409);
   }finally{await listeners.close();await fixture.close();}
 });

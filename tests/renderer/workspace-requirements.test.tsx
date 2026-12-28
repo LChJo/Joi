@@ -57,6 +57,57 @@ it("J07 reads requirements without a desktop filesystem bridge", async () => {
   expect(git).not.toHaveBeenCalled();
 });
 
+it("J05 ASK-09 keeps the input between reports and moves just one extracted requirement from its bubble", async () => {
+  const { open, data, chatTask, detail, move } = setup();
+  data.reports.push(
+    { goalId: "a", resultId: "v1", status: "COMPLETED", version: 1, completedAt: "2026-12-04T13:00:00Z", summary: "首版已交付" },
+    { goalId: "a", resultId: "v2", status: "COMPLETED", version: 2, completedAt: "2026-12-04T15:00:00Z", summary: "第二版已交付" },
+  );
+  const requirements: GoalReplyHistoryEntry[] = [
+    { sequence: 7, kind: "ADDITION", placement: "REQUIREMENT", text: "附上数据来源" },
+    { sequence: 8, kind: "REVISION", placement: "REQUIREMENT", text: "讲稿改为五分钟" },
+  ];
+  chatTask.mockImplementation(goalId => Promise.resolve({
+    goalId, original: "Original " + goalId, files: [], assignments: [], answers: [],
+    continuations: [
+      { id: "9", at: "2026-12-04T13:30:00Z", text: "看看这份稿子" },
+      { id: "10", at: "2026-12-04T14:00:00Z", text: "请加来源，改成五分钟", files: ["讲稿.txt"], requirements },
+    ],
+  }));
+  detail.mockImplementation(goalId => Promise.resolve({ goalId, fullTitle: "Original " + goalId, replyHistory: requirements }));
+  move.mockRejectedValueOnce(Error("offline")).mockResolvedValue({ placement: "EXECUTION" });
+  const tools = await open();
+  const bubble = (await screen.findByText("请加来源，改成五分钟")).closest(".mine");
+  if (!(bubble instanceof HTMLElement)) throw Error("Missing continuation");
+  const message = within(bubble);
+  expect(screen.getByText("首版已交付").compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText("第二版已交付").compareDocumentPosition(bubble) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  expect(screen.getByText("看看这份稿子").closest(".mine")?.querySelector("button")).toBeNull();
+  expect(message.getByText("讲稿.txt")).toBeVisible();
+  expect(message.getByText(/补充\s*7/u)).toBeVisible();
+  expect(message.getByText(/修订\s*8/u)).toBeVisible();
+  expect(message.getByText("讲稿改为五分钟")).toBeVisible();
+  expect(detail).not.toHaveBeenCalled();
+  fireEvent.click(tools.getByRole("button", { name: "需求" }));
+  const drawer = within(screen.getByRole("complementary", { name: "详情" }));
+  await drawer.findByText("讲稿改为五分钟");
+  const revise = message.getByRole("button", { name: "转为临时需求", description: "讲稿改为五分钟" });
+  fireEvent.click(revise);
+  expect(await message.findByRole("alert")).toHaveTextContent("未能移动这条记录");
+  fireEvent.click(revise);
+  expect(await message.findByText("临时需求")).toBeVisible();
+  expect(move).toHaveBeenLastCalledWith("a", 8);
+  expect(message.getByRole("button", { name: "转为临时需求" })).toHaveAccessibleDescription("附上数据来源");
+  expect(message.queryByRole("alert")).toBeNull();
+  expect(drawer.getByRole("list", { name: "临时需求" })).toHaveTextContent("讲稿改为五分钟");
+  fireEvent.click(drawer.getByRole("button", { name: "转为临时需求" }));
+  await waitFor(() => expect(message.queryByRole("button", { name: "转为临时需求" })).toBeNull());
+  expect(move).toHaveBeenLastCalledWith("a", 7);
+  expect(message.getByText("请加来源，改成五分钟")).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: /订阅页文案/u }));
+  await waitFor(() => expect(drawer.getAllByRole("button", { name: "转为临时需求" })).toHaveLength(2));
+});
+
 it("J07 ASK-09 moves only the selected numbered entry", async () => {
   const { requirements, detail, move, git, feed } = setup();
   const history: GoalReplyHistoryEntry[] = [

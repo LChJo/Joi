@@ -1,6 +1,6 @@
 import { imageLabels } from "./message-images.js";
 import type { MailOverview, MailTask } from "./mailbox.js";
-import type { JoiAttachmentDto, WorkbenchDto, WorkbenchWorkspaceDto } from "./joi.js";
+import type { GoalReplyHistoryEntry, JoiAttachmentDto, WorkbenchDto, WorkbenchWorkspaceDto } from "./joi.js";
 import type { GoalResultSummaryDto } from "./goal-results.js";
 
 export interface ChatGroup extends WorkbenchDto {
@@ -168,7 +168,14 @@ export interface ChatTaskDetail {
   original: string;
   files: string[];
   assignments: ChatAssignment[];
-  continuations?: { id: string; text: string; at: string; partnerId?: string; files?: string[] }[];
+  continuations?: {
+    id: string;
+    text: string;
+    at: string;
+    partnerId?: string;
+    files?: string[];
+    requirements?: GoalReplyHistoryEntry[];
+  }[];
   answers: {
     id: string;
     text: string;
@@ -178,6 +185,7 @@ export interface ChatTaskDetail {
     runId?: string;
     delivered?: boolean;
     automatic?: boolean;
+    requirements?: GoalReplyHistoryEntry[];
   }[];
 }
 

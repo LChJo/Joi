@@ -1535,7 +1535,8 @@ describe("desktop prototype recheck", () => {
     const initial = await chatTask("a");
     chatTask.mockResolvedValue({
       ...initial,
-      answers: [{ id: "position", prompt: "放在哪一页？", workId: "wa", text: "第一页", delivered: true, at: now }],
+      answers: [{ id: "position", prompt: "放在哪一页？", workId: "wa", text: "第一页", delivered: true, at: now,
+        requirements: [{ sequence: 1, kind: "REVISION", text: "放在首页", placement: "EXECUTION" }] }],
     });
     listGoalInterjections.mockResolvedValue({
       items: [
@@ -1545,6 +1546,7 @@ describe("desktop prototype recheck", () => {
           sourceRevision: 2,
           text: "补充的材料",
           files: ["draft.txt"],
+          requirements: [{ sequence: 2, kind: "LESSON", text: "复核材料", placement: "REQUIREMENT" }],
           status: "PENDING",
           acceptedAt: "2026-12-04T12:02:00.000Z",
         },
@@ -1553,6 +1555,8 @@ describe("desktop prototype recheck", () => {
     render(<ConsoleApp api={api} />);
     fireEvent.click(await screen.findByRole("button", { name: "灵感周刊" }));
     await screen.findByText("放在哪一页？");
+    expect(screen.getByText("复核材料")).toBeVisible();
+    expect(screen.getByText("放在首页")).toBeVisible();
     const trigger = screen.getByRole("button", { name: "收起" });
     trigger.focus();
     fireEvent.click(trigger);
@@ -1570,6 +1574,9 @@ describe("desktop prototype recheck", () => {
     expect(log).toHaveTextContent("第一页");
     expect(log).toHaveTextContent("补充的材料");
     expect(log).toHaveTextContent("draft.txt");
+    expect(log).toHaveTextContent("教训 2");
+    expect(log).toHaveTextContent("临时需求");
+    expect(within(log).getByRole("button", { name: "转为临时需求" })).toHaveAccessibleDescription("复核材料");
     expect(log.querySelectorAll("time")).toHaveLength(2);
   });
 

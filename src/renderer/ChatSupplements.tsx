@@ -7,6 +7,7 @@ import { t } from "./i18n";
 import { useDesk, type Supplement } from "./useDesktopChat";
 import { JoiTurn, Mine } from "./ChatQuestions";
 import { CardTime } from "./CardTime";
+import { ReplyRequirements } from "./TaskRequirements";
 
 export function SentFiles({ files }: { files?: readonly string[] | undefined }) {
   return files?.map((name, index) => (
@@ -71,6 +72,7 @@ export function Discussion({ items, summary = false }: { items: Supplement[]; su
                 <SentFiles files={item.files} />
               </span>
             </div>
+            <ReplyRequirements entries={item.requirements} />
             {item.question ? (
               <small>{acknowledged(item)}</small>
             ) : (
@@ -109,7 +111,7 @@ function reading(thread: HTMLElement) {
   const selection = window.getSelection();
   return (
     document.hidden ||
-    !!thread.querySelector(".exchange :is(.bubble,.fold-now,.byline):hover,.exchange:focus-within") ||
+    !!thread.querySelector(".exchange :is(.bubble,.reply-requirements,.fold-now,.byline):hover,.exchange:focus-within") ||
     !!(
       selection &&
       !selection.isCollapsed &&
@@ -267,11 +269,11 @@ export function Exchange({ note, batch }: { note: Supplement; batch: Supplement[
               <div className="bubble">{note.question.prompt}<CardTime at={note.acceptedAt} /></div>
             </div>
           </div>
-          <Mine at={note.acceptedAt} note={t("desk.replyTo", { name: note.question.name })}>{note.text}</Mine>
+          <Mine at={note.acceptedAt} requirements={note.requirements} note={t("desk.replyTo", { name: note.question.name })}>{note.text}</Mine>
         </>
       ) : (
         <>
-          <Mine at={note.acceptedAt} note={t("desk.noteFor", { name: name ?? current?.title ?? t("desk.currentGoal") })}>
+          <Mine at={note.acceptedAt} requirements={note.requirements} note={t("desk.noteFor", { name: name ?? current?.title ?? t("desk.currentGoal") })}>
             {note.text}
             <SentFiles files={note.files} />
           </Mine>
