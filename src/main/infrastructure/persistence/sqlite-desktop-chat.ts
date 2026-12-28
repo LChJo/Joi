@@ -4,6 +4,7 @@ import { messageImagePath } from "../../../shared/message-images.js";
 import { CHAT_CARD_PAGE, conclusionPreview, reportBreakdown } from "../../../shared/desktop-chat.js";
 import { draftFiles, groupFiles, replaceGroupFiles, sourceFiles } from "./sqlite-chat-attachments.js";
 import { listUserQuestionsInTransaction } from "./sqlite-user-question-store.js";
+import { chatRequirements } from "./sqlite-goal-reply-history-read.js";
 import { existing, insertReceipt } from "./sqlite-chat-receipts.js";
 import type { DatabaseSync } from "node:sqlite";
 import type {
@@ -337,20 +338,28 @@ function detail(db: DatabaseSync, goalId: string, cards: number): ChatTaskDetail
   const rounds = db
     .prepare(
       `SELECT c.source_revision,c.created_at,c.partner_id,s.body FROM desktop_continuations c
-    JOIN joi_goal_requirement_sources s ON s.goal_input_id=c.goal_id AND s.source_revision=c.source_revision
+    JOIN desktop_reply_sources s ON s.goal_input_id=c.goal_id AND s.source_revision=c.source_revision
     WHERE c.goal_id=? ORDER BY c.source_revision DESC LIMIT ?`,
     )
     .all(goalId, cards + 1);
-  const continuations = rounds.slice(0, cards).reverse().map((row) => ({
-      id: String(row.source_revision),
-      at: String(row.created_at),
-      text: string(row.body),
-      files: sourceFiles(db, goalId, Number(row.source_revision)).map((file) => file.name),
-      ...(typeof row.partner_id === "string" ? { partnerId: row.partner_id } : {}),
-    }));
+  const page = rounds.slice(0, cards).reverse();
+  const replies = answers.slice(-cards);
+  const requirements = chatRequirements(db, goalId, page.map(row => Number(row.source_revision)),
+    replies.filter(answer => !answer.automatic).map(answer => answer.id));
+  const continuations = page.map(row => ({
+    id: String(row.source_revision),
+    at: String(row.created_at),
+    text: string(row.body),
+    files: sourceFiles(db, goalId, Number(row.source_revision)).map(file => file.name),
+    ...(typeof row.partner_id === "string" ? { partnerId: row.partner_id } : {}),
+    ...requirements(Number(row.source_revision)),
+  }));
   const hasEarlier = earlierWork || rounds.length > cards || answers.length > cards;
-  return { goalId, original: string(mail?.text ?? goal.original), ...(mail?.subject ? { mailSubject: string(mail.subject) } : {}), files, assignments: jobs, answers: answers.slice(-cards), continuations,
-    ...(hasEarlier ? { hasEarlier } : {}) };
+  return {
+    goalId, original: string(mail?.text ?? goal.original), ...(mail?.subject ? { mailSubject: string(mail.subject) } : {}),
+    files, assignments: jobs, answers: replies.map(answer => ({ ...answer, ...requirements(answer.id) })), continuations,
+    ...(hasEarlier ? { hasEarlier } : {}),
+  };
 }
 
 function removeGroup(db: DatabaseSync, workbenchId: string, now: string) {

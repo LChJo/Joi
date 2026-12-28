@@ -1,5 +1,7 @@
 # SQLite migrations
 
+Migration 159 preserves the chat text of continuations and interjections when the execution source is cleared. The transcript supports display and duplicate request checks. It does not restore discarded text or change answer retention. See [J05 and J16](../../design/ui-redesign/spec.md).
+
 Migration 158 keeps pending Feishu forwards and their companion replies across restarts. Both message IDs resolve to one delivery. Existing delivery IDs remain unchanged. See [J38](../../design/ui-redesign/remote-write.md#feishu).
 
 Migration 157 links managed text attachments to a group in display order. Existing group descriptions remain in the workbench scope. See [J27](../../design/ui-redesign/spec.md).

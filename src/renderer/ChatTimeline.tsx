@@ -620,7 +620,7 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
     }
     for (const round of scoped?.task.continuations ?? []) {
       const content = sentContent(round.text, round.files);
-      if (content) add("turn:" + round.id, round.at, <Mine at={round.at}>{content}</Mine>);
+      if (content) add("turn:" + round.id, round.at, <Mine at={round.at} requirements={round.requirements}>{content}</Mine>);
     }
     const inline = new Map<ChatAssignment, UserQuestionDto>();
     if (current.state === "wait" && (!goal.clarification || goal.clarification.reasonCode === "question_required")) {
@@ -722,7 +722,8 @@ function timeline(desk: Pick<Desk, "api" | "group" | "data" | "scoped" | "curren
               <div className="bubble">{text}<CardTime at={answer.at} /></div>
             </JoiTurn>
           ) : (
-            <Mine at={answer.at} {...(prompt ? { note: t("desk.answerTo", { prompt: imageLabels(prompt) }) } : {})}>{text}</Mine>
+            <Mine at={answer.at} requirements={answer.requirements}
+              {...(prompt ? { note: t("desk.answerTo", { prompt: imageLabels(prompt) }) } : {})}>{text}</Mine>
           )}
         </>,
       );

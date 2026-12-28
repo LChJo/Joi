@@ -1264,6 +1264,26 @@ describe("J03 J04 J16 timeline continuity", () => {
     expect(screen.getAllByText(t("desk.fileReview"))).toHaveLength(3);
   });
 
+  it("J16 pauses automatic folding while the user hovers over an extracted requirement action", async () => {
+    const { desk, controller } = await setup();
+    const note = {
+      ...accepted, interjectionId: "note", goalId: "a", sourceRevision: 2, text: "保留图表",
+      requirements: [{ sequence: 5, kind: "ADDITION" as const, placement: "REQUIREMENT" as const, text: "保留插图" }],
+    };
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+    try {
+      mount({ ...desk, panelOpen: false },
+        <section ref={desk.stream}><Exchange note={note} batch={[note]} /></section>);
+      const move = button(t("desk.makeTemporary"));
+      fireEvent.mouseOver(move);
+      await act(async () => { await vi.advanceTimersByTimeAsync(6400); });
+      expect(controller.current.folded.size).toBe(0);
+      expect(desk.foldTimes.current.get(desk.scope)?.remaining).toBe(6000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("waits during reading, folds a received reply into the right card, and respects reduced motion", async () => {
     const { desk, job, controller } = await setup();
     const note = {

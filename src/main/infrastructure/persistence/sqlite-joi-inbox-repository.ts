@@ -746,7 +746,7 @@ export class SqliteJoiInboxRepository implements JoiInboxRepository, JoiCoordina
       const current = mapRow(row);
       if (current.dismissedAt !== undefined) return null;
       if(patch.requestId){
-        const previous=connection.prepare(`SELECT s.body,c.partner_id,c.source_revision FROM desktop_continuations c JOIN joi_goal_requirement_sources s
+        const previous=connection.prepare(`SELECT s.body,c.partner_id,c.source_revision FROM desktop_continuations c JOIN desktop_reply_sources s
           ON s.goal_input_id=c.goal_id AND s.source_revision=c.source_revision WHERE c.goal_id=? AND c.request_id=?`).get(inputId,patch.requestId);
         if(previous){
           if(previous.body!==patch.text || (previous.partner_id??undefined)!==patch.partnerId || !matchesSourceFiles(connection,inputId,Number(previous.source_revision),patch.attachmentIds)) throw receiptConflict();

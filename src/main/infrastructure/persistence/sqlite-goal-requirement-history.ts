@@ -1,7 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { GoalRequirement, GoalRequirements, RequirementsUpdate } from "../../domain/work/goal-requirements.js";
 import { sanitizeAgentConversationText } from "../../application/partners/agent-conversation-presentation.js";
-import type { GoalReplyHistoryEntry } from "../../../shared/joi.js";
 import { DomainError } from "../../domain/errors.js";
 import { assertGoalReplyActionsAssigned } from "./sqlite-goal-reply-work.js";
 import { loadGoalRequirements } from "./sqlite-goal-requirements.js";
@@ -23,16 +22,6 @@ export function goalExecutionHistory(db: DatabaseSync, goalId: string, limit: nu
   return db.prepare(`SELECT c.sequence,c.summary FROM joi_goal_execution_history h JOIN joi_goal_requirement_changes c USING(goal_input_id,sequence)
     WHERE h.goal_input_id=? ORDER BY h.sequence DESC LIMIT ?`).all(goalId, limit).reverse().map(row =>
     String(row.sequence) + " · " + sanitizeAgentConversationText(String(row.summary)));
-}
-
-export function readGoalReplyHistory(db: DatabaseSync, goalId: string): GoalReplyHistoryEntry[] {
-  return db.prepare(`SELECT c.sequence,c.kind,c.summary,h.sequence IS NOT NULL AS moved FROM joi_goal_requirement_changes c
-    JOIN joi_goal_requirements g ON g.goal_input_id=c.goal_input_id AND c.source_revision<=g.processed_source_revision
-    LEFT JOIN joi_goal_execution_history h ON h.goal_input_id=c.goal_input_id AND h.sequence=c.sequence
-    WHERE c.goal_input_id=? ORDER BY c.sequence`).all(goalId).map(row => ({
-    sequence: Number(row.sequence), kind: row.kind as GoalReplyHistoryEntry["kind"], text: sanitizeAgentConversationText(String(row.summary)),
-    placement: row.moved ? "EXECUTION" : "REQUIREMENT",
-  }));
 }
 
 /** Reclassification affects only the cited version. A later correction with the same id stays effective. */

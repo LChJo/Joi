@@ -219,6 +219,28 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
       route: "GET /api/v1/desktop-chat", durationMs: expect.any(Number) as unknown,
     });
     expect((await post({ intent: "unknown", text: "x" }, "bad")).status).toBe(400);
+    database.transaction(db => {
+      const id = String(task.goalId);
+      db.prepare("INSERT INTO joi_goal_requirements VALUES (?,?,1,3)").run(id, workbenchId);
+      db.prepare(`INSERT INTO joi_goal_requirement_sources(goal_input_id,source_revision,kind,body,body_chars,source_key)
+        VALUES (?,2,'USER','Continue',8,NULL),(?,3,'USER','Readers',7,'question:audience')`).run(id, id);
+      db.prepare("INSERT INTO desktop_continuations(goal_id,source_revision,created_at) VALUES (?,2,?)").run(id, now);
+      db.prepare(`INSERT INTO user_questions(question_id,scope_kind,scope_id,owner_id,version,status,delivery,payload_json)
+        VALUES('audience','GOAL',?,?,1,'ANSWERED','DELIVERED',?)`).run(id, id, JSON.stringify({
+        actionId: "act", question: "Audience?", sourceName: "Joi",
+        answer: { text: "Readers", answeredAt: now, source: "USER", selectedOptionIds: [] },
+      }));
+      db.prepare(`INSERT INTO joi_goal_requirement_changes VALUES
+        (?,1,1,'first',2,'ADDITION','api_key=synthetic-private'),(?,2,1,'second',2,'LESSON','Count words'),
+        (?,3,1,'third',3,'REVISION','For readers'),(?,4,2,'pending',4,'ADDITION','Pending')`).run(id, id, id, id);
+      db.prepare("INSERT INTO joi_goal_execution_history(goal_input_id,sequence) VALUES (?,1)").run(id);
+    });
+    const reply = await (await fetch(url + "/desktop-chat/tasks/" + task.goalId, { headers })).json() as ChatTaskDetail;
+    expect(reply.continuations?.[0]?.requirements).toEqual([
+      { sequence: 1, kind: "ADDITION", placement: "EXECUTION", text: "api_key=[redacted]" },
+      { sequence: 2, kind: "LESSON", placement: "REQUIREMENT", text: "Count words" },
+    ]);
+    expect(reply.answers[0]?.requirements).toEqual([{ sequence: 3, kind: "REVISION", placement: "REQUIREMENT", text: "For readers" }]);
   } finally {
     await listeners.close();
     await fixture.close();

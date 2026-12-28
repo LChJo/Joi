@@ -11,6 +11,7 @@ import { withGoalRequirementsTools } from "../../src/main/infrastructure/pi/joi-
 import type { JoiReasoningSessionSnapshot } from "../../src/main/application/ports/primary-reasoning-runtime.js";
 
 import { SqliteJoiHomeFeedRepository } from "../../src/main/infrastructure/persistence/sqlite-joi-home-feed-repository.js";
+import { SqliteDesktopChat } from "../../src/main/infrastructure/persistence/sqlite-desktop-chat.js";
 
 describe("goal reply history", () => {
   it("RUN-02 recovers an invalid citation without replacing a ready contract or replaying a command", async () => {
@@ -100,7 +101,7 @@ describe("goal reply history", () => {
       await store.update({ ...scope, expectedRevision: 0, processedSourceRevision: 1, upserts: [rule("scope","审查变更",1)], retirements: [] });
       const reply = async (text: string, revision: number) => {
         fixture.database.transaction(db => db.prepare("UPDATE joi_inbox_messages SET status='CONSUMED' WHERE input_id='goal'").run());
-        await inbox.retry("goal", { text });
+        await inbox.retry("goal", { text, requestId: "reply-" + String(revision) });
         expect((await read(revision)).text).toBe(text);
         expect(await inbox.readDisplayText("goal")).not.toContain(text);
       };
@@ -117,6 +118,12 @@ describe("goal reply history", () => {
       await retried.completeInput("goal","retry-once",{ outcome:"DIRECT_ANSWER", committedByTool:true, completionSummary:"已检查" });
       expect((await read(2)).text).toBe("");
       expect((await inbox.loadInput("goal"))?.continuationPrompt).not.toContain("这次的结果");
+      const chat = new SqliteDesktopChat(fixture.database);
+      const once = "请你接着查一下这次的结果";
+      expect(chat.task("goal").continuations).toMatchObject([{ id: "2", text: once }]);
+      await retried.retry("goal", { text: once, requestId: "reply-2" });
+      await expect(retried.retry("goal", { text: "不同指令", requestId: "reply-2" })).rejects.toMatchObject({ code: "chat_request_conflict" });
+      expect((await retried.loadInput("goal"))?.pendingReplySources).toBeUndefined();
       const mixedReply = "每次提交前做单测；本次再检查结果";
       await reply(mixedReply,3);
       await inbox.createTurn({ inputId:"goal", workbenchId:wb.workbenchId, sessionId:"s", turnId:"mixed", createdAt:now });
@@ -142,6 +149,22 @@ describe("goal reply history", () => {
       expect((await feed.loadGoalDetail("goal", {view:"summary"}))?.fullTitle).toBe(display);
       expect((await feed.load(fixture.clock.now())).goals[0]).toMatchObject({title:"审查变更",requirementHistory:history});
       expect((await store.load("goal"))?.requirements.map(r => r.text)).toEqual(["审查变更","提交前运行全量测试","评论前核对编号"]);
+      const rounds = chat.task("goal").continuations;
+      expect(rounds).toMatchObject([
+        { id: "2", text: once },
+        { id: "3", text: mixedReply, requirements: [{ sequence: 1, kind: "ADDITION", placement: "REQUIREMENT", text: "提交前运行单测" }] },
+        { id: "4", requirements: [{ sequence: 2, kind: "REVISION" }] },
+        { id: "5", requirements: [{ sequence: 3, kind: "LESSON" }] },
+        { id: "6" },
+      ]);
+      expect(rounds?.[0]?.requirements).toBeUndefined();
+      expect(rounds?.[4]?.requirements).toBeUndefined();
+      await inbox.moveReplyToExecution("goal", 2);
+      expect(chat.task("goal", 3)).toMatchObject({ hasEarlier: true, continuations: [
+        { id: "4", requirements: [{ sequence: 2, placement: "EXECUTION" }] },
+        { id: "5", requirements: [{ sequence: 3, placement: "REQUIREMENT" }] },
+        { id: "6" },
+      ] });
     } finally { await fixture.close(); }
   });
 });
