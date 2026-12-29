@@ -246,8 +246,11 @@ class MobilePeer extends FakeRemoteController
     );
   }
 
-  void signal(RemoteConnectionState connection) {
-    view = sampleView.copyWith(connection: connection);
+  void signal(RemoteConnectionState connection) =>
+      updateView(sampleView.copyWith(connection: connection));
+
+  void updateView(RemoteViewState next) {
+    view = next;
     notifyListeners();
   }
 }

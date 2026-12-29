@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'connection_diagnostics_view.dart';
@@ -19,6 +20,8 @@ part 'mobile_groups.dart';
 part 'mobile_chat.dart';
 part 'mobile_stream.dart';
 part 'mobile_details.dart';
+part 'mobile_requirements.dart';
+part 'mobile_profile.dart';
 part 'mobile_readers.dart';
 part 'mobile_mail.dart';
 part 'mobile_compose.dart';

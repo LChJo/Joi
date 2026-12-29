@@ -8,6 +8,55 @@ import 'package:joi_mobile/remote_controller.dart';
 import 'mobile_fixture.dart';
 import 'widget_test.dart' show FakeRemoteController;
 
+class _HistoryPeer extends MobilePeer {
+  _HistoryPeer() {
+    mobileCapabilities.addAll({'mobile.requirements.v1', 'mobile.profile.v1'});
+    detail['assignments'] = [];
+    detail['continuations'] = [
+      {'id': '2', 'text': '', 'at': stamp},
+      {
+        'id': '3',
+        'text': '本次核对',
+        'at': stamp,
+        'files': ['输入.txt'],
+        'requirements': entries,
+      },
+    ];
+  }
+  final entries = [
+    {
+      'kind': 'ADDITION',
+      'sequence': 3,
+      'text': '核对来源',
+      'placement': 'REQUIREMENT',
+    },
+    {
+      'kind': 'REVISION',
+      'sequence': 7,
+      'text': '改成三页',
+      'placement': 'REQUIREMENT',
+    },
+    {'kind': 'LESSON', 'sequence': 8, 'text': '优先初稿', 'placement': 'EXECUTION'},
+  ];
+  bool failMove = true;
+  @override
+  Future<RowData> mobile(String operation, [RowData input = const {}]) async {
+    if (operation == 'requirements.list') {
+      calls.add({'op': operation, ...input});
+      return {'goalId': input['goalId'], 'items': entries};
+    }
+    if (operation == 'requirements.move') {
+      calls.add({'op': operation, ...input});
+      if (failMove) {
+        failMove = false;
+        throw StateError('offline');
+      }
+      return {'placement': 'EXECUTION'};
+    }
+    return super.mobile(operation, input);
+  }
+}
+
 class _RoutinePeer extends MobilePeer {
   @override
   Future<RowData> mobile(String operation, [RowData input = const {}]) async {
@@ -95,6 +144,335 @@ void main() {
     await pump(tester);
     return peer;
   }
+
+  test(
+    'M04 duplicate task labels use creation order per group, including schedule targets',
+    () async {
+      final peer = MobilePeer();
+      peer.overview['goals'] = [
+        {...sampleTask, 'goalId': 'b', 'title': '同名'},
+        {
+          ...sampleTask,
+          'goalId': 'z',
+          'title': '同名',
+          'createdAt': '2020-01-01T00:00:00Z',
+        },
+        {...sampleTask, 'goalId': 'a', 'title': '同名'},
+        {...sampleTask, 'goalId': 'other', 'workbenchId': 'r', 'title': '同名'},
+        {
+          ...sampleTask,
+          'goalId': 'auto',
+          'title': '',
+          'routine': {'name': '同名'},
+        },
+      ];
+      final w = MobileWorkspace(peer);
+      addTearDown(w.dispose);
+      await w.refresh();
+      expect(w.title('z'), '同名');
+      expect(w.title('other'), '同名');
+      expect(w.title('a'), '同名 · 2');
+      expect(w.title('auto'), '同名 · 3');
+      expect(w.title('b'), '同名 · 4');
+    },
+  );
+
+  testWidgets(
+    'M04 marks routine requests and automatic answers without inventing a user reply',
+    (tester) async {
+      final peer = MobilePeer();
+      (peer.overview['goals'] as List)[0] = {
+        ...sampleTask,
+        'routine': {'name': '例行整理'},
+      };
+      peer.detail['original'] = '例行整理：汇总本周内容';
+      peer.detail['assignments'] = [];
+      peer.detail['answers'] = [
+        {
+          'id': 'auto',
+          'text': '选第一个',
+          'prompt': '如何整理',
+          'automatic': true,
+          'at': stamp,
+        },
+        {'id': 'empty', 'text': '\u200b', 'at': stamp},
+      ];
+      await show(tester, fixture: peer);
+      await tap(tester, '群聊');
+      await tap(tester, '灵感周刊');
+      expect(find.text('汇总本周内容'), findsOneWidget);
+      expect(find.text('定时任务 · 例行整理'), findsOneWidget);
+      expect(find.text('已采用默认选项'), findsOneWidget);
+      expect(find.text('选第一个'), findsOneWidget);
+      expect(find.byKey(const ValueKey('answer:empty')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'M04 shows linked changes and keeps the selected temporary placement over stale reads',
+    (tester) async {
+      final peer = _HistoryPeer();
+      await show(tester, fixture: peer);
+      await tap(tester, '群聊');
+      await tap(tester, '灵感周刊');
+      expect(find.text('本次核对'), findsOneWidget);
+      expect(find.text('输入.txt'), findsOneWidget);
+      expect(find.byKey(const ValueKey('turn:2')), findsNothing);
+      expect(find.text('补充 3'), findsOneWidget);
+      expect(find.text('修订 7'), findsOneWidget);
+      expect(find.text('转为临时需求'), findsNWidgets(2));
+      expect(peer.calls.where((c) => c['op'] == 'requirements.list'), isEmpty);
+      await tap(tester, '转为临时需求');
+      expect(find.text('未能移动这条记录，请重试。'), findsOneWidget);
+      await tap(tester, '转为临时需求');
+      expect(peer.calls.lastWhere((c) => c['op'] == 'requirements.move'), {
+        'op': 'requirements.move',
+        'goalId': 't',
+        'sequence': 3,
+      });
+      expect(find.text('转为临时需求'), findsOneWidget);
+      expect(find.text('临时需求'), findsNWidgets(2));
+      await tester.tap(find.byTooltip('群工具'));
+      await pump(tester);
+      await tap(tester, '需求');
+      expect(find.text('总任务'), findsOneWidget);
+      Finder inPanel(String text) => find.descendant(
+        of: find.byType(BottomSheet).last,
+        matching: find.text(text),
+      );
+      expect(inPanel('核对来源'), findsOneWidget);
+      expect(inPanel('转为临时需求'), findsOneWidget);
+      expect(
+        peer.calls.lastWhere((c) => c['op'] == 'requirements.list')['goalId'],
+        't',
+      );
+      await tester.tap(inPanel('转为临时需求'));
+      await pump(tester);
+      expect(
+        peer.calls.lastWhere((c) => c['op'] == 'requirements.move')['sequence'],
+        7,
+      );
+      expect(find.text('暂无需求变更'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'M04 an open requirements panel follows desktop edits only for the displayed task',
+    (tester) async {
+      final peer = _HistoryPeer();
+      await show(tester, fixture: peer);
+      await tap(tester, '群聊');
+      await tap(tester, '灵感周刊');
+      await tester.tap(find.byTooltip('群工具'));
+      await pump(tester);
+      await tap(tester, '需求');
+      int reads() =>
+          peer.calls.where((c) => c['op'] == 'requirements.list').length;
+      expect(reads(), 1);
+      void update(String goal) {
+        peer.updateView(
+          sampleView.copyWith(
+            goals: [
+              for (final card in sampleView.goals)
+                if (card.goalId != goal)
+                  card
+                else
+                  RemoteGoalCard.fromJson({
+                    'goalId': goal,
+                    'title': card.title,
+                    'status': 'RUNNING',
+                    'requirementHistory': ['补充 9'],
+                  }),
+            ],
+          ),
+        );
+      }
+
+      update('u');
+      await pump(tester);
+      expect(reads(), 1);
+      peer.entries.add({
+        'kind': 'ADDITION',
+        'sequence': 9,
+        'text': '桌面端新增',
+        'placement': 'REQUIREMENT',
+      });
+      update('t');
+      await pump(tester);
+      expect(reads(), 2);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet).last,
+          matching: find.text('桌面端新增'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+  testWidgets(
+    'M03 edits group scope and removes only the selected managed file',
+    (tester) async {
+      final peer = _HistoryPeer();
+      peer.overview['groups'] = [
+        {
+          ...sampleGroup,
+          'scopeSummary': '编辑约定',
+          'profileAttachments': [
+            {'attachmentId': 'first', 'filename': '短稿.md', 'size': 12},
+            {'attachmentId': 'second', 'filename': '规则.txt', 'size': 23},
+          ],
+        },
+      ];
+      await show(tester, fixture: peer);
+      await tap(tester, '群聊');
+      await tap(tester, '灵感周刊');
+      await tester.tap(find.byTooltip('群工具'));
+      await pump(tester);
+      await tap(tester, '群资料');
+      expect(find.text('规则.txt'), findsOneWidget);
+      await tap(tester, '编辑群资料');
+      await tester.enterText(find.byKey(const Key('group-scope')), '新约定');
+      await tester.tap(find.byTooltip('删除 短稿.md'));
+      await pump(tester);
+      await tap(tester, '保存');
+      expect(peer.calls.lastWhere((c) => c['op'] == 'profile.save'), {
+        'op': 'profile.save',
+        'workbenchId': 'g',
+        'name': '灵感周刊',
+        'scopeSummary': '新约定',
+        'profileAttachmentIds': ['second'],
+      });
+    },
+  );
+
+  testWidgets(
+    'M03 replacing a rejected profile file keeps the draft and saves the new upload',
+    (tester) async {
+      final peer = _HistoryPeer();
+      await show(tester, fixture: peer, size: const Size(340, 700));
+      await tap(tester, '群聊');
+      await tap(tester, '灵感周刊');
+      await tester.tap(find.byTooltip('群工具'));
+      await pump(tester);
+      await tap(tester, '群资料');
+      await tap(tester, '编辑群资料');
+      await tester.enterText(find.byKey(const Key('group-scope')), '保留填写的资料');
+      const channel = MethodChannel('joi/mobile-attachments');
+      int count = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        expect(call.method, 'pick');
+        return [
+          {
+            'name': 'draft-${++count}.txt',
+            'bytes': Uint8List.fromList([65]),
+            'mime': 'text/plain',
+          },
+        ];
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
+      await tap(tester, '添加文件…');
+      peer.failure = const RemoteActionFailure('group_attachment_invalid');
+      await tap(tester, '保存');
+      expect(find.text('请选择 UTF-8 编码的文本文件。'), findsOneWidget);
+      expect(find.text('保留填写的资料'), findsOneWidget);
+      expect(peer.calls.where((c) => c['op'] == 'profile.save'), isEmpty);
+      peer.failure = null;
+      await tester.tap(find.byTooltip('更新 draft-1.txt'));
+      await pump(tester);
+      await tap(tester, '保存');
+      final upload = peer.calls.lastWhere((c) => c['op'] == 'upload');
+      expect(upload['purpose'], 'profile');
+      expect(upload['filename'], 'draft-2.txt');
+      expect(
+        peer.calls.singleWhere(
+          (c) => c['op'] == 'profile.save',
+        )['profileAttachmentIds'],
+        ['uploaded'],
+      );
+    },
+  );
+  testWidgets(
+    'M05 shows the next retry against the host clock and ignores stale deadlines',
+    (tester) async {
+      final peer = MobilePeer();
+      void waiting(String observed) {
+        peer.updateView(
+          sampleView.copyWith(
+            goals: [
+              RemoteGoalCard.fromJson({
+                'goalId': 't',
+                'title': '检查任务',
+                'status': 'RUNNING',
+                'updatedAt': '2024-01-01T09:00:00Z',
+                'lifecycle': {
+                  'version': 1,
+                  'executionState': 'SCHEDULED',
+                  'policyClass': 'RECOVERING',
+                  'detailedState': 'RECOVERING',
+                  'nextActionAt': '2024-01-01T10:00:00Z',
+                  'observedAt': observed,
+                },
+              }),
+            ],
+          ),
+        );
+      }
+
+      waiting('2024-01-01T09:59:00Z');
+      peer.detail['assignments'] = [];
+      await show(tester, fixture: peer);
+      await tap(tester, '群聊');
+      await tap(tester, '灵感周刊');
+      expect(find.textContaining('等待重试'), findsOneWidget);
+      expect(find.textContaining('下次尝试'), findsOneWidget);
+      waiting('2024-01-01T10:00:00Z');
+      await pump(tester);
+      expect(find.textContaining('下次尝试'), findsNothing);
+      expect(find.text('等待恢复执行'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'M05 states the actual resource wait in the group and keeps older hosts read only',
+    (tester) async {
+      final peer = MobilePeer();
+      peer.view = sampleView.copyWith(
+        goals: [
+          RemoteGoalCard.fromJson({
+            'goalId': 't',
+            'title': '等待任务',
+            'status': 'RUNNING',
+            'workbenchId': 'g',
+            'work': {
+              'resourceWaiting': 1,
+              'waitingReasons': ['WORKSPACE_WRITE'],
+            },
+            'requirementHistory': ['补充1：引用来源'],
+          }),
+        ],
+      );
+      peer.detail['assignments'] = [];
+      await show(tester, fixture: peer);
+      await tap(tester, '群聊');
+      await tap(tester, '灵感周刊');
+      expect(find.text('等待写入'), findsOneWidget);
+      await tester.tap(find.byTooltip('群工具'));
+      await pump(tester);
+      await tap(tester, '需求');
+      expect(find.text('补充1：引用来源'), findsOneWidget);
+      expect(find.text('转为临时需求'), findsNothing);
+      expect(
+        peer.calls.where((c) => c['op'].toString().startsWith('requirements.')),
+        isEmpty,
+      );
+    },
+  );
 
   testWidgets(
     'M04 schedules bind only to short titles in the selected group and default in empty groups',

@@ -159,6 +159,59 @@ Map<String, String> get _waitLabels => {
   'WORKSPACE_WRITE': tr(Msg.homeWaitingToWrite),
 };
 
+String? goalWaitHint(RemoteGoalCard goal) {
+  if (!goal.inProgress || goal.questions.any((q) => q.active)) return null;
+  final labels = _waitLabels;
+  final reasons = goal.waitingReasons
+      .map((reason) => labels[reason])
+      .nonNulls
+      .toSet();
+  if (reasons.isNotEmpty) return reasons.join(' · ');
+  final life = goal.lifecycle;
+  final scheduled = life?.executionState == 'SCHEDULED';
+  if (life != null && !scheduled && life.executionState != 'QUEUED') {
+    return null;
+  }
+  if (life == null && goal.recovery == null) {
+    return (goal.executingWork ?? 0) == 0 &&
+            (goal.resourceWaitingWork ?? 0) > 0 &&
+            goal.status == 'RUNNING'
+        ? tr(Msg.deskWaitPartner)
+        : null;
+  }
+  // Compare deadlines with the observation from the same host clock.
+  final observed = life?.observedAt ?? DateTime.tryParse(goal.updatedAt ?? '');
+  final retry = life != null
+      ? life.nextActionAt
+      : goal.recovery?.phase == 'WAITING_RETRY'
+      ? goal.recovery?.retryAt
+      : null;
+  if (retry != null && observed != null && retry.isAfter(observed)) {
+    return '${tr(Msg.deskWaitRetry)}\n${tr(Msg.homeLifecycleNextAction)} ${formatUiDate(retry)}';
+  }
+  final label = tr(switch (life?.detailedState) {
+    null || 'FINALIZING' => Msg.deskWaitSummary,
+    'ARRANGING' => Msg.deskWaitAssignment,
+    'INSPECTING_PARTNERS' => Msg.deskWaitInspection,
+    'REVIEWING' => Msg.deskWaitReview,
+    'SETTLING' => Msg.deskWaitSettlement,
+    'RECOVERING' => Msg.deskWaitRecovery,
+    'RECONCILING' => scheduled ? Msg.deskWaitCheck : Msg.deskWaitReconciliation,
+    _ when life?.policyClass == 'WAITING_PARTNERS' => Msg.deskWaitPartner,
+    _ when life?.policyClass == 'RECOVERING' => Msg.deskWaitRecovery,
+    _ => scheduled ? Msg.deskWaitCheck : Msg.deskJoiQueued,
+  });
+  final check = life?.nextCheckAt;
+  if (scheduled &&
+      life?.ownerTurnId == null &&
+      check != null &&
+      observed != null &&
+      check.isAfter(observed)) {
+    return '$label\n${tr(Msg.homeLifecycleNextCheck)} ${formatUiDate(check)}';
+  }
+  return label;
+}
+
 String executionStatusLabel({
   required String status,
   String? supervisionState,

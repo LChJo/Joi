@@ -286,6 +286,11 @@ void _groupTools(
         go(() => _roomInfo(context, w, id)),
         icon: Icons.people_outline,
       ),
+      _Entry(
+        tr(Msg.deskRequirements),
+        go(() => _requirements(context, w, current)),
+        icon: Icons.checklist_outlined,
+      ),
       if (w.topic(current) case final t?) ...[
         const Divider(),
         _Entry(
@@ -305,12 +310,17 @@ void _roomInfo(BuildContext context, MobileWorkspace w, String group) {
     if (g == null) return [EmptyView(tr(Msg.mobileShellGroupUnavailable))];
     final ids = g.strings('partnerIds');
     return [
-      _Entry(
-        g.s('fullName', g.s('name')),
-        null,
-        leading: RoomAvatar(w, group),
-        hint: g.s('scopeSummary'),
-      ),
+      _Entry(g.s('fullName', g.s('name')), null, leading: RoomAvatar(w, group)),
+      if (g.s('scopeSummary').isNotEmpty)
+        SelectionArea(child: Text(g.s('scopeSummary'))),
+      for (final file in g.rows('profileAttachments'))
+        _Entry(file.s('filename'), null, icon: Icons.description_outlined),
+      if (w.has('profile') && !g.yes('archived'))
+        _Entry(
+          tr(Msg.deskEditGroup),
+          () => _editProfile(ctx, w, g),
+          icon: Icons.edit_outlined,
+        ),
       _section(ctx, _count(ids)),
       for (final id in ids)
         _Entry(
@@ -365,7 +375,7 @@ void _taskTools(BuildContext context, MobileWorkspace w, Data topic) {
 List<Widget> _management(BuildContext context, MobileWorkspace w, Data item) {
   if (!w.has('manage')) return [];
   final isTask = item.s('goalId').isNotEmpty, archived = item.yes('archived');
-  final title = isTask ? w.titleOf(item) : item.s('fullName', item.s('name'));
+  final title = isTask ? w.baseTitle(item) : item.s('fullName', item.s('name'));
   final scope = {
     'workbenchId': item['workbenchId'],
     if (isTask) 'goalId': item['goalId'],
@@ -379,7 +389,7 @@ List<Widget> _management(BuildContext context, MobileWorkspace w, Data item) {
   }
 
   return [
-    if (!archived)
+    if (!archived && (isTask || !w.has('profile')))
       _Entry(tr(Msg.chatRename), () async {
         String value = title;
         final updated = await panel<String>(
@@ -510,7 +520,12 @@ void _goalPanel(
     }
     final keys = phases.keys.toList()..sort();
     final current =
-        turns.lastOrNull?.s('text') ?? data.s('original', card?.prompt ?? '');
+        turns
+            .where((turn) => _visibleText.hasMatch(turn.s('text')))
+            .lastOrNull
+            ?.s('text') ??
+        _requestText(w.topic(goal), data.s('original', card?.prompt ?? ''));
+    final wait = card == null ? null : goalWaitHint(card);
     return [
       Align(
         alignment: Alignment.centerLeft,
@@ -531,8 +546,11 @@ void _goalPanel(
       if (card != null &&
           (card.awaitingUser || card.questions.any((q) => q.active)))
         _questions(c, w, card, jobs),
-      if (keys.isEmpty &&
+      if (wait != null)
+        _Entry(wait, null, leading: const Icon(Icons.schedule))
+      else if (keys.isEmpty &&
           card?.inProgress == true &&
+          !card!.questions.any((q) => q.active) &&
           data.rows('letters').isEmpty)
         _Entry(
           tr(Msg.deskJoiPreparing),
