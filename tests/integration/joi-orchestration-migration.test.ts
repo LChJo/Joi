@@ -36,6 +36,24 @@ async function copyMigrationsThrough(destination: string, maximumVersion: number
 vi.setConfig({ testTimeout: process.env.CI ? 60_000 : 5_000 });
 
 describe("JOI-01 non-destructive migration", () => {
+  it("AC-57 preserves pending goal exports when adding direct reply sources", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "joi-export-upgrade-"));
+    const databasePath = path.join(root, "runtime.sqlite");
+    const old = path.join(root, "previous");
+    try {
+      await copyMigrationsThrough(old, 159);
+      const previous = await openRuntimeDatabase({ databasePath, migrationsDirectory: old });
+      try {
+        previous.transaction(db => db.exec("INSERT INTO result_exports (export_id,idempotency_key,goal_id,format,digest,body,basename,status,created_at) VALUES ('e','key','goal','pdf','sha','body','name','queued','now')"));
+      } finally { previous.close(); }
+      const upgraded = await openRuntimeDatabase({ databasePath, migrationsDirectory: path.resolve("resources/migrations") });
+      try {
+        expect(upgraded.transaction(db => db.prepare("SELECT source_kind,source_id,body,status FROM result_exports WHERE export_id='e'").get()))
+          .toEqual({ source_kind: 'goal', source_id: 'goal', body: 'body', status: 'queued' });
+      } finally { upgraded.close(); }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
   it("J05 keeps pending chat replies through upgrade and consumption without fabricating lost text", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "joi-chat-replies-"));
     const databasePath = path.join(root, "runtime.sqlite");
@@ -581,7 +599,7 @@ describe("JOI-01 non-destructive migration", () => {
             "135_work_planned_layer.sql","136_goal_reply_work.sql","137_goal_interjections.sql","138_goal_completion_receipts.sql","139_goal_obligation_governance.sql","140_joi_turn_failure_reason.sql",
             "141_full_turn_completions.sql", "142_desktop_chat.sql", "143_result_publication.sql", "144_supplement_files.sql",
             "145_desktop_titles.sql", "146_desktop_deliveries.sql", "147_group_mail.sql", "148_routine_first_goal.sql", "149_remote_letters.sql", "150_feishu_letters.sql", "151_feishu_self_service.sql", "152_letter_key_copy.sql", "153_mail_draft_files.sql", "154_writer_sessions.sql", "155_feishu_bot_authorizations.sql", "156_feishu_conversation.sql",
-            "157_group_profile_attachments.sql", "158_feishu_forwards.sql", "159_desktop_reply_transcripts.sql",
+            "157_group_profile_attachments.sql", "158_feishu_forwards.sql", "159_desktop_reply_transcripts.sql", "160_reply_exports.sql",
           ]);
           expect(db.prepare("SELECT question_recovery_source_turn_id,status,question_recovery_context FROM conversation_turns WHERE turn_id='retry'").get())
             .toEqual({ question_recovery_source_turn_id:"source",status:"QUEUED",question_recovery_context:"Private recovery context" });

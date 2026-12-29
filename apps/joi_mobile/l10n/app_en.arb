@@ -6474,6 +6474,11 @@
     "description": "export: Copy full text",
     "placeholders": {}
   },
+  "exportExportMd": "Export MD",
+  "@exportExportMd": {
+    "description": "Save the full text as a Markdown file",
+    "placeholders": {}
+  },
   "exportExportPdf": "Export PDF",
   "@exportExportPdf": {
     "description": "export: Export PDF",

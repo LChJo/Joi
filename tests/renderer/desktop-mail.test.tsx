@@ -46,6 +46,50 @@ describe("J29–J32 mailbox in the desktop shell", () => {
     const click = (name: string | RegExp) => fireEvent.click(box.getByRole("button", { name }));
     return { dialog, box, click };
   }
+  it("J29 AC-57 exports only the selected mail body and keeps the thread open on Escape", async () => {
+    const { api, read, write } = setup();
+    const original = { ...letter, body: "## 原信\n\n**正文**  \n", replyIds: ["m2"], files: ["note.txt"] };
+    const reply = { ...letter, id: "m2", subject: "Re: 确认", from: "research", to: "weekly", sourceIds: ["m1"], body: "## 回信\n\n周五。" };
+    read.mockResolvedValue({ owner: "research", drafts: [], letters: [original, reply] });
+    const copy = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
+    const digest = vi.fn().mockResolvedValue(new Uint8Array([14]).buffer);
+    Object.defineProperty(globalThis.crypto, "subtle", { configurable: true, value: { digest } });
+    const request = vi.spyOn(api, "request").mockResolvedValue({ status: "completed", count: 1, exportId: "file" });
+    const { box, click } = await openInbox(api);
+    await box.findByRole("heading", { name: "原信" });
+    const toggle = box.getByRole("button", { name: "导出全文" });
+    expect(toggle.closest(".mail-tools")).not.toBeNull();
+    fireEvent.click(toggle);
+    expect(box.getAllByRole("menuitem").map(b => b.textContent)).toEqual(["复制全文", "导出 MD", "导出 PDF", "导出 PNG"]);
+    fireEvent.keyDown(box.getByRole("menu"), { key: "Escape" });
+    expect(box.queryByRole("menu")).toBeNull();
+    expect(toggle).toHaveFocus();
+    click("导出全文");
+    fireEvent.click(box.getByRole("menuitem", { name: "复制全文" }));
+    await box.findByText("已复制全文");
+    expect(copy).toHaveBeenCalledExactlyOnceWith(original.body);
+    expect(write).not.toHaveBeenCalled();
+    click("查看回信");
+    await box.findByRole("heading", { name: reply.subject });
+    expect(box.queryByText("已复制全文")).toBeNull();
+    for (const format of ["md", "pdf", "png"]) {
+      click("导出全文");
+      fireEvent.click(box.getByRole("menuitem", { name: "导出 " + format.toUpperCase() }));
+      await box.findByText("已保存 1 个文件");
+      expect(digest).toHaveBeenLastCalledWith("SHA-256", new TextEncoder().encode(reply.body));
+      const idempotencyKey = request.mock.calls.at(-1)?.[1]?.body?.idempotencyKey;
+      expect(idempotencyKey).toBeTruthy();
+      expect(request).toHaveBeenLastCalledWith("/api/v1/result-exports", {
+        method: "POST", body: { mailId: reply.id, mailOwner: "research", format, digest: "0e", idempotencyKey },
+      });
+    }
+    fireEvent.click(box.getByRole("heading", { name: reply.subject }));
+    expect(box.queryByText("已保存 1 个文件")).toBeNull();
+    click("写邮件");
+    await box.findByLabelText("邮件正文");
+    expect(box.queryByRole("button", { name: "导出全文" })).toBeNull();
+  });
   it("J29 clamps drag, corner resizing and restoring the mailbox to the viewport", async () => {
     const { api } = setup();
     const { dialog, box } = await openInbox(api);

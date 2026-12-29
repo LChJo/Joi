@@ -591,6 +591,43 @@ void main() {
       expect(find.text('示例11'), findsOneWidget);
     },
   );
+  testWidgets('AC-57 exports the complete long Joi reply without a goal', (
+    tester,
+  ) async {
+    final peer = MobilePeer();
+    peer.overview['reports'] = [];
+    const reply = '## 标题\n\n**第一项**\n\n末尾  \n';
+    peer.overview['messages'] = [
+      for (final text in ['短回答', reply])
+        {
+          'kind': 'reply',
+          'requestId': text == reply ? 'long' : 'short',
+          'createdAt': stamp,
+          'reply': text,
+        },
+    ];
+    await show(tester, fixture: peer);
+    await tap(tester, '查看全文');
+    expect(find.text('Joi · 回答'), findsOneWidget);
+    await tester.tap(find.byTooltip('导出全文'));
+    await pump(tester);
+    for (final action in ['复制全文', '导出 MD', '导出 PDF', '导出 PNG']) {
+      expect(find.text(action), findsOneWidget);
+    }
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tap(tester, '复制全文');
+    expect(copied, reply);
+    expect(peer.calls.where((call) => call['op'] == 'goal.get'), isEmpty);
+  });
   testWidgets(
     'M04 earlier messages are available when input and reply pairs exceed one window',
     (tester) async {
@@ -1067,6 +1104,36 @@ void main() {
       expect(saved['from'], 'joi');
       expect(saved['body'], '内容');
       expect(saved['attachmentIds'], ['uploaded']);
+    },
+  );
+  testWidgets(
+    'M06 AC-57 copies the open letter body without its subject or preview',
+    (tester) async {
+      final peer = await show(tester);
+      await tap(tester, '邮件');
+      await tap(tester, '活动角标');
+      String? copied;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        },
+      );
+      await tester.tap(find.byTooltip('导出全文'));
+      await pump(tester);
+      for (final action in ['复制全文', '导出 MD', '导出 PDF', '导出 PNG']) {
+        expect(find.text(action), findsOneWidget);
+      }
+      await tap(tester, '复制全文');
+      expect(copied, sampleLetter['body']);
+      expect(find.text('已复制全文'), findsOneWidget);
+      expect(peer.calls.where((row) => row['op'] == 'mail.write'), isEmpty);
+      await tester.binding.handlePopRoute();
+      await pump(tester);
+      expect(find.text('归档'), findsOneWidget);
     },
   );
   testWidgets(

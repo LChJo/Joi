@@ -5106,6 +5106,31 @@ html:has(.desktop-ui) {
   .report-detail .report-origin .pill {
     padding: 7px 12px;
   }
+  .drawer-body.reply-reader {
+    padding-bottom: 92px;
+  }
+  .reply-reader + .joi-result-export {
+    z-index: 1;
+    max-height: calc(100% - 104px);
+  }
+  .reply-reader + .joi-result-export .icon-button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    border: 1px solid var(--strong);
+    font-size: 20px;
+  }
+  .reply-reader + .joi-result-export .icon-button:is(:hover, [aria-expanded="true"]) {
+    background: var(--wash);
+    color: var(--green);
+  }
+  .reply-reader + .joi-result-export :is(.joi-export-options, .joi-export-feedback) {
+    background: var(--surface);
+    overflow-y: auto;
+  }
   .report-detail .joi-result-export {
     position: static;
     right: auto;
@@ -5121,14 +5146,14 @@ html:has(.desktop-ui) {
     background: var(--surface);
     max-width: min(280px, 72vw);
   }
-  .report-detail .joi-export-options {
+  :is(.report-detail, #drawer) .joi-export-options {
     min-width: 150px;
   }
-  .report-detail .joi-export-options button {
+  :is(.report-detail, #drawer) .joi-export-options button {
     font-size: 14px;
     min-height: 34px;
   }
-  .report-detail .joi-export-options button:hover {
+  :is(.report-detail, #drawer) .joi-export-options button:hover {
     background: var(--wash);
   }
 }

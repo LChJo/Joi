@@ -1,11 +1,13 @@
-export type ResultExportFormat = "pdf" | "png";
-export interface CreateResultExport {
-  goalId: string;
-  resultId?: string;
+export type ResultExportFormat = "md" | "pdf" | "png";
+export type ResultExportSource =
+  | { goalId: string; resultId?: string; replyRequestId?: never; mailOwner?: never; mailId?: never }
+  | { replyRequestId: string; goalId?: never; resultId?: never; mailOwner?: never; mailId?: never }
+  | { mailOwner: string; mailId: string; goalId?: never; resultId?: never; replyRequestId?: never };
+export type CreateResultExport = ResultExportSource & {
   format: ResultExportFormat;
   digest: string;
   idempotencyKey: string;
-}
+};
 export interface ResultExportDto {
   exportId: string;
   status: "queued" | "rendering" | "completed" | "failed";

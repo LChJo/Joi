@@ -2,7 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { connectModel, reply, type Block } from "./desktop-model";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, readdir } from "node:fs/promises";
 import { _electron as electron, expect, test, type Locator } from "@playwright/test";
 import { createRoom, enterDesktop, feature } from "./desktop-helpers";
 import { setDesktopTestLocale, waitForDesktopTestReady } from "./locale";
@@ -103,6 +103,12 @@ test("J29/J32 exchanges mail between real desktop groups and preserves the under
     await expect(box.locator("#mail-reader")).toBeVisible();
     await fit();
     await capture("narrow");
+    const exportBody = box.getByRole("button", { name: "导出全文" });
+    await exportBody.click();
+    await expect(box.getByRole("menuitem", { name: "导出 PNG" })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("Escape");
+    await expect(exportBody).toBeFocused();
+    await expect(box.getByRole("menu")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(box.locator("#mail-list")).toBeVisible();
     await box.locator(".mail-caption").dblclick();
@@ -204,6 +210,19 @@ test("J29/J32 exchanges mail between real desktop groups and preserves the under
     }
     await fit();
     await capture("mail-markdown");
+    const downloads = join(await app.evaluate(({ app }) => app.getPath("userData")), "downloads", "Joi");
+    for (const format of ["md", "pdf", "png"]) {
+      await exportBody.click();
+      await expect(box.getByRole("menu")).toBeInViewport({ ratio: 1 });
+      await box.getByRole("menuitem", { name: "导出 " + format.toUpperCase() }).click();
+      await expect(box.getByRole("status")).toContainText("已保存", { timeout: 20_000 });
+      const file = (await readdir(downloads)).find(name => name.endsWith("." + format));
+      if (!file) throw new Error("Missing exported mail");
+      const bytes = await readFile(join(downloads, file));
+      if (format === "md") expect(bytes.equals(Buffer.from(body))).toBe(true);
+      else if (format === "pdf") expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+      else expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+    }
     await expect(box.locator(".mail-tools .mail-dot.pending")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(box).toHaveCount(0);

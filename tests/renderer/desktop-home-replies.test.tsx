@@ -1,7 +1,51 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConsoleApp } from "../../src/renderer/Console";
 import { fixture, group, now } from "./desktop-fixture";
+
+it("J02 AC-57 exports only the open home reply and dismisses the menu before the reader", async () => {
+  const { api, data } = fixture();
+  const body = "## 计划\n\n**第一项**\n\n" + "详细内容".repeat(20) + "\n\n末尾  \n";
+  data.messages.push(
+    { kind: "reply", requestId: "one", input: "问题", createdAt: now, reply: body },
+    { kind: "reply", requestId: "two", input: "", createdAt: now, reply: "其他内容".repeat(20) },
+  );
+  const copy = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: copy } });
+  const digest = vi.fn().mockResolvedValue(new Uint8Array([42]).buffer);
+  Object.defineProperty(globalThis.crypto, "subtle", { configurable: true, value: { digest } });
+  const request = vi.spyOn(api, "request").mockResolvedValue({ status: "completed", count: 1, exportId: "done" });
+  render(<ConsoleApp api={api} />);
+  fireEvent.click(await screen.findByRole("button", { description: /第一项/u }));
+  const reader = within(screen.getByRole("complementary", { name: "详情" }));
+  const toggle = reader.getByRole("button", { name: "导出全文" });
+  fireEvent.click(toggle);
+  expect(reader.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["复制全文", "导出 MD", "导出 PDF", "导出 PNG"]);
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(reader.queryByRole("menu")).toBeNull();
+  expect(toggle).toHaveFocus();
+  fireEvent.click(toggle);
+  fireEvent.click(reader.getByRole("region"));
+  expect(reader.queryByRole("menu")).toBeNull();
+  fireEvent.click(toggle);
+  fireEvent.click(reader.getByRole("menuitem", { name: "复制全文" }));
+  await reader.findByText("已复制全文");
+  expect(copy).toHaveBeenCalledExactlyOnceWith(body);
+  for (const format of ["md", "pdf", "png"]) {
+    fireEvent.click(toggle);
+    fireEvent.click(reader.getByRole("menuitem", { name: "导出 " + format.toUpperCase() }));
+    await waitFor(() => expect(reader.getByRole("status")).toHaveTextContent("已保存 1 个文件"));
+    expect(digest).toHaveBeenLastCalledWith("SHA-256", new TextEncoder().encode(body));
+    const idempotencyKey = request.mock.calls.at(-1)?.[1]?.body?.idempotencyKey;
+    expect(idempotencyKey).toEqual(expect.any(String));
+    expect(request).toHaveBeenLastCalledWith("/api/v1/result-exports", {
+      method: "POST", body: { replyRequestId: "one", format, digest: "2a", idempotencyKey },
+    });
+  }
+  fireEvent.click(screen.getByRole("button", { description: /其他内容/u }));
+  expect(reader.queryByRole("status")).toBeNull();
+  expect(reader.queryByRole("button", { name: "打开" })).toBeNull();
+});
 
 it("J02 J19 previews a long home answer and opens its formatted text without leaving the conversation", async () => {
   const { api, data } = fixture();

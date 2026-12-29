@@ -1291,6 +1291,10 @@ describe("desktop shell prototype", () => {
     expect(await within(drawer).findByText("详细核对完成")).toBeVisible();
     expect(within(drawer).queryByRole("button", { name: "设为定时任务" })).toBeNull();
     expect(within(drawer).getByText("导出报告")).toBeVisible();
+    fireEvent.click(within(drawer).getByText("导出报告"));
+    expect(within(drawer).getByRole("menuitem", { name: "导出 MD" })).toBeVisible();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(within(drawer).queryByRole("menu")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "v2" }));
     await screen.findByText("Body v2");
     expect(screen.queryByText("survey.csv")).toBeNull();

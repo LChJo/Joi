@@ -52,6 +52,11 @@
     "description": "export: Copy full text",
     "sourceText": "复制全文"
   },
+  "exportMd": {
+    "message": "Export MD",
+    "description": "Save the full text as a Markdown file",
+    "sourceText": "导出 MD"
+  },
   "exportPdf": {
     "message": "Export PDF",
     "description": "export: Export PDF",

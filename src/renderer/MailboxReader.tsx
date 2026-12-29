@@ -17,6 +17,7 @@ import { MailClock, MailFace, MailRetention } from "./ChatMail";
 import { useMailName } from "./useMailbox";
 import { MailEditor, MailDownloads } from "./MailAttachments";
 import { SafeMarkdown } from "./SafeMarkdown";
+import { DrawerExportMenu } from "./ResultExportMenu";
 import { t } from "./i18n";
 import { useDesk } from "./useDesktopChat";
 import type { MailboxController } from "./useMailbox";
@@ -294,6 +295,7 @@ export function MailboxReader({ mail }: { mail: MailboxController }) {
             <span>{t("mail.mark")}</span>
           </button>
         )}
+        <DrawerExportMenu key={m.id} api={api} mailOwner={owner} mailId={m.id} body={m.body} />
         <button
           type="button"
           onClick={() => mail.act("archive")}

@@ -103,7 +103,7 @@ class ResultExportBridge(private val activity: Activity) : MethodChannel.MethodC
                     return@execute
                 }
                 val mime = call.argument<String>("mime") ?: ""
-                require(mime == "application/pdf" || mime == "image/png")
+                require(mime == "application/pdf" || mime == "image/png" || mime == "text/markdown")
                 val paths = call.argument<List<String>>("paths") ?: emptyList()
                 require(paths.isNotEmpty())
                 val cache = activity.cacheDir.canonicalFile

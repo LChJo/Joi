@@ -4,6 +4,17 @@ import { exportSlices, exportBasename } from "../../src/shared/result-export.js"
 import { ResultExportService } from "../../src/main/application/operations/result-export-service.js";
 
 describe("final result export", () => {
+  it("AC-57 verifies a home reply before scheduling any file export", async () => {
+    const read = vi.fn().mockResolvedValue({ title: 'Joi', body: '## Answer\n' });
+    const create = vi.fn().mockResolvedValue({ exportId: 'saved' });
+    const service = new ResultExportService({ read, digest: async body => body, create, get: async () => null, open: async () => {} });
+    const input = { replyRequestId: 'chat', format: 'md' as const, digest: '## Answer\n', idempotencyKey: 'stable' };
+    await expect(service.create({ ...input, digest: 'preview' })).rejects.toThrow('export_snapshot_changed');
+    expect(create).not.toHaveBeenCalled();
+    await service.create(input);
+    expect(read).toHaveBeenLastCalledWith({ replyRequestId: 'chat' });
+    expect(create).toHaveBeenCalledExactlyOnceWith({ ...input, title: 'Joi', body: '## Answer\n' });
+  });
   it("splits at boundaries with no gaps, duplicates or oversized images", () => {
     const slices = exportSlices(20000, [6000, 12000, 18000]);
     expect(slices).toEqual([{ y: 0, height: 6000 }, { y: 6000, height: 6000 }, { y: 12000, height: 8000 }]);
@@ -44,24 +55,24 @@ describe("final result export", () => {
     expect(jobs).toHaveLength(0);
   });
   it("exports a selected historical snapshot after the latest result changes and forwards its identity", async () => {
-    const read = vi.fn().mockImplementation(async (_goalId: string, resultId?: string) => ({ title: 'Synthetic title', body: resultId === 'historical' ? '# Older delivery' : '# Latest delivery' }));
+    const read = vi.fn().mockImplementation(async ({ resultId }: { resultId?: string }) => ({ title: 'Synthetic title', body: resultId === 'historical' ? '# Older delivery' : '# Latest delivery' }));
     const create = vi.fn().mockResolvedValue({ exportId: 'history-export', status: 'queued', filenames: [], count: 0 });
     const service = new ResultExportService({ read, digest: async body => body, create, get: async () => null, open: async () => {} });
     const input = { goalId: 'goal', resultId: 'historical', format: 'pdf' as const, digest: '# Older delivery', idempotencyKey: 'history-key' };
     await expect(service.create(input)).resolves.toMatchObject({ exportId: 'history-export' });
-    expect(read).toHaveBeenCalledExactlyOnceWith('goal', 'historical');
+    expect(read).toHaveBeenCalledExactlyOnceWith({ goalId: 'goal', resultId: 'historical' });
     expect(create).toHaveBeenCalledExactlyOnceWith({ ...input, title: 'Synthetic title', body: '# Older delivery' });
   });
   it("rejects unavailable or foreign historical snapshots before queuing an export", async () => {
-    const read = vi.fn().mockImplementation(async (goalId: string, resultId?: string) => goalId === 'goal' && resultId === 'owned' ? { title: 'Synthetic', body: '# Owned delivery' } : null);
+    const read = vi.fn().mockImplementation(async ({ goalId, resultId }: { goalId: string; resultId?: string }) => goalId === 'goal' && resultId === 'owned' ? { title: 'Synthetic', body: '# Owned delivery' } : null);
     const create = vi.fn();
     const service = new ResultExportService({ read, digest: async body => body, create, get: async () => null, open: async () => {} });
     for (const input of [
       { goalId: 'goal', resultId: 'missing' },
       { goalId: 'another-goal', resultId: 'owned' },
     ]) await expect(service.create({ ...input, format: 'png', digest: '# Owned delivery', idempotencyKey: 'missing-history' })).rejects.toThrow('export_empty');
-    expect(read).toHaveBeenCalledWith('goal', 'missing');
-    expect(read).toHaveBeenCalledWith('another-goal', 'owned');
+    expect(read).toHaveBeenCalledWith({ goalId: 'goal', resultId: 'missing' });
+    expect(read).toHaveBeenCalledWith({ goalId: 'another-goal', resultId: 'owned' });
     expect(create).not.toHaveBeenCalled();
   });
 });

@@ -329,9 +329,26 @@
   .mail-status { gap: 7px; font-size: 12px; white-space: nowrap; }
   .mail-row .mail-status:not(:empty) { margin-top: 4px; }
   #mail-none { text-align: center; padding: 20px; }
-  .mail-tools { padding: 0 22px 0 30px; border-bottom: 1px solid var(--line); gap: 6px; }
+  .mail-tools { position: relative; padding: 0 22px 0 30px; border-bottom: 1px solid var(--line); gap: 6px; }
   .mail-tools .mail-status { font-size: 14px; }
   .mail-tools button { padding: 8px 12px; color: var(--sub); font-size: 14px; }
+  .mail-tools .joi-result-export { position: static; flex: none; }
+  .mail-tools .mail-export[aria-expanded="true"] { color: var(--green); background: var(--wash); }
+  .mail-tools :is(.joi-export-options, .joi-export-feedback) {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 4px);
+    right: 14px;
+    max-width: calc(100% - 28px);
+    background: var(--surface);
+    box-shadow: 0 8px 32px #0002;
+  }
+  .mail-tools .joi-export-options {
+    min-width: 150px;
+    max-height: calc(100cqh - 128px);
+    overflow-y: auto;
+  }
+  .mail-tools .joi-export-options button { min-height: 34px; padding: 5px 12px; }
   .mail-empty {
     display: flex;
     height: 100%;
@@ -490,6 +507,9 @@
   #mail-nav .mail-frequency { align-self: stretch; }
   @container (max-width: 545px) {
     #mail-window .mail-tools .mail-mark span { display: none; }
+  }
+  @container (max-width: 620px) {
+    #mail-window .mail-tools .mail-export span { display: none; }
   }
   @container (max-width: 435px) {
     #mail-window .mail-tools button:not(.mail-small) > span { display: none; }

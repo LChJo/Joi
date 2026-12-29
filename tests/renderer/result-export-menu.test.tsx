@@ -16,10 +16,11 @@ it('copies the exact Markdown snapshot and suppresses duplicate actions', async 
 it('does not offer host exports to browser sessions or empty results', () => {
   render(<ResultExportMenu api={new DigitalLifeApi('')} goalId="goal" body=" " expanded onExpanded={vi.fn()} />);
   expect(screen.queryByRole('menuitem', { name: '导出 PDF' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: '导出 MD' })).not.toBeInTheDocument();
   expect(screen.getByRole('menuitem', { name: '复制全文' })).toBeDisabled();
 });
 
-it.each(['pdf', 'png'])('polls %s export and offers opening and revealing saved files', async format => {
+it.each(['md', 'pdf', 'png'])('polls %s export and offers opening and revealing saved files', async format => {
   const api = new DigitalLifeApi('', true);
   const request = vi.spyOn(api, 'request').mockResolvedValueOnce({ exportId: 'e', status: 'queued', filenames: [], count: 0 })
     .mockResolvedValueOnce({ exportId: 'e', status: 'rendering', filenames: [], count: 0 })

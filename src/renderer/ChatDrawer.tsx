@@ -45,6 +45,7 @@ import { WorkspaceWait } from "./WorkspaceWait";
 import { ChatPanel } from "./SplitHandle";
 import { MessageImages } from "./MessageImage";
 import { SafeMarkdown } from "./SafeMarkdown";
+import { DrawerExportMenu } from "./ResultExportMenu";
 import { MailContext } from "./ChatMail";
 import { useDesk, useEditorDraft } from "./useDesktopChat";
 import { t } from "./i18n";
@@ -813,11 +814,12 @@ function Content() {
     return (
       <>
         <Heading>{title}</Heading>
-        <div key={panel.requestId} ref={focusReply} role="region" aria-label={title} className="drawer-body" tabIndex={0}>
+        <div key={panel.requestId} ref={focusReply} role="region" aria-label={title} className="drawer-body reply-reader" tabIndex={0}>
           <div className="desk-native joi-md">
             <SafeMarkdown>{panel.body}</SafeMarkdown>
           </div>
         </div>
+        <DrawerExportMenu key={"export:" + panel.requestId} api={api} replyRequestId={panel.requestId} body={panel.body} />
       </>
     );
   }

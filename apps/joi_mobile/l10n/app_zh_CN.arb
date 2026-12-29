@@ -1163,6 +1163,7 @@
   "exportExportStatus": "导出反馈",
   "exportOpenFolder": "打开目录",
   "exportCopyFullText": "复制全文",
+  "exportExportMd": "导出 MD",
   "exportExportPdf": "导出 PDF",
   "exportExportPng": "导出 PNG",
   "exportExportFullText": "导出全文",

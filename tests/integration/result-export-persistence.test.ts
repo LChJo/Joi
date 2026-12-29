@@ -3,6 +3,74 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openRuntimeDatabaseFixture } from '../support/runtime-database-fixture.js';
 import { SqliteResultExports } from '../../src/main/infrastructure/persistence/sqlite-result-exports.js';
+import { SqliteMailbox } from '../../src/main/infrastructure/persistence/sqlite-mailbox.js';
+
+it('J29 AC-57 resolves an archived mail by mailbox and message without exporting a draft or changing read state', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'joi-mail-export-'));
+  const database = await openRuntimeDatabaseFixture(path.join(root, 'test.sqlite'));
+  try {
+    const jobs = new SqliteResultExports(database);
+    const mailbox = new SqliteMailbox(database);
+    const mailId = 'mail:one';
+    const body = '## 邮件\n\n**正文**\n';
+    database.transaction(db => {
+      db.prepare("INSERT INTO desktop_mail_letters(id,sender,recipient,kind,subject,body,created_at,recipient_archived) VALUES (?,'writer:sender','joi','response','主题',?,'now',1)").run(mailId, body);
+      db.prepare("INSERT INTO desktop_mail_drafts(id,sender,recipient,subject,body,updated_at) VALUES ('d','joi','r','draft','draft body','now')").run();
+      db.prepare("INSERT INTO desktop_mail_letters(id,sender,recipient,kind,subject,body,created_at) VALUES ('other','a','b','note','other','other body','now')").run();
+    });
+    const snapshot = jobs.readMail('joi', mailId);
+    expect(snapshot).toEqual({ title: '主题', body: mailbox.read('joi').letters[0]?.body });
+    expect(jobs.readMail('joi', 'd')).toBeNull();
+    expect(jobs.readMail('joi', 'other')).toBeNull();
+    expect(jobs.readMail('joi', 'missing')).toBeNull();
+    expect(() => jobs.readMail('writer:sender', mailId)).toThrow();
+    const common = { format: 'md' as const, digest: 'sha', idempotencyKey: 'mail-export', body, title: '主题' };
+    const input = { ...common, mailId, mailOwner: 'joi' };
+    const job = await jobs.create(input);
+    expect(await jobs.find(input)).toEqual(job);
+    expect(jobs.record(job.exportId)).toMatchObject({ mailId, mailOwner: 'joi', body });
+    for (const source of [{ goalId: mailId }, { replyRequestId: mailId }, { mailId, mailOwner: 'other' }]) {
+      await expect(jobs.find({ ...common, ...source })).rejects.toThrow('export_idempotency_conflict');
+    }
+    expect(mailbox.read('joi').letters[0]).toMatchObject({ phase: 'done', archived: true });
+  } finally { database.close(); await rm(root, { recursive: true, force: true }); }
+});
+
+it('AC-57 reads only direct home replies and keeps reply and result identities distinct across reopen', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'joi-reply-export-'));
+  const databasePath = path.join(root, 'test.sqlite');
+  let database = await openRuntimeDatabaseFixture(databasePath);
+  try {
+    const body = '## Answer\n\n正文  \n';
+    database.transaction(db => {
+      const insert = db.prepare("INSERT INTO desktop_chat_messages(request_id,request_hash,message_json,origin,created_at) VALUES (?,'hash',?,'CHAT','now')");
+      for (const message of [
+        { requestId: 'home', kind: 'reply' }, { requestId: 'other', kind: 'reply' },
+        { requestId: 'group', kind: 'reply', fromGroup: 'w' }, { requestId: 'ask', kind: 'ask' },
+        { requestId: 'receipt', kind: 'dispatched' },
+      ]) insert.run(message.requestId, JSON.stringify({ ...message, input: 'Question', reply: body }));
+    });
+    let jobs = new SqliteResultExports(database);
+    expect(jobs.readReply('home')).toBe(body);
+    for (const key of ['group', 'ask', 'receipt', 'missing']) expect(jobs.readReply(key)).toBeNull();
+    const common = { format: 'md' as const, title: 'Joi', body, digest: 'sha', idempotencyKey: 'same' };
+    const input = { ...common, replyRequestId: 'home' };
+    const first = await jobs.create(input);
+    expect(first.exportId).toBeTruthy();
+    expect(first).toEqual({ exportId: first.exportId, status: 'queued', filenames: [], count: 0 });
+    database.close();
+    database = await openRuntimeDatabaseFixture(databasePath);
+    jobs = new SqliteResultExports(database);
+    expect(await jobs.find(input)).toEqual(first);
+    expect(await jobs.create(input)).toEqual(first);
+    expect(jobs.record(first.exportId)).toMatchObject({ replyRequestId: 'home', format: 'md', body });
+    for (const source of [{ goalId: 'home' }, { replyRequestId: 'other' }]) {
+      await expect(jobs.find({ ...common, ...source })).rejects.toThrow('export_idempotency_conflict');
+      await expect(jobs.create({ ...common, ...source })).rejects.toThrow('export_idempotency_conflict');
+    }
+    expect(database.transaction(c => c.prepare("SELECT count(*) AS n FROM outbox WHERE kind = 'result.export'").get())?.n).toBe(1);
+  } finally { database.close(); await rm(root, { recursive: true, force: true }); }
+});
 
 it('persists a private snapshot and exactly one outbox job across reopen and rejects key reuse', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'joi-export-test-'));

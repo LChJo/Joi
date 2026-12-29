@@ -10,7 +10,7 @@ import type { DeskTask } from "./desktop-tasks";
 import { Face, Badge } from "./ChatIdentity";
 import { MessageImages } from "./MessageImage";
 import { SafeMarkdown } from "./SafeMarkdown";
-import { ResultExportMenu } from "./ResultExportMenu";
+import { DrawerExportMenu } from "./ResultExportMenu";
 import { useDesk } from "./useDesktopChat";
 import { useHorizontalSelection } from "./useHorizontalSelection";
 
@@ -314,19 +314,7 @@ export function ReportVersions({ reports, selected, onSelect }: {
 export function ReportContent({ task, report, children }: { task: DeskTask; report: ChatReport; children?: ReactNode }) {
   const { api, locale } = useDesk();
   const { body, retry } = useReport(task, report);
-  const [expanded, expand] = useState(false);
   const sources = report.contributions ?? [];
-  useEffect(() => {
-    if (!expanded) return;
-    const closeExport = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.isComposing) {
-        event.preventDefault();
-        expand(false);
-      }
-    };
-    document.addEventListener("keydown", closeExport, true);
-    return () => document.removeEventListener("keydown", closeExport, true);
-  }, [expanded]);
   return (
     <article className="report-detail">
       <div className="report-caption">
@@ -373,14 +361,12 @@ export function ReportContent({ task, report, children }: { task: DeskTask; repo
       <div className="actions report-origin">
         {children}
         {report.resultId && body && (
-          <ResultExportMenu
+          <DrawerExportMenu
             api={api}
             goalId={report.goalId}
             resultId={report.resultId}
             body={body}
             label={t("desk.reportExport")}
-            expanded={expanded}
-            onExpanded={expand}
           />
         )}
       </div>

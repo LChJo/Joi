@@ -69,6 +69,10 @@ export function mailFileId(db: DatabaseSync, id: string, index: number) {
   return row && String(row.attachment_id);
 }
 
+export function mailContent(row: Record<string, unknown>) {
+  return { subject: safe(String(row.subject)), body: safe(String(row.body)) };
+}
+
 export function readMailbox(db: DatabaseSync, owner: string): MailboxDto {
   const tasks = mailTasks(db, owner);
   const next = db.prepare("SELECT next_at FROM desktop_mail_checks WHERE owner=?").get(owner);
@@ -117,9 +121,8 @@ export function readMailbox(db: DatabaseSync, owner: string): MailboxDto {
         from: String(r.sender),
         to: String(r.recipient),
         ...originChannel(r.channel),
-        subject: safe(String(r.subject)),
+        ...mailContent(r),
         at: String(r.created_at),
-        body: safe(String(r.body)),
         ...(r.external ? {external:safe(String(r.external))} : {}),
         archived: !!(incoming ? r.recipient_archived : r.sender_archived),
         phase: r.phase as MailPhase,
