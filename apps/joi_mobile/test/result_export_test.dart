@@ -9,6 +9,19 @@ import 'package:joi_mobile/connection_diagnostics_view.dart';
 import 'package:joi_mobile/remote_controller.dart';
 import 'package:joi_mobile/result_export.dart';
 
+class MarkdownStore implements ResultFileStore {
+  @override
+  Future<SavedResult> save(String id, List<File> files, String mime) async {
+    expect(mime, 'text/markdown');
+    expect(files.single.path, endsWith('.md'));
+    expect(await files.single.readAsString(), '# 摘要\r\n\n**正文**🌱  \n');
+    return SavedResult(1, 'Joi', id);
+  }
+
+  @override
+  Future<bool> open(String id) async => true;
+}
+
 class FailingStore implements ResultFileStore {
   Directory? temporary;
   @override
@@ -37,6 +50,16 @@ void main() {
           const MethodChannel('plugins.flutter.io/path_provider'),
           null,
         );
+  });
+  test('AC-57 exports exact Markdown without rasterization', () async {
+    final service = ResultExportService(store: MarkdownStore());
+    final saved = await service.export(
+      'Joi',
+      '# 摘要\r\n\n**正文**🌱  \n',
+      'md',
+      (_) {},
+    );
+    expect(saved.count, 1);
   });
   for (final variant in ['empty', 'extra', 'oversized']) {
     test('rejects $variant raster output without publishing', () async {

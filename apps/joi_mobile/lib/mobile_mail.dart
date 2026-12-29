@@ -922,6 +922,16 @@ class _MailBody extends StatelessWidget {
                 ),
               ),
               Text(timeOf(row.s('at')), style: context.sub),
+              if (row.s('body').trim().isNotEmpty)
+                IconButton(
+                  tooltip: tr(Msg.exportExportFullText),
+                  icon: const Icon(Icons.download_outlined, size: 20),
+                  onPressed: () => showMailExport(
+                    context,
+                    subject: row.s('subject'),
+                    body: row.s('body'),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 14),

@@ -24,6 +24,20 @@ it('requires desktop and write verification before creating or opening exports',
     allowed = true;
     expect((await fetch(`${origin}/api/v1/result-exports`,{method:'POST',headers,body:JSON.stringify(body)})).status).toBe(202);
     expect(resultExports.create).toHaveBeenCalledExactlyOnceWith({goalId:'g',format:'pdf',digest:'sha',idempotencyKey:'key'});
+    const reply = { replyRequestId: 'chat-1', format: 'md', digest: 'sha', idempotencyKey: 'another-key' };
+    const post = (input: object) => fetch(origin + '/api/v1/result-exports', { method: 'POST', headers, body: JSON.stringify(input) });
+    expect((await post({ ...reply, body: 'ignored', path: 'ignored', title: 'ignored' })).status).toBe(202);
+    expect(resultExports.create).toHaveBeenLastCalledWith(reply);
+    for (const invalid of [{ goalId: 'g' }, { resultId: 'r' }, { format: 'html' }]) {
+      expect((await post({ ...reply, ...invalid })).status).toBe(400);
+    }
+    const mail = { mailId: 'm1', mailOwner: 'joi', format: 'md', digest: 'sha', idempotencyKey: 'mail-key' };
+    expect((await post({ ...mail, body: 'ignored', subject: 'ignored', path: 'ignored' })).status).toBe(202);
+    expect(resultExports.create).toHaveBeenLastCalledWith(mail);
+    for (const invalid of [{ goalId: 'g' }, { resultId: 'r' }, { replyRequestId: 'r' }, { mailOwner: null }, { mailId: null }]) {
+      expect((await post({ ...mail, ...invalid })).status).toBe(400);
+    }
+    expect(resultExports.create).toHaveBeenCalledTimes(3);
     expect((await fetch(`${origin}/api/v1/result-exports/e`,{headers})).status).toBe(404);
     expect((await fetch(`${origin}/api/v1/result-exports/e/open`,{method:'POST',headers,body:'{"reveal":true}'})).status).toBe(200);
     expect(resultExports.open).toHaveBeenCalledWith('e',true);

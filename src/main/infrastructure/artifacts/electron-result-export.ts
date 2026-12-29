@@ -66,7 +66,7 @@ export class ElectronResultExporter {
     };
     const publish = async (names: string[]) => {
       for (const name of names) {
-        if (path.basename(name) !== name || !name.startsWith(job.basename) || !/\.(pdf|png)$/.test(name)) throw new Error('unsafe');
+        if (path.basename(name) !== name || !name.startsWith(job.basename) || !/\.(md|pdf|png)$/.test(name)) throw new Error('unsafe');
         const source = path.join(staging, name); const target = path.join(root, name);
         const sourceStat = await lstat(source, { bigint: true });
         if (!sourceStat.isFile()) throw new Error('unsafe');
@@ -83,6 +83,11 @@ export class ElectronResultExporter {
         }
         published.set(target, identity);
       }
+    };
+    const complete = async (names: string[]) => {
+      await writeFile(path.join(staging, 'manifest.json'), JSON.stringify(names));
+      await publish(names);
+      await this.deps.jobs.update(id, 'completed', names);
     };
     const writeStaged = async (name: string, bytes: Uint8Array) => {
       const file = path.join(staging, name);
@@ -104,6 +109,12 @@ export class ElectronResultExporter {
         await this.deps.jobs.update(id, 'completed', names); return;
       }
       await this.deps.jobs.update(id, 'rendering');
+      if (job.format === 'md') {
+        const name = job.basename + '.md';
+        await writeStaged(name, Buffer.from(job.body, 'utf8'));
+        await complete([name]);
+        return;
+      }
       const isolated = session.fromPartition(`result-export-${id}`);
       isolated.webRequest.onBeforeRequest((details, callback) => callback({ cancel: details.url !== 'joi-export://document/index' && !details.url.startsWith('data:font/') }));
       isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
@@ -135,9 +146,7 @@ export class ElectronResultExporter {
           names.push(name);
         }
       }
-      await writeFile(path.join(staging, 'manifest.json'), JSON.stringify(names));
-      await publish(names);
-      await this.deps.jobs.update(id, 'completed', names);
+      await complete(names);
     } catch {
       for (const [target, identity] of published) {
         try {

@@ -204,6 +204,7 @@ void main() {
       controller.notifyListeners();
       await tester.tap(find.byTooltip('导出全文'));
       await tester.pumpAndSettle();
+      expect(find.text('导出 MD'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('复制全文'), findsNothing);

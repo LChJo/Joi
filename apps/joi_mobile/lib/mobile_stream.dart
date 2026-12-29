@@ -84,12 +84,33 @@ class _Event {
           ['ask', 'choose'].contains(m.s('kind'))) {
         add('out:$id', at, _Bubble(child: _ChatQuestion(w, m)));
       } else if (m.s('reply').isNotEmpty) {
+        final reply = m.s('reply');
+        final fullText = m['kind'] == 'reply' && _longReply(reply);
         add(
           'out:$id',
           at,
           _Bubble(
             face: 'joi-ready',
-            child: _content(context, m.s('reply'), at),
+            child: _content(
+              context,
+              reply,
+              at,
+              action: fullText
+                  ? TextButton(
+                      onPressed: () => openPage(
+                        context,
+                        w,
+                        (_) => CanvasFrame(
+                          child: ResultReaderPage.reply(
+                            controller: w.remote,
+                            body: reply,
+                          ),
+                        ),
+                      ),
+                      child: Text(tr(Msg.deskReadFullText)),
+                    )
+                  : null,
+            ),
           ),
         );
       }
@@ -450,12 +471,23 @@ Widget _foot(BuildContext context, String at, {Widget? child}) => Row(
     Text(timeOf(at), style: context.sub.copyWith(fontSize: 11)),
   ],
 );
-Widget _content(BuildContext context, String text, String at) => Column(
+bool _longReply(String text) {
+  final trimmed = text.trim();
+  return trimmed.runes.skip(60).isNotEmpty ||
+      trimmed.split(RegExp(r'\r\n?|\n')).length > 2;
+}
+
+Widget _content(
+  BuildContext context,
+  String text,
+  String at, {
+  Widget? action,
+}) => Column(
   crossAxisAlignment: CrossAxisAlignment.start,
   children: [
     MessageBody(text, scrollTables: true),
     const SizedBox(height: 7),
-    _foot(context, at),
+    _foot(context, at, child: action),
   ],
 );
 Widget _reply(

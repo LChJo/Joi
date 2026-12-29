@@ -228,7 +228,12 @@ export function wireRuntime(input: {
   const exporter = input.exporterFactory(exportJobs);
   const resultExports = new ResultExportService({
     find: input => exportJobs.find(input),
-    read: async (goalId, resultId) => {
+    read: async ({ goalId, resultId, replyRequestId, mailOwner, mailId }) => {
+      if (mailId !== undefined) return exportJobs.readMail(mailOwner, mailId);
+      if (replyRequestId !== undefined) {
+        const body = exportJobs.readReply(replyRequestId);
+        return body === null ? null : { title: "Joi", body };
+      }
       if (resultId !== undefined) {
         const snapshot = await workbenchStack.joiHomeFeed.getGoalResult(goalId, resultId);
         if (snapshot === null) return null;

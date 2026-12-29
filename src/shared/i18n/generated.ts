@@ -1176,6 +1176,7 @@ export interface MessageParameters {
   "export.exportStatus": undefined;
   "export.openFolder": undefined;
   "export.copyFullText": undefined;
+  "export.exportMd": undefined;
   "export.exportPdf": undefined;
   "export.exportPng": undefined;
   "export.exportFullText": undefined;
@@ -4205,6 +4206,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "export.exportStatus": "Export status",
     "export.openFolder": "Open folder",
     "export.copyFullText": "Copy full text",
+    "export.exportMd": "Export MD",
     "export.exportPdf": "Export PDF",
     "export.exportPng": "Export PNG",
     "export.exportFullText": "Export full text",
@@ -7232,6 +7234,7 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "export.exportStatus": "导出反馈",
     "export.openFolder": "打开目录",
     "export.copyFullText": "复制全文",
+    "export.exportMd": "导出 MD",
     "export.exportPdf": "导出 PDF",
     "export.exportPng": "导出 PNG",
     "export.exportFullText": "导出全文",
@@ -11088,6 +11091,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "打开目录": "export.openFolder",
   "Copy full text": "export.copyFullText",
   "复制全文": "export.copyFullText",
+  "Export MD": "export.exportMd",
+  "导出 MD": "export.exportMd",
   "Export PDF": "export.exportPdf",
   "导出 PDF": "export.exportPdf",
   "Export PNG": "export.exportPng",

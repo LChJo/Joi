@@ -102,7 +102,7 @@ class ResultExportService {
     ResultExportWorker? worker;
     var stage = ResultExportStage.layout;
     try {
-      if (body.trim().isEmpty || !['pdf', 'png'].contains(format)) {
+      if (body.trim().isEmpty || !['md', 'pdf', 'png'].contains(format)) {
         throw const ResultExportException(ResultExportStage.layout);
       }
       final id =
@@ -119,6 +119,15 @@ class ResultExportService {
       temporary = await Directory(
         '${(await getTemporaryDirectory()).path}/joi-export-$id',
       ).create();
+      if (format == 'md') {
+        stage = ResultExportStage.save;
+        progress('正在保存…');
+        localizedProgress?.call(const UiNotice(Msg.exportStateSave));
+        final source = await File(
+          '${temporary.path}/$name.md',
+        ).writeAsString(body);
+        return await store.save(id, [source], 'text/markdown');
+      }
       progress('正在排版…');
       localizedProgress?.call(const UiNotice(Msg.exportStateLayout));
       final fonts = await Future.wait(

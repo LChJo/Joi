@@ -1,10 +1,49 @@
 import { _electron as electron, expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { ResultExportDto } from "../../src/shared/result-export";
-import { waitForDesktopTestReady } from "./locale";
+import { enterDesktop } from "./desktop-helpers";
+import { setDesktopTestLocale, waitForDesktopTestReady } from "./locale";
+
+test("AC-57 exports the full home reply from the drawer through the runtime Worker", async () => {
+  test.setTimeout(120_000);
+  const application = await electron.launch({ args: ["."], env: { ...process.env, JOI_TEST: "1" } });
+  try {
+    const page = await application.firstWindow({ timeout: 60_000 });
+    const userData = await application.evaluate(({ app }) => app.getPath("userData"));
+    expect(userData).toContain("joi-e2e");
+    await setDesktopTestLocale(page, "zh-CN");
+    const reply = "# 标题\r\n\n| 一 | 二 |\n| --- | --- |\n| A | B |\n\n" + "**完整内容**\n\n".repeat(24) + "末尾  \n";
+    const message = { requestId: "home-export", kind: "reply", input: "问题", reply, createdAt: new Date().toISOString() };
+    const db = new DatabaseSync(path.join(userData, "runtime.sqlite"));
+    try {
+      db.exec("PRAGMA busy_timeout = 5000");
+      db.prepare("INSERT INTO desktop_chat_messages(request_id, request_hash, message_json, origin, created_at) VALUES (?, 'test', ?, 'CHAT', ?)")
+        .run(message.requestId, JSON.stringify(message), message.createdAt);
+    } finally { db.close(); }
+    await enterDesktop(page);
+    await page.getByRole("button", { name: "查看全文", exact: true }).click();
+    const drawer = page.locator("#drawer");
+    const toggle = drawer.getByRole("button", { name: "导出全文" });
+    const directory = path.join(userData, "downloads", "Joi");
+    for (const [index, format] of ["md", "pdf", "png"].entries()) {
+      await page.setViewportSize({ width: index === 0 ? 390 : 1440, height: 740 });
+      await toggle.click();
+      await expect(drawer.getByRole("menu")).toBeInViewport({ ratio: 1 });
+      await drawer.getByRole("menuitem", { name: "导出 " + format.toUpperCase() }).click();
+      await expect.poll(async () => (await readdir(directory).catch(() => [] as string[])).some(name => name.endsWith("." + format)), { timeout: 20_000 }).toBe(true);
+      await expect(drawer.getByRole("status")).toContainText("已保存");
+      const file = (await readdir(directory)).find(name => name.endsWith("." + format));
+      if (!file) throw new Error("export_file_missing");
+      const bytes = await readFile(path.join(directory, file));
+      if (format === "md") expect(bytes.equals(Buffer.from(reply))).toBe(true);
+      else if (format === "pdf") expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+      else expect(bytes.subarray(1, 4).toString()).toBe("PNG");
+    }
+  } finally { await application.close(); }
+});
 
 test("the runtime Worker exports through the native bridge and acknowledges durable state", async () => {
   test.setTimeout(120_000);

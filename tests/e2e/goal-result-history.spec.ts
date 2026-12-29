@@ -137,7 +137,7 @@ app.whenReady().then(() => {
     await history.getByRole("menuitem", { name: "复制全文", exact: true }).click();
     await expect(history.getByRole("status")).toHaveText("已复制全文");
     expect(await page.evaluate(() => Reflect.get(window, "testCopiedHistory") as unknown)).toBe(older.body);
-    for (const format of ["pdf", "png"]) {
+    for (const format of ["md", "pdf", "png"]) {
       await history.getByRole("button", { name: "导出全文", exact: true }).click();
       await history.getByRole("menuitem", { name: `导出 ${format.toUpperCase()}`, exact: true }).click();
       await expect(history.getByRole("status")).toContainText("已保存 1 个文件");
