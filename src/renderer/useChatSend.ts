@@ -128,8 +128,9 @@ function addressed(desk: Desk, id: string, workId?: string): InterjectionTarget 
 
 export function useChatSend() {
   const desk = useDesk();
-  const { api, current, draft, group, configured, refresh, error, scope, nextRequest, clearRequest } = desk;
+  const { api, current, group, configured, refresh, error, scope, nextRequest, clearRequest } = desk;
   const send = async (override?: Draft, recipient?: string) => {
+    const draft = desk.draft;
     const source = override ?? draft;
     const text = source.text.trim();
     const key = recipient ? "member:" + scope + ":" + recipient : scope;
@@ -173,6 +174,21 @@ export function useChatSend() {
     const interjection = goal && !source.newTask && !creates && (activeTask(current) || !!goal.canInterject || deferred);
     const joiTurn = !mailing && !memberId && !creates && !interjection;
     if (joiTurn) desk.clearTurnError();
+    const trackDraft = async <T>(pending: Promise<T>) => {
+      if (recipient) return pending;
+      const next: Draft = { text: "", files: draft.files.filter(file => "source" in file) };
+      // Restore only our own placeholder. A later edit or deletion takes precedence.
+      const replace = (expected: Draft, value: Draft) =>
+        desk.setDrafts(previous => previous[scope] === expected ? { ...previous, [scope]: value } : previous);
+      replace(draft, next);
+      desk.focusInput();
+      try {
+        return await pending;
+      } catch (reason) {
+        replace(next, draft);
+        throw reason;
+      }
+    };
     try {
       if (mailing && group) {
         const message = {
@@ -180,7 +196,7 @@ export function useChatSend() {
           body: text, origin: goal ? { goalId: goal.goalId } : {},
           ...(attachments.length ? { attachmentIds: attachments } : {}),
         };
-        await api.writeMail({ action: "send", id: nextRequest(key,message), ...message });
+        await trackDraft(api.writeMail({ action: "send", id: nextRequest(key,message), ...message }));
         clearRequest(key);
         await refresh();
       } else if (goal && !source.newTask && !creates) {
@@ -199,8 +215,9 @@ export function useChatSend() {
             ...(deferred ? { whenPaused: true } : {}),
           };
           const id = nextRequest(key, { body, target, goal: goal.goalId, ...options });
-          if (attachments.length || deferred) await api.sendGoalInterjection(goal.goalId, body, id, target, options);
-          else await api.sendGoalInterjection(goal.goalId, body, id, target);
+          await trackDraft(attachments.length || deferred
+            ? api.sendGoalInterjection(goal.goalId, body, id, target, options)
+            : api.sendGoalInterjection(goal.goalId, body, id, target));
           clearRequest(key);
         } else if (current.state === "wait") {
           desk.jump(current.key, current);
@@ -208,20 +225,20 @@ export function useChatSend() {
           return false;
         } else {
           const requestId = nextRequest(key, { body, goal: goal.goalId, member: partner?.partnerId, attachments });
-          await api.retryJoiMessage(goal.goalId, {
+          await trackDraft(api.retryJoiMessage(goal.goalId, {
             text: body,
             requestId,
             ...(attachments.length ? { attachmentIds: attachments } : {}),
             ...(partner ? { partnerId: partner.partnerId } : {}),
-          });
+          }));
           clearRequest(key);
         }
         await refresh();
       } else if (desk.data?.legacy) {
-        await api.sendJoiMessage(body, { attachmentIds: attachments, ...(task ? { workbenchId: task } : {}) });
+        await trackDraft(api.sendJoiMessage(body, { attachmentIds: attachments, ...(task ? { workbenchId: task } : {}) }));
         await refresh();
       } else {
-        const result = await desk.submit(key, {
+        const result = await trackDraft(desk.submit(key, {
           text,
           intent: source.onlyChat ? "CHAT" : task && !creates ? "TASK" : "AUTO",
           ...(task && !creates ? { workbenchId: task } : {}),
@@ -230,19 +247,13 @@ export function useChatSend() {
           ...(partner ? { partnerIds: [partner.partnerId] } : {}),
           ...(source.scene ? { scene: source.scene } : {}),
           ...(attachments.length ? { attachmentIds: attachments } : {}),
-        });
+        }));
         if (group && result.goalId && desk.stillHere()) desk.open(group, "goal:" + result.goalId);
       }
-      if (!recipient)
-        desk.setDrafts((previous) => {
-          if ((previous[scope] ?? emptyDraft) !== draft) return previous;
-          const retained = draft.files.filter((file) => "source" in file);
-          return { ...previous, [scope]: retained.length ? { ...emptyDraft, files: retained } : emptyDraft };
-        });
-      if (desk.stillHere()) desk.focusInput();
+      if (recipient && desk.stillHere()) desk.focusInput();
       return true;
     } catch (reason) {
-      if (joiTurn) desk.onTurnError(reason);
+      if (joiTurn) desk.onTurnError(reason, draft);
       else if (desk.stillHere()) desk.onError(reason);
       return false;
     } finally {

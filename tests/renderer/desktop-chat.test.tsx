@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConsoleApp } from "../../src/renderer/Console";
 import { starterRoles } from "../../src/shared/starter-scenes";
 import type { ChatTaskDetail } from "../../src/shared/desktop-chat";
@@ -385,6 +385,7 @@ describe("desktop shell prototype", () => {
     expect(message()).toHaveValue("note a");
     fireEvent.click(await screen.findByRole("button", { name: "@小墨" }));
     press("发送消息");
+    expect(message()).toHaveValue("");
     await waitFor(() =>
       expect(interject).toHaveBeenCalledWith(
         "a",
@@ -397,6 +398,7 @@ describe("desktop shell prototype", () => {
     expect(message()).toHaveValue("note b");
     press("新任务");
     press("发送消息");
+    expect(message()).toHaveValue("");
     await waitFor(() =>
       expect(send).toHaveBeenCalledWith(expect.objectContaining({ intent: "TASK", text: "note b", workbenchId: "weekly" })),
     );
@@ -2105,22 +2107,63 @@ it("J08 J19 shows a failed Joi turn in the conversation with its task and retry,
   await waitFor(() => expect(view.container.querySelector(".group-turn [role=alert]")).toBeNull());
 });
 
-it("J08 keeps failed chat submissions with the draft in their originating conversation", async () => {
+it("J08 restores a failed chat draft with its attachments and routing in the originating conversation", async () => {
   const { api, send } = fixture();
-  send.mockRejectedValueOnce(Error("unavailable"));
+  const pending = Promise.withResolvers<never>();
+  send.mockReturnValueOnce(pending.promise);
+  vi.spyOn(api, "uploadJoiAttachment").mockResolvedValue({
+    filename: "notes.txt", mimeType: "text/plain", size: 3, createdAt: now, attachmentId: "notes",
+  });
   const view = render(<ConsoleApp api={api} />);
   await screen.findByRole("button", { name: "灵感周刊" });
+  press("Joi 自动判断");
+  press("只和 Joi 聊");
+  const picker = view.container.querySelector<HTMLInputElement>(".desk-composer input[type=file]");
+  if (!picker) throw Error("Missing file picker");
+  fireEvent.change(picker, { target: { files: [new File(["abc"], "notes.txt")] } });
+  await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
   type("保留这个输入");
-  fireEvent.keyDown(message(), { key: "Enter" });
+  press("发送消息");
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ intent: "CHAT", text: "保留这个输入", attachmentIds: ["notes"] }));
+  expect(message()).toHaveValue("");
+  expect(screen.queryByRole("button", { name: "移除 notes.txt" })).toBeNull();
+  expect(screen.getByText("notes.txt").closest(".mine")).toBeInTheDocument();
+  press("灵感周刊");
+  expect(screen.queryByText("保留这个输入")).toBeNull();
+  type("群聊草稿");
+  await act(async () => {
+    pending.reject(Error("unavailable"));
+    await pending.promise.catch(() => undefined);
+  });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(message()).toHaveValue("群聊草稿");
+  press("和 Joi 聊聊");
   const alert = await screen.findByRole("alert");
   expect(alert.closest(".home-turn")).not.toBeNull();
   expect(view.container.querySelector("main > .notice[role=alert]")).toBeNull();
   expect(message()).toHaveValue("保留这个输入");
-  press("灵感周刊");
-  expect(screen.queryByRole("alert")).toBeNull();
-  press("和 Joi 聊聊");
+  expect(screen.getByRole("button", { name: "移除 notes.txt" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "只和 Joi 聊" })).toBeVisible();
+  expect(view.container.querySelector(".mine")).toBeNull();
   fireEvent.keyDown(message(), { key: "Enter" });
   await waitFor(() => expect(send).toHaveBeenCalledTimes(2));
   expect(send.mock.calls[1]?.[0]).toEqual(send.mock.calls[0]?.[0]);
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("J08 leaves newer input intact when a previous submission fails", async () => {
+  const { api, send } = fixture();
+  const pending = Promise.withResolvers<never>();
+  send.mockReturnValueOnce(pending.promise);
+  render(<ConsoleApp api={api} />);
+  await screen.findByRole("button", { name: "灵感周刊" });
+  type("第一条");
+  press("发送消息");
+  expect(message()).toHaveValue("");
+  type("第二条草稿");
+  pending.reject(Error("unavailable"));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("第一条");
+  expect(message()).toHaveValue("第二条草稿");
+  expect(send).toHaveBeenCalledOnce();
 });

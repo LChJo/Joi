@@ -257,21 +257,37 @@ it("J19 keeps a planned member in the drawer, then hands the stream to their pro
   expect(activity()).toBeNull();
 });
 
-it("J19 shows a single left-aligned Joi expression while a home reply is pending", async () => {
-  const { api, send } = fixture();
-  let finish!: () => void;
-  const pending = new Promise<void>(resolve => { finish = resolve; });
+it("J02 J19 shows the outgoing home message immediately and keeps the next draft through a late reply", async () => {
+  const { api, data, send } = fixture();
+  const pending = Promise.withResolvers<undefined>();
   send.mockImplementationOnce(async command => {
-    await pending;
-    return { requestId: command.requestId, input: command.text, kind: "reply", createdAt: now };
+    const result = { requestId: command.requestId, input: command.text, kind: "reply" as const, createdAt: now, reply: "整理好了" };
+    data.messages.push(result);
+    await pending.promise;
+    return result;
   });
   render(<ConsoleApp api={api} />);
   await screen.findByRole("button", { name: "灵感周刊" });
   const input = screen.getByRole("textbox", { name: "输入消息" });
   fireEvent.change(input, { target: { value: "整理一下思路" } });
   fireEvent.keyDown(input, { key: "Enter" });
-  await waitFor(() => expect(send).toHaveBeenCalledOnce());
+  expect(send).toHaveBeenCalledWith(expect.objectContaining({ intent: "AUTO", text: "整理一下思路" }));
+  expect(input).toHaveValue("");
+  expect(screen.getByText("整理一下思路").closest(".mine")).toBeInTheDocument();
   expect(activity()?.closest(".home-turn")?.querySelector(".joi-art.thinking")).toBeInTheDocument();
-  finish();
-  await waitFor(() => expect(activity()).toBeNull());
+  fireEvent.change(input, { target: { value: "下一条草稿" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(send).toHaveBeenCalledOnce();
+  // A background snapshot may contain the committed message before the POST returns.
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("整理好了");
+  expect(screen.getAllByText("整理一下思路")).toHaveLength(1);
+  expect(activity()).toBeNull();
+  await act(async () => {
+    pending.resolve(undefined);
+    await pending.promise;
+  });
+  await waitFor(() => expect(screen.getByRole("button", { name: "发送消息" })).toBeEnabled());
+  expect(screen.getAllByText("整理一下思路")).toHaveLength(1);
+  expect(input).toHaveValue("下一条草稿");
 });
