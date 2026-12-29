@@ -3550,6 +3550,35 @@ html:has(.desktop-ui) {
     margin: 0;
     padding: 5px;
   }
+  .home-turn .home-reply {
+    display: block;
+    margin: 0;
+    padding: 13px 16px 11px;
+    text-align: start;
+    font-size: 14px;
+    line-height: 1.75;
+  }
+  .home-reply:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    background: var(--wash);
+    border-color: var(--strong);
+  }
+  .home-reply .reply-preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+  }
+  .home-reply .actions {
+    margin-top: 9px;
+    gap: 4px;
+    color: var(--green);
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .home-reply[aria-expanded="true"] .actions svg {
+    transform: rotate(180deg);
+  }
   .home-report .receipt-head strong {
     flex-shrink: 1;
     min-width: 0;

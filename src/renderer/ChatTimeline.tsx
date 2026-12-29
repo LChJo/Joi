@@ -261,6 +261,35 @@ function sentContent(input: string | undefined, files?: string[]) {
   return <>{text}<SentFiles files={files} /></>;
 }
 
+function isBriefReply(text: string) {
+  const body = text.trim();
+  return /^.{0,60}$/su.test(body) && body.split(/\r\n?|\n/u).length <= 2;
+}
+
+function HomeReplyCard({ requestId, text, at }: { requestId: string; text: string; at: string }) {
+  const { panel, setDrawer, closePanel } = useDesk();
+  const previewId = useId();
+  const expanded = panel.type === "reply" && panel.requestId === requestId;
+  const action = t(expanded ? "desk.fold" : "desk.readFullText");
+  return (
+    <button
+      type="button"
+      className="receipt home-reply"
+      aria-label={action}
+      aria-describedby={previewId}
+      aria-expanded={expanded}
+      aria-controls={expanded ? "drawer" : undefined}
+      onClick={() => expanded ? closePanel() : setDrawer({ type: "reply", requestId, body: text })}
+    >
+      <span className="reply-preview" id={previewId}><SafeMarkdown preview="compact">{text}</SafeMarkdown></span>
+      <span className="actions">
+        {action}<CaretRightIcon aria-hidden />
+        <CardTime at={at} />
+      </span>
+    </button>
+  );
+}
+
 function TranscriptMessage({ message }: { message: ChatMessage }) {
   const { groups, all, members, openTask, data } = useDesk();
   const group = groups.find((g) => g.workbenchId === message.workbenchId);
@@ -288,6 +317,7 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
           : t("desk.dispatchQueued", { name: group.name })
       : "";
   const question = message.kind === "ask" || message.kind === "choose";
+  const reply = message.reply ?? delegation;
   return (
     <>
       <Mine at={message.createdAt} {...(prompt ? { note: t("desk.answerTo", { prompt: imageLabels(prompt) }) } : {})}>
@@ -299,9 +329,11 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
             <HomeQuestion message={message} />
           ) : (
             <>
-              {(message.reply ?? delegation) && (
+              {message.kind === "reply" && !message.fromGroup && !isBriefReply(reply) ? (
+                <HomeReplyCard requestId={message.requestId} text={reply} at={message.createdAt} />
+              ) : reply && (
                 <div className="bubble">
-                  <SafeMarkdown>{message.reply ?? delegation}</SafeMarkdown>
+                  <SafeMarkdown>{reply}</SafeMarkdown>
                   {delegation &&
                     decisionNote(
                       t("desk.basis"),

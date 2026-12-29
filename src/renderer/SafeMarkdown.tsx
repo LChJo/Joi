@@ -30,14 +30,14 @@ function parse(body: string) {
 const PREVIEW_BLOCKS = new Set(["blockquote", "br", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "li", "ol", "p", "pre", "table", "tbody", "td", "th", "thead", "tr", "ul"]);
 
 /** A preview reads the safe tree without mounting the hidden document. */
-function previewText(tree: ReactNode): string {
+function previewText(tree: ReactNode, limit: number): string {
   let text = "", pendingSpace = false, visited = 0;
   function append(value: string): boolean {
     for (const character of value) {
       if (/\s/u.test(character)) { pendingSpace = text.length > 0; continue; }
-      if (pendingSpace && text.length < 320) text += " ";
+      if (pendingSpace && text.length < limit) text += " ";
       pendingSpace = false;
-      if (text.length + character.length > 320) return false;
+      if (text.length + character.length > limit) return false;
       text += character;
     }
     return true;
@@ -95,11 +95,11 @@ export function ImageText({ children, imagesOnly = false }: { children: string; 
   }, [children, imagesOnly, locale]);
 }
 
-export const SafeMarkdown = memo(function SafeMarkdown({ children, preview = false }: { children: string; preview?: boolean }) {
+export const SafeMarkdown = memo(function SafeMarkdown({ children, preview = false }: { children: string; preview?: boolean | "compact" }) {
   useI18n();
   const locale = currentLocale();
   return useMemo(() => {
     const node = cache.getOrCreate(children, locale, POLICY_VERSION, parse);
-    return preview ? previewText(node) : node;
+    return preview ? previewText(node, preview === "compact" ? 48 : 320) : node;
   }, [children, locale, preview]);
 });
