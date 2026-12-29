@@ -4,6 +4,7 @@ import { ApiError, type DigitalLifeApi } from "./api";
 import { t, useI18n } from "./i18n";
 import { randomUuid } from "./random-uuid";
 import { MessageImages } from "./MessageImage";
+import { MessagePaths } from "./MessagePath";
 import { SafeMarkdown } from "./SafeMarkdown";
 import { ConversationWorkspace } from "./ConversationWorkspace";
 import { ConversationOutput } from "./ConversationOutput";
@@ -511,7 +512,7 @@ export function ConversationPage({ api,onSettings,host }: { api: DigitalLifeApi;
           : <p role="alert">{restoreError} <button onClick={() => { setRestoring(true);setRestoreError(null);void restoreConversation(); }} type="button">{t("common.retry")}</button></p>}</div> : <div className="chat-transcript">
           {conversation.historyCursor === undefined ? null : <button disabled={loadingHistory} onClick={() => void loadEarlier()} type="button">{t("chat.loadEarlier")}</button>}
           {visibleConversationTurns(conversation.turns).map(turn => <article className="chat-turn" key={turn.turnId}>
-          <div className="chat-user"><SafeMarkdown>{turn.text}</SafeMarkdown>{turn.config.attachmentIds.length === 0 ? null : <small><PaperclipIcon />{turn.config.attachmentIds.length}</small>}</div>
+          <div className="chat-user"><MessagePaths api={api} workbenchId={conversation.workbenchId}><SafeMarkdown>{turn.text}</SafeMarkdown></MessagePaths>{turn.config.attachmentIds.length === 0 ? null : <small><PaperclipIcon />{turn.config.attachmentIds.length}</small>}</div>
           {turn.status === "QUEUED" || turn.steeringParentTurnId !== undefined ? null : <><div className="chat-agent-heading"><span className="chat-agent-mark">j</span><strong>{turn.config.partnerName}</strong><small>{turn.config.modelName}</small></div>
           <div className="chat-output"><MessageImages api={api} workbenchId={conversation.workbenchId} source="CONVERSATION" sourceId={conversation.conversationId}><ConversationOutput entries={turn.entries} status={turn.status} {...(turn.questions === undefined ? {} : { questions: turn.questions })} {...(busy ? {} : { onResumeQuestion: async (questionId: string) => {
             const epoch = selection.current;

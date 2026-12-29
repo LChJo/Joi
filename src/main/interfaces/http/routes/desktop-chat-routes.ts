@@ -1,6 +1,6 @@
 import type { ChatCommand, ChatManagement } from "../../../../shared/desktop-chat.js";
 import { AuthError } from "../../../application/auth/auth-service.js";
-import { sessionToken, HttpError, optionalStringArray, readJson, sendEmpty, sendJson, stringField } from "../http-core.js";
+import { sessionToken, HttpError, optionalStringArray, readJson, sendEmpty, sendJson, sendMessageJson, stringField } from "../http-core.js";
 import { exact, pattern, type RouteContext, type RouteDefinition } from "../route-types.js";
 
 function chat(ctx: RouteContext) {
@@ -40,7 +40,7 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
       const groups = ctx.url.searchParams.get("view") === "groups";
       const reader = ctx.dependencies.desktopOverview;
       const data = groups || !reader ? service.read(groups ? "groups" : undefined) : await reader.loadDesktopChat();
-      if (!ctx.response.destroyed) sendJson(ctx.response, 200, data);
+      if (!ctx.response.destroyed) sendMessageJson(ctx, 200, data);
     },
   },
   {
@@ -51,7 +51,7 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
       const raw = ctx.url.searchParams.get("cards");
       const cards = raw === null ? undefined : Number(raw);
       if (cards !== undefined && (!Number.isSafeInteger(cards) || cards < 1)) throw invalid();
-      sendJson(ctx.response, 200, chat(ctx).task(decodeURIComponent((match as RegExpExecArray)[1] ?? ""), cards));
+      sendMessageJson(ctx, 200, chat(ctx).task(decodeURIComponent((match as RegExpExecArray)[1] ?? ""), cards));
     },
   },
   {
@@ -60,7 +60,7 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
     match: pattern("GET", /^\/api\/v1\/desktop-chat\/tasks\/([^/]+)\/conclusions\/([^/]+)$/u),
     handle(ctx, match) {
       const [, goalId, resultId] = match as RegExpExecArray;
-      sendJson(ctx.response, 200, chat(ctx).conclusion(decodeURIComponent(goalId ?? ""), decodeURIComponent(resultId ?? "")));
+      sendMessageJson(ctx, 200, chat(ctx).conclusion(decodeURIComponent(goalId ?? ""), decodeURIComponent(resultId ?? "")));
     },
   },
   {
@@ -92,7 +92,7 @@ export const DESKTOP_CHAT_ROUTES: RouteDefinition[] = [
         sendJson(ctx.response, 200, await chat(ctx).send(command, await desktopOwner(ctx)));
         return;
       }
-      sendJson(ctx.response, 200, await chat(ctx).send(command));
+      sendMessageJson(ctx, 200, await chat(ctx).send(command));
     },
   },
   {

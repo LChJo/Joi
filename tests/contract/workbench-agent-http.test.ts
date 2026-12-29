@@ -59,8 +59,7 @@ describe("Workbench Agent HTTP API", () => {
       const conversation = await fetch(`${listeners.loopback.url}/api/v1/workbenches/${encodeURIComponent(workbench.workbenchId)}/agents/${encodeURIComponent(ephemeral.instanceId)}/conversation`, { headers });
       expect(conversation.status).toBe(200);
       const page = await conversation.json() as AgentConversationPageDto;
-      expect(page.items[0]?.text).toContain("/…/nested/deep/result.md");
-      expect(JSON.stringify(page)).not.toMatch(/\/home\/private|abcdefghijklmnop/u);
+      expect(page.items[0]?.text).toBe("完成 /home/private/nested/deep/result.md Bearer [redacted]");
 
       await repository.append(ephemeral.instanceId, normalizeAgentConversationEntries({
         agentId: ephemeral.instanceId, runId: "run-newer", startedAt: fixture.clock.now().toISOString(),
@@ -121,6 +120,10 @@ describe("Workbench Agent HTTP API", () => {
       const lanHeaders = {
         "content-type": "application/json", cookie: cookieFrom(login), origin: listeners.loopback.url, "x-csrf-token": lanGrant.csrfToken,
       };
+      for (const view of ["", "?view=messages"]) {
+        const lanPage = await (await fetch(endpoint + view, { headers: lanHeaders })).json() as AgentConversationPageDto;
+        expect(lanPage.items[0]?.text).toBe("完成 /…/nested/deep/result.md Bearer [redacted]");
+      }
       const lanDenied = await fetch(`${listeners.loopback.url}/api/v1/workbenches/${encodeURIComponent(workbench.workbenchId)}/artifacts/${encodeURIComponent("entry-artifact")}/open`, {
         body: JSON.stringify({ mode: "OPEN", source: "AGENT", sourceId: ephemeral.instanceId }), headers: lanHeaders, method: "POST",
       });

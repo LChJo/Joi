@@ -35,14 +35,15 @@ describe("Agent conversation presentation", () => {
       startedAt: "2026-08-03T12:00:00.000Z",
     }, [
       { kind: "MARKDOWN", role: "AGENT", text: `完成 C:\\Users\\owner\\deep\\secret.txt Bearer abcdefghijklmnop\n${"x".repeat(70_000)}` },
-      { kind: "TOOL_CALL", role: "TOOL", text: "read_file /home/owner/private.md cookie=session-secret", toolName: "read_file" },
+      { kind: "TOOL_CALL", role: "TOOL", text: "read_file /home/owner/deep/private.md cookie=session-secret", toolName: "read_file" },
       { artifact: { mimeType: "text/plain", name: "/workspace/private/nested/report.txt", size: 42 }, kind: "ARTIFACT", role: "AGENT" },
     ]);
 
     const joined = entries.map((entry) => entry.text ?? "").join("\n");
     expect(entries.filter((entry) => entry.kind === "MARKDOWN").length).toBeGreaterThan(2);
-    expect(joined).toContain("C:\\…\\owner\\deep\\secret.txt");
-    expect(joined).not.toMatch(/C:\\Users|abcdefghijklmnop/u);
+    expect(joined).toContain("C:\\Users\\owner\\deep\\secret.txt");
+    expect(joined).toContain("read_file /…/owner/deep/private.md");
+    expect(joined).not.toContain("abcdefghijklmnop");
     expect(joined).toContain("Bearer [redacted]");
     expect(joined).not.toContain("session-secret");
     expect(entries.at(-1)).toMatchObject({ artifact: { name: "/…/private/nested/report.txt", size: 42 }, kind: "ARTIFACT" });
@@ -128,6 +129,9 @@ describe("Agent conversation presentation", () => {
   });
 
   it("keeps completion summary markdown structure instead of flattening it", () => {
+    const paths = "完整路径：`C:\\Users\\test user\\workspaces\\abc\\报告.md` 或 /home/user/workspaces/abc/report.md";
+    expect(normalizeCompletionSummary(paths + " token=hidden")).toBe(paths + " token=[redacted]");
+    expect(sanitizeAgentConversationText(paths)).toBe("完整路径：`C:\\…\\workspaces\\abc\\报告.md` 或 /…/workspaces/abc/report.md");
     const summary = normalizeCompletionSummary("## 结论\r\n\r\n- 甲  \n- 乙\n\n\n\n| 维度 | 结果 |\n| --- | --- |\n| 回归 | 通过 |\n");
     expect(summary).toBe("## 结论\n\n- 甲\n- 乙\n\n| 维度 | 结果 |\n| --- | --- |\n| 回归 | 通过 |");
     expect(normalizeCompletionSummary(" 单行结论 ")).toBe("单行结论");

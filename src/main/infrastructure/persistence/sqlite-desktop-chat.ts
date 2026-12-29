@@ -19,6 +19,7 @@ import type {
   DesktopChatDto,
 } from "../../../shared/desktop-chat.js";
 import {
+  maskSecretText,
   sanitizeAgentConversationText as safe,
   stripPathRedactions,
 } from "../../application/partners/agent-conversation-presentation.js";
@@ -29,6 +30,7 @@ import { prepareGoalDismissal } from "./sqlite-joi-inbox-repository.js";
 import { joiUserGoalRootSql } from "./sqlite-joi-runnable.js";
 
 const string = (value: unknown) => (typeof value === "string" ? stripPathRedactions(safe(value)) : "");
+const messageBody = (value: unknown) => (typeof value === "string" ? stripPathRedactions(maskSecretText(value)) : "");
 const ids = (value: unknown) => (typeof value === "string" ? (JSON.parse(value) as string[]) : []);
 const busy = () => new DomainError("workbench_busy", "Some tasks are still running. Stop them before deleting this group.");
 const root = joiUserGoalRootSql("i");
@@ -284,7 +286,7 @@ function assignments(db: DatabaseSync, goalId: string, cards: number): ChatAssig
       updatedAt: String(r.updated_at),
       status: String(r.status === "CANCELED" ? r.status : (r.run_status ?? r.status)),
       dependencies: ids(r.dependencies),
-      latest: latest.map((entry) => string(entry.text)),
+      latest: latest.map((entry) => messageBody(entry.text)),
       latestSequences: latest.map((entry) => Number(entry.sequence)),
       ...(r.planned_layer !== null ? { layer: Number(r.planned_layer) } : {}),
       ...(r.partner_id ? { partnerId: String(r.partner_id), name: string(r.display_name) } : {}),
@@ -326,8 +328,8 @@ function detail(db: DatabaseSync, goalId: string, cards: number): ChatTaskDetail
       {
         id: q.questionId,
         at: q.answer.answeredAt,
-        text: string(q.answer.text),
-        prompt: string(q.question),
+        text: messageBody(q.answer.text),
+        prompt: messageBody(q.question),
         ...(q.workId ? { workId: q.workId } : {}),
         ...(q.runId ? { runId: q.runId } : {}),
         delivered: q.delivery === "DELIVERED",
@@ -349,14 +351,14 @@ function detail(db: DatabaseSync, goalId: string, cards: number): ChatTaskDetail
   const continuations = page.map(row => ({
     id: String(row.source_revision),
     at: String(row.created_at),
-    text: string(row.body),
+    text: messageBody(row.body),
     files: sourceFiles(db, goalId, Number(row.source_revision)).map(file => file.name),
     ...(typeof row.partner_id === "string" ? { partnerId: row.partner_id } : {}),
     ...requirements(Number(row.source_revision)),
   }));
   const hasEarlier = earlierWork || rounds.length > cards || answers.length > cards;
   return {
-    goalId, original: string(mail?.text ?? goal.original), ...(mail?.subject ? { mailSubject: string(mail.subject) } : {}),
+    goalId, original: messageBody(mail?.text ?? goal.original), ...(mail?.subject ? { mailSubject: string(mail.subject) } : {}),
     files, assignments: jobs, answers: replies.map(answer => ({ ...answer, ...requirements(answer.id) })), continuations,
     ...(hasEarlier ? { hasEarlier } : {}),
   };
@@ -533,7 +535,7 @@ export class SqliteDesktopChat implements DesktopChatStore {
         WHERE i.input_id=? AND r.result_id=? AND ${root} AND ${visibleMailGoal("i")} AND i.dismissed_at IS NULL AND g.deleted_at IS NULL
           AND r.status='COMPLETED' AND r.is_authoritative=1 AND r.is_late=0`).get(goalId, workResultId);
       if (!row) throw new DomainError("work_result_not_found", "The requested work result was not found.");
-      return { goalId, workResultId, workId: String(row.work_id), runId: String(row.run_id), body: string(row.body) };
+      return { goalId, workResultId, workId: String(row.work_id), runId: String(row.run_id), body: messageBody(row.body) };
     });
   }
   task(goalId: string, cards = CHAT_CARD_PAGE) {

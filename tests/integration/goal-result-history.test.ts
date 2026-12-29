@@ -261,7 +261,7 @@ describe("immutable goal result history (AC-37/48/57)", () => {
     } finally { await fixture.close(); }
   });
 
-  it("projects only safe body text when reading a retained result", async () => {
+  it("retains the full local path and masks credentials in a published result", async () => {
     const { fixture, reader, goal, complete } = await setup();
     try {
       const body = "# Synthetic delivery\ntoken=synthetic-history-secret C:\\private\\hidden\\project\\docs\\result.md";
@@ -269,9 +269,8 @@ describe("immutable goal result history (AC-37/48/57)", () => {
       const page = await reader.listGoalResults(goal.inputId, {});
       const saved = await reader.getGoalResult(goal.inputId, page?.items[0]?.resultId ?? "missing");
       expect(saved?.body).toContain("token=[redacted]");
-      expect(saved?.body).toContain("C:\\…\\project\\docs\\result.md");
+      expect(saved?.body).toContain("C:\\private\\hidden\\project\\docs\\result.md");
       expect(saved?.body).not.toContain("synthetic-history-secret");
-      expect(saved?.body).not.toContain("\\private\\hidden\\");
     } finally { await fixture.close(); }
   });
 

@@ -6,7 +6,7 @@ import type { ConversationStore, ConversationSubmission, ConversationSegment, Co
 import type { ConversationConfigDto, ConversationDto, ConversationSummaryDto, ConversationTurnDto } from "../../../shared/conversations.js";
 import type { PartnerRevision } from "../../domain/partners/partner.js";
 import type { PartnerSessionState } from "../../application/ports/partner-instances.js";
-import { sanitizeAgentConversationText } from "../../application/partners/agent-conversation-presentation.js";
+import { maskSecretText, sanitizeAgentConversationText } from "../../application/partners/agent-conversation-presentation.js";
 import { questionDto } from "../../application/joi/user-question-service.js";
 import { listTurnUserQuestionsInTransaction, saveInterruptedQuestionChoiceInTransaction, settleRecoveredQuestionsInTransaction } from "./sqlite-user-question-store.js";
 
@@ -24,7 +24,7 @@ function summary(row: Row): ConversationSummaryDto {
 function turn(row: Row): ConversationTurnDto {
   const config = JSON.parse(String(row.config_json)) as ConversationTurnDto["config"];
   const entries = JSON.parse(String(row.entries_json)) as ConversationTurnDto["entries"];
-  return { turnId: String(row.turn_id), text: sanitizeAgentConversationText(String(row.body)), createdAt: String(row.created_at),
+  return { turnId: String(row.turn_id), text: maskSecretText(String(row.body)), createdAt: String(row.created_at),
     ...(typeof row.steering_parent_turn_id === "string" ? { steeringParentTurnId: row.steering_parent_turn_id } : {}),
     status: row.status as ConversationTurnDto["status"], config,
     entries: config.networkId === "native" ? entries : entries.map(entry => {

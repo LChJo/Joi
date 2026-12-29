@@ -108,7 +108,7 @@ describe("single-joi-workbench-scoped-thread-isolation", () => {
     await coordinator.handle("input-direct");
     expect(completions).toEqual([expect.objectContaining({
       completion: {
-        completionSummary: "## 身份\n\n我是 Joi。 token=[redacted] C:\\…\\a\\b\\answer.md",
+        completionSummary: "## 身份\n\n我是 Joi。 token=[redacted] C:\\private\\a\\b\\answer.md",
         outcome: "DIRECT_ANSWER",
       },
       inputId: "input-direct",
@@ -221,7 +221,7 @@ describe("single-joi-workbench-scoped-thread-isolation", () => {
     });
     expect(sessions).toEqual(["joi_synthesis_snapshot_v1:research:goal-1:r2:q0"]);
     expect(completions).toEqual([expect.objectContaining({
-      completion: { completionSummary: "两项工作已完成。 C:\\…\\a\\b\\file。", outcome: "RESULT_SYNTHESIZED" },
+      completion: { completionSummary: "两项工作已完成。 C:\\private\\a\\b\\file。", outcome: "RESULT_SYNTHESIZED" },
       inputId: "joi_result_input:goal:goal-1",
     })]);
     expect(diagnostics.map((entry) => entry.event)).toEqual(expect.arrayContaining([

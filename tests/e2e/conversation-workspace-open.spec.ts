@@ -24,7 +24,7 @@ test("desktop workspace file actions reach the Electron shell for the selected f
       Object.defineProperty(shell,"joiTestActions",{ value: actions });
     },{ root: await realpath(root),target: await realpath(target) });
 
-    const result = await page.evaluate(async (relative) => {
+    const result = await page.evaluate(async ({ relative, absolute }) => {
       const grant = await window.digitalLifeDesktop?.createBootstrapNonce();
       if (grant === undefined) throw new Error("desktop_bridge_missing");
       const auth = await fetch("/api/v1/auth/bootstrap",{ method: "POST",headers: { "content-type": "application/json" },body: JSON.stringify({ nonce: grant.nonce }) });
@@ -38,15 +38,15 @@ test("desktop workspace file actions reach the Electron shell for the selected f
       const preview = await fetch(`${workspace}/file?${new URLSearchParams({ path: relative }).toString()}`);
       const selection = await preview.json() as ConversationWorkspaceFileDto;
       const statuses: number[] = [];
-      for (const mode of ["OPEN","REVEAL"]) {
-        const opened = await fetch(`${workspace}/open`,{ method: "POST",headers,body: JSON.stringify({ path: relative,mode }) });
+      for (const [path,mode] of [[relative,"OPEN"],[relative,"REVEAL"],[absolute,"OPEN"]]) {
+        const opened = await fetch(`${workspace}/open`,{ method: "POST",headers,body: JSON.stringify({ path,mode }) });
         statuses.push(opened.status);
       }
       return { preview: preview.status,unavailable: selection.unavailable,statuses };
-    },relativePath);
-    expect(result).toEqual({ preview: 200,unavailable: "TOO_LARGE",statuses: [200,200] });
+    },{ relative: relativePath, absolute: target });
+    expect(result).toEqual({ preview: 200,unavailable: "TOO_LARGE",statuses: [200,200,200] });
     expect(await application.evaluate(({ shell }) => Reflect.get(shell,"joiTestActions") as unknown)).toEqual([
-      { mode: "OPEN",selectedFile: true },{ mode: "REVEAL",selectedFile: true },
+      { mode: "OPEN",selectedFile: true },{ mode: "REVEAL",selectedFile: true },{ mode: "OPEN",selectedFile: true },
     ]);
   } finally { await application.close(); }
 });

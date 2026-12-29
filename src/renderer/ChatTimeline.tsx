@@ -39,6 +39,7 @@ import { goalFailureAdvice } from "./goal-failure-advice";
 import { GoalArtifacts } from "./JoiHome";
 import { taskActivity, thinkingActivity } from "./joi-activity";
 import { MessageImage, MessageImages } from "./MessageImage";
+import { MessagePaths } from "./MessagePath";
 import { hasImageReference, imageLabels } from "../shared/message-images";
 import { ImageText, SafeMarkdown } from "./SafeMarkdown";
 import { chatFailure, useDesk, type Desk, type Supplement } from "./useDesktopChat";
@@ -291,7 +292,7 @@ function HomeReplyCard({ requestId, text, at }: { requestId: string; text: strin
 }
 
 function TranscriptMessage({ message }: { message: ChatMessage }) {
-  const { groups, all, members, openTask, data } = useDesk();
+  const { api, groups, all, members, openTask, data } = useDesk();
   const group = groups.find((g) => g.workbenchId === message.workbenchId);
   const ids = message.goalIds ?? (message.goalId ? [message.goalId] : []);
   const tasks = ids.flatMap(
@@ -333,7 +334,9 @@ function TranscriptMessage({ message }: { message: ChatMessage }) {
                 <HomeReplyCard requestId={message.requestId} text={reply} at={message.createdAt} />
               ) : reply && (
                 <div className="bubble">
-                  <SafeMarkdown>{reply}</SafeMarkdown>
+                  <MessagePaths api={api} workbenchId={message.fromGroup ?? message.workbenchId ?? ""}>
+                    <SafeMarkdown>{reply}</SafeMarkdown>
+                  </MessagePaths>
                   {delegation &&
                     decisionNote(
                       t("desk.basis"),

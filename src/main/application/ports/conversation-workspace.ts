@@ -4,7 +4,7 @@ export interface ConversationWorkspacePort {
   diff(workbenchId: string, relativePath: string, staged: boolean): Promise<{ patch: string; truncated: boolean }>;
   files(workbenchId: string, directory: string): Promise<{ items: { path: string; directory: boolean }[] }>;
   file(workbenchId: string, relativePath: string): Promise<ConversationWorkspaceFileDto>;
-  open(workbenchId: string, relativePath: string, mode: ConversationWorkspaceOpenMode): Promise<void>;
+  open(workbenchId: string, path: string, mode: ConversationWorkspaceOpenMode): Promise<void>;
   execute(workbenchId: string, input: GitCommandInput, signal?: AbortSignal): Promise<void>;
 }
 export interface GitCommandStore {

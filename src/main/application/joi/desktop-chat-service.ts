@@ -9,7 +9,7 @@ import type { PartnerRegistryService } from "../partners/partner-registry-servic
 import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
 import { buildJoiAttachmentContext, isProfileText } from "./joi-attachment-context.js";
 import type { JoiInboxService } from "./joi-inbox-service.js";
-import { sanitizeAgentConversationText as safe } from "../partners/agent-conversation-presentation.js";
+import { maskSecretText, sanitizeAgentConversationText as safe } from "../partners/agent-conversation-presentation.js";
 
 const staleQuestion = () => new DomainError("chat_question_stale", "This question is no longer current.");
 function validName(text: string | undefined) {
@@ -195,7 +195,7 @@ export class DesktopChatService {
     const base = {
       requestId: command.requestId,
       createdAt,
-      input: safe(command.text),
+      input: maskSecretText(command.text),
       ...(command.attachmentIds?.length
         ? { files: store.draftFiles(command.attachmentIds).map((item) => safe(item.filename)) }
         : {}),
@@ -233,7 +233,7 @@ export class DesktopChatService {
           history: [],
         });
         if (decision?.kind !== "reply") throw new DomainError("model_source_not_ready", "No reply available.");
-        return store.save({ command, message: { ...response, kind: "reply", reply: safe(decision.text) } });
+        return store.save({ command, message: { ...response, kind: "reply", reply: maskSecretText(decision.text) } });
       }
       const target = this.#target(groups, workbenchId);
       return this.#dispatch(
@@ -332,10 +332,10 @@ export class DesktopChatService {
     }
     if (!decision) throw new DomainError("model_source_not_ready", "No model source is ready.");
     if (decision.kind === "reply")
-      return store.save({ command, message: { ...base, kind: "reply", reply: safe(decision.text) } });
+      return store.save({ command, message: { ...base, kind: "reply", reply: maskSecretText(decision.text) } });
     if (command.intent === "CHAT") throw new DomainError("chat_invalid_proposal", "No reply was received.");
     if (decision.kind === "ask" || decision.kind === "choose") {
-      const question: ChatMessage = { ...base, kind: decision.kind, version: 1, reply: safe(decision.text) };
+      const question: ChatMessage = { ...base, kind: decision.kind, version: 1, reply: maskSecretText(decision.text) };
       if (decision.kind === "ask") {
         question.options = decision.options.map(safe);
         if (decision.workbenchId && groups.some((g) => g.workbenchId === decision.workbenchId))

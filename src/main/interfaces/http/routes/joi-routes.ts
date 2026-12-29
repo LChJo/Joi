@@ -5,6 +5,7 @@ import {
   optionalStringArray,
   readJson,
   sendJson,
+  sendMessageJson,
   sessionToken,
   stringField,
 } from "../http-core.js";
@@ -99,7 +100,7 @@ export const JOI_READ_ROUTES: RouteDefinition[] = [
     match: exact("GET", "/api/v1/joi/home-feed"),
     handle: async (ctx) => {
       const feed = await joiHomeFeedService(ctx.dependencies).load();
-      sendJson(ctx.response, 200, {
+      sendMessageJson(ctx, 200, {
         ...feed,
         workbenchChanges: ctx.dependencies.workbenchChanges === undefined ? [] : await ctx.dependencies.workbenchChanges.listPending(),
       });
@@ -180,7 +181,7 @@ export const JOI_READ_ROUTES: RouteDefinition[] = [
       const parts = match as RegExpExecArray;
       const result = await service.getGoalResult(decodeURIComponent(parts[1] ?? ""), decodeURIComponent(parts[2] ?? ""));
       if (result === null) throw new HttpError("goal_result_not_found", "Result was not found.", 404);
-      sendJson(ctx.response, 200, result);
+      sendMessageJson(ctx, 200, result);
     },
   },
   {

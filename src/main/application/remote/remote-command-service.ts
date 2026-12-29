@@ -5,7 +5,7 @@ import type { JoiHomeFeedService } from "../joi/joi-home-feed-service.js";
 import type { WorkbenchRegistryService } from "../joi/workbench-registry-service.js";
 import type { RemoteCommand, RemoteCommandResponse, RemoteReadPage } from "../../../shared/remote.js";
 import { DomainError } from "../../domain/errors.js";
-import { sanitizeAgentConversationText } from "../partners/agent-conversation-presentation.js";
+import { remoteProjection } from "./remote-projection.js";
 import type { JoiHomeFeedDto } from "../../../shared/joi.js";
 import type { ConversationService } from "../joi/conversation-service.js";
 import type { RemoteConversationCommand } from "../../../shared/remote.js";
@@ -31,14 +31,7 @@ export interface RemoteHomeQueries {
 }
 
 function safeResult<T>(value: T): T {
-  return safeProjection(value) as T;
-}
-
-function safeProjection(value: unknown): unknown {
-  if (typeof value === "string") return sanitizeAgentConversationText(value);
-  if (Array.isArray(value)) return value.map(safeProjection);
-  if (value !== null && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, safeProjection(item)]));
-  return value;
+  return remoteProjection(value) as T;
 }
 
 /** Feed cards contain previews; complete results and artifacts belong to goal.get. */
@@ -195,7 +188,7 @@ export class RemoteCommandService {
   #page(value: unknown, scope: string): RemoteReadPage {
     const now = this.dependencies.now?.() ?? Date.now();
     for (const [key, page] of this.#pages) if (page.expires <= now) this.#pages.delete(key);
-    const body = JSON.stringify(safeProjection(value));
+    const body = JSON.stringify(remoteProjection(value));
     // A single-frame acknowledgement must not wait for space in the paged-read cache.
     if (body.length <= 12_000) return { encoding: "json", chunk: body };
     if ([...this.#pages.values()].filter((page) => page.scope === scope).length >= 8 || this.#pages.size >= 64) {

@@ -75,6 +75,15 @@ describe("J02–08, J13–15, J18, J23–28 desktop chat", () => {
     await fixture.close();
   });
 
+  it("keeps paths in chat bodies across reloads and masks secrets", async () => {
+    const { chat } = host();
+    const path = "C:\\Users\\author\\workspaces\\abc\\报告.md";
+    model.mockResolvedValueOnce({ kind: "reply", text: "已保存 " + path + " token=hidden" });
+    const message = await chat.send({ intent: "CHAT", requestId: "path", text: "检查 " + path });
+    expect(message).toMatchObject({ input: "检查 " + path, reply: "已保存 " + path + " token=[redacted]" });
+    expect(host().chat.read().messages).toContainEqual(message);
+  });
+
   it("limits live turns to visible user goals, including changes while a poll is open", async () => {
     const { chat } = host();
     const workbenchId = (await chat.send(create)).workbenchId;

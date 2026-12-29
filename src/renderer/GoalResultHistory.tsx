@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowUpRightIcon } from "@phosphor-icons/react";
 import { SafeMarkdown } from "./SafeMarkdown";
+import { MessagePaths } from "./MessagePath";
 import type { JoiGoalCardDto } from "../shared/joi";
 import type { GoalResultDto, GoalResultSummaryDto } from "../shared/goal-results";
 import type { DigitalLifeApi } from "./api";
@@ -109,7 +110,9 @@ export function GoalResultHistory({ api, goal, onClose, lockPage = true }: { api
       </div> : <div className="joi-goal-drawer-body" aria-busy={readerBusy}>
         {readerBusy ? <p className="content-state" role="status">{t("home.loading")}</p> : null}
         {readerFailed ? <p className="joi-detail-load-notice" role="alert">{t("home.historyLoadFailed")} <button className="button ghost" onClick={() => void read(selected)} type="button">{t("common.retry")}</button></p> : null}
-        {result === null ? null : <article className="joi-goal-result"><div className="joi-md"><SafeMarkdown>{result.body}</SafeMarkdown></div></article>}
+        {result === null ? null : <article className="joi-goal-result"><div className="joi-md">
+          <MessagePaths api={api} workbenchId={goal.workbench.workbenchId}><SafeMarkdown>{result.body}</SafeMarkdown></MessagePaths>
+        </div></article>}
       </div>}
       {result === null ? null : <ResultExportMenu api={api} goalId={goal.goalId} resultId={result.resultId} body={result.body} expanded={exportMenu} onExpanded={setExportMenu} />}
     </section>

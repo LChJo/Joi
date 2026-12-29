@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { AuthError } from "../../application/auth/auth-service.js";
+import { remoteProjection } from "../../application/remote/remote-projection.js";
+import type { RouteContext } from "./route-types.js";
 
 export const SESSION_COOKIE = "digital_life_session";
 export const MAX_BODY_BYTES = 1024 * 1024;
@@ -140,6 +142,14 @@ export function base64Field(body: Record<string, unknown>, key: string): Uint8Ar
 export function sendJson(response: ServerResponse, status: number, payload: unknown, headers: Record<string, string> = {}): void {
   response.writeHead(status, { "cache-control": "no-store", "content-type": "application/json; charset=utf-8", ...headers });
   response.end(JSON.stringify(payload));
+}
+
+export function messageProjection(ctx: RouteContext, payload: unknown): unknown {
+  return ctx.desktop ? payload : remoteProjection(payload);
+}
+
+export function sendMessageJson(ctx: RouteContext, status: number, payload: unknown): void {
+  sendJson(ctx.response, status, messageProjection(ctx, payload));
 }
 
 export function sendEmpty(response: ServerResponse, status: number, headers: Record<string, string> = {}): void {

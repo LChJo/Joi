@@ -1,7 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { emitRuntimeDiagnostic } from "../../application/ports/runtime-diagnostics.js";
-import type { AuthService } from "../../application/auth/auth-service.js";
 import { errorDetails, expectedOrigin, HttpError, sendJson, sessionToken } from "./http-core.js";
 import { verifyWrite, type ApiDependencies } from "./api-dependencies.js";
 import type { RouteContext } from "./route-types.js";
@@ -35,7 +34,8 @@ export function createApiHandler(dependencies: ApiDependencies): ApiHandler {
       }
 
       const started = performance.now();
-      await authenticateSession(dependencies.auth, request);
+      const session = await dependencies.auth.authenticate(sessionToken(request));
+      ctx.desktop = session.kind === "desktop";
 
       for (const route of AUTHENTICATED_ROUTES) {
         const match = route.match(method, pathname);
@@ -64,8 +64,4 @@ export function createApiHandler(dependencies: ApiDependencies): ApiHandler {
       sendJson(response, failure.status, failure.body);
     }
   };
-}
-
-async function authenticateSession(auth: AuthService, request: IncomingMessage): Promise<void> {
-  await auth.authenticate(sessionToken(request));
 }
