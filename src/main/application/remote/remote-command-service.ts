@@ -62,8 +62,8 @@ export class RemoteCommandService {
   get capabilities() { return this.#mobile?.capabilities ?? []; }
   readonly #pages = new Map<string, { scope: string; body: string; offset: number; expires: number }>();
   constructor(private readonly dependencies: {
-    homeFeed: Pick<JoiHomeFeedService, "load">;
-    inbox: Pick<JoiInboxService, "accept"> & Partial<Pick<JoiInboxService, "interject" | "listInterjections" | "archive" | "attachWorkbench" | "clarify" | "retry" | "cancel" | "dismiss" | "closeHistoricalReview" | "unarchive">>;
+    homeFeed: Pick<JoiHomeFeedService, "load"> & Partial<Pick<JoiHomeFeedService, "loadGoalDetail">>;
+    inbox: Pick<JoiInboxService, "accept"> & Partial<Pick<JoiInboxService, "moveReplyToExecution" | "interject" | "listInterjections" | "archive" | "attachWorkbench" | "clarify" | "retry" | "cancel" | "dismiss" | "closeHistoricalReview" | "unarchive">>;
     workbenchRegistry?: Pick<WorkbenchRegistryService, "create">;
     queries?: RemoteHomeQueries;
     conversations?: RemoteConversations;
@@ -71,7 +71,7 @@ export class RemoteCommandService {
     mobile?: MobileDependencies;
     now?: () => number;
   }) {
-    if (dependencies.mobile) this.#mobile = new MobileCommandService(dependencies.mobile, dependencies.inbox, dependencies.now);
+    if (dependencies.mobile) this.#mobile = new MobileCommandService(dependencies.mobile, dependencies.inbox, dependencies.homeFeed, dependencies.now);
   }
 
   release(scope: string): void {

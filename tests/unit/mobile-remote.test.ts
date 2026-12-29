@@ -17,14 +17,15 @@ function setup(now?: () => number) {
     task: vi.fn(() => ({ goalId: "t", assignments: [], original: "brief", files: [], answers: [] })),
     manage: vi.fn(), conclusion: vi.fn(),
   };
-  const inbox = { accept: vi.fn(), retry: vi.fn(), interject: vi.fn(),
+  const inbox = { accept: vi.fn(), retry: vi.fn(), interject: vi.fn(), moveReplyToExecution: vi.fn(),
     listInterjections: vi.fn((): Promise<GoalInterjectionsPageDto> => Promise.resolve({ items: [] })) };
   const mail = { read: vi.fn((owner: string): MailboxDto => ({ owner, letters: [letter], drafts: [] })), write: vi.fn() };
   const attachments = { upload: vi.fn(() => Promise.resolve({ attachmentId: "file", filename: "a.txt", size: 3 })) };
   const automation = { list: vi.fn(), revealPrompt: vi.fn(), create: vi.fn(() => Promise.resolve({ routineId: "r" })), update: vi.fn() };
   const agents = { conversation: vi.fn() };
+  const loadGoalDetail = vi.fn();
   const service = new RemoteCommandService({
-    homeFeed: { load: vi.fn() }, inbox, ...(now ? { now } : {}),
+    homeFeed: { load: vi.fn(), loadGoalDetail }, inbox, ...(now ? { now } : {}),
     mobile: { chat, mail, attachments, automation, agents, partners: { list: () => Promise.resolve([{ partnerId: "p", displayName: "partner", status: "ACTIVE", persona: "private-description" }]) } },
   } as never);
   async function run(kind: string, data = {}, scope = "A") {
@@ -39,10 +40,63 @@ function setup(now?: () => number) {
     }
     return JSON.parse(json) as Record<string, unknown>;
   }
-  return { service, run, chat, mail, inbox, attachments, automation, agents };
+  return { service, run, chat, mail, inbox, attachments, automation, agents, loadGoalDetail };
 }
 
 describe("paired mobile M01–M10", () => {
+  it("M04 lists confirmed requirements and reclassifies only a visible goal's numbered entry", async () => {
+    const { service, run, inbox, loadGoalDetail } = setup();
+    expect(service.capabilities).toContain("mobile.requirements.v1");
+    const entry = { sequence: 7, kind: "LESSON", text: "Check dates", placement: "REQUIREMENT" };
+    loadGoalDetail.mockResolvedValue({ goalId: "t", replyHistory: [entry], harness: { private: "hidden" } });
+    expect(await run("requirements.list", { goalId: "t" })).toEqual({ goalId: "t", items: [entry] });
+    expect(loadGoalDetail).toHaveBeenCalledWith("t", { view: "summary" });
+    expect(await run("requirements.move", { goalId: "missing", sequence: 7 })).toHaveProperty("code");
+    for (const sequence of [0, -1, 1.2, "7"]) {
+      expect(isRemoteCommand({ kind: "mobile.requirements.move", requestId: "a", goalId: "t", sequence })).toBe(false);
+    }
+    expect(inbox.moveReplyToExecution).not.toHaveBeenCalled();
+    expect(await run("requirements.move", { goalId: "t", sequence: 7 })).toEqual({ placement: "EXECUTION" });
+    expect(inbox.moveReplyToExecution).toHaveBeenCalledWith("t", 7);
+    expect(inbox.retry).not.toHaveBeenCalled();
+  });
+
+  it("M03 edits the group profile with only retained files and uploads from this connection", async () => {
+    const { service, run, chat } = setup();
+    expect(service.capabilities).toContain("mobile.profile.v1");
+    const file = { attachmentId: "old", filename: "notes.md", size: 20 };
+    const view = chat.read();
+    Object.assign(view.groups[0] ?? {}, { profileAttachments: [{ ...file, localPath: "hidden", text: "private" }] });
+    chat.read.mockReturnValue(view);
+    const groups = (await run("overview")).groups as { profileAttachments?: unknown }[];
+    expect(groups[0]?.profileAttachments).toEqual([file]);
+    const edit = { workbenchId: "g", name: "Team", scopeSummary: "New scope", profileAttachmentIds: ["old","file"] };
+    expect(isRemoteCommand({ kind: "mobile.profile.save", requestId: "a", ...edit, goalId: "t" })).toBe(false);
+    await run("upload", { uploadId: "upload", purpose: "profile", filename: "a.txt", mimeType: "text/plain", total: 3, offset: 0, data: btoa("abc") });
+    expect(await run("profile.save", edit, "B")).toHaveProperty("code");
+    expect(await run("profile.save", { ...edit, workbenchId: "other" })).toHaveProperty("code");
+    expect(chat.manage).not.toHaveBeenCalled();
+    expect(await run("profile.save", edit)).toEqual({ changed: true });
+    expect(chat.manage).toHaveBeenCalledWith({ action: "rename", ...edit });
+  });
+
+  it("M03 keeps profile uploads separate from chat and rejects invalid UTF-8 before staging", async () => {
+    const { run, attachments, chat, service } = setup();
+    const upload = { uploadId: "u", purpose: "profile", filename: "a.txt", mimeType: "text/plain", total: 1, offset: 0 };
+    const edit = { workbenchId: "g", name: "Team", scopeSummary: "Scope", profileAttachmentIds: ["file"] };
+    expect(await run("upload", { ...upload, data: btoa("\xff") })).toEqual({ code: "group_attachment_invalid" });
+    expect(attachments.upload).not.toHaveBeenCalled();
+    await run("upload", { ...upload, data: btoa("x") });
+    const command = { intent: "TASK", requestId: "r", workbenchId: "g", text: "note", attachmentIds: ["file"] };
+    expect(await run("send", { command })).toEqual({ code: "remote_attachment_invalid" });
+    service.release("A");
+    expect(await run("profile.save", edit)).toEqual({ code: "remote_attachment_invalid" });
+    await run("upload", { ...upload, purpose: "chat", data: btoa("x") });
+    expect(await run("profile.save", edit)).toEqual({ code: "remote_attachment_invalid" });
+    expect(chat.manage).not.toHaveBeenCalled();
+    expect(await run("profile.save", { ...edit, profileAttachmentIds: [] })).toEqual({ changed: true });
+  });
+
   it("negotiates additive capabilities and rejects desktop-only and spoofed inputs", () => {
     const valid = { kind: "mobile.send", requestId: "frame", command: { intent: "TASK", requestId: "stable", workbenchId: "g", text: "brief" } };
     expect(isRemoteCommand(valid)).toBe(true);

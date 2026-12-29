@@ -5,6 +5,7 @@ import type { GoalInterjectionsPageDto } from "../../../shared/joi.js";
 import type { DesktopChatService } from "../joi/desktop-chat-service.js";
 import type { MailboxService } from "../joi/mailbox-service.js";
 import type { JoiInboxService } from "../joi/joi-inbox-service.js";
+import type { JoiHomeFeedService } from "../joi/joi-home-feed-service.js";
 import type { DesktopOverviewReader } from "../ports/desktop-chat.js";
 import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
 import type { PartnerRegistryService } from "../partners/partner-registry-service.js";
@@ -22,7 +23,7 @@ export interface MobileDependencies {
   attachments: Pick<JoiAttachmentPort, "upload">;
   automation?: Pick<AutomationService, "list" | "update" | "create" | "revealPrompt">;
 }
-type Inbox = Partial<Pick<JoiInboxService, "listInterjections" | "interject" | "retry">>;
+type Inbox = Partial<Pick<JoiInboxService, "listInterjections" | "interject" | "retry" | "moveReplyToExecution">>;
 interface Session { uploads: MobileUploads; reads: Map<string, { revision: string; payload: string }> }
 
 function unavailable(): never {
@@ -43,11 +44,13 @@ export class MobileCommandService {
   constructor(
     private readonly deps: MobileDependencies,
     private readonly inbox: Inbox,
+    private readonly homeFeed: Partial<Pick<JoiHomeFeedService, "loadGoalDetail">>,
     private readonly now: () => number = Date.now,
   ) {}
 
   get capabilities() {
-    return ["mobile.chat.v1", "mobile.mail.v1", "mobile.manage.v1", "mobile.upload.v1",
+    return ["mobile.chat.v1", "mobile.mail.v1", "mobile.manage.v1", "mobile.upload.v1", "mobile.profile.v1",
+      ...(this.homeFeed.loadGoalDetail && this.inbox.moveReplyToExecution ? ["mobile.requirements.v1"] : []),
       ...(this.deps.automation ? ["mobile.routine.v1"] : [])];
   }
 
@@ -64,8 +67,9 @@ export class MobileCommandService {
     const active = partners.filter(p => p.status === "ACTIVE").map(({ partnerId, displayName }) =>
       ({ partnerId, displayName, portrait: portraitRoleFor(partnerId), starter: starterRoleFor(partnerId) }));
     return {
-      groups: data.groups.map(({ workbenchId, name, fullName, scopeSummary, updatedAt, partnerIds, archived }) =>
-        ({ workbenchId, name, fullName, scopeSummary, updatedAt, partnerIds, archived })),
+      groups: data.groups.map(({ workbenchId, name, fullName, scopeSummary, updatedAt, partnerIds, archived, profileAttachments }) =>
+        ({ workbenchId, name, fullName, scopeSummary, updatedAt, partnerIds, archived,
+          profileAttachments: profileAttachments?.map(({ attachmentId, filename, size }) => ({ attachmentId, filename, size })) })),
       goals: data.goals.map(goalSummary), reports, partners: active,
       questions: data.messages.filter(m => !m.answered && (m.kind === "ask" || m.kind === "choose")),
       messages: messages.slice(-cards), hasEarlier: messages.length > cards || data.reports.length > cards,
@@ -162,6 +166,26 @@ export class MobileCommandService {
         return "unchanged" in page ? page : { ...page, hostTimeMs: this.now() };
       }
       case "mobile.task": return read(await this.task(c.goalId, c.cards ?? CHAT_CARD_PAGE));
+      case "mobile.requirements.list":
+      case "mobile.requirements.move": {
+        if (!this.homeFeed.loadGoalDetail || !this.inbox.moveReplyToExecution ||
+          !(await this.snapshot()).goals.some(goal => goal.goalId === c.goalId)) unavailable();
+        if (c.kind === "mobile.requirements.move") {
+          await this.inbox.moveReplyToExecution(c.goalId, c.sequence);
+          return changed({ placement: "EXECUTION" });
+        }
+        const detail = await this.homeFeed.loadGoalDetail(c.goalId, { view: "summary" });
+        if (detail?.goalId !== c.goalId) unavailable();
+        return { goalId: c.goalId, items: detail.replyHistory ?? [] };
+      }
+      case "mobile.profile.save": {
+        const group = this.deps.chat.read("groups").groups.find(g => g.workbenchId === c.workbenchId && !g.archived);
+        if (!group) unavailable();
+        if (c.profileAttachmentIds) uploads.checkProfile(c.profileAttachmentIds, group.profileAttachments?.map(file => file.attachmentId) ?? []);
+        await this.deps.chat.manage({ action: "rename", workbenchId: group.workbenchId, name: c.name, scopeSummary: c.scopeSummary,
+          ...(c.profileAttachmentIds ? { profileAttachmentIds: c.profileAttachmentIds } : {}) });
+        return changed();
+      }
       case "mobile.conclusion": return this.deps.chat.conclusion(c.goalId, c.workResultId);
       case "mobile.partner": {
         const goal = (await this.snapshot()).goals.find(g => g.goalId === c.goalId);
