@@ -425,7 +425,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     setSelected((prior) => ({ ...prior, [room.workbenchId]: key ?? "initial:" + room.workbenchId }));
   };
   const closePanel = () => {
-    if (panel.type === "report" && !group) setDrawer({ type: "default" });
+    if (!group && (panel.type === "report" || panel.type === "reply")) setDrawer({ type: "default" });
     else {
       if (!group) collapse(true);
       setDrawer({ type: "closed" });

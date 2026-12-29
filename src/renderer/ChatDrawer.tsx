@@ -790,10 +790,37 @@ function Workspace({ group }: { group: ChatGroup }) {
   );
 }
 
+function focusReply(reader: HTMLDivElement | null) {
+  if (!reader) return;
+  const trigger = document.activeElement;
+  const drawer = reader.closest("#drawer");
+  reader.focus({ preventScroll: true });
+  return () => {
+    // Removing the focused drawer header can move focus to the document before the reader unmounts.
+    const active = document.activeElement;
+    if (trigger instanceof HTMLButtonElement && (active === document.body || drawer?.contains(active))) {
+      trigger.focus({ preventScroll: true });
+    }
+  };
+}
+
 function Content() {
   const desk = useDesk();
   const { group, panel, api } = desk;
   if (panel.type === "activity") return <Activity />;
+  if (panel.type === "reply") {
+    const title = "Joi · " + t("desk.replyKind");
+    return (
+      <>
+        <Heading>{title}</Heading>
+        <div key={panel.requestId} ref={focusReply} role="region" aria-label={title} className="drawer-body" tabIndex={0}>
+          <div className="desk-native joi-md">
+            <SafeMarkdown>{panel.body}</SafeMarkdown>
+          </div>
+        </div>
+      </>
+    );
+  }
   if (panel.type === "report") return <Report key={panel.task.key} task={panel.task} report={panel.report} />;
   if (!group) return null;
   switch (panel.type) {

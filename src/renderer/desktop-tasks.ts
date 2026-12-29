@@ -47,6 +47,7 @@ export type DeskPage =
 export type Drawer =
   | { type: "default" | "closed" | "activity" | GroupTool | "context" | "evolution" | "invite" }
   | { type: "member" | "conclusion"; assignment: ChatAssignment }
+  | { type: "reply"; requestId: string; body: string }
   | { type: "report"; task: DeskTask; report: ChatReport };
 export interface DeskTask {
   key: string;
