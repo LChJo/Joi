@@ -57,7 +57,11 @@ it("CHAT-04/45 streams prefixes and releases subscriptions on completion, discon
 
 it("CHAT-09/44/48 protects conversation mutations, rejects model overrides and confines workspace operations to desktop sessions", async () => {
   const f = await createRuntimeFixture();
-  const chat: ConversationDto = { conversationId: "chat",workbenchId: "wb",title: "Hello",updatedAt: "2026-11-11",turns: [] };
+  const chat: ConversationDto = { conversationId: "chat",workbenchId: "wb",title: "Hello",updatedAt: "2026-11-11",turns: [{
+    turnId: "t",createdAt: "2026-11-11",status: "COMPLETED",text: "/home/author/workspaces/abc/input.md",artifacts: [],
+    config: { partnerId: "joi-chat",partnerName: "joi",networkId: "n",networkName: "N",modelName: "model",skills: [],attachmentIds: [] },
+    entries: [{ entryId: "entry",createdAt: "2026-11-11",sequence: 1,kind: "MARKDOWN",role: "AGENT",text: "/home/author/workspaces/abc/result.md" }],
+  }] };
   const send = vi.fn(() => Promise.resolve(chat));
   const execute = vi.fn(() => Promise.resolve());
   const open = vi.fn(() => Promise.resolve());
@@ -66,7 +70,7 @@ it("CHAT-09/44/48 protects conversation mutations, rejects model overrides and c
   const rename = vi.fn((_id: string,title: string) => Promise.resolve({ ...chat,title }));
   const fork = vi.fn(() => Promise.resolve({ ...chat,conversationId: "new-branch" }));
   const listeners = await startRuntimeListeners({ loopbackPort: 0,handler: createApiHandler({ ...f,
-    conversations: { list,get: () => Promise.resolve(chat),send,rename,fork,archive,restore,delete: remove,stop: () => Promise.resolve(),inheritance: () => Promise.resolve({ memoryCount: 0,evolutionRevisionId: null }) },
+    conversations: { list,get: () => Promise.resolve(chat),subscribe: () => () => undefined,send,rename,fork,archive,restore,delete: remove,stop: () => Promise.resolve(),inheritance: () => Promise.resolve({ memoryCount: 0,evolutionRevisionId: null }) },
     conversationWorkspace: { status: () => Promise.resolve({ available: false,branch: "",branches: [],ahead: 0,behind: 0,files: [],history: [] }),diff: () => Promise.resolve({ patch: "",truncated: false }),files: () => Promise.resolve({ items: [] }),file: () => Promise.resolve({ text: "",truncated: false }),execute,open },
   }) });
   const base = listeners.loopback.url;
@@ -127,6 +131,12 @@ it("CHAT-09/44/48 protects conversation mutations, rejects model overrides and c
     const lanCookie = login.headers.get("set-cookie")?.split(";")[0] ?? "";
     const lanGrant = await login.json() as { csrfToken: string };
     expect((await fetch(`${base}/api/v1/conversations`,{ headers: { cookie: lanCookie } })).status).toBe(200);
+    for (const suffix of ["","/stream"]) {
+      const content = await (await fetch(base + "/api/v1/conversations/chat" + suffix,{ headers: { cookie: lanCookie } })).text();
+      expect(content).toContain("/…/workspaces/abc/input.md");
+      expect(content).toContain("/…/workspaces/abc/result.md");
+      expect(content).not.toContain("/home/author");
+    }
     for (const view of ["git","diff","files","file"]) expect((await fetch(`${base}/api/v1/conversation-workspaces/wb/${view}`,{ headers: { cookie: lanCookie } })).status).toBe(403);
     expect((await fetch(openUrl,{ method: "POST",headers: { ...headers,cookie: lanCookie,"x-csrf-token": lanGrant.csrfToken },body: openBody })).status).toBe(403);
     expect(open).toHaveBeenCalledTimes(1);

@@ -3,7 +3,8 @@ import { abbreviateAbsolutePaths } from "../../domain/text/path-abbreviation.js"
 import type { AgentConversationEntryDto } from "../../../shared/joi.js";
 
 const MAX_CHUNK = 32 * 1024;
-const ABSOLUTE_PATH = /(?:[A-Za-z]:\\(?:[^\s<>:"|?*]+\\)*[^\s<>:"|?*]*|(?<![:/\p{L}\p{N}._-])\/(?:[^\s<>()`"']+\/)*[^\s<>()`"']+)/gu;
+const QUOTED_PATH = /(?<=["'`])(?:[A-Za-z]:[\\/]|\\\\|\/(?!\/))[^"'`\r\n]+(?=["'`])/gu;
+const ABSOLUTE_PATH = /(?:[A-Za-z]:(?:\\|\/(?!\/))[^\s<>:"|`?*]*|(?<![:/\p{L}\p{N}._-])\/[^\s<>()`"']+)/gu;
 const UNC_PATH = /\\\\[^\s\\]+\\[^\s]+/gu;
 const BEARER_TOKEN = /Bearer\s+[A-Za-z0-9._~+/=-]{12,}/giu;
 const NAMED_SECRET = /\b(token|api[_ -]?key|apikey|secret|password|cookie|csrf(?:[_-]?token)?)\s*[=:]\s*[^\s,;]+/giu;
@@ -27,7 +28,7 @@ export interface NormalizedAgentConversationEntry extends Omit<AgentConversation
   runId: string;
 }
 
-/** Masks secrets only; paths stay visible for local user-facing projections of the user's own text. */
+/** Local message bodies retain the original paths so the user can copy or open them. */
 export function maskSecretText(value: string): string {
   return value
     .replace(BEARER_TOKEN, "Bearer [redacted]")
@@ -40,7 +41,8 @@ export function maskSecretText(value: string): string {
  * and leave the rest of it untouched.
  */
 export function sanitizeAgentConversationText(value: string): string {
-  return abbreviateAbsolutePaths(abbreviateAbsolutePaths(maskSecretText(value), UNC_PATH), ABSOLUTE_PATH);
+  const quoted = abbreviateAbsolutePaths(maskSecretText(value), QUOTED_PATH);
+  return abbreviateAbsolutePaths(abbreviateAbsolutePaths(quoted, UNC_PATH), ABSOLUTE_PATH);
 }
 
 /**
@@ -56,10 +58,10 @@ export function stripPathRedactions(value: string): string {
 
 /**
  * Goal-outcome answers retain complete model output and Markdown structure.
- * Only public secret/path sanitization and whitespace normalization apply here.
+ * Mask credentials before persistence and normalize line endings and whitespace.
  */
 export function normalizeCompletionSummary(value: string): string {
-  return sanitizeAgentConversationText(value)
+  return maskSecretText(value)
     .replace(/\r\n?/gu, "\n")
     .split("\n")
     .map((line) => line.replace(/[ \t]+$/u, ""))
@@ -176,7 +178,9 @@ export function normalizeAgentConversationEntries(
 ): NormalizedAgentConversationEntry[] {
   const entries: NormalizedAgentConversationEntry[] = [];
   drafts.forEach((draft, draftIndex) => {
-    const textChunks = draft.text === undefined ? [undefined] : draft.steeringTurnId === undefined ? chunks(sanitizeAgentConversationText(draft.text)) : [sanitizeAgentConversationText(draft.text)];
+    const project = draft.kind === "MARKDOWN" ? maskSecretText : sanitizeAgentConversationText;
+    const body = draft.text === undefined ? undefined : project(draft.text);
+    const textChunks = body !== undefined && draft.steeringTurnId === undefined ? chunks(body) : [body];
     textChunks.forEach((text, chunkIndex) => {
       entries.push({
         ...(draft.artifact === undefined ? {} : { artifact: {

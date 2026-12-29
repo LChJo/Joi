@@ -202,14 +202,14 @@ describe("persisted joi Turn completions", () => {
       const persisted = fixture.database.transaction((connection) => connection.prepare(`SELECT input_id, turn_id,
         outcome_kind, completion_summary FROM joi_turn_completions WHERE input_id = 'input-direct'`).get());
       expect(persisted).toEqual({
-        completion_summary: "## 身份\n\n我是 Joi。 token=[redacted] C:\\…\\nested\\deep\\answer.md",
+        completion_summary: "## 身份\n\n我是 Joi。 token=[redacted] C:\\private\\nested\\deep\\answer.md",
         input_id: "input-direct",
         outcome_kind: "DIRECT_ANSWER",
         turn_id: "turn-direct",
       });
       const feed = await new SqliteJoiHomeFeedRepository(fixture.database).load(fixture.clock.now());
       expect(feed.goals).toEqual([expect.objectContaining({
-        completionSummary: "## 身份\n\n我是 Joi。 token=[redacted] C:\\…\\nested\\deep\\answer.md",
+        completionSummary: "## 身份\n\n我是 Joi。 token=[redacted] C:\\private\\nested\\deep\\answer.md",
         goalId: "input-direct",
         status: "COMPLETED",
         work: { active: 0, completed: 0, failed: 0, failedResolved: 0, total: 0, executing: 0, resourceWaiting: 0 },

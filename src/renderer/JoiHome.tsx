@@ -17,6 +17,7 @@ import { WorkbenchEvolutionPanel } from './EvolutionSettings';
 import { type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent, type RefObject, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftIcon, CaretRightIcon, GlobeIcon, ArrowUpIcon, ArrowUpRightIcon, ClockIcon, DotsThreeIcon, PaperclipIcon, XIcon } from "@phosphor-icons/react";
 import { MessageImages } from "./MessageImage";
+import { MessagePaths } from "./MessagePath";
 import { SafeMarkdown as Markdown } from "./SafeMarkdown";
 
 import { REVIEW_RETRY_TEXT, MODEL_SOURCE_CHOICES, THINKING_EFFORTS, type AgentConversationEntryDto, type AgentConversationMessagesDto, type ThinkingEffort, type WorkbenchAgentCardDto, type WorkbenchAgentStatusDto, type WorkbenchArtifactDto, type WorkbenchDetailDto, type WorkbenchDto, type WorkbenchToolTraceDto, type AntigravityDiagnosticsDto, type JoiAcceptedMessageDto, type JoiAttachmentDto, type JoiGoalCardDto, type JoiHomeFeedDto, type JoiSnapshotDto, type JoiThinkingItemDto, type ModelSourceAccessModeDto, type ModelSourceKindDto, type ModelSourceProtocolDto, type PartnerDto } from "../shared/joi";
@@ -1723,7 +1724,9 @@ export function GoalDetail({ api, partners, workbenches, goal, preferredWidthRef
         {detailState.failed && detailState.detail?.harness === undefined ? <p className="joi-detail-load-notice" role="alert">{t("home.goalDetailLoadFailed")} <button className="button ghost" disabled={detailState.busy} onClick={detailState.retry} type="button">{t("common.retry")}</button></p> : null}
         {goal.failure === undefined ? null : <GoalFailureNotice failure={goal.failure} completedWork={goal.work.completed} />}
         <GoalRecoveryNotice goal={goal} />
-        {goal.completionSummary === undefined ? null : goal.clarification?.reasonCode === "goal_continuation_required" ? <GoalArtifacts api={api} goal={goal} key={artifactVersion} /> : <article className="joi-goal-result"><h2>{t("home.finalResult")}</h2><div className="joi-md"><Markdown>{goal.completionSummary}</Markdown></div><GoalArtifacts api={api} goal={goal} key={artifactVersion} /></article>}
+        {goal.completionSummary === undefined ? null : goal.clarification?.reasonCode === "goal_continuation_required" ? <GoalArtifacts api={api} goal={goal} key={artifactVersion} /> : <article className="joi-goal-result"><h2>{t("home.finalResult")}</h2><div className="joi-md">
+          <MessagePaths api={api} workbenchId={goal.workbench.workbenchId}><Markdown>{goal.completionSummary}</Markdown></MessagePaths>
+        </div><GoalArtifacts api={api} goal={goal} key={artifactVersion} /></article>}
         <GoalAgentWarning goal={goal} onOpen={() => setSelectedAgent(agents.find(agent => agent.status === "FAILED") ?? selectedAgent)} />
         <GoalRequirementHistory entries={goal.requirementHistory} history={detailState.detail?.replyHistory}
           onMove={async sequence => { await api.moveReplyToExecution(goal.goalId, sequence); detailState.retry(); onResolved(); }} />
@@ -1790,7 +1793,9 @@ function GoalResultView({ api, goal, preferredWidthRef, onBack, onOpenDetail, on
         <div className="row-actions"><button className="button ghost" disabled={goal.workbench.workbenchId === ""} onClick={() => onOpenDetail()} type="button">{t("home.viewDetails")}</button><button className="button ghost" onClick={() => { setExportMenu(false); setShowHistory(true); }} type="button">{t("home.resultHistory")}</button><button className="button quiet" onClick={close} type="button">{t("common.close")}</button></div>
       </header>
       <div className="joi-goal-drawer-body">
-        <article className="joi-goal-result"><h2>{resultLabel}</h2><div className="joi-md"><Markdown>{body}</Markdown></div><GoalArtifacts api={api} goal={goal} /></article>
+        <article className="joi-goal-result"><h2>{resultLabel}</h2><div className="joi-md">
+          <MessagePaths api={api} workbenchId={goal.workbench.workbenchId}><Markdown>{body}</Markdown></MessagePaths>
+        </div><GoalArtifacts api={api} goal={goal} /></article>
         <GoalRequirementHistory entries={goal.requirementHistory} />
         <GoalAgentWarning goal={goal} onOpen={() => onOpenDetail("FAILED")} />
         {TERMINAL_GOAL_STATUSES.includes(goal.status) ? <GoalRetryPanel api={api} goal={goal} onDone={() => onRetried(goal)} /> : null}

@@ -189,6 +189,21 @@ html:has(.joi-drawer-backdrop) { min-width: 0; }
 @keyframes joi-drawer-fade { from { opacity: 0; } }
 .joi-goal-drawer-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; gap: 14px; padding: 16px 20px 28px; align-content: start; }
 .joi-md { overflow-wrap: anywhere; }
+button.message-path {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--green, var(--forest));
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+  cursor: pointer;
+}
 .joi-md > :first-child { margin-top: 0; }
 .joi-md > :last-child { margin-bottom: 0; }
 .joi-md p, .joi-md ul, .joi-md ol { margin: 0 0 8px; }

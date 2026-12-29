@@ -23,23 +23,32 @@ export class GitWorkspaceAdapter implements ConversationWorkspacePort {
     const root = await realpath(await this.roots.root(workbenchId));
     return simpleGit({ baseDir: root,maxConcurrentProcesses: 1,timeout: { block: 60_000 },...(signal === undefined ? {} : { abort: signal }) });
   }
-  async #path(workbenchId: string, relative: string, allowRoot = false): Promise<string> {
-    if ((!allowRoot && relative === "") || relative.includes("\0") || relative.includes(":") || /^[\\/]/u.test(relative)
-      || relative.split(/[\\/]/u).some(s => s === ".." || s.toLowerCase() === ".git")) throw new DomainError("workspace_path_invalid", "Choose a file within this workspace.");
+  async #path(workbenchId: string, requested: string, purpose: "relative" | "list" | "open" = "relative"): Promise<string> {
+    // Only an explicit open may name an absolute local target. Git and preview requests stay relative.
+    const absolute = purpose === "open" && path.isAbsolute(requested)
+      && (path.sep === "\\" ? /^[a-z]:[\\/]/iu.test(requested) : /^\/(?!\/)/u.test(requested));
+    const tail = absolute ? requested.slice(path.parse(requested).root.length) : requested;
+    const invalid = () => new DomainError("workspace_path_invalid", "Choose a file within this workspace.");
+    if ((purpose !== "list" && requested === "") || tail.includes("\0") || tail.includes(":") || /^[\\/]/u.test(tail)
+      || tail.split(/[\\/]/u).some(s => s === ".." || s.toLowerCase() === ".git")) throw invalid();
     const root = await realpath(await this.roots.root(workbenchId));
-    const target = path.resolve(root,relative || ".");
+    const target = path.resolve(root,requested || ".");
+    const outside = (candidate: string) => {
+      const relative = path.relative(root,candidate);
+      return path.isAbsolute(relative) || relative.split(path.sep).some(segment => segment === ".." || segment.toLowerCase() === ".git");
+    };
+    if (outside(target)) throw invalid();
     const resolved = await realpath(target).catch(async () => path.join(await realpath(path.dirname(target)),path.basename(target)));
-    const resolvedRelative = path.relative(root,resolved);
-    if (path.isAbsolute(resolvedRelative) || resolvedRelative.split(path.sep).some(segment => segment === ".." || segment.toLowerCase() === ".git")) {
-      throw new DomainError("workspace_path_invalid", "Choose a file within this workspace.");
-    }
+    if (outside(resolved)) throw invalid();
     return resolved;
   }
-  async #workspaceFile(workbenchId: string, relativePath: string) {
+  async #workspaceFile(workbenchId: string, requested: string, purpose: "relative" | "open" = "relative") {
     try {
-      const targetPath = await this.#path(workbenchId,relativePath);
+      const targetPath = await this.#path(workbenchId,requested,purpose);
       const info = await lstat(targetPath);
-      if (info.isFile()) return { targetPath,size: info.size };
+      if (info.isFile() || (purpose === "open" && path.isAbsolute(requested) && info.isDirectory())) {
+        return { targetPath,size: info.size,directory: info.isDirectory() };
+      }
     } catch (error) {
       if (!(error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ENOTDIR"))) throw error;
     }
@@ -73,7 +82,7 @@ export class GitWorkspaceAdapter implements ConversationWorkspacePort {
   }
   async files(workbenchId: string, directory: string) {
     const root = await realpath(await this.roots.root(workbenchId));
-    const target = await this.#path(workbenchId,directory,true);
+    const target = await this.#path(workbenchId,directory,"list");
     const entries = await readdir(target,{ withFileTypes: true });
     return { items: entries.filter(e => e.name !== ".git" && !e.isSymbolicLink()).sort((a,b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name)).slice(0,500)
       .map(e => ({ path: path.relative(root,path.join(target,e.name)).split(path.sep).join("/"),directory: e.isDirectory() })) };
@@ -86,10 +95,10 @@ export class GitWorkspaceAdapter implements ConversationWorkspacePort {
     if (bytes.includes(0) || !isUtf8(bytes)) return { text: "",truncated: false,unavailable: "BINARY" };
     return { text: safePreview(bytes.toString("utf8")),truncated: false };
   }
-  async open(workbenchId: string, relativePath: string, mode: ConversationWorkspaceOpenMode): Promise<void> {
+  async open(workbenchId: string, requested: string, mode: ConversationWorkspaceOpenMode): Promise<void> {
     if (this.opener === undefined) throw new DomainError("conversation_workspace_unavailable", "Workspace unavailable.");
-    const { targetPath } = await this.#workspaceFile(workbenchId,relativePath);
-    await this.opener.open({ kind: "FILE",mode,targetPath });
+    const { targetPath,directory } = await this.#workspaceFile(workbenchId,requested,"open");
+    await this.opener.open({ kind: directory ? "DIRECTORY" : "FILE",mode,targetPath });
   }
   async execute(workbenchId: string, input: GitCommandInput,signal?: AbortSignal): Promise<void> {
     const git = await this.#git(workbenchId,signal);

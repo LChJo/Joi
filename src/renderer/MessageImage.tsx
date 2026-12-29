@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { matchesRaster, messageImagePath, type MessageImageSource } from "../shared/message-images";
 import type { DigitalLifeApi } from "./api";
 import { t } from "./i18n";
+import { MessagePaths } from "./MessagePath";
 import "./message-image.css";
 
 interface Scope {
@@ -19,7 +20,9 @@ const Context = createContext<Scope | null>(null);
 export function MessageImages({ api, workbenchId, source, sourceId, children }: Scope & { children: ReactNode }) {
   const scope = useMemo(() => api.desktop && workbenchId && sourceId
     ? { api, workbenchId, source, sourceId } : null, [api, workbenchId, source, sourceId]);
-  return <Context.Provider value={scope}>{children}</Context.Provider>;
+  return <Context.Provider value={scope}>
+    <MessagePaths api={api} workbenchId={workbenchId}>{children}</MessagePaths>
+  </Context.Provider>;
 }
 
 function isEmbeddedRaster(value: string) {

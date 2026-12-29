@@ -15,7 +15,7 @@ it("authenticates history reads, returns body-free pages and scopes full snapsho
     for (const goalId of ["goal with space", "other-goal"]) {
       await inbox.create({ inputId: goalId, idempotencyKey: goalId, body: "Synthetic goal title", status: "PENDING", createdAt: now, updatedAt: now });
       await inbox.createTurn({ inputId: goalId, turnId: `turn-${goalId}`, sessionId: "synthetic-session", workbenchId: workbench.workbenchId, createdAt: now });
-      await inbox.completeInput(goalId, `turn-${goalId}`, { outcome: "DIRECT_ANSWER", completionSummary: `# Synthetic ${goalId} result`, committedByTool: true });
+      await inbox.completeInput(goalId, `turn-${goalId}`, { outcome: "DIRECT_ANSWER", completionSummary: `# Synthetic ${goalId} result` + "\n\n`C:\\private\\user\\workspaces\\abc\\报告.md`", committedByTool: true });
     }
     await inbox.create({ inputId: "empty-goal", idempotencyKey: "empty-goal", body: "No delivery yet", status: "PENDING", createdAt: now, updatedAt: now });
     fixture.database.transaction(db => db.prepare(`INSERT INTO joi_inbox_messages
@@ -49,7 +49,23 @@ it("authenticates history reads, returns body-free pages and scopes full snapsho
     const resultId = page.items[0]?.resultId ?? "missing";
     const snapshotResponse = await fetch(`${url}/${encodeURIComponent(resultId)}`, { headers });
     expect(snapshotResponse.status).toBe(200);
-    expect(await snapshotResponse.json() as GoalResultDto).toMatchObject({ resultId, status: "COMPLETED", body: "# Synthetic goal with space result" });
+    const body = "# Synthetic goal with space result\n\n`C:\\private\\user\\workspaces\\abc\\报告.md`";
+    expect(await snapshotResponse.json() as GoalResultDto).toMatchObject({ resultId, status: "COMPLETED", body });
+    const password = "synthetic history password";
+    const grant = await session.json() as { csrfToken: string };
+    await fetch(listeners.loopback.url + "/api/v1/auth/setup", { method: "POST", body: JSON.stringify({ password }),
+      headers: { ...headers, "content-type": "application/json", origin: "null", "x-csrf-token": grant.csrfToken } });
+    const login = await fetch(listeners.loopback.url + "/api/v1/auth/login", { method: "POST", body: JSON.stringify({ password }),
+      headers: { "content-type": "application/json", origin: listeners.loopback.url } });
+    const lan = { cookie: login.headers.get("set-cookie")?.split(";", 1)[0] ?? "" };
+    const remoteBody = body.replace("private\\user", "…");
+    const snapshot = await fetch(url + "/" + resultId, { headers: lan });
+    expect(await snapshot.json()).toMatchObject({ body: remoteBody });
+    const feed = listeners.loopback.url + "/api/v1/joi/home-feed";
+    for (const [sessionHeaders, expected] of [[lan, remoteBody], [headers, body]] as const) {
+      const data = await (await fetch(feed, { headers: sessionHeaders })).json() as { goals: { goalId: string; completionSummary?: string }[] };
+      expect(data.goals.find(goal => goal.goalId === "goal with space")?.completionSummary).toBe(expected);
+    }
     expect((await fetch(`${listeners.loopback.url}/api/v1/joi/goals/other-goal/results/${encodeURIComponent(resultId)}`, { headers })).status).toBe(404);
     expect((await fetch(`${url}/missing`, { headers })).status).toBe(404);
     for (const goalId of ["missing", "child"]) {

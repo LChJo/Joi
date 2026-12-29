@@ -33,6 +33,15 @@ describe("conversation Git workspace", () => {
       await expect(workspace.open("wb","../outside/other.txt","REVEAL")).rejects.toMatchObject({ code: "workspace_path_invalid" });
       await expect(workspace.open("wb","missing.png","OPEN")).rejects.toMatchObject({ code: "workspace_file_not_found" });
       expect(open).toHaveBeenCalledTimes(2);
+      await workspace.open("wb",file,"OPEN");
+      expect(open).toHaveBeenLastCalledWith({ kind: "FILE",mode: "OPEN",targetPath });
+      await expect(workspace.open("wb",path.join(outside,"other.txt"),"OPEN")).rejects.toMatchObject({ code: "workspace_path_invalid" });
+      await expect(workspace.open("wb",path.join(root,"escape","other.txt"),"OPEN")).rejects.toMatchObject({ code: "workspace_path_invalid" });
+      await expect(workspace.open("wb",root + "/../workspace/reports/周报.png","OPEN")).rejects.toMatchObject({ code: "workspace_path_invalid" });
+      await expect(workspace.file("wb",file)).rejects.toMatchObject({ code: "workspace_path_invalid" });
+      expect(open).toHaveBeenCalledTimes(3);
+      await workspace.open("wb",path.dirname(file),"OPEN");
+      expect(open).toHaveBeenLastCalledWith({ kind: "DIRECTORY",mode: "OPEN",targetPath: path.dirname(targetPath) });
     } finally { await fixture.close(); }
   });
 

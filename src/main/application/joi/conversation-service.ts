@@ -8,7 +8,7 @@ import type { WorkbenchCatalog, WorkbenchContextSnapshotStore, WorkbenchWorkspac
 import type { PartnerRegistryRepository } from "../ports/partner-registry.js";
 import type { PartnerInstanceManager } from "../partners/partner-instance-manager.js";
 import type { PartnerSkillCatalog } from "../ports/partner-skills.js";
-import { normalizeAgentConversationEntries, sanitizeAgentConversationText, type AgentConversationDraft } from "../partners/agent-conversation-presentation.js";
+import { maskSecretText, normalizeAgentConversationEntries, sanitizeAgentConversationText, type AgentConversationDraft } from "../partners/agent-conversation-presentation.js";
 import { workspaceArtifactRelativePath } from "../../domain/work/workspace-artifact-reference.js";
 import { effectiveInitialLocalAccess } from "../../domain/work/work-execution-needs.js";
 import type { ConversationContextDto,ConversationTurnDto,ConversationUpdateDto } from "../../../shared/conversations.js";
@@ -331,10 +331,10 @@ export class ConversationService {
         const completed = result.status === "COMPLETED" || result.status === "WAITING_INPUT";
         const supplements: AgentConversationDraft[] = [];
         if (result.output.body !== "" && !(completed && result.conversation !== undefined && entries.some(entry => entry.kind === "MARKDOWN" && entry.role === "AGENT"))
-          && !entries.some(entry => entry.text === sanitizeAgentConversationText(result.output.body))) {
+          && !entries.some(entry => entry.text === (completed ? maskSecretText : sanitizeAgentConversationText)(result.output.body))) {
           supplements.push({ kind: completed ? "MARKDOWN" : "ERROR",role: "AGENT",text: result.output.body });
         }
-        if (result.output.pendingQuestion !== undefined && !entries.some(entry => entry.text === sanitizeAgentConversationText(result.output.pendingQuestion ?? ""))) {
+        if (result.output.pendingQuestion !== undefined && !entries.some(entry => entry.text === maskSecretText(result.output.pendingQuestion ?? ""))) {
           supplements.push({ kind: "MARKDOWN",role: "AGENT",text: result.output.pendingQuestion });
         }
         const supplementalEntries = projectDrafts(conversationId,record.turn,supplements).map(entry => ({ ...entry,entryId: `recovered:${entry.entryId}` }));

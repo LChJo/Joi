@@ -1,5 +1,5 @@
 import type { ConversationUpdateDto } from "../../../shared/conversations.js";
-import { HttpError,sessionToken } from "./http-core.js";
+import { HttpError,messageProjection,sessionToken } from "./http-core.js";
 import type { RouteContext } from "./route-types.js";
 
 export async function streamConversation(ctx: RouteContext,id: string): Promise<void> {
@@ -23,7 +23,7 @@ export async function streamConversation(ctx: RouteContext,id: string): Promise<
     else active.delete(update.turn.turnId);
   };
   const write = (update: ConversationUpdateDto) => {
-    blocked = !response.write(`event: conversation\ndata: ${JSON.stringify(update)}\n\n`);
+    blocked = !response.write(`event: conversation\ndata: ${JSON.stringify(messageProjection(ctx, update))}\n\n`);
     if (active.size === 0 && pending.size === 0) end();
   };
   const send = (update: ConversationUpdateDto) => {

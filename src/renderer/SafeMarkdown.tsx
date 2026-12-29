@@ -4,11 +4,15 @@ import remarkGfm from "remark-gfm";
 import { currentLocale, t, useI18n } from "./i18n";
 import { hasImageReference, messageImagePath } from "../shared/message-images";
 import { MessageImage } from "./MessageImage";
+import { MessagePath } from "./MessagePath";
+import { markdownPaths } from "./markdown-paths";
 import { MarkdownTable } from "./MarkdownTable";
 import { MarkdownRenderCache } from "./markdown-render-cache";
 
 const COMPONENTS: Components = {
   table: MarkdownTable,
+  span: ({ node, children }) => node?.properties.dataMessagePath && typeof children === "string"
+    ? <MessagePath path={children} /> : <span>{children}</span>,
   a: ({ href, children }) => href !== undefined && /^https?:\/\//iu.test(href) ? <a href={href} rel="noreferrer" target="_blank">{children}</a> : <span>{children}</span>,
   img: ({ alt, src }) => <MessageImage alt={alt} src={typeof src === "string" ? src : undefined} />,
   code: ({ children, className }) => typeof children === "string" && !className && messageImagePath(children)
@@ -16,13 +20,13 @@ const COMPONENTS: Components = {
     : <code className={className}>{children}</code>,
 };
 const PLUGINS = [remarkGfm];
-const POLICY_VERSION = "safe-markdown-v3";
+const POLICY_VERSION = "safe-markdown-v4";
 const cache = new MarkdownRenderCache();
 
 // The synchronous react-markdown entry point returns a pure tree without hooks.
 function parse(body: string) {
   return renderMarkdown({
-    components: COMPONENTS, remarkPlugins: PLUGINS, skipHtml: true, children: body,
+    components: COMPONENTS, remarkPlugins: PLUGINS, rehypePlugins: [markdownPaths], skipHtml: true, children: body,
     urlTransform: (url, key, node) => node.tagName === "img" && key === "src" ? url : defaultUrlTransform(url),
   });
 }

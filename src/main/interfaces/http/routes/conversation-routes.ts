@@ -1,5 +1,5 @@
 import { AuthError } from "../../../application/auth/auth-service.js";
-import { HttpError, readJson, sendJson, sessionToken, stringField } from "../http-core.js";
+import { HttpError, readJson, sendJson, sendMessageJson, sessionToken, stringField } from "../http-core.js";
 import { exact, pattern, type RouteContext, type RouteDefinition } from "../route-types.js";
 import type { GitCommandInput } from "../../../../shared/conversations.js";
 import type { AnswerUserQuestionInput } from "../../../../shared/user-questions.js";
@@ -35,14 +35,14 @@ export const CONVERSATION_ROUTES: RouteDefinition[] = [
     const resume = service(ctx).resumeQuestion;
     if (resume === undefined) throw new HttpError("question_unavailable","Question recovery is unavailable.",503);
     const [,id,questionId] = match as RegExpExecArray;
-    sendJson(ctx.response,202,await resume.call(service(ctx),decodeURIComponent(id ?? ""),decodeURIComponent(questionId ?? "")));
+    sendMessageJson(ctx,202,await resume.call(service(ctx),decodeURIComponent(id ?? ""),decodeURIComponent(questionId ?? "")));
   } },
   { auth: "write",id: "POST /api/v1/conversations/:id/questions/:questionId/answer",match: pattern("POST",/^\/api\/v1\/conversations\/([^/]+)\/questions\/([^/]+)\/answer$/),handle: async (ctx,match) => {
     const body = await readJson(ctx.request);
     const answer = service(ctx).answerQuestion;
     if (answer === undefined) throw new HttpError("question_unavailable","Questions are unavailable.",503);
     const [,id,questionId] = match as RegExpExecArray;
-    sendJson(ctx.response,200,await answer.call(service(ctx),decodeURIComponent(id ?? ""),decodeURIComponent(questionId ?? ""),questionAnswer(body)));
+    sendMessageJson(ctx,200,await answer.call(service(ctx),decodeURIComponent(id ?? ""),decodeURIComponent(questionId ?? ""),questionAnswer(body)));
   } },
   { auth: "write",id: "POST /api/v1/joi/goals/:id/questions/:questionId/answer",match: pattern("POST",/^\/api\/v1\/joi\/goals\/([^/]+)\/questions\/([^/]+)\/answer$/),handle: async (ctx,match) => {
     const body = await readJson(ctx.request);
@@ -50,38 +50,38 @@ export const CONVERSATION_ROUTES: RouteDefinition[] = [
     const [,id,questionId] = match as RegExpExecArray;
     sendJson(ctx.response,200,await ctx.dependencies.userQuestions.answer({kind:"GOAL",id:decodeURIComponent(id ?? "")},decodeURIComponent(questionId ?? ""),questionAnswer(body)));
   } },
-  { auth: "read",id: "GET /api/v1/conversations",match: exact("GET","/api/v1/conversations"),handle: async ctx => sendJson(ctx.response,200,await service(ctx).list(ctx.url.searchParams.get("archived") === "true")) },
+  { auth: "read",id: "GET /api/v1/conversations",match: exact("GET","/api/v1/conversations"),handle: async ctx => sendMessageJson(ctx,200,await service(ctx).list(ctx.url.searchParams.get("archived") === "true")) },
   { auth: "write",id: "POST /api/v1/conversations",match: exact("POST","/api/v1/conversations"),handle: async ctx => {
     const body = await readJson(ctx.request);
     if (body.subagentsEnabled !== undefined && typeof body.subagentsEnabled !== "boolean") throw new HttpError("conversation_selection_invalid","Subagents must be enabled or disabled.",400);
     if (body.piExtensions !== undefined && !isConversationPiExtensions(body.piExtensions)) throw new HttpError("conversation_selection_invalid","Pi extension selection is invalid.",400);
     for (const key of ["modelId","modelIdOverride","cwd","workspaceRef","revision"]) if (body[key] !== undefined) throw new HttpError("conversation_override_forbidden","Conversation configuration must use Settings and the bound workbench.",400);
-    sendJson(ctx.response,202,await service(ctx).send({ conversationId: stringField(body,"conversationId"),workbenchId: stringField(body,"workbenchId"),
+    sendMessageJson(ctx,202,await service(ctx).send({ conversationId: stringField(body,"conversationId"),workbenchId: stringField(body,"workbenchId"),
       requestId: stringField(body,"requestId"),text: stringField(body,"text"),partnerId: stringField(body,"partnerId"),networkId: stringField(body,"networkId"),
       ...(body.subagentsEnabled === undefined ? {} : { subagentsEnabled: body.subagentsEnabled }),
       ...(body.piExtensions === undefined ? {} : { piExtensions: body.piExtensions }),
       skills: strings(body,"skills"),attachmentIds: strings(body,"attachmentIds") }));
   } },
-  { auth: "read",id: "GET /api/v1/conversations/:id",match: pattern("GET",/^\/api\/v1\/conversations\/([^/]+)$/),handle: async (ctx,match) => sendJson(ctx.response,200,await service(ctx).get(decodeURIComponent(((match as RegExpExecArray)[1] ?? "")))) },
+  { auth: "read",id: "GET /api/v1/conversations/:id",match: pattern("GET",/^\/api\/v1\/conversations\/([^/]+)$/),handle: async (ctx,match) => sendMessageJson(ctx,200,await service(ctx).get(decodeURIComponent(((match as RegExpExecArray)[1] ?? "")))) },
   { auth: "read",id: "GET /api/v1/conversations/:id/stream",match: pattern("GET",/^\/api\/v1\/conversations\/([^/]+)\/stream$/),handle: (ctx,match) => streamConversation(ctx,decodeURIComponent(((match as RegExpExecArray)[1] ?? ""))) },
   { auth: "write",id: "POST /api/v1/conversations/:id/turns/:turnId/fork",match: pattern("POST",/^\/api\/v1\/conversations\/([^/]+)\/turns\/([^/]+)\/fork$/),handle: async (ctx,match) => {
     const conversations = service(ctx);
     if (conversations.fork === undefined) throw new HttpError("conversation_unavailable","Conversation forks are unavailable.",503);
     const [,id,turnId] = match as RegExpExecArray;
     const body = await readJson(ctx.request);
-    sendJson(ctx.response,201,await conversations.fork(decodeURIComponent(id ?? ""),decodeURIComponent(turnId ?? ""),stringField(body,"conversationId")));
+    sendMessageJson(ctx,201,await conversations.fork(decodeURIComponent(id ?? ""),decodeURIComponent(turnId ?? ""),stringField(body,"conversationId")));
   } },
   { auth: "write",id: "PUT /api/v1/conversations/:id/title",match: pattern("PUT",/^\/api\/v1\/conversations\/([^/]+)\/title$/),handle: async (ctx,match) => {
     const body = await readJson(ctx.request);
-    sendJson(ctx.response,200,await service(ctx).rename(decodeURIComponent(((match as RegExpExecArray)[1] ?? "")),stringField(body,"title")));
+    sendMessageJson(ctx,200,await service(ctx).rename(decodeURIComponent(((match as RegExpExecArray)[1] ?? "")),stringField(body,"title")));
   } },
   { auth: "read",id: "GET /api/v1/conversations/:id/history",match: pattern("GET",/^\/api\/v1\/conversations\/([^/]+)\/history$/),handle: async (ctx,match) => {
     const page = service(ctx).page;if (page === undefined) throw new HttpError("conversation_unavailable","History pagination is unavailable.",503);
-    sendJson(ctx.response,200,await page.call(service(ctx),decodeURIComponent(((match as RegExpExecArray)[1] ?? "")),ctx.url.searchParams.get("cursor") ?? undefined,Number(ctx.url.searchParams.get("limit") ?? 50)));
+    sendMessageJson(ctx,200,await page.call(service(ctx),decodeURIComponent(((match as RegExpExecArray)[1] ?? "")),ctx.url.searchParams.get("cursor") ?? undefined,Number(ctx.url.searchParams.get("limit") ?? 50)));
   } },
   { auth: "read",id: "GET /api/v1/conversations/:id/events",match: pattern("GET",/^\/api\/v1\/conversations\/([^/]+)\/events$/),handle: async (ctx,match) => {
     const events = service(ctx).events;if (events === undefined) throw new HttpError("conversation_unavailable","Conversation updates are unavailable.",503);
-    sendJson(ctx.response,200,await events.call(service(ctx),decodeURIComponent(((match as RegExpExecArray)[1] ?? "")),ctx.url.searchParams.get("cursor") ?? undefined));
+    sendMessageJson(ctx,200,await events.call(service(ctx),decodeURIComponent(((match as RegExpExecArray)[1] ?? "")),ctx.url.searchParams.get("cursor") ?? undefined));
   } },
   { auth: "write",id: "POST /api/v1/conversations/:id/children/:childId/cancel",match: pattern("POST",/^\/api\/v1\/conversations\/([^/]+)\/children\/([^/]+)\/cancel$/),handle: async (ctx,match) => {
     const cancel = service(ctx).cancelChild;if (cancel === undefined) throw new HttpError("conversation_unavailable","Child cancellation is unavailable.",503);

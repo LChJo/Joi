@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { GoalResultDto, GoalResultPage, GoalResultPageDto, GoalResultSummaryDto } from "../../../shared/goal-results.js";
 import type { PublishedWorkbenchResults } from "../../application/ports/historical-memory.js";
 import { DomainError } from "../../domain/errors.js";
-import { sanitizeAgentConversationText, stripPathRedactions } from "../../application/partners/agent-conversation-presentation.js";
+import { maskSecretText, sanitizeAgentConversationText, stripPathRedactions } from "../../application/partners/agent-conversation-presentation.js";
 
 type Row = Record<string, string | number | null>;
 
@@ -40,7 +40,7 @@ export function queryGoalResults(db: DatabaseSync, goalId: string, page: GoalRes
 export function queryGoalResult(db: DatabaseSync, goalId: string, resultId: string): GoalResultDto | null {
   if (!visibleGoal(db, goalId)) return null;
   const row = db.prepare("SELECT result_id,completed_at,status,body FROM joi_published_goal_results WHERE goal_input_id=? AND result_id=?").get(goalId, resultId) as Row | undefined;
-  return row === undefined ? null : { ...summary(row), goalId, body: stripPathRedactions(sanitizeAgentConversationText(String(row.body))) };
+  return row === undefined ? null : { ...summary(row), goalId, body: stripPathRedactions(maskSecretText(String(row.body))) };
 }
 
 export function queryPublishedWorkbenchResults(db: DatabaseSync, workbenchId: string, limit: number, cursor?: string): PublishedWorkbenchResults | null {

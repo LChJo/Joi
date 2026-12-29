@@ -149,7 +149,7 @@ it("J02, J13 and J27 serve authenticated, scoped chat requests with stable ident
     if (!workbenchId || !task.goalId) throw new Error("Missing synthetic desktop group");
     await partners.ensureStarters();
     const now = clock.now().toISOString();
-    const markdown = "## Final handoff\n\n" + "内容🙂".repeat(11_000) +
+    const markdown = "## Final handoff\n\n`C:\\Users\\author\\workspaces\\abc\\报告.md`\n\n" + "内容🙂".repeat(11_000) +
       "\n\n| Item | Date |\n| --- | --- |\n| Delivered | 2026-12-31 |\n\nFinal paragraph  \nNext line";
     database.transaction(db => {
       const revision = db.prepare("SELECT active_revision_id FROM partners WHERE partner_id='scenario_starter_note'").get()?.active_revision_id;

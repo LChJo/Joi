@@ -3,6 +3,7 @@ import {
   readJson,
   sendEmpty,
   sendJson,
+  sendMessageJson,
   sessionToken,
   stringField,
 } from "../http-core.js";
@@ -72,7 +73,7 @@ export const WORKBENCH_ROUTES: RouteDefinition[] = [
       const page = ctx.url.searchParams.get("view") === "messages"
         ? await service.conversationMessages(input)
         : await service.conversation(input);
-      sendJson(ctx.response, 200, page);
+      sendMessageJson(ctx, 200, page);
     },
   },
   {
