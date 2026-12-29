@@ -4,6 +4,7 @@ import type { JoiAttachmentPort } from "../ports/managed-file-ports.js";
 import type { MailboxService } from "../joi/mailbox-service.js";
 import { DomainError } from "../../domain/errors.js";
 import { conclusionPreview } from "../../../shared/desktop-chat.js";
+import { isProfileText } from "../joi/joi-attachment-context.js";
 
 type Reader = Pick<MailboxService, "read" | "write">;
 interface Pending { metadata: string; offset: number; parts: Uint8Array[] }
@@ -16,6 +17,7 @@ function invalid(): never {
 export class MobileUploads {
   private readonly pending = new Map<string, Pending>();
   private readonly owned = new Map<string, number>();
+  private readonly profileFiles = new Set<string>();
   constructor(private readonly storage: Pick<JoiAttachmentPort, "upload">) {}
 
   async receive(input: MobileUpload) {
@@ -37,9 +39,17 @@ export class MobileUploads {
     const bytes = new Uint8Array(total);
     let pos = 0;
     for (const chunk of pending.parts) { bytes.set(chunk, pos); pos += chunk.length; }
+    if (purpose === "profile" && !isProfileText({ bytes, filename, mimeType }))
+      throw new DomainError("group_attachment_invalid", "Choose a UTF-8 text file.");
     const file = await this.storage.upload({ bytes, filename, mimeType, ...(purpose === "mail" ? { purpose } : {}) });
-    this.owned.set(file.attachmentId, file.size);
+    if (purpose === "profile") this.profileFiles.add(file.attachmentId);
+    else this.owned.set(file.attachmentId, file.size);
     return { offset: total, attachmentId: file.attachmentId, size: file.size, filename: file.filename };
+  }
+
+  checkProfile(ids: string[], retained: string[]) {
+    const current = new Set(retained);
+    for (const id of ids) if (!current.has(id) && !this.profileFiles.has(id)) invalid();
   }
 
   check(ids?: string[], draft?: MailboxDto["drafts"][number], mail = false) {

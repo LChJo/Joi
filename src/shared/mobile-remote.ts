@@ -15,7 +15,7 @@ export interface MobileUpload {
   uploadId: string;
   filename: string;
   mimeType: string;
-  purpose: "chat" | "mail";
+  purpose: "chat" | "mail" | "profile";
   total: number;
   offset: number;
   data: string;
@@ -24,6 +24,9 @@ export interface MobileUpload {
 export type MobileCommand = { requestId: string } & (
   | { kind: "mobile.overview"; revision?: string; cards?: number }
   | { kind: "mobile.task"; goalId: string; revision?: string; cards?: number }
+  | { kind: "mobile.requirements.list"; goalId: string }
+  | { kind: "mobile.requirements.move"; goalId: string; sequence: number }
+  | { kind: "mobile.profile.save"; workbenchId: string; name: string; scopeSummary: string; profileAttachmentIds?: string[] }
   | { kind: "mobile.conclusion"; goalId: string; workResultId: string }
   | { kind: "mobile.partner"; goalId: string; agentId: string; runId?: string; cursor?: string }
   | { kind: "mobile.send"; command: ChatInput }
@@ -90,6 +93,9 @@ const paging = { cards: optional(positive), revision: optional(id) };
 const mobileChecks: Record<MobileCommand["kind"], Record<string, Check>> = {
   "mobile.overview": paging,
   "mobile.task": { ...paging, goalId: id },
+  "mobile.requirements.list": { goalId: id },
+  "mobile.requirements.move": { goalId: id, sequence: positive },
+  "mobile.profile.save": { workbenchId: id, name: id, scopeSummary: string, profileAttachmentIds: ids },
   "mobile.conclusion": { goalId: id, workResultId: id },
   "mobile.partner": { goalId: id, agentId: id, runId: optional(id), cursor: optional(id) },
   "mobile.send": { command: chat },
@@ -99,7 +105,7 @@ const mobileChecks: Record<MobileCommand["kind"], Record<string, Check>> = {
   "mobile.mail.list": { owner: optional(id), folder: oneOf("inbox","sent","drafts","archived"), query: optional(string), cursor: optional(id), revision: optional(id) },
   "mobile.mail.get": { owner: id, id, draft: optional(bool), revision: optional(id) },
   "mobile.mail.write": { command: mail },
-  "mobile.upload": { uploadId: id, filename: id, mimeType: id, purpose: oneOf("chat","mail"), total: uint, offset: uint, data: string },
+  "mobile.upload": { uploadId: id, filename: id, mimeType: id, purpose: oneOf("chat","mail","profile"), total: uint, offset: uint, data: string },
   "mobile.routine.list": {},
   "mobile.routine.prompt": { routineId: id },
   "mobile.routine.toggle": { routineId: id, enabled: bool, idempotencyKey: id },
