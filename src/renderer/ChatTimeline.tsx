@@ -768,10 +768,20 @@ function Timeline() {
     if (required.size) items.unshift(...allItems.slice(0, start).filter(item => required.has(item.key)));
   }
   const beforePrepend = useRef<{ height: number; top: number; limit: number } | null>(null);
+  const outgoing = desk.pendingHome;
+  const confirmed = outgoing && data?.chat.messages.some(message => message.requestId === outgoing.requestId);
+  if (outgoing && !confirmed) {
+    items.push({
+      key: "message:" + outgoing.requestId,
+      at: outgoing.createdAt,
+      body: <Mine at={outgoing.createdAt}>{sentContent(outgoing.input, outgoing.files)}</Mine>,
+    });
+  }
   if (desk.turnError) items.push({ key: "failed-submission", at: "z", body: (
     <JoiTurn label={t("desk.failed")}>
       <div className="bubble turn-failure" role="alert">
-        <div className="turn-problem"><WarningCircleIcon aria-hidden />{desk.turnError}</div>
+        <div className="turn-problem"><WarningCircleIcon aria-hidden />{desk.turnError.message}</div>
+        {desk.turnError.draft && decisionNote(t("home.draft"), desk.turnError.draft)}
         <button type="button" className="link dismiss-error" onClick={desk.clearTurnError}>{t("desk.close")}</button>
       </div>
     </JoiTurn>
@@ -781,7 +791,7 @@ function Timeline() {
     data?.feed.thinking.find(item => item.goalId === current.goal?.goalId));
   if (!desk.turnError && activity) {
     items.push({ key: "pending", at: "z", body: <JoiActivity activity={activity} task={current} /> });
-  } else if (sending.has(scope) && !desk.turnError && !items.some(item => item.key.startsWith("thinking:"))) {
+  } else if (sending.has(scope) && !confirmed && !desk.turnError && !items.some(item => item.key.startsWith("thinking:"))) {
     items.push({ key: "sending", at: "z", body: <JoiActivity activity="processing" /> });
   }
   const last = items.at(-1);

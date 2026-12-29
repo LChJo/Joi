@@ -182,7 +182,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   const [data, setData] = useState<DeskData | null>(null);
   const [offline, setOffline] = useState(false);
   const [error, setError] = useState("");
-  const [turnErrors, setTurnErrors] = useState(() => new Map<string, string>());
+  const [turnErrors, setTurnErrors] = useState(() => new Map<string, { message: string; draft?: string }>());
   const [page, setPage] = useState<DeskPage>("chat");
   const [mailTarget, setMailTarget] = useState<MailTarget | null>(null);
   const [mailSources, setMailSources] = useState<Record<string,string>>({});
@@ -284,6 +284,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
   }, [page, scope]);
   const stillHere = () => activeScope.current.page === page && activeScope.current.scope === scope;
   const [sending, setSending] = useState<Set<string>>(new Set());
+  const [pendingHome, setPendingHome] = useState<Pick<ChatMessage, "requestId" | "createdAt" | "input" | "files">>();
   const busy = (key: string, pending: boolean) =>
     setSending((previous) => {
       const next = new Set(previous);
@@ -497,10 +498,19 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     void reload();
   };
   const submit = async (key: string, body: Omit<ChatCommand, "requestId">) => {
-    const result = await api.sendChat({ ...body, requestId: nextRequest(key, body) });
-    clearRequest(key);
-    await refresh();
-    return result;
+    const requestId = nextRequest(key, body);
+    if (key === "home") {
+      const files = draftStore.read().home?.files.flatMap(file => "attachmentId" in file ? [file.filename] : []) ?? [];
+      setPendingHome({ requestId, createdAt: new Date().toISOString(), input: body.text, files });
+    }
+    try {
+      const result = await api.sendChat({ ...body, requestId });
+      clearRequest(key);
+      await refresh();
+      return result;
+    } finally {
+      if (key === "home") setPendingHome(undefined);
+    }
   };
   const onError = (reason: unknown) => {
     setError(chatFailure(reason));
@@ -536,6 +546,7 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
     data,
     busy,
     sending,
+    pendingHome: scope === "home" ? pendingHome : undefined,
     stillHere,
     offline,
     error,
@@ -548,8 +559,10 @@ export function useDesktopController(api: DigitalLifeApi, runtime?: JoiRuntimeDt
       next.delete(scope);
       return next;
     }),
-    onTurnError: (reason: unknown) => {
-      setTurnErrors(previous => new Map(previous).set(scope, chatFailure(reason)));
+    onTurnError: (reason: unknown, submitted: Draft) => {
+      const restored = draftStore.read()[scope] === submitted;
+      const failure = { message: chatFailure(reason), ...(!restored ? { draft: submitted.text } : {}) };
+      setTurnErrors(previous => new Map(previous).set(scope, failure));
       if (reason instanceof ApiError && (reason.code.includes("stale") || reason.code === "workbench_not_found")) void refresh();
     },
     refresh,
