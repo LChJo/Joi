@@ -1,5 +1,16 @@
 part of 'mobile_shell.dart';
 
+final _visibleText = RegExp(
+  r'[^\s\p{Default_Ignorable_Code_Point}]',
+  unicode: true,
+);
+String _requestText(Data? task, String original) {
+  final name = task?.obj('routine').s('name') ?? '';
+  return name.isNotEmpty && original.startsWith('$name：')
+      ? original.substring(name.length + 1)
+      : original;
+}
+
 class _Event {
   _Event(this.id, this.at, this.content, this.order);
   final String id, at;
@@ -36,7 +47,8 @@ class _Event {
   if (home) {
     for (final m in messages) {
       final id = m.s('requestId'), at = m.s('createdAt');
-      if (m.s('input').isNotEmpty) {
+      if (_visibleText.hasMatch(m.s('input')) ||
+          m.strings('files').isNotEmpty) {
         add('in:$id', at, _mine(m.s('input'), at, files: m.strings('files')));
       }
       if (m.s('kind') == 'dispatched' || m.s('kind') == 'created') {
@@ -93,7 +105,8 @@ class _Event {
     }
   } else {
     final at = task?.s('createdAt') ?? '';
-    final input = data.s('original');
+    final input = _requestText(task, data.s('original'));
+    final routine = task?.obj('routine').s('name') ?? '';
     if (mail.isNotEmpty && input.isNotEmpty) {
       add(
         'from:$goal',
@@ -104,7 +117,25 @@ class _Event {
           child: _sourceCard(context, w, mail, input, at),
         ),
       );
-    } else if (input.isNotEmpty && !goal.startsWith('mail-source:')) {
+    } else if (task?['routine'] != null && data.isNotEmpty) {
+      final label = [
+        tr(Msg.deskScheduledTask),
+        if (routine.isNotEmpty) routine,
+      ].join(' · ');
+      final visible = _visibleText.hasMatch(input);
+      add(
+        'in:$goal',
+        at,
+        _mine(
+          visible ? input : label,
+          at,
+          quote: visible ? label : '',
+          files: data.strings('files'),
+        ),
+      );
+    } else if ((_visibleText.hasMatch(input) ||
+            data.strings('files').isNotEmpty) &&
+        !goal.startsWith('mail-source:')) {
       add('in:$goal', at, _mine(input, at, files: data.strings('files')));
     }
     for (final m in messages.where(
@@ -117,17 +148,46 @@ class _Event {
       );
     }
     for (final turn in data.rows('continuations')) {
+      if (!_visibleText.hasMatch(turn.s('text')) &&
+          turn.strings('files').isEmpty) {
+        continue;
+      }
       add(
         'turn:${turn['id']}',
         turn.s('at'),
-        _mine(turn.s('text'), turn.s('at'), files: turn.strings('files')),
+        _reply(w, goal, turn, turn.s('at')),
       );
     }
     for (final answer in data.rows('answers')) {
+      final prompt = answer.s('prompt'), text = answer.s('text');
+      if (!_visibleText.hasMatch(prompt) && !_visibleText.hasMatch(text)) {
+        continue;
+      }
+      Widget joiTurn(Msg label, String value) => _Bubble(
+        right: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr(label), style: context.sub),
+            SelectionArea(child: Text(value)),
+            _foot(context, answer.s('at')),
+          ],
+        ),
+      );
       add(
         'answer:${answer['id']}',
         answer.s('at'),
-        _mine(answer.s('text'), answer.s('at'), quote: answer.s('prompt')),
+        Column(
+          children: [
+            if (_visibleText.hasMatch(prompt))
+              joiTurn(Msg.deskAnswered, prompt),
+            if (_visibleText.hasMatch(text))
+              if (answer.yes('automatic'))
+                joiTurn(Msg.deskAutoAnswered, text)
+              else
+                _reply(w, goal, answer, answer.s('at')),
+          ],
+        ),
       );
     }
     for (final m in letters) {
@@ -141,6 +201,10 @@ class _Event {
     final byWork = {for (final j in work) j.s('workId'): j};
     final threads = <String, List<Data>>{};
     for (final item in supplements) {
+      if (!_visibleText.hasMatch(item.s('text')) &&
+          item.strings('files').isEmpty) {
+        continue;
+      }
       final target = item.obj('target');
       final id = target.s('workId');
       if (_folded(item, byWork[id])) {
@@ -149,10 +213,11 @@ class _Event {
         add(
           'note:${item['interjectionId']}',
           item.s('acceptedAt'),
-          _mine(
-            item.s('text'),
+          _reply(
+            w,
+            goal,
+            item,
             item.s('acceptedAt'),
-            files: item.strings('files'),
             quote: target.isEmpty ? '' : w.member(target.s('partnerId')),
           ),
         );
@@ -194,6 +259,7 @@ class _Event {
       );
     }
     if (live != null) {
+      final wait = goalWaitHint(live);
       if (live.awaitingUser || live.questions.any((q) => q.active)) {
         final waiting = work
             .where((j) => j.obj('pendingQuestion').isNotEmpty)
@@ -225,17 +291,19 @@ class _Event {
         );
       } else if (live.inProgress &&
           !goal.startsWith('mail-source:') &&
-          !work.any(
-            (job) =>
-                _started(job) &&
-                const ['RUNNING', 'WAITING'].contains(job['status']),
-          )) {
+          (wait != null ||
+              !work.any(
+                (job) =>
+                    _started(job) &&
+                    const ['RUNNING', 'WAITING'].contains(job['status']),
+              ))) {
         add(
           'wait:$goal',
           'z',
           _preparing(
             context,
             true,
+            wait: wait,
             finishing:
                 work.isNotEmpty &&
                 work.every(_started) &&
@@ -390,6 +458,23 @@ Widget _content(BuildContext context, String text, String at) => Column(
     _foot(context, at),
   ],
 );
+Widget _reply(
+  MobileWorkspace w,
+  String goal,
+  Data item,
+  String at, {
+  String quote = '',
+}) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      _mine(item.s('text'), at, files: item.strings('files'), quote: quote),
+      for (final entry in item.rows('requirements'))
+        _Requirement(w, goal, entry, inline: true),
+    ],
+  );
+}
+
 Widget _mine(
   String text,
   String at, {
@@ -435,14 +520,17 @@ Widget _mine(
                 crossAxisAlignment: WrapCrossAlignment.end,
                 alignment: WrapAlignment.end,
                 children: [
-                  Text(
-                    text,
-                    style: TextStyle(
-                      color: context.paper,
-                      fontSize: 15,
-                      height: 1.53,
+                  if (_visibleText.hasMatch(text))
+                    SelectionArea(
+                      child: Text(
+                        text,
+                        style: TextStyle(
+                          color: context.paper,
+                          fontSize: 15,
+                          height: 1.53,
+                        ),
+                      ),
                     ),
-                  ),
                   if (at.isNotEmpty)
                     Text(
                       timeOf(at),
@@ -463,25 +551,30 @@ Widget _mine(
     );
   },
 );
-Widget _preparing(BuildContext context, bool right, {bool finishing = false}) =>
-    _Bubble(
-      right: right,
-      moving: true,
-      face: 'joi',
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              finishing
+Widget _preparing(
+  BuildContext context,
+  bool right, {
+  bool finishing = false,
+  String? wait,
+}) => _Bubble(
+  right: right,
+  moving: true,
+  face: 'joi',
+  child: Row(
+    children: [
+      Expanded(
+        child: Text(
+          wait ??
+              (finishing
                   ? tr(Msg.mobileShellIMPreparingTheReport)
-                  : tr(Msg.deskJoiPreparing),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Motion(Icon(Icons.more_horiz, color: context.action), active: true),
-        ],
+                  : tr(Msg.deskJoiPreparing)),
+        ),
       ),
-    );
+      const SizedBox(width: 10),
+      Motion(Icon(Icons.more_horiz, color: context.action), active: true),
+    ],
+  ),
+);
 Widget _errorBubble(
   BuildContext context,
   bool right,
@@ -900,7 +993,10 @@ Widget _partnerCard(
             childrenPadding: EdgeInsets.zero,
             dense: true,
             title: Text(tr(Msg.mobileShellReceivedNotes), style: context.sub),
-            children: [for (final item in replies) Text(item.s('text'))],
+            children: [
+              for (final item in replies)
+                _reply(w, goal, item, item.s('acceptedAt')),
+            ],
           ),
         _foot(
           context,

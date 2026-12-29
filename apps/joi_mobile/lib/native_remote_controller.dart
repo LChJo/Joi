@@ -331,6 +331,8 @@ class NativeRemoteController extends ChangeNotifier
       'routine.prompt' ||
       'routine.toggle' => 'routine',
       'manage' => 'manage',
+      'requirements.list' || 'requirements.move' => 'requirements',
+      'profile.save' => 'profile',
       'upload' => 'upload',
       _ => throw StateError('remote_operation_forbidden'),
     };

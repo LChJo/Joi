@@ -42,7 +42,7 @@ class Attachment {
   final Uint8List? bytes;
   String? _id;
   int? _generation;
-  bool? _mail;
+  String? _purpose;
 
   static const _channel = MethodChannel('joi/mobile-attachments');
   static Future<List<Attachment>> choose({
@@ -66,12 +66,12 @@ class Attachment {
 
   Future<String> upload(
     MobileRemoteController remote, {
-    required bool mail,
+    required String purpose,
   }) async {
     final content = bytes;
     final gen = remote.mobileGeneration;
     if (content == null ||
-        (_generation == gen && _id != null && _mail == mail)) {
+        (_generation == gen && _id != null && _purpose == purpose)) {
       return _id!;
     }
     final uploadId = freshId();
@@ -83,7 +83,7 @@ class Attachment {
       final end = min(offset + 96 * 1024, content.length);
       final result = await remote.mobile('upload', {
         'uploadId': uploadId,
-        'purpose': mail ? 'mail' : 'chat',
+        'purpose': purpose,
         'filename': name,
         'mimeType': mime,
         'total': content.length,
@@ -98,7 +98,7 @@ class Attachment {
           throw StateError('remote_attachment_invalid');
         }
         _generation = gen;
-        _mail = mail;
+        _purpose = purpose;
         return _id = result.s('attachmentId');
       }
       offset = end;
@@ -167,7 +167,7 @@ class MobileDraft {
     }
     final ids = <String>[];
     for (final file in files) {
-      ids.add(await file.upload(remote, mail: mail));
+      ids.add(await file.upload(remote, purpose: mail ? 'mail' : 'chat'));
     }
     return ids;
   }
@@ -250,6 +250,37 @@ class MobileWorkspace extends ChangeNotifier {
   final Map<String, Data> localMessages = {};
   final Map<String, String> _locks = {};
   final Map<String, MobileLetter> letterDrafts = {};
+  // A confirmed move is one-way. Older task and history snapshots can arrive after it.
+  final _temporary = <(String, int)>{};
+  final moving = <(String, int)>{};
+  final moveFailed = <(String, int)>{};
+  bool temporary(String goal, Data entry) =>
+      entry.s('placement') == 'EXECUTION' ||
+      _temporary.contains((goal, entry.number('sequence')));
+
+  Future<void> makeTemporary(String goal, int sequence) async {
+    final key = (goal, sequence);
+    if (_temporary.contains(key) || !moving.add(key)) return;
+    moveFailed.remove(key);
+    changed();
+    try {
+      final receipt = await perform('requirements.move', {
+        'goalId': goal,
+        'sequence': sequence,
+      }, refreshAfter: false);
+      if (receipt.s('placement') != 'EXECUTION') {
+        throw StateError('remote_invalid_response');
+      }
+      _temporary.add(key);
+      unawaited(reload());
+    } catch (_) {
+      moveFailed.add(key);
+    } finally {
+      moving.remove(key);
+      changed();
+    }
+  }
+
   String selectedGoal = '';
   bool _wasOnline = false;
   List<RemoteGoalCard>? _lastGoals;
@@ -286,22 +317,40 @@ class MobileWorkspace extends ChangeNotifier {
     return list;
   }
 
-  String titleOf(Data g) {
+  String baseTitle(Data g) {
     final title = g.s('title').trim();
     if (title.isNotEmpty) return title;
     final routine = g.obj('routine').s('name');
-    final label = routine.isEmpty ? tr(Msg.deskNewTask) : routine;
-    final same = overview
-        .rows('goals')
-        .where(
-          (other) =>
-              other.s('workbenchId') == g.s('workbenchId') &&
-              other.s('title').trim().isEmpty &&
-              other.obj('routine').s('name') == routine,
-        )
-        .toList();
-    final index = same.indexWhere((other) => other['goalId'] == g['goalId']);
-    return index > 0 ? '$label · ${index + 1}' : label;
+    if (g['routine'] != null) {
+      return routine.isEmpty ? tr(Msg.deskScheduledTask) : routine;
+    }
+    return tr(Msg.deskNewTask);
+  }
+
+  // Tabs and schedule targets share numbers in creation order, regardless of their display order.
+  final _titles = <String, String>{};
+  (Data, String)? _titleSource;
+  String titleOf(Data g) {
+    final source = (overview, uiLocale.code);
+    if (_titleSource != source) {
+      final goals = overview.rows('goals')
+        ..sort((a, b) {
+          final time = a.s('createdAt').compareTo(b.s('createdAt'));
+          return time != 0 ? time : a.s('goalId').compareTo(b.s('goalId'));
+        });
+      final counts = <(String, String), int>{};
+      _titles.clear();
+      for (final goal in goals) {
+        final title = baseTitle(goal);
+        final key = (goal.s('workbenchId'), title);
+        final n = counts.update(key, (n) => n + 1, ifAbsent: () => 1);
+        _titles[goal.s('goalId')] = n == 1
+            ? title
+            : '$title · ${formatUiNumber(n)}';
+      }
+      _titleSource = source;
+    }
+    return _titles[g.s('goalId')] ?? baseTitle(g);
   }
 
   String title(String id) {
