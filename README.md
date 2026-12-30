@@ -1,145 +1,101 @@
-<img src="resources/branding/icon.svg" width="88" alt="joi icon" />
+<img src="resources/branding/icon.svg" width="80" alt="Joi icon" />
 
 # joi
 
-**A continuously evolving, cross-platform Super Agent with multi-agent orchestration and multi-model support.**
+**English** · [简体中文](README.zh-CN.md) · [Download desktop v0.2.3](https://github.com/LChJo/Joi/releases/tag/v0.2.3) · [Android app](apps/joi_mobile/README.md)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
-
-[![CI](https://img.shields.io/badge/CI-quality-blue)](.github/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/node-%3E%3D24.12.0%20%3C25-informational)](package.json)
-[![npm](https://img.shields.io/badge/npm-%3E%3D11.0.0-informational)](package.json)
-[![Electron](https://img.shields.io/badge/Electron-43.1.1-47848F)](package.json)
-[![React](https://img.shields.io/badge/React-19.2.7-61DAFB)](package.json)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0.3-3178C6)](package.json)
+[![CI](https://github.com/LChJo/Joi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LChJo/Joi/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-joi brings multi-agent orchestration, continuous evolution, multiple model sources and desktop, web and Android access into one personal Super Agent. A single global **joi** orchestrator plans with the **Pi** reasoning base, keeps identity, persona, events, memory, routines, work and budgets in a local SQLite database, and dispatches execution to on-device Pi partners or LAN A2A partners inside isolated **workbench** contexts.
+**Joi coordinates a team of AI agents on your computer.** Ask Joi a question or hand a project to a group. Each group keeps its own reference material, workspace and task history. Open a task again to pick up where you left off.
 
-- Package name, version and official description: `package.json` (`name`, `version`, `description`).
-- Product terms (joi, Pi, Workbench, Partner, Work, WorkResult, harness): `docs/00-sources-and-glossary.md` §0.
-- Target architecture decision: [`docs/adr/0002-unique-joi-pi-workbench-orchestration.md`](docs/adr/0002-unique-joi-pi-workbench-orchestration.md).
+Suppose you have three interviews and a newsletter due Friday. Mo drafts the story while Hui designs the cover. Bo can schedule the issue once both are ready. The **Goal** panel shows who’s working and which steps depend on others.
 
----
+![Studio Weekly group chat with parallel writing and design assignments and the publishing plan on the right](docs/assets/readme/en/group.png)
 
-## Table of contents
+[Quick start](#quick-start) · [Screenshots](#screenshots) · [Features](#features) · [Architecture](#architecture) · [Configuration](#configuration) · [Development](#development) · [Documentation](#documentation) · [FAQ](#faq-and-troubleshooting)
 
-- [Why joi](#why-joi)
-- [Dual evolution: partners that compound, a workbench that learns you](#dual-evolution-partners-that-compound-a-workbench-that-learns-you)
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Architecture](#architecture)
-- [Quick start](#quick-start)
-- [Configuration](#configuration)
-- [Usage](#usage)
-- [Project structure](#project-structure)
-- [Tech stack](#tech-stack)
-- [Development](#development)
-- [Project status](#project-status)
-- [Documentation](#documentation)
-- [FAQ and troubleshooting](#faq-and-troubleshooting)
-- [Contributing](#contributing)
-- [License](#license)
-- [Acknowledgements](#acknowledgements)
+## Quick start
 
----
+1. Get the Windows x64 `.exe` or Apple silicon `.dmg` from [GitHub Releases](https://github.com/LChJo/Joi/releases/latest). See [Project status](#project-status) for signing details.
+2. Set an administrator password of at least six characters. You can explore the app before connecting a model. To run a task, add a provider under **All features → Model connections**.
+3. Describe the task on the home screen. Let Joi choose a group, select one yourself or use **New group** to pick one of [12 preset teams](src/shared/starter-scenes.ts) for work such as editing, code review or research.
 
-## Why joi
+For a first project, attach three interview transcripts and try this request.
 
-joi inherits its engineering goals from an original product rationale captured in [`docs/00-sources-and-glossary.md`](docs/00-sources-and-glossary.md) §2.1:
+> Write a story about working with AI for Friday’s newsletter. Include one direct quote from each interview. Show me the outline and a cover sketch first.
 
-- Long-horizon work breaks on the turn-based interaction model and on the missing interruption and resume path. Window size is a secondary constraint.
-- The subject is the **whole runtime**. The LLM is the reasoning and language organ inside it.
-- Human messages, routines, alarms, energy and todos all enter arbitration as **equal events**.
-- Continuity comes from persistent memory, residual awareness, todos and self-wake. No single model context is expected to hold it.
-- Multi-agent collaboration rests on stable roles, persistent memory and artifact handoff. One-shot sub-agent calls cannot provide that.
-
-This project pursues those engineering goals. It makes no technical claim about "consciousness" or the philosophical definition of life; "life" here means a digital runtime instance with a persistent identity, event-driven wakeups and cross-session continuity.
-
----
-
-## Dual evolution: partners that compound, a workbench that learns you
-
-Two loops turn at once inside the runtime. One makes the partners joi dispatches work to sharper with every run; the other makes the workbench you share with joi better at reading what you are after. Both end up writing to the same result table.
-
-![Partner loop on the left, workbench loop on the right, both meeting on the shared result table](docs/assets/dual-evolution.svg)
-
-*Two loops, one result table.*
-
-Whatever both loops have learned lives on disk, so closing the app does not reset it.
-
----
-
-## Features
-
-| Area | What it does | Source |
-| --- | --- | --- |
-| Home feed | Goal cards (`ARRANGING` / `ARRANGED` / `RUNNING` / `REVIEWING` / `EXTENDING` / `FINALIZING`), "needs you" items and an archive. | `src/main/application/joi/joi-home-feed-service.ts`, `src/renderer/JoiHome.tsx` |
-| Conversations | Workbench-owned direct conversations with settings-owned model networks, partners, Skills, attachments, inherited memory/methods and a Git/file/browser workspace. | `src/renderer/ConversationPage.tsx`, [acceptance](docs/21-normal-conversations.md), [ADR 0032](docs/adr/0032-normal-conversations.md) |
-| Workbench management | Create / merge / archive / delete workbenches, bind workspaces, choose an owning workbench when a goal is ambiguous. | `src/main/application/joi/workbench-management-service.ts`, `src/renderer/WorkbenchChoiceDialog.tsx` |
-| Partner catalog and instances | Global cwd-less capability templates plus workbench-private instances (`EPHEMERAL` / `RESIDENT`) and ten starter groups sharing sixteen agents. | `src/main/application/partners/partner-registry-service.ts`, `src/renderer/PartnerPage.tsx` |
-| Work items and DAG | Work items with `READ` / `WRITE` / `NONE` access levels, leases, dependency gating and recovery. | `src/main/domain/work/`, `resources/migrations/052_work_dependency_gate.sql` |
-| Workbench agent stream | Read-only, safe projection of partner sessions (Markdown, tools, artifacts). | `src/main/application/partners/workbench-agent-service.ts`, `src/renderer/Console.tsx` |
-| Routines (scheduled tasks) | The single global Joi scheduler entry point; a routine can open a new goal or continue an existing home goal. | `src/main/application/automation/`, `src/renderer/AutomationPanel.tsx` |
-| Statistics | Observed token usage, calendar/hourly heatmaps, model ranking, workbench and high-cost goal breakdowns. | `src/main/application/statistics/`, `src/renderer/StatisticsPage.tsx`, [ADR 0021](docs/adr/0021-token-statistics.md) |
-| Bounded evolution | Learns registered context, planning and completion methods from verified task facts. Participating workbenches share a daily call budget; isolated evaluation precedes a 20% production trial and measured promotion. Existing goals retain their pinned method. | `src/main/application/evolution/`, `src/renderer/EvolutionSettings.tsx`, [ADR 0020](docs/adr/0020-bounded-strategy-evolution.md) |
-| Skills | Opt-in scanning of `~/.agents/skills`, `~/.claude/skills` and `~/.codex/skills`; disabled by default. | `src/main/infrastructure/skills/local-skill-scanner.ts`, `src/renderer/JoiSkillSettings.tsx` |
-| Model sources | Guided onboarding for six vendors plus a generic platform, with API / Coding-Plan / Token-Plan access modes and OpenAI- or Anthropic-compatible protocols. | `src/main/application/model-sources/`, `src/main/domain/model-sources/model-source.ts`, `src/renderer/Onboarding.tsx` |
-| Result export | Offline A4 PDF and 1080 px PNG export on desktop and Android. | `src/main/infrastructure/artifacts/electron-result-export.ts`, [docs/19](docs/19-result-export-acceptance.md) |
-| Internationalization | Instant UI language switching across desktop, LAN web, remote web and Android, each with its own saved preference. | `resources/locales/`, `src/shared/i18n/`, [docs/20](docs/20-internationalization.md) |
-| Android native remote | QR one-time pairing; iroh direct connection first, relay fallback over the internet. | `apps/joi_mobile/`, `native/joi-remote/`, [ADR 0013](docs/adr/0013-native-iroh-remote-control.md) |
-| Browser remote relay | A separate Node relay lets a paired browser reach the desktop runtime. | `src/relay/`, [docs/11](docs/11-browser-remote-relay-deployment.md) |
-
-### Core principles
-
-1. **The life subject belongs to the runtime.** An A2A context may expire or be rebuilt; identity and memory must not.
-2. **Every stimulus is an event.** User messages get no privilege to bypass the event system and drive the model directly.
-3. **Persist first, act second.** Events, actions and invocation state must survive a crash.
-4. **One main agent, several collaborators.** The main agent keeps a continuous perspective; collaborators take specific work asynchronously.
-5. **Autonomy needs a rhythm.** Self-wakeups, idle exploration and call volume are bounded by budget, quiet hours and an emergency stop.
-6. **A2A is an execution protocol.** The hub calls agents over standard A2A and keeps long-term state in the runtime.
-
----
+Developers can [run Joi from source](#run-from-source). To follow along on a phone, start the desktop app and [pair an Android device](#continue-on-android).
 
 ## Screenshots
 
-The main screens of the joi desktop app.
+These screens show the v0.2.3 desktop interface and its Flutter companion app. The groups, mail and poll results use sample data.
 
-**1. joi home** — the composer prompt “现在想让 joi 做什么？”
+### Go from a conversation to a task
 
-![joi home with the composer asking what you want joi to do](docs/assets/screenshot-1.png)
+Once Reader Research returns the poll results, ask Joi to plan the next issue around the winning topic. Select **Open group** on the assignment to jump to that task. The **Activity** panel collects questions that need your input, work in progress and recent results.
 
-**2. Usage statistics** — daily token trend, calendar heatmap, model ranking, usage composition, top goals and data completeness.
+![Joi home showing a reader poll, the assignment to Studio Weekly and tasks grouped by status](docs/assets/readme/en/home.png)
 
-![Usage statistics page with daily token trend, calendar heatmap, model ranking, usage composition, top goals and data completeness](docs/assets/screenshot-2.png)
+### Keep one-time requests separate
 
-**3. Settings · model network** — first-time connection guidance and a configured model source card.
+The newsletter and its signup page have separate tabs and drafts in the same group. Open **Requirements** to see the original brief, additions, revisions and lessons. Use **Make one-time** for a request like “Show me the cover sketch first.” Put the style guide for every issue in **Group info** as a note or a UTF-8 text file.
 
-![Settings model network page with first-time connection guidance and a configured model source card](docs/assets/screenshot-3.png)
+![The Requirements panel shows a revised deadline and a one-time request to review a sketch](docs/assets/readme/en/requirements.png)
 
-**4. Workbench choice** — the existing workbench list, plus auto-generate and manual creation.
+### Ask another group by mail
 
-![Workbench choice dialog listing existing workbenches, with auto-generate and manual creation as the two ways to add one](docs/assets/screenshot-4.png)
+Mention another group with `@` to send mail. Here, the editors ask when the newsletter goes out. The reply returns to the original conversation. If a letter creates a task, select **View task** to follow it. You can hide the task and reopen it from the letter later.
 
-**5. Add partner** — local partner or remote A2A, engine `Pi core`, model name left empty to follow the global preferred model, tool permissions ticked per tool.
+![A reply confirming the publication time and the linked mail task in the desktop mailbox](docs/assets/readme/en/mail.png)
 
-![Add partner page with local and remote A2A sources, the Pi core engine, an empty model name and the tool permission list](docs/assets/screenshot-5.png)
+### Read and export the full text
 
-The [Android app](apps/joi_mobile/README.md) connects to a paired desktop. These [Flutter previews](design/ui-redesign/mobile-review.md#android) use sample data at 390 × 844.
+Home shows a preview of long answers. Open an answer or a group report to copy the full text or save it as Markdown, PDF or PNG. Reports export the version you select. Mail exports include the body of one letter. Save attachments separately. In a browser, you can copy the full text. Use the desktop or Android app for file exports.
 
-| Joi | Groups | Mail |
+![The reader poll report with the conclusion, delivered CSV file, contributor and export options](docs/assets/readme/en/report.png)
+
+### Continue on Android
+
+Open **Device connections** on the desktop and scan the pairing QR code with the [Android app](apps/joi_mobile/README.md). Keep Joi running on your computer to answer questions, switch tasks and exchange mail on your phone. Long-press to select text across paragraphs. You can export text you’ve already loaded while offline.
+
+| Joi home | Group assignments | Combined inbox |
 | --- | --- | --- |
-| ![Android chat](design/ui-redesign/previews/android-home.png) | ![Android groups](design/ui-redesign/previews/android-groups.png) | ![Android mail](design/ui-redesign/previews/android-mail.png) |
+| ![Reader poll and assignment on Android](docs/assets/readme/en/android-home.png) | ![Writing progress and the cover result on Android](docs/assets/readme/en/android-group.png) | ![Group mail and a Feishu message on Android](docs/assets/readme/en/android-mail.png) |
 
----
+## Features
+
+| What you want to do | How it works |
+| --- | --- |
+| Run tasks in parallel | Choose **Continue** or **New task** in a group. Mention an agent with `@` to add instructions. Open a progress card to inspect the conversation, tools and results. |
+| Find delivered files | Review files in the report. The desktop app can also open accessible files and folders in the workspace from paths in messages. Web and Android show file details. |
+| Schedule recurring work | Choose a group and a schedule. Start a new task each time or continue an existing task after it finishes. |
+| Coordinate across groups | Group mail supports drafts, attachments, replies and archiving. [Remote writing](#remote-writing) accepts letters from the web, HTTP clients and Feishu. |
+| Choose models and skills | Connect multiple providers, including OpenAI-compatible and Anthropic-compatible endpoints. Enable local skills individually in settings. |
+| Track usage | Explore recorded token usage by date, hour, model and workbench to identify expensive tasks. |
+| Connect other devices | Use a browser on a trusted LAN or deploy the [browser relay](docs/11-browser-remote-relay-deployment.md). Android tries a direct iroh connection first and falls back to a relay. Each client remembers its own language preference. |
 
 ## Architecture
 
+A single global **joi** orchestrator plans with **Pi**. Each group has a Workbench with its own context and work history. Joi delegates work items (`Work`) to local agents or A2A agents on the LAN. Each item declares its dependencies and access level (`READ`, `WRITE` or `NONE`). Results (`WorkResult`) stay with the workbench.
+
+### Why joi
+
+A project can span days, with pauses for feedback, changes of direction and approvals. Joi handles messages, scheduled wakeups and recovery requests as events. The runtime persists identity, memory, events and task progress in local SQLite so work can resume after a restart or the end of a model session.
+
+### How agents and workbenches learn
+
+Agents use accepted results to improve how they handle similar assignments. Workbenches retain preferences and feedback for future tasks. On workbenches that participate in [strategy evolution](docs/adr/0020-bounded-strategy-evolution.md), candidate methods go through independent evaluation and a limited trial. Existing goals keep the method they started with.
+
+![Agents and workbenches learn from the same record of accepted results](docs/assets/dual-evolution.svg)
+
+### Runtime layers
+
 ![joi architecture overview](docs/assets/architecture.svg)
 
-joi is an Electron desktop application with an embedded isomorphic web UI. The main process hosts the resident runtime; the renderer is plain React that talks to the runtime only over `/api/v1`.
+The Electron desktop app hosts the runtime. The React renderer calls the business API over `/api/v1`.
 
-The runtime is split into layers whose boundaries are enforced by [`scripts/architecture-boundaries.mjs`](scripts/architecture-boundaries.mjs) and [`AGENTS.md`](AGENTS.md):
+[AGENTS.md](AGENTS.md) defines each layer’s responsibilities. The [architecture check](scripts/architecture-boundaries.mjs) enforces dependency boundaries.
 
 | Layer | Responsibility | Examples |
 | --- | --- | --- |
@@ -148,17 +104,16 @@ The runtime is split into layers whose boundaries are enforced by [`scripts/arch
 | `src/main/infrastructure/` | Implements ports: Pi, SQLite, `safeStorage`, A2A, iroh, artifacts. | `infrastructure/pi`, `infrastructure/persistence`, `infrastructure/remote` |
 | `src/main/interfaces/` | Maps the HTTP `/api/v1` API to application services and shared DTOs. | `interfaces/http/routes/` |
 | `src/main/composition/` | Composition root and desktop runtime workers. | `composition/runtime-host.ts`, `runtime-worker.ts` |
-| `src/renderer/` | React UI using only shared DTOs and `/api/v1`. | `Console.tsx`, `JoiHome.tsx`, `StatisticsPage.tsx` |
+| `src/renderer/` | React UI using only shared DTOs and `/api/v1`. | `Console.tsx`, `ChatTimeline.tsx`, `TaskRequirements.tsx` |
 
-Persistence, transport and side effects are each pinned to a specific module:
+### Storage and scheduling
 
-- Persistence is Node's built-in **`node:sqlite`** `DatabaseSync`: `src/main/infrastructure/persistence/runtime-database.ts`.
-- Schema evolves through monotonic SQL migrations in `resources/migrations/` (75 files, highest currently `075_workbench_choice.sql`).
-- The hub exposes an HTTP `/api/v1` API, served on loopback by default: `src/main/interfaces/http/runtime-listeners.ts`. The renderer converges state by polling on a fixed cadence; the SSE transport was retired in [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md).
-- Actors converge state through a single root tick: `src/main/application/actors/actor-tree.ts`, [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md).
+- The [database module](src/main/infrastructure/persistence/runtime-database.ts) uses Node’s built-in `node:sqlite` and applies [SQL migrations](resources/migrations/) in version order.
+- The hub serves `/api/v1` on loopback by default. The renderer polls for state changes.
+- One root tick drives the [actor tree](src/main/application/actors/actor-tree.ts). See [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md).
 - External side effects go through an outbox with stable idempotency identifiers (see [`AGENTS.md`](AGENTS.md), "Development discipline").
 
-Default runtime policy, editable per digital life:
+### Runtime defaults
 
 | Item | Default |
 | --- | ---: |
@@ -176,57 +131,11 @@ User messages, user authorization and system recovery do not consume the autonom
 
 ---
 
-## Quick start
-
-![Quick start flow](docs/assets/quickstart-flow.svg)
-
-### Prerequisites
-
-- **Node.js** `>=24.12.0 <25` and **npm** `>=11.0.0` — declared in `package.json#engines` and enforced by `engine-strict=true` in [`.npmrc`](.npmrc).
-- A graphical desktop session for the Electron window.
-- Optional, only for the corresponding builds: a Rust toolchain (`npm run build:native:desktop`), and the Flutter SDK plus Android NDK (`npm run build:mobile:android`).
-
-### Install and run
-
-```bash
-# Install dependencies from the lockfile
-npm ci
-
-# Development: build the Electron main process, start Vite on 127.0.0.1:43715,
-# watch TypeScript, then launch Electron once the dev server is up
-npm run dev
-
-# Production form: full build, then run locally with Electron
-npm run app:run
-```
-
-`npm start` is an alias of `npm run dev` (see `package.json#scripts`). The dev server proxies `/api` to `http://127.0.0.1:43130` (`vite.config.ts`).
-
-### First-time setup
-
-1. Launch the app and complete onboarding: set an administrator password (minimum length `6`, `src/shared/product.ts`).
-2. Connect at least one model source before joi can think — six vendors plus a generic platform are supported (`src/main/domain/model-sources/model-source.ts`).
-3. Optional: enable LAN access for trusted local browsers, choose the interface language, and opt into skills under Settings.
-
-### Change-scoped validation
-
-Choose validation from the actual diff and affected callers using [`AGENTS.md`](AGENTS.md) and the [validation scope matrix](.agent/commands/verify.md). Local code changes start with relevant test files, TypeScript checking and linting of changed code. Documentation changes need diff, link and command review. For example:
-
-```bash
-npx vitest run tests/renderer/automation-panel.test.tsx
-npm run typecheck
-npx eslint src/renderer/AutomationPanel.tsx tests/renderer/automation-panel.test.tsx --max-warnings 0
-```
-
-Add integration, contract, Electron/native tests, coverage, builds or package verification when the affected boundary requires them. Stop once the selected checks pass; expand for new changes, failures or concrete uncovered risks. Full CI and release gates remain separate. `npm run check` chains expensive full checks and is reserved for full validation, rather than routine local edits.
-
----
-
 ## Configuration
 
 ### Environment variables
 
-joi has no `.env` file; configuration is either an environment variable or an in-app setting stored in SQLite. These variables are read from source:
+Joi reads environment variables at startup and stores in-app settings in SQLite. It does not load a `.env` file.
 
 | Variable | Purpose | Default | Source |
 | --- | --- | --- | --- |
@@ -269,30 +178,18 @@ Settings live in SQLite (`src/shared/system-settings.ts`):
 
 ### Remote writing
 
-In the desktop app, open **Settings → Device connections → Remote writing** and create a key for each audience. Save the key when it appears. Share the existing HTTPS Web address with `/write` appended and deliver the key separately. The desktop shows the local address when LAN access is enabled. Creating a key leaves network settings unchanged.
+Open **Settings → Device connections → Remote writing** on the desktop. Create a separate key for each audience and save it when it appears. Append `/write` to the existing HTTPS address and share the key separately. Creating a key leaves network settings unchanged.
 
-A key holder can write a new letter to Joi or a group, watch multiple replies and retrieve an older letter by receipt. The recent list covers 100 accepted letters per key. Mailboxes check for work every 33 seconds. Share keys only with trusted users. Group tasks from any valid writing key can use the receiving group’s history, workspace and tools under the usual approval rules. On the writing page, key holders can set up a Feishu bot, authorize their account and choose Joi or a group for each bot. The service runs `lark-cli` with an isolated profile for each application. No desktop approval is required. See the [HTTP, SSE, webhook and Feishu guide](design/ui-redesign/remote-write.md).
+**Only share keys with people you trust.** A key holder can write to Joi or a group, retrieve replies by receipt and authorize a Feishu bot for a chosen recipient. Group tasks can use the receiving group’s history, workspace and tools under its usual approval rules. Each key has its own list of letters.
 
----
-
-## Usage
-
-1. **Open a goal.** Type into the home composer. joi classifies the input, may reuse a matching workbench, and asks you to choose one only when the match is weak or ambiguous.
-2. **Watch the plan.** joi plans with Pi and dispatches `Work` items to on-device Pi partners or LAN A2A partners, respecting `READ` / `WRITE` / `NONE` access levels, dependencies and leases.
-3. **Follow the workbench agent stream.** Partner sessions are shown as a read-only safe projection; results are archived as workbench-scoped `WorkResult` rows and summarized back to joi.
-4. **Answer when asked.** Clarifications and authorization requests surface on the home feed; workbench ownership choices can create a new workbench and continue the same input.
-5. **Schedule it.** Create a Routine to open a new goal or continue an existing home goal after its card finishes; scheduled runs reuse the existing single Joi execution slot.
-6. **Review and export.** Inspect token usage and heatmaps on the Statistics page, and export a result as A4 PDF or 1080 px PNG.
-7. **Go remote (optional).** Pair an Android device by QR code, or run the browser relay for a paired browser.
-
-There is no CLI interface; the desktop window and its embedded web UI are the entry points (`src/main/index.ts`, `src/renderer/main.tsx`).
+The writing page shows the last 100 accepted letters per key. Mailboxes check for work every 33 seconds. A Feishu forward and accompanying note can arrive as one letter when they meet the pairing rules. See the [web, HTTP, webhook and Feishu guide](design/ui-redesign/remote-write.md).
 
 ---
 
 ## Project structure
 
 ```text
-digital-life/
+joi/
 ├── .agent/            # Agent-facing command index (dev / verify / i18n / package / clean)
 ├── .github/workflows/ # CI "quality": windows-latest + macos-latest
 ├── apps/
@@ -305,8 +202,8 @@ digital-life/
 │   ├── branding/      # App icon source (icon.svg / icon.png)
 │   ├── fonts/         # Offline export font NotoSansSC.ttf (OFL)
 │   ├── licenses/      # Third-party license texts
-│   ├── locales/       # Single i18n source: en/ and zh-CN/ (19 namespaces each)
-│   └── migrations/    # 75 SQLite migrations + README
+│   ├── locales/       # Single i18n source: en/ and zh-CN/
+│   └── migrations/    # SQLite migrations and README
 ├── scripts/           # Build, package, i18n and boundary-audit scripts
 ├── src/
 │   ├── main/          # Electron main process: domain / application / infrastructure / interfaces / composition
@@ -332,7 +229,7 @@ digital-life/
 | Bundler | Vite + `@vitejs/plugin-react` | `8.1.4` / `6.0.3` | `package.json`, `vite.config.ts` |
 | UI components | `@radix-ui/themes` | `3.3.0` | `package.json#dependencies` |
 | Persistence | Node `node:sqlite` (`DatabaseSync`) | built-in | `src/main/infrastructure/persistence/runtime-database.ts` |
-| HTTP | Node `node:http` + `/api/v1` (renderer polls; SSE retired, see [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)) | built-in | `src/main/interfaces/http/` |
+| HTTP | Node `node:http` + `/api/v1` (desktop state polling, see [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)) | built-in | `src/main/interfaces/http/` |
 | Relay WebSocket | `ws` | `^8.18.3` | `package.json#dependencies` |
 | Reasoning base | `@joi-pi/pi-agent-core`, `@joi-pi/pi-ai`, `@joi-pi/pi-coding-agent` | [0.2.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.2.0) | `package.json#dependencies` |
 | A2A client | `@a2a-js/sdk` | `0.3.14` | `package.json#dependencies` |
@@ -345,6 +242,31 @@ digital-life/
 
 ## Development
 
+### Run from source
+
+Use a graphical desktop, Node.js `>=24.12.0 <25` and npm `>=11.0.0`. See [package.json](package.json) and [.npmrc](.npmrc) for version checks.
+
+```bash
+git clone https://github.com/LChJo/Joi.git
+cd Joi
+npm ci
+npm run dev
+```
+
+`npm start` also starts the development environment. Vite listens on `127.0.0.1:43715` and proxies `/api` to `127.0.0.1:43130` by default. Use `npm run app:run` to build and launch the production app locally. This requires Rust and Cargo. Android builds also need the Flutter SDK and Android NDK.
+
+### Change-scoped validation
+
+Choose validation from the actual diff and affected callers using [`AGENTS.md`](AGENTS.md) and the [validation scope matrix](.agent/commands/verify.md). Local code changes start with relevant test files, TypeScript checking and linting of changed code. Documentation changes need diff, link and command review. For example:
+
+```bash
+npx vitest run tests/renderer/automation-panel.test.tsx
+npm run typecheck
+npx eslint src/renderer/AutomationPanel.tsx tests/renderer/automation-panel.test.tsx --max-warnings 0
+```
+
+Add integration, contract, Electron/native tests, coverage, builds or package verification when the affected boundary requires them. Reserve `npm run check` for full validation. CI and release checks run separately.
+
 ### Scripts
 
 All commands are defined in `package.json#scripts`.
@@ -354,7 +276,7 @@ All commands are defined in `package.json#scripts`.
 | `npm run dev` / `npm start` | Development: build main process, start Vite, watch TypeScript, launch Electron. |
 | `npm run app:run` | Full production build, then run locally with Electron. |
 | `npm run typecheck` | `tsc -b tsconfig.json`. |
-| `npm run lint` | `eslint . --max-warnings 0`. |
+| `npm run lint` | ESLint (`--max-warnings 0`). |
 | `npm run test` | Vitest run. |
 | `npm run test:coverage` | Vitest with coverage. |
 | `npm run test:renderer` / `test:integration` / `test:contract` | Targeted test layers. |
@@ -377,12 +299,12 @@ All commands are defined in `package.json#scripts`.
 - E2E drives the real Electron window with Playwright (`tests/e2e/`).
 - CI runs `npm ci`, `i18n:check`, typecheck, lint, production builds, coverage and E2E on `windows-latest` and `macos-latest` for pushes, pull requests and **Actions → quality → Run workflow** (`.github/workflows/ci.yml`).
 - A read-only planning job compares the stable version in `package.json` and both root lock entries with GitHub Latest. Only a newer version on `main` (or an initial release) builds Windows NSIS `.exe` and macOS `.dmg` installers through `package:win` / `package:mac`. Ordinary commits, PRs and other branches skip installers and publication; manual runs obey the same gate. Release installers are retained as `joi-windows` and `joi-macos` **Artifacts** for 14 days.
-- After both platforms pass, a separate job rechecks Latest and publishes [GitHub Releases](https://github.com/LChJo/Joi/releases/latest) with a package-version tag (for example, `0.1.2` → `v0.1.2`). It generates version notes from the previous Latest tag to the current commit, uploads `.exe`, `.dmg` and `SHA256SUMS.txt` to a draft, then publishes it as Latest. Missing or failed notes stop publication. Published versions remain unchanged; interrupted drafts can resume only from the same commit.
-- Package commands keep electron-builder publishing disabled (`--publish never`). Only the separate release job receives `contents: write` through the automatic `GITHUB_TOKEN`; no personal token is needed. Windows installers remain unsigned; macOS apps use ad-hoc signing without notarization.
+- After both platforms pass, a separate job rechecks Latest and publishes [GitHub Releases](https://github.com/LChJo/Joi/releases/latest) with a package-version tag. It generates version notes from the previous Latest tag to the current commit, uploads `.exe`, `.dmg` and `SHA256SUMS.txt` to a draft, then publishes it as Latest. Missing or failed notes stop publication. Published versions remain unchanged; interrupted drafts can resume only from the same commit.
+- Package commands keep electron-builder publishing disabled (`--publish never`). Only the separate release job receives `contents: write` through the automatic `GITHUB_TOKEN`; no personal token is needed.
 
 ### Internationalization
 
-- The single source of truth is `resources/locales/` (`en/` and `zh-CN/`, 19 namespaces each, plus `manifest.json`).
+- The single source of truth is `resources/locales/` (`en/` and `zh-CN/`, plus `manifest.json`).
 - `npm run i18n:stats` reports coverage; `npm run i18n:check` is wired as the `prebuild:prod` gate.
 - See [`docs/20-internationalization.md`](docs/20-internationalization.md) for architecture and maintenance steps.
 
@@ -390,27 +312,24 @@ All commands are defined in `package.json#scripts`.
 
 - `electron-builder` produces Windows NSIS and macOS DMG installers (`package.json#build`, appId `com.aimana.joi`, output `release-joi/`).
 - The Android release APK is written to `release-joi-mobile/` and currently uses a debug signing key (see [`docs/design/joi-android-c-package-verification.md`](docs/design/joi-android-c-package-verification.md)).
-- Build outputs and `release-*/` are gitignored; installers are produced locally and are not committed.
+- Git ignores build outputs and `release-*/`.
 
 ---
 
 ## Project status
 
-joi is an early-stage project and **not a complete MVP**. Current milestone work uses the JOI-01 M1–M3 plan:
+[v0.2.3](https://github.com/LChJo/Joi/releases/tag/v0.2.3) passed [Windows and macOS CI](https://github.com/LChJo/Joi/actions/runs/52515158440). The release includes both installers and `SHA256SUMS.txt`. The Windows installer is unsigned. The macOS app uses an ad hoc signature and has not been notarized by Apple. [Build the Android APK separately](apps/joi_mobile/README.md).
 
-- M1 (W0–W3) and M2 (W4–W5) have in-repository automated evidence.
-- M3 has converged the W6 interface and is progressing through W7 compatibility switching, security and release acceptance.
-
-The Electron actor root loop, HTTP control plane, outbox, workbench/Partner/Work, legacy Life read-only compatibility, recovery and packaging chain have automated coverage. The following are **not** verified in the current environment and are not marked as passing: real AI Mana integration, a second LAN device, macOS packaging/signing/notarization, Windows code signing, 24-hour soak, and manual keyboard/contrast visual acceptance.
-
-See the [release validation report](docs/09-release-validation-report.md) and the [roadmap and acceptance](docs/07-roadmap-and-acceptance.md) for the full criteria.
+Joi is in early development. Live A2A integration, cross-device checks, extended runs and manual accessibility reviews have separate acceptance criteria. See the [release validation report](docs/09-release-validation-report.md) and [roadmap](docs/07-roadmap-and-acceptance.md).
 
 ---
 
 ## Documentation
 
-Product and architecture documentation lives under `docs/`:
-
+- [Desktop groups, tasks and delivery](design/ui-redesign/spec.md)
+- [Android interaction and acceptance](design/ui-redesign/mobile-spec.md)
+- [Remote writing and Feishu](design/ui-redesign/remote-write.md)
+- [Joi, Pi and workbench responsibilities](docs/adr/0002-unique-joi-pi-workbench-orchestration.md)
 - [Sources and glossary](docs/00-sources-and-glossary.md)
 - [Product requirements](docs/01-product-requirements.md)
 - [UX specification](docs/02-ux-specification.md)
@@ -437,29 +356,29 @@ Agent-facing command index: [`.agent/commands/`](.agent/commands/README.md).
 
 ## FAQ and troubleshooting
 
-**Does joi need a cloud account or a remote backend?**
-No. The runtime, SQLite database and credentials live on your machine. The only network calls are to the model sources you configure and to A2A partners you add.
+**Does Joi need a cloud account or a remote backend?**
+Joi runs on your computer and stores its database locally. Online models, remote agents, Feishu and relays connect to their respective services. Model providers may require their own accounts or API keys.
 
 **Where are my credentials stored?**
-Through Electron `safeStorage` (`src/main/infrastructure/security/electron-credential-vault.ts`). If `safeStorage` is unavailable, joi blocks new agent calls rather than storing secrets in the clear.
+Through Electron `safeStorage` (`src/main/infrastructure/security/electron-credential-vault.ts`). If `safeStorage` is unavailable, Joi blocks new agent calls to keep secrets out of plaintext storage.
 
 **Is there a CLI?**
-No. joi has no command-line interface; it runs as a desktop app with an embedded web UI.
+Joi runs as a desktop app. You can also connect through the web UI or the paired Android app. There is no CLI.
 
 **The LAN port is already in use.**
-joi stops the LAN listener and keeps loopback running. Free the port or choose another one, then retry (`docs/06-security-and-operations.md` §12).
+Joi stops the LAN listener and keeps loopback running. Free the port or choose another one, then retry (see section 12 of the [operations guide](docs/06-security-and-operations.md)).
 
 **A migration failed.**
-joi enters read-only recovery mode. Export diagnostics and restore from a backup (`docs/06-security-and-operations.md` §12).
+Joi enters read-only recovery mode. Export diagnostics and restore from a backup (see section 12 of the [operations guide](docs/06-security-and-operations.md)).
 
 **Are the installers signed?**
-No. Installers are produced locally and are currently unsigned; macOS signing/notarization and Windows signing are not yet performed. See [Project status](#project-status).
+The Windows installer is unsigned. The macOS app has an ad hoc signature and no notarization. See [Project status](#project-status).
 
 **Where is the data stored?**
 In Electron `userData` (SQLite database, artifacts and backups). Tests always use disposable temp directories and never read your real `userData`.
 
 **Why is there no `.env` file?**
-joi reads a small set of environment variables and otherwise stores settings in SQLite. There is no `.env.example` in the repository; do not expect `.env` loading.
+Joi reads a small set of environment variables and otherwise stores settings in SQLite. There is no `.env.example` in the repository; do not expect `.env` loading.
 
 ---
 

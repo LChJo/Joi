@@ -1,144 +1,101 @@
-<img src="resources/branding/icon.svg" width="88" alt="joi 图标" />
+<img src="resources/branding/icon.svg" width="80" alt="Joi 图标" />
 
 # joi
 
-**支持多 Agent 调度、持续进化、多模型与多平台的 Super Agent。**
+[English](README.md) · **简体中文** · [下载桌面版 v0.2.3](https://github.com/LChJo/Joi/releases/tag/v0.2.3) · [Android 客户端](apps/joi_mobile/README.md)
 
-[English](README.md) | [简体中文](README.zh-CN.md)
-
-[![CI](https://img.shields.io/badge/CI-quality-blue)](.github/workflows/ci.yml)
-[![Node](https://img.shields.io/badge/node-%3E%3D24.12.0%20%3C25-informational)](package.json)
-[![npm](https://img.shields.io/badge/npm-%3E%3D11.0.0-informational)](package.json)
-[![Electron](https://img.shields.io/badge/Electron-43.1.1-47848F)](package.json)
-[![React](https://img.shields.io/badge/React-19.2.7-61DAFB)](package.json)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0.3-3178C6)](package.json)
+[![CI](https://github.com/LChJo/Joi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LChJo/Joi/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-joi 是面向个人用户的 Super Agent：统一调度多个 Agent，接入不同模型来源，从任务结果与反馈中持续进化，并提供桌面、Web 和 Android 使用入口。唯一全局 **joi** 编排者使用 **Pi** 推理基座进行规划，把身份、人格、事件、记忆、作息、事务与预算保存在本地 SQLite 中，并在彼此隔离的**工作台（Workbench）**上下文里，把执行派给本机 Pi 搭档或局域网 A2A 搭档。
+**Joi 是运行在你电脑上的多智能体助手。** 你可以直接和 Joi 聊，也可以把任务交给一群 AI 伙伴。每个群有自己的资料、工作区和任务记录。回到群里，选中原来的任务就能继续。
 
-- 包名、版本与官方描述：`package.json`（`name`、`version`、`description`）。
-- 产品术语（joi、Pi、Workbench、Partner、Work、WorkResult、harness）：`docs/00-sources-and-glossary.md` §0。
-- 目标架构决策：[`docs/adr/0002-unique-joi-pi-workbench-orchestration.md`](docs/adr/0002-unique-joi-pi-workbench-orchestration.md)。
+比如，你想用三份访谈做一期周刊。小墨写稿，小绘同时设计封面，小播等正文和封面就绪后安排发布。打开右侧的“目标”，就能看到谁在做什么、下一步在等谁。
 
----
+![灵感周刊群聊。中间是小墨和小绘的进度，右侧是写稿、设计和发布的分工](docs/assets/readme/zh-CN/group.png)
 
-## 目录
+[快速开始](#快速开始) · [截图](#截图) · [核心特性](#核心特性) · [架构](#架构) · [配置](#配置) · [开发](#开发) · [文档](#文档) · [常见问题](#常见问题与故障排查)
 
-- [为什么做 joi](#为什么做-joi)
-- [双重进化：搭档越用越强，工作台越用越懂你](#双重进化搭档越用越强工作台越用越懂你)
-- [核心特性](#核心特性)
-- [截图](#截图)
-- [架构](#架构)
-- [快速开始](#快速开始)
-- [配置](#配置)
-- [使用方式](#使用方式)
-- [目录结构](#目录结构)
-- [技术栈](#技术栈)
-- [开发](#开发)
-- [项目状态](#项目状态)
-- [文档](#文档)
-- [常见问题与故障排查](#常见问题与故障排查)
-- [贡献](#贡献)
-- [许可证](#许可证)
-- [致谢](#致谢)
+## 快速开始
 
----
+1. 从 [GitHub Releases](https://github.com/LChJo/Joi/releases/latest) 下载 Windows x64 的 `.exe` 或 Apple 芯片 Mac 的 `.dmg`。签名情况见[项目状态](#项目状态)。
+2. 首次打开时，设置至少 6 个字符的管理密码。你可以先选“稍后连接”浏览界面。要让 Joi 执行任务，请在“全部功能 → 模型连接”中接入模型。
+3. 在首页说出目标，让 Joi 选择群聊，或自己指定一个群。也可以点“新建群聊”，从 [12 个预设场景](src/shared/starter-scenes.ts) 中选择，例如编辑部、代码审查和专题调研。
 
-## 为什么做 joi
+试试把三份访谈作为附件发给 Joi，再告诉它你想要什么。
 
-joi 的工程目标继承自 [`docs/00-sources-and-glossary.md`](docs/00-sources-and-glossary.md) §2.1 记录的产品立论：
+> 根据这三份访谈，为周五的周刊写一篇关于 AI 协作的文章。每位受访者保留一句原话。先给我看提纲和封面草图。
 
-- 超长期任务的核心障碍是回合制交互与缺少中断、恢复路径，上下文窗口只是次要约束。
-- 主体是**整个运行时**，LLM 是其中的推理与语言器官。
-- 人类消息、作息、闹钟、精力与待办都作为**平等事件**进入仲裁系统。
-- 连续性来自持久记忆、意识残留、待办与自我唤醒，不需要任何单一模型上下文独自承担。
-- 多 Agent 协作以稳定角色、持续记忆和产出物交接为基础，一次性 SubAgent 调用给不了这些。
-
-本项目追求上述工程目标，但不对“意识”或“生命”的哲学命题作技术证明。这里的“生命”是指具有持久身份、事件驱动唤醒和跨会话连续性的数字运行实例。
-
----
-
-## 双重进化：搭档越用越强，工作台越用越懂你
-
-运行时里同时转着两条回路。一条让 joi 派活的搭档越干越准，另一条让与你共享的工作台越用越懂你要什么。两条回路最后都写进同一张结果表。
-
-![左侧是搭档回路，右侧是工作台回路，两环在共享结果表上汇合](docs/assets/dual-evolution.svg)
-
-*两条回路，一张结果表。*
-
-两条回路学到的东西都落在磁盘上，关掉应用也不会重来。
-
----
-
-## 核心特性
-
-| 领域 | 能力 | 来源 |
-| --- | --- | --- |
-| 首页信息流 | 目标卡（`ARRANGING` / `ARRANGED` / `RUNNING` / `REVIEWING` / `EXTENDING` / `FINALIZING`）、“需你处理”和归档。 | `src/main/application/joi/joi-home-feed-service.ts`、`src/renderer/JoiHome.tsx` |
-| 工作台管理 | 创建 / 合并 / 归档 / 删除工作台、绑定工作区、目标归属歧义时选择工作台。 | `src/main/application/joi/workbench-management-service.ts`、`src/renderer/WorkbenchChoiceDialog.tsx` |
-| 搭档目录与实例 | 全局无 cwd 能力模板，以及工作台私有实例（`EPHEMERAL` / `RESIDENT`）和十个预设群共用的十六位成员。 | `src/main/application/partners/partner-registry-service.ts`、`src/renderer/PartnerPage.tsx` |
-| Work 工作项与 DAG | 带 `READ` / `WRITE` / `NONE` 访问等级、lease、依赖门控与恢复的 Work 工作项。 | `src/main/domain/work/`、`resources/migrations/052_work_dependency_gate.sql` |
-| 工作台 Agent 会话流 | 搭档会话的只读安全投影（Markdown、工具、产物）。 | `src/main/application/partners/workbench-agent-service.ts`、`src/renderer/Console.tsx` |
-| 定时任务 Routine | 唯一全局 Joi scheduler 入口；Routine 可创建新目标，也可在既有首页目标卡收官后继续同一目标。 | `src/main/application/automation/`、`src/renderer/AutomationPanel.tsx` |
-| 统计 | 本机已观测的 Token 用量、日历/时段热力图、模型排名、工作台与高消耗目标。 | `src/main/application/statistics/`、`src/renderer/StatisticsPage.tsx`、[ADR 0021](docs/adr/0021-token-statistics.md) |
-| 有界自主进化 | 从权威验收事实学习注册的上下文、规划与结项方法。参与工作台共享每日调用预算，独立评测通过后进入 20% 生产灰度，以实测收益决定晋升；已有目标固定原方法。 | `src/main/application/evolution/`、`src/renderer/EvolutionSettings.tsx`、[ADR 0020](docs/adr/0020-bounded-strategy-evolution.md) |
-| 技能 | 按需扫描 `~/.agents/skills`、`~/.claude/skills` 和 `~/.codex/skills`，默认不加载。 | `src/main/infrastructure/skills/local-skill-scanner.ts`、`src/renderer/JoiSkillSettings.tsx` |
-| 模型来源 | 六家厂商加一个通用平台的引导连接，区分 API / Coding-Plan / Token-Plan 访问方式，以及 OpenAI- 或 Anthropic-compatible 协议。 | `src/main/application/model-sources/`、`src/main/domain/model-sources/model-source.ts`、`src/renderer/Onboarding.tsx` |
-| 结果导出 | 桌面与 Android 端离线导出 A4 PDF 与 1080px PNG。 | `src/main/infrastructure/artifacts/electron-result-export.ts`、[docs/19](docs/19-result-export-acceptance.md) |
-| 国际化 | 桌面、局域网网页、远程网页与 Android 即时切换界面语言，各端独立保存偏好。 | `resources/locales/`、`src/shared/i18n/`、[docs/20](docs/20-internationalization.md) |
-| Android 原生远程 | 二维码一次性绑定；同网优先 iroh 直连，公网自动回退中继。 | `apps/joi_mobile/`、`native/joi-remote/`、[ADR 0013](docs/adr/0013-native-iroh-remote-control.md) |
-| 浏览器远程中继 | 独立的 Node 中继服务，让已配对的浏览器访问桌面运行时。 | `src/relay/`、[docs/11](docs/11-browser-remote-relay-deployment.md) |
-
-### 核心原则
-
-1. **生命主体属于 Runtime。** A2A context 可以过期或重建，身份与记忆不能随之丢失。
-2. **所有刺激都是事件。** 用户消息没有绕过事件系统直接驱动模型的特权。
-3. **先持久化，再行动。** 事件、动作和调用状态必须能够在崩溃后恢复。
-4. **一个主 Agent，多名协作者。** 主 Agent 维持连续视角，协作者按能力异步承接具体工作。
-5. **自治必须有节奏。** 自主唤醒、空闲探索和调用量受预算、安静时段和紧急停止控制。
-6. **A2A 是执行协议。** Hub 通过标准 A2A 调用 Agent，长期状态留在运行时里。
-
----
+开发者可以[从源码运行](#从源码运行)。如果只想从手机跟进任务，请先在电脑上启动 Joi，再[配对 Android 设备](#在手机上继续)。
 
 ## 截图
 
-joi 桌面应用的主要界面。
+以下画面来自 v0.2.3 的桌面界面和配套的 Flutter 客户端。群聊、信件和投票结果均为示例数据。
 
-**1. joi 主页** —— composer 的提示语「现在想让 joi 做什么？」
+### 从首页进入任务
 
-![joi 主页，composer 询问想让 joi 做什么](docs/assets/screenshot-1.png)
+“读者研究”群交回投票报告后，你可以直接请 Joi 按读者选出的主题筹备下一期。点回执上的“进入群聊”就能打开对应任务。右侧“全部动态”列出待回答的问题、进行中的任务和最近完成的工作。
 
-**2. 用量统计** —— 每日趋势、日历热力图、模型排行、用途构成、目标 Top 10 与数据完整性。
+![Joi 首页显示读者投票报告、周刊任务回执和全部动态](docs/assets/readme/zh-CN/home.png)
 
-![用量统计页，含每日趋势、日历热力图、模型排行、用途构成、目标 Top 10 与数据完整性](docs/assets/screenshot-2.png)
+### 区分长期约定和本次要求
 
-**3. 设置 · 模型网络** —— 首次接入引导与已配置的模型源卡片。
+同一群里，“第 07 期”和“订阅页文案”有各自的任务页签和草稿。选中任务后，打开“需求”查看原始请求、补充、修订和教训。比如，“先看封面草图”只适用于这一次，可以点“转为临时需求”。各期通用的写作规范可以放进“群资料”，也可以附上 UTF-8 文本文件。
 
-![设置模型网络页，含首次接入引导与已配置的模型源卡片](docs/assets/screenshot-3.png)
+![需求面板按编号列出原始要求、交稿时间的修订和临时的看稿要求](docs/assets/readme/zh-CN/requirements.png)
 
-**4. 选择工作台** —— 已有工作台列表，以及自动生成与手动新建两种新建方式。
+### 给另一个群寄信
 
-![选择工作台对话框，列出已有工作台，并提供自动生成与手动新建两种新建方式](docs/assets/screenshot-4.png)
+在群里 `@` 其他群可以寄信。比如，编辑想确认周刊几点发布，收件群的回复会回到原来的对话。如果邮件生成了任务单，点“查看任务单”就能跟进。隐藏后仍可从原信重新打开。
 
-**5. 添加搭档** —— 本地搭档或远端 A2A、引擎 `Pi core`，模型名留空即跟随全局首选，工具权限按项勾选。
+![桌面邮箱里显示周刊发布时间的回信和对应的邮件任务单](docs/assets/readme/zh-CN/mail.png)
 
-![添加搭档页，含本地与远端 A2A 两种来源、Pi core 引擎、留空的模型名与工具权限勾选列表](docs/assets/screenshot-5.png)
+### 查看和导出全文
 
-Android 原生远程控制端，390 × 844。设计说明见 [`docs/design/joi-android-c-package-verification.md`](docs/design/joi-android-c-package-verification.md)。
+首页先显示长回答的预览。打开全文或群聊报告，可以复制正文，也可以导出 Markdown、PDF 或 PNG。报告按选中的版本导出。导出邮件时只保存当前这封信的正文，附件需另存。浏览器端支持复制全文，文件导出请用桌面端或 Android 客户端。
 
-| 配对页 | 首页 |
+![读者投票的完成报告列出结论、交付文件和成员分工，导出菜单提供复制、MD、PDF 和 PNG](docs/assets/readme/zh-CN/report.png)
+
+### 在手机上继续
+
+在电脑的“设备连接”中显示配对二维码，用 [Android 客户端](apps/joi_mobile/README.md)扫码。保持桌面端运行，就能在手机上回答问题、切换任务、收发群邮件。长按正文可跨段落选取文字。已加载的全文可以离线导出。
+
+| Joi 首页 | 群聊分工 | 合并收件箱 |
+| --- | --- | --- |
+| ![手机上查看读者投票结果和任务回执](docs/assets/readme/zh-CN/android-home.png) | ![手机上查看两位伙伴的进度和结论](design/ui-redesign/previews/android-group.png) | ![手机上查看各群及飞书来信](design/ui-redesign/previews/android-mail.png) |
+
+## 核心特性
+
+| 场景 | 操作 |
 | --- | --- |
-| ![Android 配对页](docs/design/joi-android-pairing.png) | ![Android 首页](docs/design/joi-android-home.png) |
-
----
+| 多个任务同时推进 | 在群里选择“续聊”或“新任务”。`@` 伙伴可以直接补充要求。点击伙伴的进度卡查看对话、工具记录和结论。 |
+| 交付文件 | 在报告里查看本次交付。桌面端还可从消息打开工作区内可访问的文件或目录。浏览器和手机展示文件信息。 |
+| 定时任务 | 选定群和执行时间，按计划发起新任务，或在已有任务结束后继续。 |
+| 跨群和外部协作 | 群邮箱支持草稿、附件、回信和归档。也可以通过[远程写信](#远程写信)接收网页、HTTP 或飞书来信。 |
+| 模型与技能 | 可接入多个模型来源，支持 OpenAI 和 Anthropic 兼容接口。在设置中按需启用本机技能。 |
+| 用量统计 | 按日期、时段、模型和工作台查看本机记录的 Token 用量，找出消耗较高的任务。 |
+| 多端访问 | 可在可信局域网中使用浏览器，也可部署[浏览器中继](docs/11-browser-remote-relay-deployment.md)。Android 优先通过 iroh 直连，必要时使用中继。各端独立保存语言偏好。 |
 
 ## 架构
 
+唯一全局 **joi** 编排者使用 **Pi** 规划任务。每个群对应一个工作台（Workbench），分别保存上下文和工作记录。Joi 可以把工作项（Work）交给本机伙伴或局域网中的 A2A 伙伴。工作项声明依赖和访问权限（`READ`、`WRITE` 或 `NONE`），结果（WorkResult）归入所属工作台。
+
+### 为什么做 joi
+
+一项工作可能跨越几天，中途需要你回答问题、调整方向或确认交付。Joi 把消息、定时唤醒和恢复请求作为事件处理。运行时在本地 SQLite 中保存身份、记忆、事件和任务进度，重启后据此恢复。模型会话结束后，工作记录仍在。
+
+### 伙伴和工作台如何积累经验
+
+伙伴从已验收的结果中学习处理同类工作的办法。工作台保留你的约定和反馈，供后续任务参考。对于参与[策略进化](docs/adr/0020-bounded-strategy-evolution.md)的工作台，候选方法先接受独立评测，再小范围试用。已启动的目标沿用原方法。
+
+![伙伴和工作台分别从已验收的工作结果中积累经验](docs/assets/dual-evolution.svg)
+
+### 运行时分层
+
 ![joi 架构总览](docs/assets/architecture.svg)
 
-joi 是 Electron 桌面应用，内嵌同构 Web UI。主进程承载常驻 Runtime；渲染进程是普通 React，只通过 `/api/v1` 与运行时通信。
+Joi 使用 Electron 桌面应用托管运行时。React 渲染进程通过 `/api/v1` 调用业务接口。
 
-运行时按层拆分，边界由 [`scripts/architecture-boundaries.mjs`](scripts/architecture-boundaries.mjs) 与 [`AGENTS.md`](AGENTS.md) 强制：
+[仓库指南](AGENTS.md)规定各层职责，[架构检查脚本](scripts/architecture-boundaries.mjs)检查依赖边界。
 
 | 层 | 职责 | 示例 |
 | --- | --- | --- |
@@ -147,17 +104,16 @@ joi 是 Electron 桌面应用，内嵌同构 Web UI。主进程承载常驻 Runt
 | `src/main/infrastructure/` | 实现 ports：Pi、SQLite、`safeStorage`、A2A、iroh、artifact。 | `infrastructure/pi`、`infrastructure/persistence`、`infrastructure/remote` |
 | `src/main/interfaces/` | 把 HTTP `/api/v1` API 映射到应用服务与共享 DTO。 | `interfaces/http/routes/` |
 | `src/main/composition/` | 组合根与桌面 runtime worker。 | `composition/runtime-host.ts`、`runtime-worker.ts` |
-| `src/renderer/` | 仅使用共享 DTO 与 `/api/v1` 的 React UI。 | `Console.tsx`、`JoiHome.tsx`、`StatisticsPage.tsx` |
+| `src/renderer/` | 仅使用共享 DTO 与 `/api/v1` 的 React UI。 | `Console.tsx`、`ChatTimeline.tsx`、`TaskRequirements.tsx` |
 
-持久化、传输与副作用都落在具体模块上：
+### 数据与调度
 
-- 持久化使用 Node 内置的 **`node:sqlite`** `DatabaseSync`：`src/main/infrastructure/persistence/runtime-database.ts`。
-- Schema 通过单调版本的 SQL migration 演进，位于 `resources/migrations/`（共 75 个文件，当前最大为 `075_workbench_choice.sql`）。
-- Hub 暴露 HTTP `/api/v1` API，默认只监听 loopback：`src/main/interfaces/http/runtime-listeners.ts`。renderer 按固定节奏轮询收敛状态；SSE 传输已于 [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md) 退役。
-- actor 通过单一 root tick 收敛状态：`src/main/application/actors/actor-tree.ts`、[ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)。
+- [数据库模块](src/main/infrastructure/persistence/runtime-database.ts)使用 Node 内置的 `node:sqlite`，按版本顺序执行 [SQL 迁移](resources/migrations/)。
+- Hub 暴露 HTTP `/api/v1` API，默认只监听本机回环地址。渲染进程定期轮询状态。
+- [Actor 树](src/main/application/actors/actor-tree.ts)由根节点统一调度。设计依据见 [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)。
 - 外部副作用先进入 outbox，并使用稳定幂等标识（见 [`AGENTS.md`](AGENTS.md) 的 “Development discipline”）。
 
-默认策略如下，可按数字生命单独修改：
+### 运行时默认值
 
 | 项目 | 默认值 |
 | --- | ---: |
@@ -175,62 +131,17 @@ joi 是 Electron 桌面应用，内嵌同构 Web UI。主进程承载常驻 Runt
 
 ---
 
-## 快速开始
-
-![快速开始流程](docs/assets/quickstart-flow.svg)
-
-### 环境要求
-
-- **Node.js** `>=24.12.0 <25` 与 **npm** `>=11.0.0` —— 由 `package.json#engines` 声明，并由 [`.npmrc`](.npmrc) 的 `engine-strict=true` 强制校验。
-- 运行 Electron 窗口需要图形桌面会话。
-- 可选，仅在对应构建时需要：Rust 工具链（`npm run build:native:desktop`），以及 Flutter SDK 与 Android NDK（`npm run build:mobile:android`）。
-
-### 安装与运行
-
-```bash
-# 依据 lockfile 安装依赖
-npm ci
-
-# 开发态：构建 Electron 主进程，在 127.0.0.1:43715 启动 Vite，
-# 监听 TypeScript 编译，开发服务器就绪后启动 Electron
-npm run dev
-
-# 生产形态：完整构建后用 Electron 本地运行
-npm run app:run
-```
-
-`npm start` 是 `npm run dev` 的别名（见 `package.json#scripts`）。开发服务器把 `/api` 代理到 `http://127.0.0.1:43130`（`vite.config.ts`）。
-
-### 首次设置
-
-1. 启动应用并完成引导：设置管理员密码（最小长度 `6`，`src/shared/product.ts`）。
-2. 至少连接一个模型来源，joi 才能思考——支持六家厂商加一个通用平台（`src/main/domain/model-sources/model-source.ts`）。
-3. 可选：为可信局域网浏览器启用 LAN 访问、选择界面语言，并在“设置 → 技能”中按需勾选本机 Skill。
-
-### 按改动范围验证
-
-根据实际 diff 和受影响调用方，按 [`AGENTS.md`](AGENTS.md) 与[验证范围表](.agent/commands/verify.md)选择检查。局部代码修改先跑相关测试文件、TypeScript 检查和定向 lint；文档修改检查 diff、链接和命令。例如：
-
-```bash
-npx vitest run tests/renderer/automation-panel.test.tsx
-npm run typecheck
-npx eslint src/renderer/AutomationPanel.tsx tests/renderer/automation-panel.test.tsx --max-warnings 0
-```
-
-按实际涉及的边界增加集成、契约、Electron/原生测试、覆盖率、构建或打包校验。选定检查通过后结束，仅在新增修改、失败或存在具体未覆盖风险时扩展。CI 与发布门禁单独遵循；`npm run check` 包含耗时的全量检查，用于完整验收，不作为日常局部修改的默认命令。
-
----
-
 ## 配置
 
 ### 环境变量
 
-joi 没有 `.env` 文件；配置要么是环境变量，要么是保存在 SQLite 中的应用内设置。以下变量均取自源码：
+Joi 启动时读取环境变量，应用内设置保存在 SQLite 中。程序不加载 `.env` 文件。
 
 | 变量 | 作用 | 默认值 | 来源 |
 | --- | --- | --- | --- |
 | `JOI_TEST` | 测试模式：隔离 `userData`、跳过单实例锁、loopback 使用随机端口。 | 未设置（视为 `0`） | `src/main/index.ts` |
 | `VITE_DEV_SERVER_URL` | 加载 Vite 开发服务器而非内嵌 UI。 | 未设置 | `src/main/index.ts` |
+| `JOI_ANTIGRAVITY_OAUTH_CLIENT_ID`、`JOI_ANTIGRAVITY_OAUTH_CLIENT_SECRET` | 使用 Antigravity 订阅时，在启动 Electron 前同时设置 Google 桌面 OAuth 客户端 ID 和密钥。 | 未设置 | `src/main/infrastructure/pi/pi-antigravity-authorization.ts` |
 | `JOI_RELAY_HOST_TOKEN` | 浏览器中继主机令牌。 | `""` | `src/relay/index.ts` |
 | `JOI_RELAY_BIND_ADDRESS` | 浏览器中继绑定地址。 | `127.0.0.1` | `src/relay/index.ts` |
 | `JOI_RELAY_PORT` | 浏览器中继端口。 | `8787` | `src/relay/index.ts` |
@@ -264,26 +175,20 @@ joi 没有 `.env` 文件；配置要么是环境变量，要么是保存在 SQLi
 - `joiSkills` —— 已勾选的本机 Skill 名称。
 - 模型来源、工作台绑定、人格、Routine 与预算。
 
----
+### 远程写信
 
-## 使用方式
+在桌面端打开“设置 → 设备连接 → 远程写信”，为不同使用者分别创建密钥。密钥只显示一次，请妥善保存。在现有 HTTPS 地址后加上 `/write`，把地址和密钥分开发给对方。创建密钥不会开启网络访问。
 
-1. **提出目标。** 在首页输入框输入内容。joi 会理解输入，可能复用匹配的工作台，仅在弱相关或歧义时让你选择工作台。
-2. **观察规划。** joi 用 Pi 规划，并把 `Work` 工作项派给本机 Pi 搭档或局域网 A2A 搭档，遵守 `READ` / `WRITE` / `NONE` 访问等级、依赖与 lease。
-3. **跟进工作台 Agent 会话流。** 搭档会话以只读安全投影展示；结果归档为工作台范围内的 `WorkResult`，并以有界摘要通知 joi。
-4. **按需回答。** 澄清与授权请求出现在首页信息流；工作台归属选择可新建工作台并继续原输入。
-5. **安排定时。** 创建 Routine，可在指定首页任务卡收官后创建新目标或继续同一目标；到点仍复用现有 Joi 单槽位执行。
-6. **查看与导出。** 在统计页查看 Token 用量与热力图，并把结果导出为 A4 PDF 或 1080px PNG。
-7. **可选远程。** 通过二维码绑定 Android 设备，或运行浏览器中继供已配对浏览器访问。
+**只把密钥交给可信的人。** 持有人可以给 Joi 或指定群寄信，按回执查收回复，也可以在写信页授权飞书机器人并选择收件人。群任务可以在现有审批规则下使用该群的历史、工作区和工具。不同密钥的信件相互隔离。
 
-joi 没有 CLI 界面；桌面窗口及其内嵌 Web UI 是入口（`src/main/index.ts`、`src/renderer/main.tsx`）。
+写信页展示该密钥最近受理的 100 封信。邮箱每 33 秒检查一次来信。飞书转发和随附说明在符合配对条件时会合为一封信。详见[网页、HTTP、回调和飞书接入指南](design/ui-redesign/remote-write.md)。
 
 ---
 
 ## 目录结构
 
 ```text
-digital-life/
+joi/
 ├── .agent/            # 面向 Agent 的命令索引（dev / verify / i18n / package / clean）
 ├── .github/workflows/ # CI “quality”：windows-latest + macos-latest
 ├── apps/
@@ -296,8 +201,8 @@ digital-life/
 │   ├── branding/      # 应用图标源（icon.svg / icon.png）
 │   ├── fonts/         # 离线导出字体 NotoSansSC.ttf（OFL）
 │   ├── licenses/      # 第三方许可证文本
-│   ├── locales/       # 唯一 i18n 源：en/ 与 zh-CN/（各 19 个命名空间）
-│   └── migrations/    # 75 个 SQLite migration + README
+│   ├── locales/       # 唯一 i18n 源：en/ 与 zh-CN/
+│   └── migrations/    # SQLite 迁移脚本与说明
 ├── scripts/           # 构建、打包、i18n 与边界审计脚本
 ├── src/
 │   ├── main/          # Electron 主进程：domain / application / infrastructure / interfaces / composition
@@ -323,7 +228,7 @@ digital-life/
 | 构建器 | Vite + `@vitejs/plugin-react` | `8.1.4` / `6.0.3` | `package.json`、`vite.config.ts` |
 | UI 组件 | `@radix-ui/themes` | `3.3.0` | `package.json#dependencies` |
 | 持久化 | Node `node:sqlite`（`DatabaseSync`） | 内置 | `src/main/infrastructure/persistence/runtime-database.ts` |
-| HTTP | Node `node:http` + `/api/v1`（renderer 轮询收敛；SSE 已退役，见 [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)） | 内置 | `src/main/interfaces/http/` |
+| HTTP | Node `node:http` + `/api/v1`（桌面端轮询状态，见 [ADR 0009](docs/adr/0009-actor-tree-single-root-tick.md)） | 内置 | `src/main/interfaces/http/` |
 | 中继 WebSocket | `ws` | `^8.18.3` | `package.json#dependencies` |
 | 推理基座 | `@joi-pi/pi-agent-core`、`@joi-pi/pi-ai`、`@joi-pi/pi-coding-agent` | [0.2.0](https://github.com/LChJo/Joi-pi/releases/tag/joi-sdk-v0.2.0) | `package.json#dependencies` |
 | A2A 客户端 | `@a2a-js/sdk` | `0.3.14` | `package.json#dependencies` |
@@ -336,6 +241,31 @@ digital-life/
 
 ## 开发
 
+### 从源码运行
+
+需要图形桌面环境、Node.js `>=24.12.0 <25` 和 npm `>=11.0.0`。版本要求见 [package.json](package.json) 和 [.npmrc](.npmrc)。
+
+```bash
+git clone https://github.com/LChJo/Joi.git
+cd Joi
+npm ci
+npm run dev
+```
+
+`npm start` 也能启动开发环境。Vite 默认监听 `127.0.0.1:43715`，把 `/api` 请求转发到 `127.0.0.1:43130`。用 `npm run app:run` 构建并启动生产版时，还需要 Rust 和 Cargo。Android 构建另需 Flutter SDK 和 Android NDK。
+
+### 按改动范围验证
+
+根据实际 diff 和受影响调用方，按 [`AGENTS.md`](AGENTS.md) 与[验证范围表](.agent/commands/verify.md)选择检查。局部代码修改先跑相关测试文件、TypeScript 检查和定向 lint；文档修改检查 diff、链接和命令。例如：
+
+```bash
+npx vitest run tests/renderer/automation-panel.test.tsx
+npm run typecheck
+npx eslint src/renderer/AutomationPanel.tsx tests/renderer/automation-panel.test.tsx --max-warnings 0
+```
+
+根据改动范围补充集成、契约、Electron 或原生测试。涉及构建或打包时再检查相应产物。`npm run check` 用于全量验收。CI 和发布检查单独运行。
+
 ### 脚本
 
 所有命令都由 `package.json#scripts` 定义。
@@ -345,7 +275,7 @@ digital-life/
 | `npm run dev` / `npm start` | 开发态：构建主进程、启动 Vite、监听 TypeScript、启动 Electron。 |
 | `npm run app:run` | 完整生产构建后用 Electron 本地运行。 |
 | `npm run typecheck` | `tsc -b tsconfig.json`。 |
-| `npm run lint` | `eslint . --max-warnings 0`。 |
+| `npm run lint` | ESLint (`--max-warnings 0`)。 |
 | `npm run test` | 运行 Vitest。 |
 | `npm run test:coverage` | 带覆盖率的 Vitest。 |
 | `npm run test:renderer` / `test:integration` / `test:contract` | 定向测试层。 |
@@ -368,11 +298,11 @@ digital-life/
 - E2E 用 Playwright 驱动真实 Electron 窗口（`tests/e2e/`）。
 - push、pull request 及 **Actions → quality → Run workflow** 均触发 Windows/macOS 质量门禁：安装依赖、国际化、typecheck、lint、生产构建、coverage 和 Electron E2E（`.github/workflows/ci.yml`）。
 - 只读版本规划比较包及锁文件根版本与 GitHub Latest；仅 `main` 版本升级或首次发布才生成 Windows NSIS `.exe`、macOS `.dmg` 并上传 `joi-windows` / `joi-macos` Artifacts，保留 14 天。普通提交、PR 及其他分支跳过安装包和 Release，手动运行同样受版本门禁约束。
-- 双平台全部通过后，独立任务再次检查 Latest，自动生成上一版本至当前提交的版本说明，再将两个安装包和 `SHA256SUMS.txt` 上传草稿并公开为 Latest。说明为空或生成失败则停止发布；已公开版本不覆盖，同提交可恢复中断草稿。打包进程保持 `--publish never`，只有发布任务持有自动 `GITHUB_TOKEN` 的写权限，无需个人 Token。Windows 安装包未正式签名，macOS 采用 ad-hoc 签名且未经公证。
+- 双平台全部通过后，独立任务再次检查 Latest，自动生成上一版本至当前提交的版本说明，再将两个安装包和 `SHA256SUMS.txt` 上传草稿并公开为 Latest。说明为空或生成失败则停止发布；已公开版本不覆盖，同提交可恢复中断草稿。打包进程保持 `--publish never`，只有发布任务持有自动 `GITHUB_TOKEN` 的写权限，无需个人 Token。
 
 ### 国际化
 
-- 唯一事实源是 `resources/locales/`（`en/` 与 `zh-CN/`，各 19 个命名空间，另有 `manifest.json`）。
+- 唯一事实源是 `resources/locales/`（`en/`、`zh-CN/` 和 `manifest.json`）。
 - `npm run i18n:stats` 报告覆盖率；`npm run i18n:check` 已接入 `prebuild:prod` 门禁。
 - 架构与维护步骤见 [`docs/20-internationalization.md`](docs/20-internationalization.md)。
 
@@ -380,27 +310,24 @@ digital-life/
 
 - `electron-builder` 产出 Windows NSIS 与 macOS DMG 安装包（`package.json#build`，appId `com.aimana.joi`，输出目录 `release-joi/`）。
 - Android release APK 输出到 `release-joi-mobile/`，当前使用调试签名（见 [`docs/design/joi-android-c-package-verification.md`](docs/design/joi-android-c-package-verification.md)）。
-- 构建产物与 `release-*/` 被 `.gitignore` 忽略；安装包在本地生成，不纳入版本库。
+- 构建产物和 `release-*/` 不纳入版本库。
 
 ---
 
 ## 项目状态
 
-joi 仍处于早期阶段，**不是完整 MVP**。当前里程碑使用 JOI-01 的 M1–M3 规划：
+[v0.2.3](https://github.com/LChJo/Joi/releases/tag/v0.2.3) 已通过 [Windows 和 macOS 的自动化检查](https://github.com/LChJo/Joi/actions/runs/52515158440)，发布页包含两个安装包和 `SHA256SUMS.txt`。Windows 安装包未签名。macOS 应用使用临时签名（ad hoc），未经 Apple 公证。Android APK 需[单独构建](apps/joi_mobile/README.md)。
 
-- M1（W0–W3）与 M2（W4–W5）已有仓库内自动化证据。
-- M3 已完成 W6 的界面收敛，正在推进 W7 的兼容切换、安全和发布验收。
-
-Electron actor 根循环、HTTP 控制面、outbox、工作台/Partner/Work、旧 Life 只读兼容、恢复与打包链已有自动化覆盖。以下项目**未**在当前环境验证，不会被标为通过：真实 AI Mana 集成、第二台局域网设备、macOS 打包/签名/公证、Windows 代码签名、24 小时长稳，以及人工键盘/对比度视觉验收。
-
-完整标准见[发布验收报告](docs/09-release-validation-report.md)与[路线图与验收](docs/07-roadmap-and-acceptance.md)。
+项目仍在早期开发阶段。真实 A2A 对接、跨设备测试、长时间运行和人工无障碍验收有单独的验证要求。详见[发布验收报告](docs/09-release-validation-report.md)和[路线图](docs/07-roadmap-and-acceptance.md)。
 
 ---
 
 ## 文档
 
-产品与架构文档位于 `docs/`：
-
+- [桌面群聊、任务和交付](design/ui-redesign/spec.md)
+- [Android 操作与验收](design/ui-redesign/mobile-spec.md)
+- [远程写信与飞书接入](design/ui-redesign/remote-write.md)
+- [Joi、Pi 和工作台的职责](docs/adr/0002-unique-joi-pi-workbench-orchestration.md)
 - [来源与术语](docs/00-sources-and-glossary.md)
 - [产品需求](docs/01-product-requirements.md)
 - [交互与页面规格](docs/02-ux-specification.md)
@@ -427,29 +354,29 @@ Electron actor 根循环、HTTP 控制面、outbox、工作台/Partner/Work、�
 
 ## 常见问题与故障排查
 
-**joi 需要云端账号或远程后端吗？**
-不需要。运行时、SQLite 数据库与凭据都在你自己的机器上。唯一的网络调用是访问你配置的模型来源和你添加的 A2A 搭档。
+**Joi 需要云端账号或远程后端吗？**
+Joi 的运行时和数据库都在你的电脑上。使用在线模型、远程伙伴、飞书或中继时，Joi 会连接相应服务。模型服务可能需要单独的账号或密钥。
 
 **我的凭据存在哪里？**
-通过 Electron `safeStorage` 存储（`src/main/infrastructure/security/electron-credential-vault.ts`）。若 `safeStorage` 不可用，joi 会禁止新的 Agent 调用，而不是明文保存密钥。
+通过 Electron `safeStorage` 存储（`src/main/infrastructure/security/electron-credential-vault.ts`）。若 `safeStorage` 不可用，Joi 会阻止新的 Agent 调用，避免明文保存密钥。
 
 **有 CLI 吗？**
-没有。joi 没有命令行界面，它以桌面应用加内嵌 Web UI 的形式运行。
+Joi 没有命令行界面。你可以使用桌面端、网页端或配对的 Android 客户端。
 
 **局域网端口被占用。**
-joi 会停止 LAN listener 并保留 loopback。释放端口或改用其他端口后重试（`docs/06-security-and-operations.md` §12）。
+Joi 会停止局域网监听，保留本机回环访问。释放端口或改用其他端口后重试（见[故障处理手册](docs/06-security-and-operations.md)第 12 节）。
 
-**migration 失败了。**
-joi 进入只读恢复模式。导出诊断并从备份恢复（`docs/06-security-and-operations.md` §12）。
+**数据库迁移失败怎么办？**
+Joi 进入只读恢复模式。导出诊断并从备份恢复（见[故障处理手册](docs/06-security-and-operations.md)第 12 节）。
 
 **安装包有签名吗？**
-没有。安装包在本地生成，当前未签名；macOS 签名/公证与 Windows 签名尚未执行。见[项目状态](#项目状态)。
+Windows 安装包未签名，macOS 应用使用临时签名且未经公证。详见[项目状态](#项目状态)。
 
 **数据保存在哪里？**
 保存在 Electron `userData`（SQLite 数据库、artifact 与备份）。测试始终使用一次性临时目录，不会读取你的真实 `userData`。
 
 **为什么没有 `.env` 文件？**
-joi 只读取少量环境变量，其余设置保存在 SQLite 中。仓库里没有 `.env.example`，也不存在 `.env` 加载机制。
+Joi 只读取少量环境变量，其余设置保存在 SQLite 中。仓库里没有 `.env.example`，也不存在 `.env` 加载机制。
 
 ---
 
