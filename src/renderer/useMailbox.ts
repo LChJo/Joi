@@ -241,7 +241,13 @@ export function useMailbox(target: MailTarget) {
         return;
       }
       await write(action === "archive" ? { action, id, owner, archived: !current.archived } : { action, id, owner });
-      if (action === "archive") showDetail(false);
+      if (action === "archive") {
+        showDetail(false);
+        // The refreshed mailbox is actionable even while the desktop badges are still loading.
+        void reloadDesk();
+        await reload();
+        return;
+      }
       if (action === "open" && task) {
         const group = groups.find((g) => g.workbenchId === task.workbenchId);
         if (group) {

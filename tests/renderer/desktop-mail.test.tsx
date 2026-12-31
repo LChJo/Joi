@@ -163,6 +163,31 @@ describe("J29–J32 mailbox in the desktop shell", () => {
       vi.unstubAllGlobals();
     }
   });
+  it("J29 restores a letter while the desktop is still refreshing after archive", async () => {
+    const { api, read, write, desktop, data } = setup();
+    let archived = false;
+    read.mockImplementation((owner) => Promise.resolve({ owner, letters: [{ ...letter, archived }], drafts: [] }));
+    write.mockImplementation((command) => {
+      if (command.action === "archive") archived = command.archived;
+      return Promise.resolve(undefined);
+    });
+    const { box, click } = await openInbox(api);
+    await box.findByRole("heading", { name: letter.subject });
+    const refresh = Promise.withResolvers<typeof data>();
+    desktop.mockReturnValueOnce(refresh.promise);
+    click("归档");
+    await waitFor(() => expect(box.queryByRole("heading", { name: letter.subject })).toBeNull());
+    click(/已归档/);
+    click("移回");
+    click(/收件箱/);
+    refresh.resolve(structuredClone(data));
+    expect(await box.findByRole("button", { name: "回复" })).toBeEnabled();
+    expect(write.mock.calls.map(([command]) => command)).toEqual(
+      [true, false].map((archived) => ({ action: "archive", owner: "research", id: letter.id, archived })),
+    );
+    expect(box.getByRole("button", { name: /收件箱/ })).toHaveAttribute("aria-current", "page");
+    expect(box.getByRole("heading", { name: letter.subject })).toBeVisible();
+  });
   it("J29 retries a failed read, searches by name, and archives then restores the selected letter", async () => {
     const { api, read, write } = setup();
     read.mockRejectedValueOnce(new Error("offline"));
