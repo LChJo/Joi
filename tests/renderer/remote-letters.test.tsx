@@ -521,6 +521,35 @@ describe("J33–40 write-only service", () => {
       vi.useRealTimers();
     }
   });
+  it("J37 opens the selected app's missing scopes and checks once on return without leaving confirmation", async () => {
+    await enter();
+    const scopeApplyUrl = "https://open.feishu.cn/page/scope-apply?clientID=cli_one&scopes=im%3Amessage%3Areadonly";
+    const setup = { connection: { stage: "confirm", id: "new" }, setupRecipient: { kind: "joi" } };
+    const bot = { id: "new", name: "Publisher", status: "available" };
+    const checks = { published: true, cards: false, cardEvent: false };
+    feishuResponses.push(
+      json({ ...setup, bots: [{ ...bot, checks: { ...checks, scopeApplyUrl } }] }),
+      json({ ...setup, bots: [{ ...bot, checks: { ...checks, cards: true } }] }),
+    );
+    press("绑定飞书");
+    const apply = await screen.findByRole("link", { name: "一键申请缺失权限" });
+    expect(apply).toHaveAttribute("href", scopeApplyUrl);
+    expect(apply).toHaveAttribute("target", "_blank");
+    expect(apply).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("button", { name: "确认绑定" })).toBeEnabled();
+    fireEvent.focus(window);
+    fireEvent.click(apply);
+    expect(feishuCommands()).toEqual([]);
+    fireEvent.focus(window);
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(screen.queryByText("一键申请缺失权限")).toBeNull());
+    expect(screen.getByText("读取交互卡片").parentElement).toHaveTextContent("已配置");
+    expect(screen.getByText("card.action.trigger")).toBeVisible();
+    expect(screen.getByText(/回调配置/u)).toBeVisible();
+    expect(screen.getByRole("button", { name: "确认绑定" })).toBeEnabled();
+    fireEvent.focus(window);
+    expect(feishuCommands()).toEqual([{ action: "recheck", id: "new" }]);
+  });
   it("J37 shows which bot was renewed without offering to reassign an active route", async () => {
     await enter();
     const recipient = { kind: "joi" };
@@ -714,6 +743,7 @@ describe("J33–40 write-only service", () => {
               messages: true,
               cardEvent: false,
               cards: false,
+              scopeApplyUrl: "https://open.feishu.cn/page/scope-apply?clientID=cli_helper&scopes=im%3Amessage%3Areadonly",
             },
           },
         ],
@@ -721,6 +751,7 @@ describe("J33–40 write-only service", () => {
     );
     press("绑定飞书");
     expect(await screen.findByText("im:message:readonly")).toBeVisible();
+    expect(screen.getByRole("link", { name: "一键申请缺失权限" })).toBeVisible();
     expect(screen.getByText("card.action.trigger")).toBeVisible();
     expect(screen.getByRole("link", { name: "前往飞书配置" })).toHaveAttribute("href", "https://open.feishu.cn/app");
     expect(screen.getByText(/文字回信/u)).toBeVisible();

@@ -1,4 +1,5 @@
 import {
+  ArrowSquareOutIcon,
   CaretDownIcon,
   CheckCircleIcon,
   DotsThreeIcon,
@@ -6,8 +7,8 @@ import {
   PlusIcon,
   SlidersHorizontalIcon,
 } from "@phosphor-icons/react";
-import { useId, useState } from "react";
-import type { FeishuAccount, FeishuGrant } from "../shared/feishu";
+import { useEffect, useId, useState } from "react";
+import { feishuBotScopes, type FeishuAccount, type FeishuGrant } from "../shared/feishu";
 import type { LetterAddress, LetterRecipient } from "../shared/letters";
 import { LetterFace } from "./LetterControls";
 import { addressId } from "./letter-client";
@@ -15,10 +16,10 @@ import { recipientName } from "./letter-format";
 import { t } from "./i18n";
 
 const checks = [
-  ["direct", "letters.botDirect", "im:message.p2p_msg:readonly"],
-  ["group", "letters.botGroup", "im:message.group_at_msg:readonly"],
-  ["send", "letters.botSend", "im:message:send_as_bot"],
-  ["cards", "letters.botCard", "im:message:readonly"],
+  ["direct", "letters.botDirect", feishuBotScopes.direct],
+  ["group", "letters.botGroup", feishuBotScopes.group],
+  ["send", "letters.botSend", feishuBotScopes.send],
+  ["cards", "letters.botCard", feishuBotScopes.cards],
   ["messages", "letters.botMessageEvent", "im.message.receive_v1"],
   ["cardEvent", "letters.botCardEvent", "card.action.trigger"],
 ] as const;
@@ -32,21 +33,42 @@ function botStatus(bot: FeishuGrant, needsHelp: boolean) {
   return t(`letters.${bot.status}` as const);
 }
 
+type CheckBot = (action: "retry" | "recheck", id: string) => void;
+
 export function BotChecks({
   bot,
-  retry,
+  checkBot,
   busy,
   compact = false,
 }: {
   bot: FeishuGrant;
-  retry: () => void;
+  checkBot: CheckBot;
   busy: boolean;
   compact?: boolean;
 }) {
   const controls = useId();
   const [expanded, expand] = useState<boolean>();
+  const [awaitingReturn, setAwaitingReturn] = useState(false);
+  useEffect(() => {
+    if (!awaitingReturn || busy) return;
+    function cleanup() {
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    }
+    function onReturn() {
+      if (document.hidden) return;
+      cleanup();
+      setAwaitingReturn(false);
+      checkBot("recheck", bot.id);
+    }
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return cleanup;
+  }, [awaitingReturn, busy, checkBot, bot.id]);
   const data = bot.checks;
   const missing = checks.some(([key]) => data?.[key] === false);
+  const applyUrl = data?.published && !data.authFailed && data.scopeApplyUrl;
+  const missingEvent = data?.messages === false || data?.cardEvent === false;
   const needsHelp =
     !!data?.authFailed ||
     bot.status === "text" ||
@@ -106,12 +128,39 @@ export function BotChecks({
         ) : (
           <p>{t("letters.botUnknown")}</p>
         )}
-        {missing && !data?.authFailed && data?.published !== false && <p>{t("letters.botGuide")}</p>}
+        {applyUrl && (
+          <>
+            <p>{t("letters.botApplyHint")}</p>
+            <a
+              className="letter-authorize"
+              href={applyUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => {
+                expand(true);
+                setAwaitingReturn(true);
+              }}
+            >
+              {t("letters.botApply")} <ArrowSquareOutIcon size={16} />
+            </a>
+          </>
+        )}
+        {missing && (!applyUrl || missingEvent) && !data?.authFailed && data?.published !== false && (
+          <p>{t("letters.botGuide")}</p>
+        )}
         <footer>
           <a href="https://open.feishu.cn/app" target="_blank" rel="noopener noreferrer">
             {t("letters.botFix")}
           </a>
-          <button type="button" className="text-action" disabled={busy} onClick={retry}>
+          <button
+            type="button"
+            className="text-action"
+            disabled={busy}
+            onClick={() => {
+              setAwaitingReturn(false);
+              checkBot("retry", bot.id);
+            }}
+          >
             {t("letters.recheck")}
           </button>
         </footer>
@@ -146,11 +195,11 @@ interface RoutesProps {
   tail: string;
   pick: (to: LetterRecipient, current?: FeishuGrant) => void;
   edit: (bot: FeishuGrant) => void;
-  retry: (bot: FeishuGrant) => void;
+  checkBot: CheckBot;
   manage: () => void;
 }
 
-export function FeishuRoutes({ account, addresses, busy, pending, tail, pick, edit, retry, manage }: RoutesProps) {
+export function FeishuRoutes({ account, addresses, busy, pending, tail, pick, edit, checkBot, manage }: RoutesProps) {
   const [query, search] = useState("");
   const byId = new Map(addresses.map((a) => [addressId(a), a]));
   const bound = new Map<string, FeishuGrant>();
@@ -261,7 +310,7 @@ export function FeishuRoutes({ account, addresses, busy, pending, tail, pick, ed
                   bot={bot}
                   compact={bound.size > 1}
                   busy={busy || pending}
-                  retry={() => retry(bot)}
+                  checkBot={checkBot}
                 />
               )}
               {invalid && <small className="route-warning">{t("letters.botRecipient")}</small>}

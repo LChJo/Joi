@@ -231,7 +231,8 @@ describe("J38–J40 lark-cli binding", () => {
     run.mockResolvedValueOnce({
       data: { app: { callback_info: { subscribed_callbacks: ["url.preview.get", "card.action.trigger"] } } },
     });
-    expect(await transport.check(bot)).toMatchObject({
+    const checks = await transport.check(bot);
+    expect(checks).toMatchObject({
       published: true,
       direct: true,
       group: false,
@@ -240,6 +241,12 @@ describe("J38–J40 lark-cli binding", () => {
       messages: true,
       cardEvent: true,
     });
+    const url = new URL(checks.scopeApplyUrl ?? "");
+    expect(url.origin + url.pathname).toBe("https://open.feishu.cn/page/scope-apply");
+    expect([...url.searchParams]).toEqual([
+      ["clientID", bot.app],
+      ["scopes", "im:message.group_at_msg:readonly,im:message:send_as_bot,im:message:readonly"],
+    ]);
     expect(run.mock.calls[0]?.[0]).toContain("/open-apis/application/v6/applications/cli_one/app_versions");
     expect(run.mock.calls[1]?.[0]).toEqual([
       "--profile",
@@ -254,6 +261,24 @@ describe("J38–J40 lark-cli binding", () => {
     ]);
     run.mockRejectedValueOnce(new Error("metadata unavailable"));
     expect(await transport.check(bot)).toEqual({});
+  });
+  it("J37 requests only missing app scopes, respecting broader grants and separate subscriptions", async () => {
+    const live = (scopes: unknown[]) => ({
+      items: [{ status: 1, publish_time: "1", event_infos: [], scopes }],
+    });
+    const tenant = (scope: string) => ({ scope, token_types: ["tenant"] });
+    const grants = ["im:message.p2p_msg:readonly", "im:message.group_msg", "im:message"].map(tenant);
+    const callbacks = { app: { callback_info: { subscribed_callbacks: [] } } };
+    run.mockResolvedValueOnce(live(grants)).mockResolvedValueOnce(callbacks);
+    const checks = await transport.check(bot);
+    expect(checks).toMatchObject({ cards: false, messages: false, cardEvent: false });
+    expect(new URL(checks.scopeApplyUrl ?? "").searchParams.get("scopes")).toBe("im:message:readonly");
+    run.mockResolvedValueOnce(live([...grants, tenant("im:message:readonly")])).mockResolvedValueOnce(callbacks);
+    expect((await transport.check(bot)).scopeApplyUrl).toBeUndefined();
+    run.mockResolvedValueOnce(live(grants)).mockRejectedValueOnce(new Error("lark_app_auth_failed"));
+    expect((await transport.check(bot)).scopeApplyUrl).toBeUndefined();
+    run.mockResolvedValueOnce(live([...grants, { scope: "im:message:readonly" }])).mockResolvedValueOnce(callbacks);
+    expect((await transport.check(bot)).scopeApplyUrl).toBeUndefined();
   });
   it("J37 only marks card callbacks missing when the app reports a list without them", async () => {
     const live = { items: [{ status: 1, publish_time: "1", event_infos: [{ event_type: "card.action.trigger" }] }] };

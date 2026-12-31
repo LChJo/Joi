@@ -794,7 +794,8 @@ body {
 .letters .bot-checks > .route-warning { display: block; margin-block: 4px 8px; font-size: 13px; font-weight: 500; }
 .letters .bot-checks [data-missing="true"] { color: var(--warm); }
 .letters .bot-checks code { flex-basis: 100%; overflow-wrap: anywhere; }
-.letters .bot-checks a, .letters .bot-checks button { color: var(--green); font-size: inherit; }
+.letters .bot-checks footer :is(a, button) { color: var(--green); font-size: inherit; }
+.letters .bot-checks .letter-authorize { margin-bottom: 0; }
 .letters .route-foot {
   width: 100%;
   max-width: none;

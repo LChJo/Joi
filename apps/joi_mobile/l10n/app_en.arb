@@ -10069,6 +10069,16 @@
     "description": "letters.botChecks",
     "placeholders": {}
   },
+  "lettersBotApply": "Request missing permissions",
+  "@lettersBotApply": {
+    "description": "letters.botApply",
+    "placeholders": {}
+  },
+  "lettersBotApplyHint": "Feishu will preselect this bot’s missing app permissions. Confirm the request in Feishu. Joi will check again when you return.",
+  "@lettersBotApplyHint": {
+    "description": "letters.botApplyHint",
+    "placeholders": {}
+  },
   "lettersBotFix": "Configure in Feishu",
   "@lettersBotFix": {
     "description": "letters.botFix",
@@ -10094,7 +10104,7 @@
     "description": "letters.botPublish",
     "placeholders": {}
   },
-  "lettersBotGuide": "Enable only the items marked Missing in Feishu. Message events and card callbacks have separate settings. Recheck when the changes take effect.",
+  "lettersBotGuide": "Set up message events and card callbacks separately in Feishu’s event and callback settings. Recheck when the changes take effect.",
   "@lettersBotGuide": {
     "description": "letters.botGuide",
     "placeholders": {}

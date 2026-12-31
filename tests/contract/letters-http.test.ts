@@ -287,6 +287,12 @@ describe("J33, J35–J36 /write and letter HTTP", () => {
       bots: [{ authorizedBy: "Remote", status: "available" }],
     });
     expect(JSON.stringify(setup)).not.toMatch(/hidden-|cli_web|ou_web/);
+    expect((await post({ action: "recheck", id, scopes: ["im:message"] })).status).toBe(400);
+    expect((await post({ action: "recheck", id: "unknown" })).status).toBe(409);
+    expect(await (await post({ action: "recheck", id })).json()).toMatchObject({
+      setupRecipient: recipient,
+      connection: { stage: "confirm", id },
+    });
     expect((await post({ action: "bind", id, recipient, expectedRecipient: null, replaceId: "stale" })).status).toBe(
       409,
     );

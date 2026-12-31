@@ -361,7 +361,7 @@ export const LETTER_ROUTES: PublicRouteDefinition[] = [
     } else if (action === "replace" || action === "disconnect" || action === "cancel") {
       only(input, ["action"]);
       app.command(key, { action });
-    } else if (action === "retry") {
+    } else if (action === "retry" || action === "recheck") {
       only(input, ["action", "id"]);
       app.command(key, { action, id: stringField(input, "id") });
     } else if (action === "bind" || action === "unbind" || action === "remove") {

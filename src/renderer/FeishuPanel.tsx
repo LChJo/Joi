@@ -146,6 +146,9 @@ export function FeishuPanel({
       .catch((reason: unknown) => fail(reason instanceof LetterError && reason.status === 409 ? "stale" : "failed"))
       .finally(() => wait(false));
   }
+  function checkBot(action: "retry" | "recheck", id: string) {
+    execute({ action, id }, page);
+  }
   useEffect(() => {
     let stopped = false;
     void client
@@ -302,12 +305,7 @@ export function FeishuPanel({
                   >
                     {t("letters.routeRemove")}
                   </button>
-                  <BotChecks
-                    bot={bot}
-                    compact={bots.length > 1}
-                    busy={busy}
-                    retry={() => execute({ action: "retry", id: bot.id }, page)}
-                  />
+                  <BotChecks bot={bot} compact={bots.length > 1} busy={busy} checkBot={checkBot} />
                 </section>
               ))}
             </>
@@ -350,7 +348,7 @@ export function FeishuPanel({
               <BotChecks
                 bot={bots.find((b) => b.id === page.bot.id) ?? page.bot}
                 busy={busy}
-                retry={() => execute({ action: "retry", id: page.bot.id }, page)}
+                checkBot={checkBot}
               />
               <div className="letter-actions">
                 <button
@@ -391,6 +389,7 @@ export function FeishuPanel({
                       name: recipientName(selected.recipient, addresses),
                     })}
                   </p>
+                  <BotChecks key={selected.id} bot={selected} busy={busy} checkBot={checkBot} />
                 </>
               ) : (
                 <>
@@ -411,12 +410,7 @@ export function FeishuPanel({
                     </button>
                   ))}
                   {selected && (
-                    <BotChecks
-                      key={selected.id}
-                      bot={selected}
-                      busy={busy}
-                      retry={() => execute({ action: "retry", id: selected.id }, page)}
-                    />
+                    <BotChecks key={selected.id} bot={selected} busy={busy} checkBot={checkBot} />
                   )}
                   {!confirming && (
                     <>
@@ -470,7 +464,7 @@ export function FeishuPanel({
                 manage={() => show({ kind: "manage" })}
                 pending={!!pending}
                 edit={edit}
-                retry={(bot) => execute({ action: "retry", id: bot.id })}
+                checkBot={checkBot}
               />
             </>
           ))}

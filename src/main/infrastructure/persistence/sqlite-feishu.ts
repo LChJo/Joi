@@ -38,11 +38,11 @@ export class SqliteFeishu implements FeishuStore {
     private readonly clock: Clock,
     private readonly letters: LetterStore,
   ) {}
-  unboundProfile(key: string, id: string): BotProfile | undefined {
+  botProfile(key: string, id: string): BotProfile | undefined {
     return this.database.transaction((db) => {
       requireWriter(db, key);
       const row = db
-        .prepare("SELECT app,profile,open_id,name FROM feishu_bots WHERE key_id=? AND id=? AND binding IS NULL")
+        .prepare("SELECT app,profile,open_id,name FROM feishu_bots WHERE key_id=? AND id=?")
         .get(key, id);
       if (!row) return;
       return {
@@ -209,7 +209,7 @@ export class SqliteFeishu implements FeishuStore {
         db.prepare("UPDATE feishu_deliveries SET retry_at=NULL WHERE binding=? AND settled=0").run(String(bot.binding));
       } else if (command.action === "unbind") {
         db.prepare("UPDATE feishu_bots SET binding=NULL,recipient=NULL,bound_at=NULL WHERE id=?").run(command.id);
-      } else {
+      } else if (command.action === "bind") {
         const to = recipientId(command.recipient);
         if (identityProblem(db, to))
           throw new DomainError("letter_recipient_unavailable", "Select an active recipient.");

@@ -1819,6 +1819,8 @@ export interface MessageParameters {
   "letters.login": undefined;
   "letters.resumeSetup": undefined;
   "letters.botChecks": undefined;
+  "letters.botApply": undefined;
+  "letters.botApplyHint": undefined;
   "letters.botFix": undefined;
   "letters.botAuthError": undefined;
   "letters.botAuthHint": undefined;
@@ -4849,12 +4851,14 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.login": "Start writing",
     "letters.resumeSetup": "Resume authorization",
     "letters.botChecks": "Permissions and events",
+    "letters.botApply": "Request missing permissions",
+    "letters.botApplyHint": "Feishu will preselect this bot’s missing app permissions. Confirm the request in Feishu. Joi will check again when you return.",
     "letters.botFix": "Configure in Feishu",
     "letters.botAuthError": "Bot app authentication failed",
     "letters.botAuthHint": "Feishu rejected the app authentication method (20140). Check the app settings in Feishu, then recheck. Your binding is unchanged.",
     "letters.botUnknown": "Published settings could not be verified. Connected features remain available.",
     "letters.botPublish": "No published version. Enable the bot and publish the app.",
-    "letters.botGuide": "Enable only the items marked Missing in Feishu. Message events and card callbacks have separate settings. Recheck when the changes take effect.",
+    "letters.botGuide": "Set up message events and card callbacks separately in Feishu’s event and callback settings. Recheck when the changes take effect.",
     "letters.botDirect": "Direct messages",
     "letters.botGroup": "Group mentions",
     "letters.botSend": "Send replies",
@@ -7877,12 +7881,14 @@ export const catalogs: Record<LocaleCode, Record<MessageKey, string>> = {
     "letters.login": "进入写信页",
     "letters.resumeSetup": "继续授权已有应用",
     "letters.botChecks": "权限与事件",
+    "letters.botApply": "一键申请缺失权限",
+    "letters.botApplyHint": "飞书会预选这个机器人缺少的应用权限。请在飞书确认申请，返回后 Joi 会自动复查。",
     "letters.botFix": "前往飞书配置",
     "letters.botAuthError": "机器人应用认证失败",
     "letters.botAuthHint": "飞书拒绝了应用认证（20140）。请在飞书核对应用认证方式，修正后点「重新检测」。当前绑定已保留。",
     "letters.botUnknown": "暂时无法核实已发布版本的配置，可继续使用已连接的功能。",
     "letters.botPublish": "还没有已发布的版本。请启用机器人并发布应用。",
-    "letters.botGuide": "请在飞书补齐标为「待配置」的项目。消息事件和卡片回调分别在「事件配置」和「回调配置」中设置，生效后点「重新检测」。",
+    "letters.botGuide": "消息事件和卡片回调需分别在飞书的「事件配置」和「回调配置」中设置。配置生效后点「重新检测」。",
     "letters.botDirect": "接收单聊",
     "letters.botGroup": "接收群内 @",
     "letters.botSend": "机器人回信",
@@ -12185,6 +12191,10 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "继续授权已有应用": "letters.resumeSetup",
   "Permissions and events": "letters.botChecks",
   "权限与事件": "letters.botChecks",
+  "Request missing permissions": "letters.botApply",
+  "一键申请缺失权限": "letters.botApply",
+  "Feishu will preselect this bot’s missing app permissions. Confirm the request in Feishu. Joi will check again when you return.": "letters.botApplyHint",
+  "飞书会预选这个机器人缺少的应用权限。请在飞书确认申请，返回后 Joi 会自动复查。": "letters.botApplyHint",
   "Configure in Feishu": "letters.botFix",
   "前往飞书配置": "letters.botFix",
   "Bot app authentication failed": "letters.botAuthError",
@@ -12195,8 +12205,8 @@ export const sourceKeys: Readonly<Record<string, MessageKey>> = {
   "暂时无法核实已发布版本的配置，可继续使用已连接的功能。": "letters.botUnknown",
   "No published version. Enable the bot and publish the app.": "letters.botPublish",
   "还没有已发布的版本。请启用机器人并发布应用。": "letters.botPublish",
-  "Enable only the items marked Missing in Feishu. Message events and card callbacks have separate settings. Recheck when the changes take effect.": "letters.botGuide",
-  "请在飞书补齐标为「待配置」的项目。消息事件和卡片回调分别在「事件配置」和「回调配置」中设置，生效后点「重新检测」。": "letters.botGuide",
+  "Set up message events and card callbacks separately in Feishu’s event and callback settings. Recheck when the changes take effect.": "letters.botGuide",
+  "消息事件和卡片回调需分别在飞书的「事件配置」和「回调配置」中设置。配置生效后点「重新检测」。": "letters.botGuide",
   "Direct messages": "letters.botDirect",
   "接收单聊": "letters.botDirect",
   "Group mentions": "letters.botGroup",

@@ -139,6 +139,26 @@ describe("J37–J40 Feishu deliveries", () => {
     }
   });
 
+  it("J37 rechecks only the owner's bot without reconnecting or retrying a pending delivery", async () => {
+    service.stop();
+    const check = vi.fn().mockResolvedValueOnce({ published: true, cards: false })
+      .mockResolvedValue({ published: true, cards: true });
+    service = new FeishuService(bots, { ...transport, check }, fixture.clock);
+    service.reconcile();
+    const connection = events.get("writer");
+    deliver.mockRejectedValueOnce(new Error("offline"));
+    await receive(dm);
+    expect(service.view(a).bots[0]).toMatchObject({ pendingRetry: true, checks: { cards: false } });
+    expect(() => service.command(b, { action: "recheck", id: bot })).toThrow();
+    expect(check).toHaveBeenCalledOnce();
+    service.command(a, { action: "recheck", id: bot });
+    await service.tick();
+    expect(service.view(a).bots[0]).toMatchObject({ pendingRetry: true, checks: { cards: true } });
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(deliver).toHaveBeenCalledOnce();
+    expect(events.get("writer")).toBe(connection);
+  });
+
   it("J39 avoids blocking other replies when looking up a mention fails", async () => {
     hydrate.mockRejectedValueOnce(new Error("permission"));
     await receive({ ...dm, chat_type: "group", content: "@bot hello" });

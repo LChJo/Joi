@@ -6,7 +6,7 @@ import type {
   FeishuDelivery,
   FeishuTransport,
 } from "../../application/ports/feishu.js";
-import type { FeishuCapabilities } from "../../../shared/feishu.js";
+import { feishuBotScopes, type FeishuCapabilities } from "../../../shared/feishu.js";
 import { DomainError } from "../../domain/errors.js";
 import { markdownPages, textPages } from "./lark-message-pages.js";
 import { forwardedText } from "./lark-forward.js";
@@ -38,6 +38,33 @@ const invalid = () =>
 const commands = (profile: string, args: string[]) => ["--profile", profile, ...args, "--as", "bot"];
 const messageEvent = "im.message.receive_v1";
 const cardEvent = "card.action.trigger";
+const botScopeKeys = Object.keys(feishuBotScopes) as (keyof typeof feishuBotScopes)[];
+const appId = /^cli_[\w-]+$/u;
+
+function checkTenantScopes(scopes: unknown[], checks: FeishuCapabilities) {
+  const grants = new Set<string>();
+  const unknown = new Set<string>();
+  for (const item of scopes) {
+    const { scope, token_types: types } = record(item);
+    if (typeof scope !== "string" || !scope.trim()) return;
+    if (!Array.isArray(types) || !types.length || types.some((type) => typeof type !== "string" || !type.trim()))
+      unknown.add(scope);
+    else if (types.includes("tenant")) grants.add(scope);
+  }
+  // Wider existing grants satisfy the checks, but only the narrowest scope is offered for application.
+  const alternatives = {
+    direct: [],
+    group: ["im:message.group_at_msg", "im:message.group_msg"],
+    send: ["im:message"],
+    cards: [],
+  };
+  for (const key of botScopeKeys) {
+    const options = [feishuBotScopes[key], ...alternatives[key]];
+    if (options.some((name) => grants.has(name))) checks[key] = true;
+    else if (!options.some((name) => unknown.has(name))) checks[key] = false;
+  }
+}
+
 const messagesPath = "/open-apis/im/v1/messages";
 const uuidWindowMs = 60 * 60 * 1000;
 const messagePath = (id: string) => {
@@ -247,7 +274,7 @@ export class LarkLetters implements FeishuTransport {
     if (!Array.isArray(list)) throw invalid();
     return list
       .map((entry: unknown) => ({ name: string(record(entry).name), app: string(record(entry).appId) }))
-      .filter((item) => item.name && /^cli_[\w-]+$/u.test(item.app));
+      .filter((item) => item.name && appId.test(item.app));
   }
   async profiles() {
     return (await this.#profiles()).filter((p) => !managedProfile(p.name)).map((p) => p.name);
@@ -312,6 +339,13 @@ export class LarkLetters implements FeishuTransport {
         checks.authFailed = true;
       }
     }
+    if (checks.published && !checks.authFailed && appId.test(bot.app)) {
+      const missing = botScopeKeys.filter((key) => checks[key] === false).map((key) => feishuBotScopes[key]);
+      if (missing.length) {
+        const query = new URLSearchParams({ clientID: bot.app, scopes: missing.join(",") });
+        checks.scopeApplyUrl = "https://open.feishu.cn/page/scope-apply?" + query.toString();
+      }
+    }
     return checks;
   }
 
@@ -331,21 +365,7 @@ export class LarkLetters implements FeishuTransport {
     const live = data.items.map(record).find((item) => item.status === 1 && item.publish_time);
     if (!live) return { published: false };
     const checks: FeishuCapabilities = { published: true };
-    if (Array.isArray(live.scopes)) {
-      const grants = new Set(
-        live.scopes
-          .map(record)
-          .filter((s) => Array.isArray(s.token_types) && s.token_types.includes("tenant"))
-          .map((s) => s.scope),
-      );
-      checks.direct = grants.has("im:message.p2p_msg:readonly");
-      checks.group =
-        grants.has("im:message.group_at_msg:readonly") ||
-        grants.has("im:message.group_at_msg") ||
-        grants.has("im:message.group_msg");
-      checks.send = grants.has("im:message:send_as_bot") || grants.has("im:message");
-      checks.cards = grants.has("im:message:readonly");
-    }
+    if (Array.isArray(live.scopes)) checkTenantScopes(live.scopes, checks);
     if (Array.isArray(live.event_infos)) {
       checks.messages = live.event_infos.some((event) => record(event).event_type === messageEvent);
     }

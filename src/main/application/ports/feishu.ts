@@ -97,7 +97,7 @@ export interface FeishuTransport {
   deliver(item: FeishuDelivery, signal: AbortSignal): Promise<string>;
 }
 export interface FeishuStore {
-  unboundProfile(key: string, id: string): BotProfile | undefined;
+  botProfile(key: string, id: string): BotProfile | undefined;
   managedProfiles(): string[];
   accounts(): FeishuAdmin["accounts"];
   view(key: string): FeishuAccount;

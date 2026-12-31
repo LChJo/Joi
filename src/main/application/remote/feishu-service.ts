@@ -201,7 +201,7 @@ export class FeishuService {
       const session = this.#sessions.get(bot.id);
       if (session) bot.status = session.state;
       if (this.transport.check && !this.#stopped && !bot.recipient && !this.#checks.has(bot.id)) {
-        const profile = this.store.unboundProfile(key, bot.id);
+        const profile = this.store.botProfile(key, bot.id);
         if (profile) this.#check(key, bot.id, profile);
       }
       const check = this.#checks.get(bot.id);
@@ -210,6 +210,13 @@ export class FeishuService {
     return account;
   }
   command(key: string, command: FeishuCommand) {
+    if (command.action === "recheck") {
+      // Returning from the permission console must not reconnect listeners or expedite pending deliveries.
+      const profile = this.store.botProfile(key, command.id);
+      if (!profile) throw new DomainError("letter_binding_conflict", "The Feishu connection has changed.");
+      this.#check(key, command.id, profile);
+      return;
+    }
     if (command.action === "request" || command.action === "replace") {
       this.store.view(key);
       void this.#authorize(

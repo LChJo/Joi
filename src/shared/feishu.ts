@@ -1,9 +1,17 @@
 import type { LetterRecipient } from "./letters.js";
 
+export const feishuBotScopes = {
+  direct: "im:message.p2p_msg:readonly",
+  group: "im:message.group_at_msg:readonly",
+  send: "im:message:send_as_bot",
+  cards: "im:message:readonly",
+} as const;
+
 export type BotState = "available" | "connecting" | "ready" | "text" | "error";
 export interface FeishuCapabilities {
   authFailed?: boolean;
   published?: boolean;
+  scopeApplyUrl?: string;
   direct?: boolean;
   group?: boolean;
   send?: boolean;
@@ -58,7 +66,7 @@ export type FeishuCommand =
       expectedRecipient?: LetterRecipient | null;
       replaceId?: string;
     }
-  | { action: "retry"; id: string };
+  | { action: "retry" | "recheck"; id: string };
 export interface FeishuApproval {
   keyId: string;
   identity: string;
